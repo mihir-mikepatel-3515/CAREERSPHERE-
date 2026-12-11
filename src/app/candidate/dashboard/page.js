@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -12,11 +11,11 @@ import {
   ClipboardList,
   Sparkles,
   ArrowRight,
-  CheckCircle2,
   CircleUserRound,
   Target,
-  Clock3,
   LockKeyhole,
+  Upload,
+  ClipboardPenLine,
 } from "lucide-react";
 
 import { getCurrentMember } from "@/lib/memberAuth";
@@ -66,16 +65,13 @@ export default function CandidateDashboardPage() {
   const [dashboard, setDashboard] = useState({
     loaded: false,
     name: "Candidate",
-    profile: {},
     completion: 0,
-    sections: [],
     savedJobs: [],
     applications: [],
     resumeAccess: false,
     portfolioAccess: false,
   });
 
-  // LOAD AND REFRESH DASHBOARD DATA
   const loadDashboard = useCallback(() => {
     try {
       const member = getCurrentMember();
@@ -84,50 +80,32 @@ export default function CandidateDashboardPage() {
       const savedJobs = getSavedJobs();
       const applications = getApplications();
 
-      const personal = profile.personalInfo || {};
+      const personal = profile?.personalInfo || {};
 
       const completionDetails =
         getProfileCompletionDetails(profile);
 
       const completion = Math.min(
         100,
-        Math.max(
-          0,
-          Number(completionDetails?.percentage) || 0
-        )
+        Math.max(0, Number(completionDetails?.percentage) || 0)
       );
 
       setDashboard({
         loaded: true,
-
         name:
           personal.fullName ||
           member?.name ||
           "Candidate",
-
-        profile,
-
         completion,
-
-        sections: completionDetails?.sections || [],
-
-        savedJobs: Array.isArray(savedJobs)
-          ? savedJobs
-          : [],
-
+        savedJobs: Array.isArray(savedJobs) ? savedJobs : [],
         applications: Array.isArray(applications)
           ? applications
           : [],
-
         resumeAccess: canAccessResume(profile),
-
         portfolioAccess: canAccessPortfolio(profile),
       });
     } catch (error) {
-      console.error(
-        "Unable to load dashboard data:",
-        error
-      );
+      console.error("Unable to load dashboard data:", error);
 
       setDashboard((current) => ({
         ...current,
@@ -136,7 +114,6 @@ export default function CandidateDashboardPage() {
     }
   }, []);
 
-  // INITIAL LOAD + AUTOMATIC REFRESH
   useEffect(() => {
     loadDashboard();
 
@@ -149,15 +126,8 @@ export default function CandidateDashboardPage() {
       handleDashboardRefresh
     );
 
-    window.addEventListener(
-      "storage",
-      handleDashboardRefresh
-    );
-
-    window.addEventListener(
-      "focus",
-      handleDashboardRefresh
-    );
+    window.addEventListener("storage", handleDashboardRefresh);
+    window.addEventListener("focus", handleDashboardRefresh);
 
     return () => {
       window.removeEventListener(
@@ -165,25 +135,16 @@ export default function CandidateDashboardPage() {
         handleDashboardRefresh
       );
 
-      window.removeEventListener(
-        "storage",
-        handleDashboardRefresh
-      );
-
-      window.removeEventListener(
-        "focus",
-        handleDashboardRefresh
-      );
+      window.removeEventListener("storage", handleDashboardRefresh);
+      window.removeEventListener("focus", handleDashboardRefresh);
     };
   }, [loadDashboard]);
 
-  const recentApplications =
-    dashboard.applications.slice(0, 5);
+  const recentApplications = dashboard.applications.slice(0, 5);
 
-  // DASHBOARD STATISTICS
   const stats = [
     {
-      label: "Profile Overview",
+      label: "Profile Completion",
       value: `${dashboard.completion}%`,
       detail: "Approved profile completion",
       icon: CircleUserRound,
@@ -192,15 +153,10 @@ export default function CandidateDashboardPage() {
     },
     {
       label: "Resume Access",
-      value: dashboard.resumeAccess
-        ? "Unlocked"
-        : "Locked",
+      value: dashboard.resumeAccess ? "Unlocked" : "Locked",
       detail: dashboard.resumeAccess
-        ? "80% profile completion reached"
-        : `${Math.max(
-            0,
-            80 - dashboard.completion
-          )}% more to unlock`,
+        ? "60% profile completion reached"
+        : `${Math.max(0, 60 - dashboard.completion)}% more to unlock`,
       icon: FileText,
       color: "purple",
       href: dashboard.resumeAccess
@@ -237,34 +193,23 @@ export default function CandidateDashboardPage() {
 
   return (
     <div className="cs-page">
-
-      {/* WELCOME */}
       <section className="cs-welcome-section">
         <div>
-          <p className="cs-eyebrow">
-            CANDIDATE WORKSPACE
-          </p>
+          <p className="cs-eyebrow">CANDIDATE WORKSPACE</p>
 
-          <h1>
-            Welcome back, {dashboard.name}! 👋
-          </h1>
+          <h1>Welcome back, {dashboard.name}! 👋</h1>
 
           <p>
-            Here's an overview of your career journey and
-            progress.
+            Here's an overview of your career journey and progress.
           </p>
         </div>
 
-        <Link
-          href="/candidate/jobs"
-          className="cs-primary-button"
-        >
+        <Link href="/candidate/jobs" className="cs-primary-button">
           <BriefcaseBusiness size={18} />
           Explore Jobs
         </Link>
       </section>
 
-      {/* LIVE STATISTICS */}
       <section className="cs-stats-grid">
         {stats.map((item) => {
           const Icon = item.icon;
@@ -287,212 +232,211 @@ export default function CandidateDashboardPage() {
               </div>
 
               <p>{item.label}</p>
-
               <h2>{item.value}</h2>
-
               <span>{item.detail}</span>
             </Link>
           );
         })}
       </section>
 
-      {/* PROFILE UNLOCK STATUS */}
       <ProfileUnlockStatus />
 
-      {/* PROFILE PROGRESS + QUICK ACTIONS */}
-      <section className="cs-dashboard-grid">
+      {/* AI RESUME BUILDER */}
+      <section className="cs-panel cs-dashboard-ai-builder">
+        <div className="cs-panel-heading">
+          <div>
+            <p className="cs-eyebrow">CAREERSPHERE AI</p>
+            <h2>AI Resume Builder</h2>
 
-        {/* PROFILE PROGRESS */}
-        <div className="cs-panel cs-profile-progress">
-          <div className="cs-panel-heading">
-            <div>
-              <h2>Profile strength</h2>
+            <p>
+              Start with your existing CV or enter your career
+              information manually. Review extracted information
+              before approving it to your Master Career Profile.
+            </p>
+          </div>
 
-              <p>
-                Your approved master profile completion.
-              </p>
+          <div className="cs-ai-builder-icon">
+            <Sparkles size={25} />
+          </div>
+        </div>
+
+        <div className="cs-ai-builder-options">
+          <Link
+            href="/candidate/profile?mode=upload"
+            className="cs-ai-builder-option"
+          >
+            <div className="cs-ai-option-icon">
+              <Upload size={22} />
             </div>
 
-            <span className="cs-progress-percentage">
-              {dashboard.completion}%
-            </span>
-          </div>
+            <div>
+              <strong>Upload CV for Extract Data</strong>
 
-          <div
-            className="cs-progress-track"
-            role="progressbar"
-            aria-valuenow={dashboard.completion}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Profile completion"
-          >
-            <div
-              className="cs-progress-fill"
-              style={{
-                width: `${dashboard.completion}%`,
-              }}
-            />
-          </div>
+              <span>
+                Upload your existing resume and extract your
+                professional information for review.
+              </span>
+            </div>
 
-          <div className="cs-progress-message">
-            <Sparkles size={18} />
-
-            <span>
-              {dashboard.completion === 100
-                ? "Excellent! Your master profile is complete."
-                : dashboard.completion >= 80
-                  ? "Your resume studio is unlocked. Complete the remaining details to unlock your portfolio."
-                  : "Keep adding approved career information to unlock your resume studio."}
-            </span>
-          </div>
-
-          {/* CORE PROFILE CHECKLIST */}
-          <div className="cs-checklist">
-            {dashboard.sections.map((section) => (
-              <div
-                key={section.id}
-                className={
-                  section.complete
-                    ? "cs-check-complete"
-                    : ""
-                }
-              >
-                {section.complete ? (
-                  <CheckCircle2 size={18} />
-                ) : (
-                  <Clock3 size={18} />
-                )}
-
-                {section.label}
-              </div>
-            ))}
-          </div>
+            <ArrowUpRight size={19} />
+          </Link>
 
           <Link
-            href="/candidate/profile"
-            className="cs-text-link"
+            href="/candidate/profile?mode=manual"
+            className="cs-ai-builder-option"
           >
-            Update your profile
+            <div className="cs-ai-option-icon">
+              <ClipboardPenLine size={22} />
+            </div>
+
+            <div>
+              <strong>Fill It Manually</strong>
+
+              <span>
+                Enter your personal details, education, work
+                experience, skills and projects.
+              </span>
+            </div>
+
+            <ArrowUpRight size={19} />
+          </Link>
+        </div>
+
+        <div className="cs-ai-builder-note">
+          <LockKeyhole size={16} />
+
+          <span>
+            Your resume builder unlocks at 60% approved profile
+            completion. Extracted or manually entered suggestions
+            must be reviewed before approval.
+          </span>
+        </div>
+
+        {dashboard.resumeAccess && (
+          <Link
+            href="/candidate/resume"
+            className="cs-primary-button cs-ai-open-resume"
+          >
+            <FileText size={18} />
+            Open Resume Builder
             <ArrowRight size={17} />
           </Link>
+        )}
+      </section>
+
+      {/* QUICK ACTIONS */}
+      <section className="cs-panel cs-quick-actions">
+        <div className="cs-panel-heading">
+          <div>
+            <h2>Quick actions</h2>
+
+            <p>Continue building your career.</p>
+          </div>
         </div>
 
-        {/* QUICK ACTIONS */}
-        <div className="cs-panel cs-quick-actions">
-          <div className="cs-panel-heading">
-            <div>
-              <h2>Quick actions</h2>
-
-              <p>
-                Continue building your career.
-              </p>
-            </div>
+        <Link
+          href="/candidate/profile"
+          className="cs-action-card"
+        >
+          <div className="cs-action-icon blue">
+            <CircleUserRound size={21} />
           </div>
 
-          <Link
-            href="/candidate/profile"
-            className="cs-action-card"
-          >
-            <div className="cs-action-icon blue">
-              <CircleUserRound size={21} />
-            </div>
+          <div>
+            <strong>Master Career Profile</strong>
 
-            <div>
-              <strong>Master Profile</strong>
+            <span>
+              Add and review your career information.
+            </span>
+          </div>
 
-              <span>
-                Add and review your career information.
-              </span>
-            </div>
+          <ArrowUpRight size={18} />
+        </Link>
 
-            <ArrowUpRight size={18} />
-          </Link>
+        <Link
+          href={
+            dashboard.resumeAccess
+              ? "/candidate/resume"
+              : "/candidate/profile"
+          }
+          className="cs-action-card"
+        >
+          <div className="cs-action-icon purple">
+            {dashboard.resumeAccess ? (
+              <Sparkles size={21} />
+            ) : (
+              <LockKeyhole size={21} />
+            )}
+          </div>
 
-          <Link
-            href={
-              dashboard.resumeAccess
-                ? "/candidate/resume"
-                : "/candidate/profile"
-            }
-            className="cs-action-card"
-          >
-            <div className="cs-action-icon purple">
-              {dashboard.resumeAccess ? (
-                <Sparkles size={21} />
-              ) : (
-                <LockKeyhole size={21} />
-              )}
-            </div>
+          <div>
+            <strong>
+              {dashboard.resumeAccess
+                ? "Build Resume"
+                : "Unlock Resume Studio"}
+            </strong>
 
-            <div>
-              <strong>
-                {dashboard.resumeAccess
-                  ? "Build Resume"
-                  : "Unlock Resume Studio"}
-              </strong>
+            <span>
+              {dashboard.resumeAccess
+                ? "Create a resume from approved profile data."
+                : "Reach 60% approved profile completion."}
+            </span>
+          </div>
 
-              <span>
-                {dashboard.resumeAccess
-                  ? "Create a resume from approved profile data."
-                  : "Reach 80% approved profile completion."}
-              </span>
-            </div>
+          <ArrowUpRight size={18} />
+        </Link>
 
-            <ArrowUpRight size={18} />
-          </Link>
+        <Link
+          href={
+            dashboard.portfolioAccess
+              ? "/candidate/portfolio"
+              : "/candidate/profile"
+          }
+          className="cs-action-card"
+        >
+          <div className="cs-action-icon orange">
+            {dashboard.portfolioAccess ? (
+              <Target size={21} />
+            ) : (
+              <LockKeyhole size={21} />
+            )}
+          </div>
 
-          <Link
-            href={
-              dashboard.portfolioAccess
-                ? "/candidate/portfolio"
-                : "/candidate/profile"
-            }
-            className="cs-action-card"
-          >
-            <div className="cs-action-icon orange">
-              {dashboard.portfolioAccess ? (
-                <Target size={21} />
-              ) : (
-                <LockKeyhole size={21} />
-              )}
-            </div>
+          <div>
+            <strong>
+              {dashboard.portfolioAccess
+                ? "Create Portfolio"
+                : "Unlock Portfolio"}
+            </strong>
 
-            <div>
-              <strong>
-                {dashboard.portfolioAccess
-                  ? "Create Portfolio"
-                  : "Unlock Portfolio"}
-              </strong>
+            <span>
+              {dashboard.portfolioAccess
+                ? "Showcase your career and projects."
+                : "Reach 80% approved profile completion."}
+            </span>
+          </div>
 
-              <span>
-                {dashboard.portfolioAccess
-                  ? "Showcase your career and projects."
-                  : "Complete 100% of your approved profile."}
-              </span>
-            </div>
+          <ArrowUpRight size={18} />
+        </Link>
 
-            <ArrowUpRight size={18} />
-          </Link>
+        <Link
+          href="/candidate/jobs"
+          className="cs-action-card"
+        >
+          <div className="cs-action-icon green">
+            <BriefcaseBusiness size={21} />
+          </div>
 
-          <Link
-            href="/candidate/jobs"
-            className="cs-action-card"
-          >
-            <div className="cs-action-icon green">
-              <BriefcaseBusiness size={21} />
-            </div>
+          <div>
+            <strong>Find Opportunities</strong>
 
-            <div>
-              <strong>Find Opportunities</strong>
+            <span>
+              Explore available job listings.
+            </span>
+          </div>
 
-              <span>
-                Explore available sample job listings.
-              </span>
-            </div>
-
-            <ArrowUpRight size={18} />
-          </Link>
-        </div>
+          <ArrowUpRight size={18} />
+        </Link>
       </section>
 
       {/* RECENT APPLICATIONS */}
@@ -501,9 +445,7 @@ export default function CandidateDashboardPage() {
           <div>
             <h2>Recent applications</h2>
 
-            <p>
-              Your latest application tracking records.
-            </p>
+            <p>Your latest application tracking records.</p>
           </div>
 
           <Link
@@ -529,48 +471,43 @@ export default function CandidateDashboardPage() {
                 </thead>
 
                 <tbody>
-                  {recentApplications.map(
-                    (application, index) => (
-                      <tr
-                        key={
-                          application.id ||
-                          application._id ||
-                          index
-                        }
-                      >
-                        <td>
-                          <strong>
-                            {application.jobTitle ||
-                              "Position unavailable"}
-                          </strong>
+                  {recentApplications.map((application, index) => (
+                    <tr
+                      key={
+                        application.id ||
+                        application._id ||
+                        index
+                      }
+                    >
+                      <td>
+                        <strong>
+                          {application.jobTitle ||
+                            "Position unavailable"}
+                        </strong>
 
-                          <span>
-                            {application.company ||
-                              "Company unavailable"}
-                          </span>
-                        </td>
+                        <span>
+                          {application.company ||
+                            "Company unavailable"}
+                        </span>
+                      </td>
 
-                        <td>
-                          {application.location ||
-                            "Not specified"}
-                        </td>
+                      <td>
+                        {application.location || "Not specified"}
+                      </td>
 
-                        <td>
-                          {formatDate(application.appliedAt)}
-                        </td>
+                      <td>{formatDate(application.appliedAt)}</td>
 
-                        <td>
-                          <span
-                            className={`cs-status ${getStatusClass(
-                              application.status
-                            )}`}
-                          >
-                            {application.status || "Applied"}
-                          </span>
-                        </td>
-                      </tr>
-                    )
-                  )}
+                      <td>
+                        <span
+                          className={`cs-status ${getStatusClass(
+                            application.status
+                          )}`}
+                        >
+                          {application.status || "Applied"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -604,7 +541,7 @@ export default function CandidateDashboardPage() {
         )}
       </section>
 
-      {/* SAVED JOBS SUMMARY */}
+      {/* SAVED JOBS */}
       <section className="cs-panel cs-saved-summary">
         <div className="cs-panel-heading">
           <div>
@@ -626,33 +563,31 @@ export default function CandidateDashboardPage() {
 
         {dashboard.savedJobs.length > 0 ? (
           <div className="cs-saved-job-list">
-            {dashboard.savedJobs
-              .slice(0, 3)
-              .map((job, index) => (
-                <Link
-                  href={`/candidate/jobs/${job.id}`}
-                  className="cs-saved-job-item"
-                  key={job.id || index}
-                >
-                  <div className="cs-saved-job-icon">
-                    <BriefcaseBusiness size={19} />
-                  </div>
+            {dashboard.savedJobs.slice(0, 3).map((job, index) => (
+              <Link
+                href={`/candidate/jobs/${job.id}`}
+                className="cs-saved-job-item"
+                key={job.id || index}
+              >
+                <div className="cs-saved-job-icon">
+                  <BriefcaseBusiness size={19} />
+                </div>
 
-                  <div>
-                    <strong>
-                      {job.title || "Job title unavailable"}
-                    </strong>
+                <div>
+                  <strong>
+                    {job.title || "Job title unavailable"}
+                  </strong>
 
-                    <span>
-                      {job.company || "Company unavailable"}
-                      {" · "}
-                      {job.location || "Location unavailable"}
-                    </span>
-                  </div>
+                  <span>
+                    {job.company || "Company unavailable"}
+                    {" · "}
+                    {job.location || "Location unavailable"}
+                  </span>
+                </div>
 
-                  <ArrowUpRight size={17} />
-                </Link>
-              ))}
+                <ArrowUpRight size={17} />
+              </Link>
+            ))}
           </div>
         ) : (
           <div className="cs-dashboard-empty compact">
@@ -716,7 +651,7 @@ export default function CandidateDashboardPage() {
             <h2>Find your next opportunity.</h2>
 
             <p>
-              Explore sample roles across India and worldwide.
+              Explore available roles across India and worldwide.
             </p>
           </div>
 

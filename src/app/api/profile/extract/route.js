@@ -161,47 +161,35 @@ references
 customResumeSections
 supportingDocuments
 
-Use these data conventions:
+Use these exact data conventions from CareerSphere's profile forms:
 
-- personal information: one factual field per proposal.
+- personal information: one factual field per proposal. Allowed personal fields include fullName, email, mobile, location, address, dateOfBirth, and headline.
 - professionalHeadline: a concise headline only when supported by the text.
 - professionalSummary: a factual summary based only on supplied information.
-- workExperience: one object per separate job, with available fields such as
-  company, jobTitle, employmentType, industry, location, startDate, endDate,
-  isCurrent, responsibilities, achievements, technologies.
-- education: one object per qualification, with available fields such as
-  degree, fieldOfStudy, institution, institutionLocation, country,
-  startDate, endDate, grade, description.
-- technicalSkills: one object per distinct skill, with skillName,
-  category, proficiency, yearsOfExperience, description when known.
-- softSkills: one object per distinct soft skill, with skillName,
-  category, example when known.
-- projects: one object per distinct project, with projectName, description,
-  role, technologies, projectUrl, githubUrl, startDate, endDate.
-- certifications: one object per certification, with certificateName,
-  issuingOrganization, credentialId, credentialUrl, issueDate, expiryDate.
-- languages: one object per language, with languageName and proficiency
-  only when stated.
-- internshipsTraining: one object per separate internship or training.
-- achievements: one object per distinct award or achievement.
-- volunteerExperience: one object per separate volunteer role.
-- publicationsResearch: one object per publication or research item.
-- professionalMemberships: one object per membership.
-- careerPreferences: only explicit job preferences, industries, locations,
-  work arrangements, or career goals.
-- measurableAchievements: only measurable results explicitly stated.
-- managementLeadership: only explicit leadership or management experience.
-- industryExperience: only explicit industry-specific experience.
-- portfolioLinks: only URLs or online profiles explicitly provided.
-- careerGapsTransitions: only explicitly stated career gaps or transitions.
-- additionalInformation: relevant professional facts that do not fit
-  another category.
-- references: only references explicitly provided.
-- customResumeSections: only explicitly requested custom resume content.
-- supportingDocuments: do not invent uploaded documents.
+- workExperience: one object per separate job. Use company, jobTitle, employmentType, industry, location, startDate, endDate, isCurrent, responsibilities, achievements, technologies, salary, and salaryCurrency only when explicitly provided. Do not infer salary.
+- education: one object per qualification. Use degree, fieldOfStudy, institution, institutionLocation, country, startDate, endDate, isCurrentlyStudying, gradeType, grade, description, and achievements.
+- internshipsTraining: one object per internship or training. Use title, organization, trainingType, fieldOfStudy, location, country, startDate, endDate, isOngoing, skillsLearned, description, certificateName, and certificateId.
+- careerGapsTransitions: one object per explicitly stated gap or transition. Use recordType, reason, startDate, endDate, isOngoing, previousRole, nextRole, previousIndustry, nextIndustry, activities, skillsGained, and explanation.
+- technicalSkills: one object per distinct skill. Use skillName, category, proficiency, yearsOfExperience, lastUsed, and description only when known.
+- softSkills: one object per distinct soft skill. Use skillName, category, proficiency, yearsOfExperience, and example only when supported.
+- industryExperience: one object per distinct industry role. Use industry, customIndustry, jobTitle, organization, employmentType, location, country, startDate, endDate, isCurrent, industrySkills, toolsAndTechnologies, responsibilities, achievements, and additionalNotes.
+- managementLeadership: one object per distinct leadership role. Use leadershipTitle, organization, leadershipLevel, teamSize, directReports, location, startDate, endDate, isCurrent, responsibilities, mentoringAndCoaching, decisionMaking, budgetAndResources, projectsLed, achievements, and additionalNotes.
+- projects: one object per distinct project. Use projectName, projectType, role, organization, industry, startDate, endDate, isOngoing, projectStatus, description, responsibilities, technologies, tools, keyFeatures, achievements, teamSize, projectUrl, repositoryUrl, and additionalNotes.
+- certifications: one object per credential. Use certificateName, issuingOrganization, credentialId, credentialUrl, issueDate, expiryDate, doesNotExpire, credentialType, skillsCovered, description, and additionalNotes.
+- achievements: one object per distinct award or achievement. Use title, issuingOrganization, achievementType, dateReceived, recognitionLevel, associatedProject, description, and supportingUrl.
+- measurableAchievements: one object per measurable result explicitly stated. Use achievementTitle, organization, role, metric, beforeValue, afterValue, impact, startDate, endDate, and evidenceUrl. Never calculate or invent metrics.
+- publicationsResearch: one object per publication or research item. Use title, publicationType, publisher, publicationDate, authors, doi, url, and description.
+- volunteerExperience: one object per separate volunteer role. Use role, organization, cause, location, startDate, endDate, isCurrent, hoursContributed, responsibilities, and impact.
+- languages: one object per language. Use language, speaking, reading, writing, overallProficiency, testName, and testScore only when stated. Do not use languageName.
+- professionalMemberships: one object per membership. Use organization, membershipType, membershipId, startDate, endDate, isCurrent, website, and description.
+- careerPreferences: use the object fields targetJobTitles, preferredIndustries, preferredLocations, employmentTypes, workMode, careerLevel, salaryExpectation, salaryCurrency, noticePeriod, availability, willingToRelocate, and additionalPreferences. Include only explicit preferences.
+- portfolioLinks: one object per online profile. Use platform, customPlatform, url, and description. Only include URLs explicitly supplied.
+- additionalInformation: one object per item. Use title, category, details, and relevantForResume.
+- references: one object per reference explicitly provided. Use fullName, jobTitle, organization, relationship, email, phone, permission, and notes.
+- customResumeSections: one object per requested custom section. Use sectionTitle, sectionType, content, displayOrder, and includeInResume.
+- supportingDocuments: one object per document explicitly provided. Use documentTitle, documentType, issuer, issueDate, expiryDate, documentUrl, and description. Do not invent uploaded documents.
 
-For array sections, proposedValue must be an object representing one record.
-For text or personal information fields, proposedValue must be a string.
+For array sections, proposedValue must be an object representing one record. For text or personal information fields, proposedValue must be a string. For careerPreferences, proposedValue must be an object using the exact fields above.
 
 Keep each proposal focused on one field or one record.
 Return an empty proposals array if no reliable career information can be extracted.
@@ -268,8 +256,27 @@ function cleanProposal(proposal) {
   ]);
 
   const requiredFields = {
-    industryExperience: ["industry", "jobTitle", "organization"],
+    workExperience: ["company", "jobTitle"],
+    education: ["degree", "institution"],
+    internshipsTraining: ["title", "organization"],
+    careerGapsTransitions: ["reason"],
+    technicalSkills: ["skillName"],
+    softSkills: ["skillName"],
+    industryExperience: ["jobTitle", "organization"],
     managementLeadership: ["leadershipTitle", "organization"],
+    projects: ["projectName", "description"],
+    certifications: ["certificateName", "issuingOrganization"],
+    achievements: ["title", "issuingOrganization"],
+    measurableAchievements: ["achievementTitle", "impact"],
+    publicationsResearch: ["title"],
+    volunteerExperience: ["role", "organization"],
+    languages: ["language"],
+    professionalMemberships: ["organization"],
+    portfolioLinks: ["platform", "url"],
+    additionalInformation: ["title", "details"],
+    references: ["fullName"],
+    customResumeSections: ["sectionTitle", "content"],
+    supportingDocuments: ["documentTitle"],
   };
 
   if (action === "ADD" && arraySections.has(proposal.path)) {

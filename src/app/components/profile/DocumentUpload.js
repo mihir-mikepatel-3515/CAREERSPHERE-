@@ -71,12 +71,23 @@ export default function DocumentUpload({
 
       const proposals = await extractProfileFromDocument(file);
 
-      if (!proposals.length) {
+      if (!Array.isArray(proposals) || proposals.length === 0) {
         setError("No profile information was found in this document.");
         return;
       }
 
-      await onAnalyze(proposals, "DOCUMENT_UPLOAD");
+      const result = await onAnalyze(
+        proposals,
+        "DOCUMENT_UPLOAD"
+      );
+
+      if (result === false || result?.success === false) {
+        setError(
+          result?.message ||
+            "Unable to submit extracted information for review."
+        );
+        return;
+      }
 
       setSuccess(
         `${proposals.length} suggestions are ready for your review.`

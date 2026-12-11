@@ -34,9 +34,221 @@ const BLOCKED_PATH_PARTS = [
 
 // Required fields taken from the actual profile forms.
 const REQUIRED_RECORD_FIELDS = {
-  industryExperience: ["industry", "jobTitle", "organization"],
+  workExperience: ["company", "jobTitle"],
+  education: ["degree", "institution"],
+  internshipsTraining: ["title", "organization"],
+  careerGapsTransitions: ["reason"],
+  technicalSkills: ["skillName"],
+  softSkills: ["skillName"],
+  industryExperience: ["jobTitle", "organization"],
   managementLeadership: ["leadershipTitle", "organization"],
+  projects: ["projectName", "description"],
+  certifications: ["certificateName", "issuingOrganization"],
+  achievements: ["title", "issuingOrganization"],
+  measurableAchievements: ["achievementTitle", "impact"],
+  publicationsResearch: ["title"],
+  volunteerExperience: ["role", "organization"],
+  languages: ["language"],
+  professionalMemberships: ["organization"],
+  portfolioLinks: ["platform", "url"],
+  additionalInformation: ["title", "details"],
+  references: ["fullName"],
+  customResumeSections: ["sectionTitle", "content"],
+  supportingDocuments: ["documentTitle"],
 };
+
+const RECORD_IDENTITY_FIELDS = {
+  workExperience: ["company", "jobTitle"],
+  education: ["degree", "institution"],
+  internshipsTraining: ["title", "organization"],
+  careerGapsTransitions: ["reason"],
+  technicalSkills: ["skillName"],
+  softSkills: ["skillName"],
+  industryExperience: ["jobTitle", "organization"],
+  managementLeadership: ["leadershipTitle", "organization"],
+  projects: ["projectName"],
+  certifications: ["certificateName", "issuingOrganization"],
+  achievements: ["title", "issuingOrganization"],
+  measurableAchievements: ["achievementTitle"],
+  publicationsResearch: ["title"],
+  volunteerExperience: ["role", "organization"],
+  languages: ["language"],
+  professionalMemberships: ["organization"],
+  portfolioLinks: ["url"],
+  additionalInformation: ["title"],
+  references: ["fullName"],
+  customResumeSections: ["sectionTitle"],
+  supportingDocuments: ["documentTitle"],
+};
+
+const PERSONAL_INFO_FIELD_ALIASES = {
+  "full name": "fullName",
+  name: "fullName",
+  email: "email",
+  "email address": "email",
+  mobile: "mobile",
+  "mobile number": "mobile",
+  phone: "mobile",
+  "phone number": "mobile",
+  location: "location",
+  city: "city",
+  country: "country",
+  "date of birth": "dateOfBirth",
+  nationality: "nationality",
+};
+
+function resolvePersonalInfoField(proposal = {}) {
+  const pathParts = typeof proposal.path === "string" ? proposal.path.split(".") : [];
+  const pathField = pathParts[0] === "personalInfo" ? pathParts[1] : null;
+  if (pathField && Object.prototype.hasOwnProperty.call(createEmptyProfile().personalInfo, pathField)) {
+    return pathField;
+  }
+
+  const label = String(proposal.fieldLabel || proposal.field || "")
+    .trim()
+    .toLowerCase();
+  return PERSONAL_INFO_FIELD_ALIASES[label] || null;
+}
+
+function normalizeMatchValue(value) {
+  if (value === null || value === undefined) return "";
+
+  return String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^https?:\/\//, "")
+    .replace(/\/$/, "");
+}
+
+function isMeaningfulProposalValue(value) {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value).length > 0;
+  return true;
+}
+
+function findMatchingProfileRecord(profile, section, proposedValue, recordId = null) {
+  if (!ALLOWED_ARRAY_SECTIONS.includes(section) || !Array.isArray(profile?.[section])) {
+    return null;
+  }
+
+  if (recordId) {
+    return profile[section].find((record) => record.id === recordId) || null;
+  }
+
+  if (!proposedValue || typeof proposedValue !== "object" || Array.isArray(proposedValue)) {
+    return null;
+  }
+
+  const identityFields = RECORD_IDENTITY_FIELDS[section] || [];
+  if (!identityFields.length) return null;
+
+  return profile[section].find((record) => {
+    const identityMatches = identityFields.every((field) => {
+      const incoming = normalizeMatchValue(proposedValue[field]);
+      const existing = normalizeMatchValue(record?.[field]);
+      return incoming && existing && incoming === existing;
+    });
+
+    if (!identityMatches) return false;
+
+    // Avoid merging separate roles or qualifications that share a name.
+    const conflictFields = {
+      workExperience: ["startDate", "endDate"],
+      education: ["fieldOfStudy", "startDate", "endDate"],
+      internshipsTraining: ["trainingType", "startDate"],
+      careerGapsTransitions: ["startDate", "endDate", "recordType"],
+      industryExperience: ["industry", "customIndustry", "startDate", "endDate"],
+      managementLeadership: ["startDate", "endDate", "leadershipLevel"],
+      projects: ["repositoryUrl"],
+      achievements: ["dateReceived", "achievementType"],
+      measurableAchievements: ["organization", "startDate", "endDate"],
+      publicationsResearch: ["doi", "url"],
+      volunteerExperience: ["startDate", "endDate"],
+      professionalMemberships: ["membershipId", "membershipType"],
+      supportingDocuments: ["documentType", "issuer"],
+      references: ["email"],
+    }[section] || [];
+
+    return !conflictFields.some((field) => {
+      const incoming = normalizeMatchValue(proposedValue[field]);
+      const existing = normalizeMatchValue(record?.[field]);
+      return incoming && existing && incoming !== existing;
+    });
+  }) || null;
+}
+
+function mergeRecordWithoutErasing(existingRecord, incomingRecord) {
+  const merged = { ...existingRecord };
+
+  Object.entries(incomingRecord || {}).forEach(([key, value]) => {
+    if (["id", "createdAt", "updatedAt"].includes(key)) return;
+    if (!isMeaningfulProposalValue(value)) return;
+
+    const currentValue = merged[key];
+
+    if (
+      typeof currentValue === "string" &&
+      typeof value === "string" &&
+      normalizeMatchValue(currentValue) === normalizeMatchValue(value)
+    ) {
+      return;
+    }
+
+    // Do not replace richer structured data with a less informative value.
+    if (Array.isArray(currentValue) && Array.isArray(value)) {
+      const combined = [...currentValue];
+      value.forEach((item) => {
+        const fingerprint = normalizeMatchValue(
+          typeof item === "object" ? JSON.stringify(item) : item
+        );
+        const exists = combined.some((current) =>
+          normalizeMatchValue(
+            typeof current === "object" ? JSON.stringify(current) : current
+          ) === fingerprint
+        );
+        if (!exists) combined.push(item);
+      });
+      merged[key] = combined;
+      return;
+    }
+
+    merged[key] = value;
+  });
+
+  return {
+    ...merged,
+    id: existingRecord.id,
+    createdAt: existingRecord.createdAt,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function mergeObjectWithoutErasing(existingObject = {}, incomingObject = {}) {
+  const merged = { ...existingObject };
+
+  Object.entries(incomingObject || {}).forEach(([key, value]) => {
+    if (!isMeaningfulProposalValue(value)) return;
+    merged[key] = value;
+  });
+
+  return merged;
+}
+
+function comparableRecord(record = {}) {
+  const result = { ...record };
+  delete result.id;
+  delete result.createdAt;
+  delete result.updatedAt;
+  return result;
+}
+
+function areRecordsEqual(first, second) {
+  return JSON.stringify(comparableRecord(first)) ===
+    JSON.stringify(comparableRecord(second));
+}
 
 // --------------------------------------------------
 // EMPTY PROFILE
@@ -602,84 +814,155 @@ export function createProfileProposals(items, source = "AI_TEXT") {
   }
 
   const currentProposals = getProfileProposals();
+  const currentProfile = getProfileData();
+  const createdAt = new Date().toISOString();
+  const newProposals = [];
 
-  const newProposals = items
-    .filter(
-      (item) =>
-        item &&
-        typeof item === "object" &&
-        !Array.isArray(item)
-    )
-    .map((item, index) => {
-      const resolvedSection = resolveProposalSection(item);
+  items.forEach((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return;
 
-      let action = ALLOWED_ACTIONS.includes(item.action)
-        ? item.action
-        : "NEEDS_CLARIFICATION";
+    const resolvedSection = resolveProposalSection(item);
+    let action = ALLOWED_ACTIONS.includes(item.action)
+      ? item.action
+      : "NEEDS_CLARIFICATION";
+    let proposedValue = item.proposedValue ?? null;
+    let oldValue = item.oldValue ?? null;
+    let recordId = item.recordId || null;
+    let question = item.question || "";
 
-      const proposedValue = item.proposedValue ?? null;
+    if (resolvedSection && ALLOWED_ARRAY_SECTIONS.includes(resolvedSection)) {
+      const matchedRecord = findMatchingProfileRecord(
+        currentProfile,
+        resolvedSection,
+        proposedValue,
+        recordId
+      );
 
-      // A repeatable record must be a complete structured object.
-      if (
-        action === "ADD" &&
-        resolvedSection &&
-        ALLOWED_ARRAY_SECTIONS.includes(resolvedSection)
-      ) {
-        const issue = getRecordProposalIssue(
-          resolvedSection,
-          proposedValue
-        );
+      if (matchedRecord && ["ADD", "UPDATE"].includes(action)) {
+        recordId = matchedRecord.id;
+        oldValue = matchedRecord;
+        proposedValue = mergeRecordWithoutErasing(matchedRecord, proposedValue);
+        action = areRecordsEqual(matchedRecord, proposedValue)
+          ? "UNCHANGED"
+          : "UPDATE";
+      } else if (action === "UPDATE" && !matchedRecord) {
+        action = "NEEDS_CLARIFICATION";
+        question = question || "I could not confidently identify which existing record should be updated. Please select or edit the correct record.";
+      }
 
+      if (action === "ADD") {
+        const issue = getRecordProposalIssue(resolvedSection, proposedValue);
         if (issue) {
           action = "NEEDS_CLARIFICATION";
+          question = question || issue;
         }
       }
 
-      return {
-        id: `PROP-${Date.now()}-${index}-${Math.random()
-          .toString(36)
-          .slice(2, 7)}`,
+      if (action === "UPDATE" && (!recordId || !proposedValue || typeof proposedValue !== "object" || Array.isArray(proposedValue))) {
+        action = "NEEDS_CLARIFICATION";
+        question = question || "The update needs a matching existing record and structured field values.";
+      }
 
-        source,
+      if (action === "DELETE" && !recordId) {
+        action = "NEEDS_CLARIFICATION";
+        question = question || "Please identify the exact existing record to delete. The system will not delete an entire profile section.";
+      }
+    } else if (
+      resolvedSection === "personalInfo" &&
+      !proposedValue?.constructor?.name?.includes("Object") &&
+      ["ADD", "UPDATE"].includes(action)
+    ) {
+      const personalField = resolvePersonalInfoField(item);
+      if (!isMeaningfulProposalValue(proposedValue)) {
+        action = "NEEDS_CLARIFICATION";
+        question = question || "Please provide a non-empty value for this personal information field.";
+      } else if (!personalField) {
+        action = "NEEDS_CLARIFICATION";
+        question = question || "Please identify which personal information field this value belongs to.";
+      } else {
+        const existingValue = currentProfile.personalInfo?.[personalField] ?? "";
+        const incomingValue = String(proposedValue ?? "").trim();
+        item.path = `personalInfo.${personalField}`;
+        if (normalizeMatchValue(existingValue) === normalizeMatchValue(incomingValue)) {
+          action = "UNCHANGED";
+          oldValue = existingValue;
+        } else if (String(existingValue).trim()) {
+          action = "UPDATE";
+          oldValue = existingValue;
+        }
+      }
+    } else if (
+      resolvedSection &&
+      MASTER_PROFILE_OBJECT_SECTIONS.includes(resolvedSection) &&
+      action === "ADD" &&
+      proposedValue &&
+      typeof proposedValue === "object" &&
+      !Array.isArray(proposedValue)
+    ) {
+      const existingObject = currentProfile[resolvedSection] || {};
+      const changedEntries = Object.entries(proposedValue).filter(([key, value]) => {
+        return isMeaningfulProposalValue(value) &&
+          normalizeMatchValue(existingObject[key]) !== normalizeMatchValue(value);
+      });
 
-        field: item.field || item.section || "",
+      if (changedEntries.length === 0) {
+        action = "UNCHANGED";
+        oldValue = existingObject;
+      } else if (changedEntries.some(([key]) => isMeaningfulProposalValue(existingObject[key]))) {
+        action = "UPDATE";
+        oldValue = existingObject;
+      }
+    } else if (
+      resolvedSection &&
+      MASTER_PROFILE_TEXT_SECTIONS.includes(resolvedSection) &&
+      ["ADD", "UPDATE"].includes(action)
+    ) {
+      const existingText = currentProfile[resolvedSection] || "";
+      const incomingText = String(proposedValue ?? "").trim();
 
-        fieldLabel:
-          item.fieldLabel ||
-          item.field ||
-          item.section ||
-          "Profile information",
+      if (normalizeMatchValue(existingText) === normalizeMatchValue(incomingText)) {
+        action = "UNCHANGED";
+        oldValue = existingText;
+      } else if (existingText.trim()) {
+        action = "UPDATE";
+        oldValue = existingText;
+      }
+    }
 
-        section: resolvedSection,
+    const proposal = {
+      id: `PROP-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+      source,
+      field: item.field || item.section || "",
+      fieldLabel: item.fieldLabel || item.field || item.section || "Profile information",
+      section: resolvedSection,
+      action,
+      path: item.path || resolvedSection || "",
+      oldValue,
+      proposedValue,
+      recordId,
+      explanation: item.explanation || "",
+      question: action === "NEEDS_CLARIFICATION"
+        ? question || getRecordProposalIssue(resolvedSection, proposedValue) || "Please clarify this information before approval."
+        : question,
+      status: "PENDING",
+      createdAt,
+    };
 
-        action,
-
-        path: item.path || resolvedSection || "",
-
-        oldValue: item.oldValue ?? null,
-        proposedValue,
-
-        recordId: item.recordId || null,
-
-        explanation: item.explanation || "",
-
-        question:
-          action === "NEEDS_CLARIFICATION"
-            ? item.question ||
-              getRecordProposalIssue(resolvedSection, proposedValue) ||
-              "Please clarify this information before approval."
-            : item.question || "",
-
-        status: "PENDING",
-
-        createdAt: new Date().toISOString(),
-      };
+    // Avoid showing the same pending suggestion again after repeated uploads.
+    const duplicatePending = [...currentProposals, ...newProposals].some((existing) => {
+      if (existing.status !== "PENDING") return false;
+      if (existing.section !== proposal.section || existing.action !== proposal.action) return false;
+      if (proposal.recordId && existing.recordId !== proposal.recordId) return false;
+      return JSON.stringify(existing.proposedValue) === JSON.stringify(proposal.proposedValue);
     });
+
+    if (!duplicatePending) newProposals.push(proposal);
+  });
 
   if (newProposals.length === 0) {
     return {
       success: false,
-      message: "No valid suggestions were provided.",
+      message: "No new suggestions were found. These suggestions may already be pending for review.",
     };
   }
 
@@ -689,10 +972,7 @@ export function createProfileProposals(items, source = "AI_TEXT") {
   ]);
 
   return result.success
-    ? {
-        ...result,
-        added: newProposals,
-      }
+    ? { ...result, added: newProposals }
     : result;
 }
 
@@ -815,10 +1095,10 @@ function applyProposalToProfile(profile, proposal) {
       typeof proposedValue === "object" &&
       !Array.isArray(proposedValue)
     ) {
-      profile[resolvedSection] = {
-        ...profile[resolvedSection],
-        ...proposedValue,
-      };
+      profile[resolvedSection] = mergeObjectWithoutErasing(
+        profile[resolvedSection],
+        proposedValue
+      );
 
       return {
         success: true,
@@ -827,30 +1107,7 @@ function applyProposalToProfile(profile, proposal) {
     }
 
     if (resolvedSection === "personalInfo") {
-      const fieldName = (
-        proposal.fieldLabel ||
-        proposal.field ||
-        ""
-      )
-        .trim()
-        .toLowerCase();
-
-      const personalInfoFields = {
-        "full name": "fullName",
-        name: "fullName",
-        email: "email",
-        "email address": "email",
-        mobile: "mobile",
-        phone: "mobile",
-        "phone number": "mobile",
-        location: "location",
-        city: "city",
-        country: "country",
-        "date of birth": "dateOfBirth",
-        nationality: "nationality",
-      };
-
-      const targetField = personalInfoFields[fieldName];
+      const targetField = resolvePersonalInfoField(proposal);
 
       if (!targetField) {
         return {
@@ -883,6 +1140,30 @@ function applyProposalToProfile(profile, proposal) {
       message:
         "The proposed information could not be mapped to this profile section.",
     };
+  }
+
+  // -----------------------------------------------
+  // UPDATE: OBJECT SECTIONS
+  // -----------------------------------------------
+
+  if (
+    action === "UPDATE" &&
+    resolvedSection &&
+    MASTER_PROFILE_OBJECT_SECTIONS.includes(resolvedSection) &&
+    proposedValue &&
+    typeof proposedValue === "object" &&
+    !Array.isArray(proposedValue)
+  ) {
+    if (!proposedValue || typeof proposedValue !== "object" || Array.isArray(proposedValue)) {
+      return { success: false, message: "The proposed profile fields are invalid." };
+    }
+
+    profile[resolvedSection] = mergeObjectWithoutErasing(
+      profile[resolvedSection] || {},
+      proposedValue
+    );
+
+    return { success: true, section: resolvedSection };
   }
 
   // -----------------------------------------------
@@ -941,38 +1222,35 @@ function applyProposalToProfile(profile, proposal) {
       };
     }
 
-    const duplicate = profile[section].some((record) => {
-      const existingData = { ...record };
-
-      delete existingData.id;
-      delete existingData.createdAt;
-      delete existingData.updatedAt;
-
-      const proposedData = { ...proposedValue };
-
-      delete proposedData.id;
-      delete proposedData.createdAt;
-      delete proposedData.updatedAt;
-
-      return (
-        JSON.stringify(existingData) ===
-        JSON.stringify(proposedData)
-      );
-    });
-
-    if (duplicate) {
-      return {
-        success: true,
-        section,
-        unchanged: true,
-      };
-    }
-
-    const result = addMasterProfileRecord(
+    const matchingRecord = findMatchingProfileRecord(
       profile,
       section,
-      proposedValue
+      proposedValue,
+      proposal.recordId || null
     );
+
+    if (matchingRecord) {
+      const mergedRecord = mergeRecordWithoutErasing(
+        matchingRecord,
+        proposedValue
+      );
+
+      if (areRecordsEqual(matchingRecord, mergedRecord)) {
+        return { success: true, section, unchanged: true };
+      }
+
+      const updatedProfile = updateMasterProfileRecord(
+        profile,
+        section,
+        matchingRecord.id,
+        mergedRecord
+      );
+      Object.assign(profile, updatedProfile);
+
+      return { success: true, section, updated: true, recordId: matchingRecord.id };
+    }
+
+    const result = addMasterProfileRecord(profile, section, proposedValue);
 
     Object.assign(profile, result);
 
@@ -1034,11 +1312,20 @@ function applyProposalToProfile(profile, proposal) {
       typeof proposedValue === "object" &&
       !Array.isArray(proposedValue)
     ) {
+      const mergedRecord = mergeRecordWithoutErasing(
+        existingRecord,
+        proposedValue
+      );
+
+      if (areRecordsEqual(existingRecord, mergedRecord)) {
+        return { success: true, section, unchanged: true };
+      }
+
       const result = updateMasterProfileRecord(
         profile,
         section,
         recordId,
-        proposedValue
+        mergedRecord
       );
 
       Object.assign(profile, result);
@@ -1563,6 +1850,12 @@ function getProfileCompletionChecks(profile) {
   ];
 }
 
+
+
+
+
+
+
 export function getProfileCompletionDetails(profile = getProfileData()) {
   const safeProfile = profile || {};
   const sections = getProfileCompletionChecks(safeProfile);
@@ -1590,8 +1883,12 @@ export function getProfileCompletionDetails(profile = getProfileData()) {
     completedSections,
     incompleteSections,
     sections,
-    resumeUnlocked: percentage >= 80,
-    portfolioUnlocked: percentage >= 100,
+
+    // Resume Builder unlocks at 60%.
+    resumeUnlocked: percentage >= 60,
+
+    // Portfolio unlocks at 80%.
+    portfolioUnlocked: percentage >= 80,
   };
 }
 
@@ -1600,9 +1897,9 @@ export function calculateProfileCompletion(profile = getProfileData()) {
 }
 
 export function canAccessResume(profile = getProfileData()) {
-  return calculateProfileCompletion(profile) >= 80;
+  return calculateProfileCompletion(profile) >= 60;
 }
 
 export function canAccessPortfolio(profile = getProfileData()) {
-  return calculateProfileCompletion(profile) >= 100;
+  return calculateProfileCompletion(profile) >= 80;
 }

@@ -52,118 +52,114 @@ const ARRAY_SECTIONS = [
 ];
 
 const REQUIRED_FIELDS = {
-  workExperience: ["jobTitle", "company", "startDate", "description"],
-  education: ["degree", "institution", "startDate"],
+  workExperience: ["company", "jobTitle"],
+  education: ["degree", "institution"],
   internshipsTraining: ["title", "organization"],
-  industryExperience: ["industry", "jobTitle", "organization"],
+  careerGapsTransitions: ["reason"],
+  technicalSkills: ["skillName"],
+  softSkills: ["skillName"],
+  industryExperience: ["jobTitle", "organization"],
   managementLeadership: ["leadershipTitle", "organization"],
   projects: ["projectName", "description"],
-  certifications: ["name", "issuingOrganization"],
-  technicalSkills: ["name"],
-  softSkills: ["name"],
+  certifications: ["certificateName", "issuingOrganization"],
+  achievements: ["title", "issuingOrganization"],
+  measurableAchievements: ["achievementTitle", "impact"],
+  publicationsResearch: ["title"],
+  volunteerExperience: ["role", "organization"],
+  languages: ["language"],
+  professionalMemberships: ["organization"],
+  portfolioLinks: ["platform", "url"],
+  additionalInformation: ["title", "details"],
+  references: ["fullName"],
+  customResumeSections: ["sectionTitle", "content"],
+  supportingDocuments: ["documentTitle"],
 };
 
 const SECTION_EDITABLE_FIELDS = {
-  education: [
-    "degree",
-    "fieldOfStudy",
-    "institution",
-    "institutionLocation",
-    "country",
-    "startDate",
-    "endDate",
-    "grade",
-  ],
   workExperience: [
-    "company",
-    "jobTitle",
-    "location",
-    "startDate",
-    "endDate",
-    "responsibilities",
-    "description",
+    "company", "jobTitle", "employmentType", "industry", "location",
+    "startDate", "endDate", "isCurrent", "responsibilities", "achievements",
+    "technologies", "salary", "salaryCurrency",
   ],
-  projects: [
-    "projectName",
-    "role",
-    "technologies",
-    "projectUrl",
-    "startDate",
-    "endDate",
-    "description",
+  education: [
+    "degree", "fieldOfStudy", "institution", "institutionLocation", "country",
+    "startDate", "endDate", "isCurrentlyStudying", "gradeType", "grade",
+    "description", "achievements",
   ],
-  technicalSkills: [
-    "skillName",
-    "name",
-    "proficiency",
-    "yearsOfExperience",
-  ],
-  softSkills: [
-    "skillName",
-    "name",
-    "proficiency",
-    "yearsOfExperience",
-  ],
-  industryExperience: [
-    "industry",
-    "jobTitle",
-    "organization",
-    "location",
-    "startDate",
-    "endDate",
-    "description",
-    "responsibilities",
-  ],
-  managementLeadership: [
-    "leadershipTitle",
-    "organization",
-    "teamSize",
-    "startDate",
-    "endDate",
-    "responsibilities",
-    "description",
-  ],
-  certifications: [
-    "name",
-    "issuingOrganization",
-    "issueDate",
-    "expiryDate",
-    "credentialId",
-    "credentialUrl",
-    "description",
+  internshipsTraining: [
+    "title", "organization", "trainingType", "fieldOfStudy", "location", "country",
+    "startDate", "endDate", "isOngoing", "skillsLearned", "description",
+    "certificateName", "certificateId",
   ],
   careerGapsTransitions: [
-    "type",
-    "startDate",
-    "endDate",
-    "reason",
-    "description",
+    "recordType", "reason", "startDate", "endDate", "isOngoing", "previousRole",
+    "nextRole", "previousIndustry", "nextIndustry", "activities", "skillsGained",
+    "explanation",
+  ],
+  technicalSkills: [
+    "skillName", "category", "proficiency", "yearsOfExperience", "lastUsed", "description",
+  ],
+  softSkills: ["skillName", "category", "proficiency", "yearsOfExperience", "example"],
+  industryExperience: [
+    "industry", "customIndustry", "jobTitle", "organization", "employmentType",
+    "location", "country", "startDate", "endDate", "isCurrent", "industrySkills",
+    "toolsAndTechnologies", "responsibilities", "achievements", "additionalNotes",
+  ],
+  managementLeadership: [
+    "leadershipTitle", "organization", "leadershipLevel", "teamSize", "directReports",
+    "location", "startDate", "endDate", "isCurrent", "responsibilities",
+    "mentoringAndCoaching", "decisionMaking", "budgetAndResources", "projectsLed",
+    "achievements", "additionalNotes",
+  ],
+  projects: [
+    "projectName", "projectType", "role", "organization", "industry", "startDate",
+    "endDate", "isOngoing", "projectStatus", "description", "responsibilities",
+    "technologies", "tools", "keyFeatures", "achievements", "teamSize", "projectUrl",
+    "repositoryUrl", "additionalNotes",
+  ],
+  certifications: [
+    "certificateName", "issuingOrganization", "credentialId", "credentialUrl",
+    "issueDate", "expiryDate", "doesNotExpire", "credentialType", "skillsCovered",
+    "description", "additionalNotes",
+  ],
+  achievements: [
+    "title", "issuingOrganization", "achievementType", "dateReceived", "recognitionLevel",
+    "associatedProject", "description", "supportingUrl",
+  ],
+  measurableAchievements: [
+    "achievementTitle", "organization", "role", "metric", "beforeValue", "afterValue",
+    "impact", "startDate", "endDate", "evidenceUrl",
+  ],
+  publicationsResearch: [
+    "title", "publicationType", "publisher", "publicationDate", "authors", "doi", "url", "description",
+  ],
+  volunteerExperience: [
+    "role", "organization", "cause", "location", "startDate", "endDate", "isCurrent",
+    "hoursContributed", "responsibilities", "impact",
+  ],
+  languages: [
+    "language", "speaking", "reading", "writing", "overallProficiency", "testName", "testScore",
+  ],
+  professionalMemberships: [
+    "organization", "membershipType", "membershipId", "startDate", "endDate", "isCurrent", "website", "description",
   ],
   careerPreferences: [
-    "desiredJobTitle",
-    "preferredIndustry",
-    "employmentType",
-    "workMode",
-    "preferredLocation",
-    "expectedSalary",
-    "noticePeriod",
-    "careerGoals",
+    "targetJobTitles", "preferredIndustries", "preferredLocations", "employmentTypes",
+    "workMode", "careerLevel", "salaryExpectation", "salaryCurrency", "noticePeriod",
+    "availability", "willingToRelocate", "additionalPreferences",
   ],
-  personalInfo: [
-    "fullName",
-    "email",
-    "mobile",
-    "phone",
-    "location",
-    "address",
-    "dateOfBirth",
-    "nationality",
-    "headline",
-    "profilePhoto",
-    "linkedin",
-    "github",
-    "website",
+  portfolioLinks: ["platform", "customPlatform", "url", "description"],
+  additionalInformation: ["title", "category", "details", "relevantForResume"],
+  references: [
+    "fullName", "jobTitle", "organization", "relationship", "email", "phone", "permission", "notes",
   ],
+  customResumeSections: [
+    "sectionTitle", "sectionType", "content", "displayOrder", "includeInResume",
+  ],
+  supportingDocuments: [
+    "documentTitle", "documentType", "issuer", "issueDate", "expiryDate", "documentUrl", "description",
+  ],
+  personalInfo: ["fullName", "email", "mobile", "location", "dateOfBirth", "gender"],
 };
 
 const FIELD_LABELS = {
@@ -219,6 +215,41 @@ const FIELD_LABELS = {
   expectedSalary: "Expected salary",
   noticePeriod: "Notice period",
   careerGoals: "Career goals",
+  certificateName: "Certificate name",
+  projectType: "Project type",
+  projectStatus: "Project status",
+  repositoryUrl: "Repository URL",
+  isCurrent: "Currently active",
+  isOngoing: "Currently ongoing",
+  isCurrentlyStudying: "Currently studying",
+  trainingType: "Training type",
+  skillsLearned: "Skills learned",
+  achievementTitle: "Achievement title",
+  impact: "Impact / result",
+  publicationType: "Publication type",
+  publicationDate: "Publication date",
+  doi: "DOI / reference number",
+  language: "Language",
+  speaking: "Speaking level",
+  reading: "Reading level",
+  writing: "Writing level",
+  overallProficiency: "Overall proficiency",
+  membershipType: "Membership type",
+  membershipId: "Membership ID",
+  targetJobTitles: "Target job titles",
+  preferredIndustries: "Preferred industries",
+  preferredLocations: "Preferred locations",
+  employmentTypes: "Employment types",
+  salaryExpectation: "Expected salary",
+  salaryCurrency: "Salary currency",
+  availability: "Availability",
+  willingToRelocate: "Willing to relocate",
+  platform: "Platform",
+  customPlatform: "Custom platform",
+  details: "Details",
+  sectionTitle: "Section title",
+  content: "Content",
+  documentTitle: "Document title",
 };
 
 const LONG_TEXT_FIELDS = [
@@ -350,8 +381,25 @@ function getApprovalIssue(proposal) {
   }
 
   const section = getSectionKey(proposal);
-  const required = REQUIRED_FIELDS[section];
 
+  // A DELETE proposal targets an existing record by ID. It does not need
+  // a replacement record or the fields required to create a new one.
+  if (proposal.action === "DELETE") {
+    if (ARRAY_SECTIONS.includes(section) && !proposal.recordId) {
+      return "The exact existing record could not be identified. Edit this suggestion manually instead.";
+    }
+    return "";
+  }
+
+  if (
+    ARRAY_SECTIONS.includes(section) &&
+    proposal.action === "UPDATE" &&
+    !proposal.recordId
+  ) {
+    return "The existing record to update could not be identified. Please clarify or edit this suggestion manually.";
+  }
+
+  const required = REQUIRED_FIELDS[section];
   if (!ARRAY_SECTIONS.includes(section)) return "";
 
   if (
@@ -465,7 +513,11 @@ export default function ProfileReviewPanel({
     }));
   }
 
-  function submitClarification(proposal) {
+
+
+
+
+  async function submitClarification(proposal) {
     const fields = getClarificationFields(proposal);
     const values = clarifications[proposal.id] || {};
 
@@ -476,7 +528,6 @@ export default function ProfileReviewPanel({
         ? proposal.proposedValue
         : {};
 
-    // Merge AI/document extracted values with user corrections FIRST.
     const proposedValue =
       fields.length === 1 && fields[0] === "value"
         ? values.value !== undefined
@@ -487,7 +538,6 @@ export default function ProfileReviewPanel({
             ...values,
           };
 
-    // Validate the merged values, not only newly typed values.
     const section = getSectionKey(proposal);
 
     const requiredFields =
@@ -514,19 +564,44 @@ export default function ProfileReviewPanel({
       return;
     }
 
-    let success = false;
+    if (typeof onClarifyAndApprove !== "function") {
+      setCardErrors((current) => ({
+        ...current,
+        [proposal.id]: "Approval handler is not connected.",
+      }));
+
+      return;
+    }
 
     try {
-      success =
-        onClarifyAndApprove?.(proposal.id, proposedValue) === true;
-    } catch (error) {
-      console.error("Profile clarification approval failed:", error);
-    }
+      const success = await onClarifyAndApprove(
+        proposal.id,
+        proposedValue
+      );
 
-    if (success) {
-      animateDecision(proposal, () => onRefresh?.());
+      if (success === true) {
+        animateDecision(proposal, () => onRefresh?.());
+      } else {
+        setCardErrors((current) => ({
+          ...current,
+          [proposal.id]:
+            "Approval was not completed. Please try again.",
+        }));
+      }
+    } catch (error) {
+      console.error(
+        "Profile clarification approval failed:",
+        error
+      );
+
+      setCardErrors((current) => ({
+        ...current,
+        [proposal.id]:
+          "Something went wrong while approving this suggestion.",
+      }));
     }
   }
+
 
   function renderFullEditor(proposal, fields) {
     return (

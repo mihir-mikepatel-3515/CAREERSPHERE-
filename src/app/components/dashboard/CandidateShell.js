@@ -255,15 +255,19 @@ function CandidateShellContent({ children }) {
     (isResumePage && (!profileLoaded || !resumeUnlocked)) ||
     (isPortfolioPage && (!profileLoaded || !portfolioUnlocked));
 
-  const requiredCompletion = isPortfolioPage ? 100 : 80;
+
+
+const requiredCompletion = isPortfolioPage ? 80 : 60;
 
   const lockedTitle = isPortfolioPage
     ? "Unlock Your Professional Portfolio"
     : "Unlock Your AI Resume Builder";
 
-  const lockedDescription = isPortfolioPage
-    ? "Complete and approve all sections of your Master Profile to unlock your personal portfolio."
-    : "Complete and approve at least 80% of your Master Profile to start building your professional resume.";
+
+
+ const lockedDescription = isPortfolioPage
+  ? "Complete and approve at least 80% of your Master Profile to unlock your professional portfolio."
+  : "Complete and approve at least 60% of your Master Profile to start building your professional resume.";
 
   const remaining = Math.max(0, requiredCompletion - completion);
 

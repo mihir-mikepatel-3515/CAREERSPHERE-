@@ -13,6 +13,7 @@ import DocumentUpload from "./DocumentUpload";
 
 export default function ProfileInputMethods({
   onAnalyzeText,
+  onAnalyzeDocument,
   onDocumentSelected,
   children,
   showManualForm: controlledShowManualForm,
@@ -42,23 +43,37 @@ export default function ProfileInputMethods({
 
   async function handleAIAnalysis(proposals) {
     if (typeof onAnalyzeText !== "function") {
-      throw new Error("Profile review handler is not connected.");
+      throw new Error(
+        "AI profile review handler is not connected."
+      );
     }
 
     await onAnalyzeText(proposals, "AI_TEXT");
   }
 
   async function handleDocumentAnalysis(proposals) {
-    if (typeof onAnalyzeText !== "function") {
-      throw new Error("Profile review handler is not connected.");
+    const documentHandler =
+      typeof onAnalyzeDocument === "function"
+        ? onAnalyzeDocument
+        : onAnalyzeText;
+
+    if (typeof documentHandler !== "function") {
+      throw new Error(
+        "Document review handler is not connected."
+      );
     }
 
-    await onAnalyzeText(proposals, "DOCUMENT_UPLOAD");
+    await documentHandler(proposals, "DOCUMENT_UPLOAD");
   }
 
   return (
-    <div className="cs-profile-input-methods">
-      <AIProfileAssistant onAnalyze={handleAIAnalysis} />
+    <div
+      id="cs-profile-input-methods"
+      className="cs-profile-input-methods"
+    >
+      <AIProfileAssistant
+        onAnalyze={handleAIAnalysis}
+      />
 
       <div className="cs-input-method-divider">
         <span>OR USE ANOTHER METHOD</span>
@@ -78,9 +93,10 @@ export default function ProfileInputMethods({
 
             <div>
               <h2>Fill Information Manually</h2>
+
               <p>
                 Enter your personal and professional details
-                directly into profile forms.
+                directly into your master career profile.
               </p>
             </div>
           </div>
@@ -89,7 +105,9 @@ export default function ProfileInputMethods({
             type="button"
             className="cs-manual-toggle"
             onClick={() =>
-              setShowManualForm((current) => !current)
+              setShowManualForm(
+                (current) => !current
+              )
             }
             aria-expanded={showManualForm}
           >
@@ -104,7 +122,9 @@ export default function ProfileInputMethods({
             <ChevronDown
               size={18}
               className={
-                showManualForm ? "cs-chevron-open" : ""
+                showManualForm
+                  ? "cs-chevron-open"
+                  : ""
               }
             />
           </button>

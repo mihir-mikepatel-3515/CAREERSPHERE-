@@ -220,12 +220,12 @@ export function migrateToMasterProfile(existingProfile = {}) {
       : migrated.skills;
 
   // Normalize every repeatable category.
-  MASTER_PROFILE_ARRAY_SECTIONS.forEach((section) => {
-    migrated[section] = normalizeRecords(
-      section,
-      existing[section]
-    );
-  });
+ MASTER_PROFILE_ARRAY_SECTIONS.forEach((section) => {
+  migrated[section] = normalizeRecords(
+    section,
+    migrated[section]
+  );
+});
 
   migrated.deletedRecords = Array.isArray(existing.deletedRecords)
     ? existing.deletedRecords

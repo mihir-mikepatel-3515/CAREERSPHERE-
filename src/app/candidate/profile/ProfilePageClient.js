@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   CheckCircle2,
@@ -178,6 +178,8 @@ function isProfileSectionAdded(profile, step) {
 
 export default function CandidateProfilePage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const profileMode = searchParams.get("mode") || "";
 
   const [profile, setProfile] = useState(null);
   const [proposals, setProposals] = useState([]);
@@ -219,6 +221,42 @@ export default function CandidateProfilePage() {
 
   return () => window.cancelAnimationFrame(frame);
 }, [showManualForm, requestedStepId]);
+
+// HANDLE DASHBOARD PROFILE ACTIONS
+
+useEffect(() => {
+  if (profileMode === "manual") {
+    setShowManualForm(true);
+  }
+
+  if (profileMode === "upload") {
+    setShowManualForm(false);
+
+    requestAnimationFrame(() => {
+      document
+        .getElementById("cs-profile-input-methods")
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+    });
+  }
+}, [profileMode]);
+
+useEffect(() => {
+  if (profileMode !== "manual" || !showManualForm) return;
+
+  const frame = requestAnimationFrame(() => {
+    document
+      .getElementById("cs-master-profile-wizard")
+      ?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+  });
+
+  return () => cancelAnimationFrame(frame);
+}, [profileMode, showManualForm]);
 
   if (!profile) {
     return (
@@ -527,6 +565,8 @@ export default function CandidateProfilePage() {
         sectionValue = existing;
       }
     }
+
+    setShowManualForm(true);
     setRequestedStepData({ [section]: sectionValue });
     setRequestedStepId(step.id);
     document.getElementById("cs-master-profile-wizard")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -649,6 +689,8 @@ export default function CandidateProfilePage() {
   // --------------------------------------------------
 
   function handleSaveProfileAndContinue() {
+
+
     if (savingProfile) return;
 
     setSavingProfile(true);
@@ -683,11 +725,13 @@ export default function CandidateProfilePage() {
         return;
       }
 
-      const remaining = 80 - savedCompletion;
+     const remaining = 60 - savedCompletion;
 
-      setPageMessage(
-        `Your approved profile information has been saved successfully. You are ${savedCompletion}% complete. Add ${remaining}% more profile information to unlock Resume Builder.`
-      );
+setPageMessage(
+  `Your approved profile information has been saved successfully. You are ${savedCompletion}% complete. Add ${remaining}% more profile information to unlock Resume Builder.`
+);
+
+
     } catch (error) {
       console.error("Final profile save error:", error);
 
@@ -967,6 +1011,8 @@ function handleOverviewSectionEdit(step) {
   return (
     <div className="cs-page">
       {/* PROFILE COMPLETION */}
+
+
       <section className="cs-panel cs-completion-panel">
         <div className="cs-completion-heading">
           <div>
@@ -993,27 +1039,32 @@ function handleOverviewSectionEdit(step) {
           />
         </div>
 
-        <div className="cs-unlock-status">
-          <span className={completion >= 80 ? "is-unlocked" : ""}>
-            {completion >= 80 ? (
-              <CheckCircle2 size={16} />
-            ) : (
-              <LockKeyhole size={16} />
-            )}
-            Resume Builder:{" "}
-            {completion >= 80 ? "Unlocked" : "Requires 80%"}
-          </span>
+       <div className="cs-unlock-status">
+  <span className={completion >= 60 ? "is-unlocked" : ""}>
+    {completion >= 60 ? (
+      <CheckCircle2 size={16} />
+    ) : (
+      <LockKeyhole size={16} />
+    )}
 
-          <span className={completion >= 100 ? "is-unlocked" : ""}>
-            {completion >= 100 ? (
-              <CheckCircle2 size={16} />
-            ) : (
-              <LockKeyhole size={16} />
-            )}
-            Portfolio:{" "}
-            {completion >= 100 ? "Unlocked" : "Requires 100%"}
-          </span>
-        </div>
+    Resume Builder:{" "}
+    {completion >= 60 ? "Unlocked" : "Requires 60%"}
+  </span>
+
+<span className={completion >= 80 ? "is-unlocked" : ""}>
+  {completion >= 80 ? (
+    <CheckCircle2 size={16} />
+  ) : (
+    <LockKeyhole size={16} />
+  )}
+
+  Portfolio:{" "}
+  {completion >= 80 ? "Unlocked" : "Requires 80%"}
+</span>
+</div>
+
+
+
       </section>
 
       {/* PROFILE IDENTITY */}
@@ -1039,94 +1090,110 @@ function handleOverviewSectionEdit(step) {
       </section>
 
       {/* ALL 25 PROFILE SECTIONS */}
-      <section className="cs-panel cs-section-checklist">
-        <div className="cs-section-checklist-heading">
-          <div>
-            <p className="cs-eyebrow">PROFILE OVERVIEW</p>
-            <h2>Your 25 Profile Sections</h2>
-            <p>
-              Review your information and open any section directly
-              to add or update details.
-            </p>
-          </div>
 
-          <span className="cs-section-total">
-            {
-              MASTER_PROFILE_STEPS.filter((step) =>
-                isProfileSectionAdded(profile, step)
-              ).length
-            }{" "}
-            / {MASTER_PROFILE_STEPS.length} started
-          </span>
-        </div>
 
-        <div className="cs-section-checklist-grid">
-          {MASTER_PROFILE_STEPS.map((step, index) => {
-            const isAdded = isProfileSectionAdded(profile, step);
+     {/* ALL 25 PROFILE SECTIONS - ACCORDION */}
 
-            return (
-              <div
-                className="cs-section-checklist-item"
-                key={step.id}
-              >
-                <div className="cs-section-checklist-number">
-                  {String(index + 1).padStart(2, "0")}
-                </div>
+<section className="cs-panel cs-section-checklist">
+  <div className="cs-section-checklist-heading">
+    <div>
+      <p className="cs-eyebrow">PROFILE OVERVIEW</p>
 
-                <div className="cs-section-checklist-info">
-                  <strong>{step.title}</strong>
+      <h2>Your Master Career Profile</h2>
 
-                  <span>
-                    {isAdded ? (
-                      <span className="cs-section-status-added">
-                        <CheckCircle2 size={14} />
-                        Information added
-                      </span>
-                    ) : step.optional ? (
-                      <span className="cs-section-status-optional">
-                        Optional · Not added
-                      </span>
-                    ) : (
-                      <span className="cs-section-status-missing">
-                        Not added yet
-                      </span>
-                    )}
+      <p>
+        Open any section to check its status or update your
+        professional information.
+      </p>
+    </div>
+
+    <span className="cs-section-total">
+      {
+        MASTER_PROFILE_STEPS.filter((step) =>
+          isProfileSectionAdded(profile, step)
+        ).length
+      }{" "}
+      / {MASTER_PROFILE_STEPS.length} started
+    </span>
+  </div>
+
+  <div className="cs-section-checklist-grid">
+    {MASTER_PROFILE_STEPS.map((step, index) => {
+      const isAdded = isProfileSectionAdded(profile, step);
+
+      return (
+        <details
+          className="cs-section-checklist-item cs-profile-accordion"
+          key={step.id}
+        >
+          <summary className="cs-profile-accordion-summary">
+            <div className="cs-section-checklist-number">
+              {String(index + 1).padStart(2, "0")}
+            </div>
+
+            <div className="cs-section-checklist-info">
+              <strong>{step.title}</strong>
+
+              <span>
+                {isAdded ? (
+                  <span className="cs-section-status-added">
+                    <CheckCircle2 size={14} />
+                    Information added
                   </span>
-                </div>
-
-                {step.implemented ? (
-
-
-            <button
-  type="button"
-  className="cs-section-edit-button"
-  onClick={() => handleOverviewSectionEdit(step)}
->
-  Edit
-</button>
-
-
-
+                ) : step.optional ? (
+                  <span className="cs-section-status-optional">
+                    Optional · Not added
+                  </span>
                 ) : (
-                  <span className="cs-section-coming-soon">
-                    Coming soon
+                  <span className="cs-section-status-missing">
+                    Not added yet
                   </span>
                 )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+              </span>
+            </div>
+
+            <span className="cs-profile-accordion-arrow">
+              <span aria-hidden="true">⌄</span>
+            </span>
+          </summary>
+
+          <div className="cs-profile-accordion-content">
+            <p>
+              {isAdded
+                ? "Information is available in your Master Career Profile. You can review and update it."
+                : "No information has been added to this section yet. Add details to strengthen your profile."}
+            </p>
+
+            {step.implemented ? (
+              <button
+                type="button"
+                className="cs-section-edit-button"
+                onClick={() => handleOverviewSectionEdit(step)}
+              >
+                {isAdded ? "Edit Information" : "Add Information"}
+              </button>
+            ) : (
+              <span className="cs-section-coming-soon">
+                Coming soon
+              </span>
+            )}
+          </div>
+        </details>
+      );
+    })}
+  </div>
+</section>
 
       {/* AI INPUT + MASTER PROFILE WIZARD */}
 
 
-    <ProfileInputMethods
-  onAnalyzeText={handleAIAnalysis}
-  onAnalyzeDocument={handleDocumentAnalysis}
-  showManualForm={showManualForm}
-  onShowManualFormChange={setShowManualForm}
->
+   
+  <ProfileInputMethods
+    onAnalyzeText={handleAIAnalysis}
+    onAnalyzeDocument={handleDocumentAnalysis}
+    showManualForm={showManualForm}
+    onShowManualFormChange={setShowManualForm}
+  >
 
         <section
           className="cs-master-profile-section"
@@ -1158,6 +1225,7 @@ function handleOverviewSectionEdit(step) {
           />
         </section>
       </ProfileInputMethods>
+      
 
       {/* PAGE MESSAGE */}
       {pageMessage && (
@@ -1201,13 +1269,16 @@ function handleOverviewSectionEdit(step) {
           <p>
             Save your latest approved career information.
             Resume Builder will open when your profile reaches
-            80% completion.
+60% completion. Portfolio unlocks at 80%.
           </p>
 
           <div className="cs-profile-final-save-progress">
-            <span>Current completion</span>
-            <strong>{completion}% / 80%</strong>
-          </div>
+  <span>Current profile completion</span>
+  <strong>{completion}%</strong>
+</div>
+
+
+
         </div>
 
         <button
@@ -1220,17 +1291,19 @@ function handleOverviewSectionEdit(step) {
 
           {savingProfile
             ? "Saving Profile..."
-            : completion >= 80
+            : completion >= 60
               ? "Save Profile & Continue to Resume Builder"
               : "Save Profile & Check Resume Builder Access"}
         </button>
 
-        {completion < 80 && (
-          <p className="cs-profile-final-save-note">
-            Resume Builder is locked until you reach 80%.
-            You need {80 - completion}% more completion.
-          </p>
-        )}
+        {completion < 60 && (
+  <p className="cs-profile-final-save-note">
+    Resume Builder is locked until you reach 60%.
+    You need {60 - completion}% more completion.
+  </p>
+)}
+
+
       </section>
     </div>
   );

@@ -1,0 +1,149 @@
+
+"use client";
+
+import { useState } from "react";
+import {
+  Sparkles,
+  Send,
+  Lightbulb,
+  LoaderCircle,
+  AlertCircle,
+  CheckCircle2,
+} from "lucide-react";
+
+import { extractProfileFromText } from "@/lib/profileExtraction";
+
+export default function AIProfileAssistant({ onAnalyze }) {
+  const [description, setDescription] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (!description.trim() || loading) return;
+
+    setError("");
+    setSuccess("");
+
+    try {
+      setLoading(true);
+
+      const proposals = await extractProfileFromText(description);
+
+      if (!proposals.length) {
+        setError("No profile suggestions were found.");
+        return;
+      }
+
+      if (typeof onAnalyze !== "function") {
+        throw new Error("Profile review handler is not connected yet.");
+      }
+
+      await onAnalyze(proposals, "AI_TEXT");
+
+      setSuccess(
+        `${proposals.length} suggestions are ready for your review.`
+      );
+      setDescription("");
+    } 
+    catch (error) {
+      setError(error.message || "Unable to analyze your information.");
+    } 
+    finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="cs-ai-assistant">
+      <div className="cs-ai-top">
+        <div className="cs-ai-icon">
+          <Sparkles size={23} />
+        </div>
+
+        <div>
+          <span className="cs-ai-label">
+            AI POWERED PROFILE BUILDER
+          </span>
+
+          <h2>Tell us about your career</h2>
+
+          <p>
+            Write naturally. No need to fill individual fields.
+            Your career information will be organized into
+            profile suggestions.
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="ai-career-description">
+          Your career information
+        </label>
+
+        <textarea
+          id="ai-career-description"
+          value={description}
+          onChange={(event) => {
+            setDescription(event.target.value);
+            setError("");
+            setSuccess("");
+          }}
+          placeholder="Example: I completed my Bachelor's degree in Computer Science in 2014. Later, I completed my Master's degree in Poland. I have experience working as a supervisor from 2021 to 2024. My technical skills include HTML, CSS, JavaScript and React..."
+          rows={7}
+          maxLength={15000}
+          disabled={loading}
+        />
+
+        <div className="cs-ai-input-footer">
+          <span>{description.length}/15,000 characters</span>
+
+          <button
+            type="submit"
+            className="cs-ai-submit"
+            disabled={!description.trim() || loading}
+          >
+            {loading ? (
+              <>
+                <LoaderCircle size={17} className="cs-spin" />
+                Analyzing...
+              </>
+            ) : (
+              <>
+                <Sparkles size={17} />
+                Analyze My Information
+                <Send size={15} />
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+
+      {error && (
+        <div className="cs-ai-message error">
+          <AlertCircle size={17} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {success && (
+        <div className="cs-ai-message success">
+          <CheckCircle2 size={17} />
+          <span>{success}</span>
+        </div>
+      )}
+
+      <div className="cs-ai-hint">
+        <Lightbulb size={17} />
+
+        <p>
+          Mention education, employment, skills, projects,
+          certifications and achievements in any order.
+          You will review all suggested changes before saving.
+        </p>
+      </div>
+    </section>
+  );
+}

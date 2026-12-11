@@ -1,0 +1,79 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  Bookmark,
+  MapPin,
+  BriefcaseBusiness,
+  Clock3,
+  Wallet,
+  ArrowUpRight
+} from "lucide-react";
+import { isJobSaved, toggleSavedJob } from "@/lib/storage";
+import styles from "./JobFinder.module.css";
+
+export default function JobCard({ job }) {
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setSaved(isJobSaved(job.id));
+  }, [job.id]);
+
+  function handleSave() {
+    const result = toggleSavedJob(job);
+    setSaved(result.saved);
+  }
+
+  return (
+    <article className={styles.jobCard}>
+      <div className={styles.jobCardTop}>
+        <div className={styles.companyLogo}>
+          {job.company?.charAt(0)?.toUpperCase() || "C"}
+        </div>
+
+        <button
+          type="button"
+          className={`${styles.saveButton} ${saved ? styles.saved : ""}`}
+          onClick={handleSave}
+          aria-label={saved ? "Remove saved job" : "Save job"}
+          title={saved ? "Remove saved job" : "Save job"}
+        >
+          <Bookmark size={19} fill={saved ? "currentColor" : "none"} />
+        </button>
+      </div>
+
+      <div className={styles.jobTitleRow}>
+        <div>
+          <h3>{job.title}</h3>
+          <p className={styles.companyName}>{job.company}</p>
+        </div>
+        <span className={styles.demoBadge}>DEMO</span>
+      </div>
+
+      <div className={styles.jobMeta}>
+        <span><MapPin size={15} />{job.location}</span>
+        <span><BriefcaseBusiness size={15} />{job.experience}</span>
+        <span><Clock3 size={15} />{job.employmentType}</span>
+        <span><Wallet size={15} />{job.salary}</span>
+      </div>
+
+      <div className={styles.tagRow}>
+        <span className={styles.tag}>{job.workMode}</span>
+        <span className={styles.tag}>{job.category}</span>
+        {(job.skills || []).slice(0, 3).map((skill) => (
+          <span className={styles.skillTag} key={skill}>{skill}</span>
+        ))}
+      </div>
+
+      <p className={styles.jobDescription}>{job.description}</p>
+
+      <div className={styles.jobCardFooter}>
+        <span className={styles.postedText}>{job.posted}</span>
+        <Link href={`/candidate/jobs/${job.id}`} className={styles.detailsLink}>
+          View details <ArrowUpRight size={16} />
+        </Link>
+      </div>
+    </article>
+  );
+}

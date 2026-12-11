@@ -1,0 +1,35 @@
+
+export const RESUME_TEMPLATES = [
+  { id: "classic", name: "Professional Classic", category: "Corporate", description: "Traditional professional layout" },
+  { id: "minimal", name: "Modern Minimal", category: "Modern", description: "Clean typography and spacing" },
+  { id: "executive", name: "Executive", category: "Professional", description: "For experienced professionals" },
+  { id: "creative", name: "Creative", category: "Creative", description: "Distinctive visual presentation" },
+  { id: "technical", name: "Technical", category: "Technology", description: "Technical skills and experience" },
+  { id: "ats", name: "ATS Friendly", category: "Professional", description: "Simple, readable structure" },
+  { id: "contemporary", name: "Contemporary", category: "Modern", description: "Modern business styling" },
+  { id: "academic", name: "Academic", category: "Academic", description: "Education and research focused" },
+  { id: "international", name: "International", category: "Regional", description: "International career profile" },
+  { id: "canadian", name: "Canadian Standard", category: "Regional", description: "Canadian-style resume layout" },
+  { id: "european", name: "European", category: "Regional", description: "European professional styling" },
+  { id: "compact", name: "Compact", category: "Professional", description: "Space-efficient layout" },
+  { id: "twocolumn", name: "Two Column", category: "Modern", description: "Balanced two-column design" },
+  { id: "elegant", name: "Elegant", category: "Premium", description: "Refined typography" },
+  { id: "bold", name: "Bold", category: "Creative", description: "Strong visual hierarchy" },
+  { id: "entry", name: "Entry Level", category: "Professional", description: "For early-career professionals" },
+  { id: "experienced", name: "Experienced", category: "Professional", description: "Highlights career progression" },
+  { id: "project", name: "Project Focused", category: "Technology", description: "Project and achievement focused" },
+  { id: "skills", name: "Skills Focused", category: "Technology", description: "Skills-first presentation" },
+  { id: "premium", name: "Premium", category: "Premium", description: "Polished premium layout" },
+];
+
+export const RESUME_TEMPLATE_FILTERS = [
+  "All",
+  "Corporate",
+  "Modern",
+  "Professional",
+  "Technology",
+  "Creative",
+  "Academic",
+  "Regional",
+  "Premium",
+];

@@ -1,0 +1,4 @@
+- website look lk\ike very big , it just simple resume builder app..
+so only show car as a popup only when need ,,, after processing data closed it ,,
+for example ,, 
+member first time visit website , obviously it redirect to sign up , after signup they sign in ,, and go to dash board ,, 

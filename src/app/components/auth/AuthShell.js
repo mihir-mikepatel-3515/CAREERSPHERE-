@@ -239,7 +239,7 @@ export default function AuthShell({ mode = "signin" }) {
                 </>
               ) : (
                 <>
-                  Don't have an account?{" "}
+                  Don&apos;t have an account?{" "}
                   <Link href="/register">Create account</Link>
                 </>
               )}

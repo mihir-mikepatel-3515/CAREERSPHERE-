@@ -9,6 +9,8 @@ export default function JobSearchBar({ search, setSearch, location, setLocation 
       <label className={styles.searchField}>
         <Search size={19} />
         <input
+          id="job-search-query"
+          name="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Job title, company or skills"
@@ -24,6 +26,9 @@ export default function JobSearchBar({ search, setSearch, location, setLocation 
       <label className={styles.searchField}>
         <MapPin size={19} />
         <input
+          id="job-search-location"
+          name="location"
+          autoComplete="off"
           value={location}
           onChange={(event) => setLocation(event.target.value)}
           placeholder="City, state or country"

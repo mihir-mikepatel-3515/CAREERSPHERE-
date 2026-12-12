@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   createMemberSession,
@@ -12,9 +12,25 @@ import {
   registerMember,
 } from "@/lib/memberAuth";
 
-export default function MembershipForm({ mode = "register" }) {
+function getSafeNextPath(nextParam) {
+  if (
+    typeof nextParam === "string" &&
+    nextParam.startsWith("/") &&
+    !nextParam.startsWith("//")
+  ) {
+    return nextParam;
+  }
+
+  return "/candidate/dashboard";
+}
+
+function MembershipFormContent({ mode = "register" }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const isRegister = mode === "register";
+  const nextParam = searchParams.get("next");
+  const redirectTarget = getSafeNextPath(nextParam);
+  const nextQuery = nextParam ? `?next=${encodeURIComponent(redirectTarget)}` : "";
 
   const [step, setStep] = useState("details");
   const [form, setForm] = useState({
@@ -169,7 +185,7 @@ export default function MembershipForm({ mode = "register" }) {
 
       createMemberSession(verifiedMember);
 
-      router.push("/candidate/dashboard");
+      router.push(redirectTarget);
     } catch (err) {
       console.error("Membership verification error:", err);
       setError("Something went wrong. Please try again.");
@@ -364,12 +380,12 @@ export default function MembershipForm({ mode = "register" }) {
                   {isRegister ? (
                     <>
                       Already have an account?{" "}
-                      <Link href="/signin">Sign in</Link>
+                      <Link href={`/signin${nextQuery}`}>Sign in</Link>
                     </>
                   ) : (
                     <>
                       New to CareerSphere?{" "}
-                      <Link href="/register">Create an account</Link>
+                      <Link href={`/register${nextQuery}`}>Create an account</Link>
                     </>
                   )}
                 </div>
@@ -479,5 +495,19 @@ export default function MembershipForm({ mode = "register" }) {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function MembershipForm({ mode = "register" }) {
+  return (
+    <Suspense
+      fallback={
+        <main className="auth-page">
+          <div style={{ padding: "2rem" }}>Loading...</div>
+        </main>
+      }
+    >
+      <MembershipFormContent mode={mode} />
+    </Suspense>
   );
 }

@@ -115,7 +115,7 @@ export default function ProfileInputMethods({
               <ClipboardPenLine size={17} />
 
               {showManualForm
-                ? "Hide Profile Forms"
+                ? "Close Profile Form"
                 : "Open Profile Forms"}
             </span>
 
@@ -131,11 +131,7 @@ export default function ProfileInputMethods({
         </section>
       </div>
 
-      {showManualForm && (
-        <section className="cs-manual-form-area">
-          {children}
-        </section>
-      )}
+      {children}
     </div>
   );
 }

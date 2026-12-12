@@ -63,27 +63,37 @@ export default function PortfolioPage() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const approvedProfile = getProfileData();
+    let cancelled = false;
 
-    setProfile(approvedProfile);
-    setCompletion(calculateProfileCompletion(approvedProfile));
+    queueMicrotask(() => {
+      if (cancelled) return;
 
-    const draft = getPortfolioDraft();
+      const approvedProfile = getProfileData();
 
-    if (draft) {
-      if (PORTFOLIO_TEMPLATES.some((item) => item.id === draft.selectedTemplate)) {
-        setSelectedTemplate(draft.selectedTemplate);
+      setProfile(approvedProfile);
+      setCompletion(calculateProfileCompletion(approvedProfile));
+
+      const draft = getPortfolioDraft();
+
+      if (draft) {
+        if (PORTFOLIO_TEMPLATES.some((item) => item.id === draft.selectedTemplate)) {
+          setSelectedTemplate(draft.selectedTemplate);
+        }
+
+        if (draft.customizations) {
+          setCustomizations({
+            ...DEFAULT_CUSTOMIZATIONS,
+            ...draft.customizations,
+          });
+        }
       }
 
-      if (draft.customizations) {
-        setCustomizations({
-          ...DEFAULT_CUSTOMIZATIONS,
-          ...draft.customizations,
-        });
-      }
-    }
+      setReady(true);
+    });
 
-    setReady(true);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredTemplates = useMemo(() => {
@@ -125,10 +135,12 @@ export default function PortfolioPage() {
           <Globe size={38} />
           <p className="cs-studio-eyebrow">PORTFOLIO STUDIO</p>
           <h1>Complete your profile to unlock your portfolio</h1>
-          <p>
-            Your approved profile is currently {completion}% complete.
-            You need 100% to access Portfolio Studio.
-          </p>
+         <p>
+  Your approved profile is currently {completion}% complete.
+  You need 80% to access Portfolio Studio.
+</p>
+
+
           <div className="cs-studio-progress">
             <span style={{ width: `${completion}%` }} />
           </div>

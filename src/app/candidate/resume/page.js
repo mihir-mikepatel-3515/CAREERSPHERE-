@@ -357,51 +357,61 @@ export default function Page() {
   const hasAccess = profile ? canAccessResume(profile) : false;
 
   useEffect(() => {
-    const loadedProfile = getProfileData();
-    setProfile(loadedProfile);
+    let cancelled = false;
 
-    let memberId = "default";
+    queueMicrotask(() => {
+      if (cancelled) return;
 
-    try {
-      const member = getCurrentMember();
-      memberId = member?.id || "default";
-    } catch (error) {
-      console.error("Unable to identify member:", error);
-    }
+      const loadedProfile = getProfileData();
+      setProfile(loadedProfile);
 
-    const storageKey = `careersphere-resume-builder-${memberId}`;
+      let memberId = "default";
 
-    try {
-      const savedDraft = localStorage.getItem(storageKey);
+      try {
+        const member = getCurrentMember();
+        memberId = member?.id || "default";
+      } catch (error) {
+        console.error("Unable to identify member:", error);
+      }
 
-      if (savedDraft) {
-        const draft = JSON.parse(savedDraft);
+      const storageKey = `careersphere-resume-builder-${memberId}`;
 
-        if (TEMPLATES.some((item) => item.id === draft.selectedTemplate)) {
-          setSelectedTemplate(draft.selectedTemplate);
-        }
+      try {
+        const savedDraft = localStorage.getItem(storageKey);
 
-        if (typeof draft.resumeTitle === "string") {
-          setResumeTitle(draft.resumeTitle);
-        }
+        if (savedDraft) {
+          const draft = JSON.parse(savedDraft);
 
-        if (draft.customization) {
-          setCustomization({
-            ...createDefaultCustomization(loadedProfile),
-            ...draft.customization,
-          });
+          if (TEMPLATES.some((item) => item.id === draft.selectedTemplate)) {
+            setSelectedTemplate(draft.selectedTemplate);
+          }
+
+          if (typeof draft.resumeTitle === "string") {
+            setResumeTitle(draft.resumeTitle);
+          }
+
+          if (draft.customization) {
+            setCustomization({
+              ...createDefaultCustomization(loadedProfile),
+              ...draft.customization,
+            });
+          } else {
+            setCustomization(createDefaultCustomization(loadedProfile));
+          }
         } else {
           setCustomization(createDefaultCustomization(loadedProfile));
         }
-      } else {
+      } catch (error) {
+        console.error("Unable to load resume draft:", error);
         setCustomization(createDefaultCustomization(loadedProfile));
       }
-    } catch (error) {
-      console.error("Unable to load resume draft:", error);
-      setCustomization(createDefaultCustomization(loadedProfile));
-    }
 
-    setHydrated(true);
+      setHydrated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -431,7 +441,9 @@ export default function Page() {
       );
     } catch (error) {
       console.error("Unable to save resume draft:", error);
-      setMessage("Unable to save your resume draft.");
+      queueMicrotask(() => {
+        setMessage("Unable to save your resume draft.");
+      });
     }
   }, [selectedTemplate, resumeTitle, customization, hydrated]);
 
@@ -494,9 +506,9 @@ export default function Page() {
               <span className="resume-eyebrow">CAREERSPHERE · RESUME STUDIO</span>
               <h1>Complete your profile to unlock Resume Builder</h1>
               <p>
-                Your approved Master Profile must reach 80% completion
-                before you can create a resume.
-              </p>
+  Your approved Master Profile must reach 60% completion
+  before you can create a resume.
+</p>
 
               <p>
                 Current completion: <strong>{completion}%</strong>

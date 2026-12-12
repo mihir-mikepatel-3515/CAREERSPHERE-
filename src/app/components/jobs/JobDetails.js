@@ -24,11 +24,12 @@ import {
   saveApplication,
 } from "@/lib/storage";
 
+import { getCurrentMember } from "@/lib/memberAuth";
 import { getProfileData } from "@/lib/profileManager";
 
 import styles from "./JobFinder.module.css";
 
-export default function JobDetails({ job }) {
+export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
   const router = useRouter();
 
   const [saved, setSaved] = useState(false);
@@ -46,21 +47,36 @@ export default function JobDetails({ job }) {
   });
 
   useEffect(() => {
-    setSaved(isJobSaved(job.id));
-    setApplied(hasAppliedToJob(job.id));
+    let cancelled = false;
 
-    const profile = getProfileData();
-    const personal = profile?.personalInfo || {};
+    queueMicrotask(() => {
+      if (cancelled) return;
 
-    setForm((current) => ({
-      ...current,
-      fullName: personal.fullName || "",
-      email: personal.email || "",
-      phone: personal.mobile || "",
-    }));
+      setSaved(isJobSaved(job.id));
+      setApplied(hasAppliedToJob(job.id));
+
+      const profile = getProfileData();
+      const personal = profile?.personalInfo || {};
+
+      setForm((current) => ({
+        ...current,
+        fullName: personal.fullName || "",
+        email: personal.email || "",
+        phone: personal.mobile || "",
+      }));
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [job.id]);
 
   function handleSave() {
+    if (!getCurrentMember()) {
+      router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}`)}`);
+      return;
+    }
+
     const result = toggleSavedJob(job);
     setSaved(result.saved);
 
@@ -137,7 +153,7 @@ export default function JobDetails({ job }) {
   return (
     <div className={styles.page}>
       <div className={styles.container}>
-        <Link href="/candidate/jobs" className={styles.backLink}>
+        <Link href={basePath} className={styles.backLink}>
           <ArrowLeft size={17} />
           Back to job search
         </Link>
@@ -175,6 +191,11 @@ export default function JobDetails({ job }) {
               type="button"
               className={styles.primaryButton}
               onClick={() => {
+                if (!getCurrentMember()) {
+                  router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}`)}`);
+                  return;
+                }
+
                 if (applied) {
                   router.push("/candidate/applications");
                 } else {

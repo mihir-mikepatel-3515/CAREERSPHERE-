@@ -43,6 +43,8 @@ export const createEmptyMasterProfile = () => ({
     email: "",
     mobile: "",
     location: "",
+    address: "",
+    headline: "",
     dateOfBirth: "",
     gender: "",
     profilePhoto: "",

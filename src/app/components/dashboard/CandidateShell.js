@@ -7,6 +7,7 @@ import Link from "next/link";
 import {
   LayoutDashboard,
   UserRound,
+  UserPen,
   FileText,
   BriefcaseBusiness,
   Bookmark,
@@ -48,6 +49,11 @@ const navigation = [
         href: "/candidate/profile",
         icon: UserRound,
       },
+      {
+        label: "Edit Profile",
+        href: "/candidate/profile?mode=manual",
+        icon: UserPen,
+      },
     ],
   },
   {
@@ -55,11 +61,6 @@ const navigation = [
     items: [
       {
         label: "Resume Builder",
-        href: "/candidate/resume",
-        icon: FileText,
-      },
-      {
-        label: "AI Resume Builder",
         href: "/candidate/resume",
         icon: FileText,
       },
@@ -111,10 +112,18 @@ function getInitials(name) {
 
 function CandidateShellContent({ children }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    setProfileMenuOpen(false);
+    setSidebarOpen(false);
+  }
   const [member, setMember] = useState(null);
   const [profile, setProfile] = useState(null);
   const [completion, setCompletion] = useState(0);
@@ -144,12 +153,6 @@ function CandidateShellContent({ children }) {
       window.removeEventListener("focus", loadMemberDetails);
     };
   }, [pathname, profileRefreshKey]);
-
-  // Close menus when navigating.
-  useEffect(() => {
-    setProfileMenuOpen(false);
-    setSidebarOpen(false);
-  }, [pathname]);
 
   // Refresh profile and access status after profile changes.
   useEffect(() => {
@@ -228,6 +231,20 @@ function CandidateShellContent({ children }) {
       return (
         pathname === "/candidate/dashboard" ||
         pathname === "/candidate"
+      );
+    }
+
+    if (href === "/candidate/profile?mode=manual") {
+      return (
+        pathname === "/candidate/profile" &&
+        searchParams.get("mode") === "manual"
+      );
+    }
+
+    if (href === "/candidate/profile") {
+      return (
+        pathname === "/candidate/profile" &&
+        searchParams.get("mode") !== "manual"
       );
     }
 
@@ -324,9 +341,10 @@ const requiredCompletion = isPortfolioPage ? 80 : 60;
 
                 return (
                   <Link
-                    key={item.label}
+                    key={item.href}
                     href={item.href}
                     onClick={closeSidebar}
+                    aria-current={isActive ? "page" : undefined}
                     className={`cs-nav-link ${
                       isActive ? "cs-nav-active" : ""
                     }`}
@@ -414,6 +432,8 @@ const requiredCompletion = isPortfolioPage ? 80 : 60;
               <Search size={17} />
 
               <input
+                id="cs-header-job-search"
+                name="search"
                 type="search"
                 value={searchText}
                 onChange={(event) =>
@@ -490,78 +510,88 @@ const requiredCompletion = isPortfolioPage ? 80 : 60;
 
         <main className="cs-dashboard-content">
           {!profileLoaded && (isResumePage || isPortfolioPage) ? (
-            <section className="cs-access-gate">
-              <div className="cs-access-icon">
-                <LockKeyhole size={34} />
-              </div>
+            <>
+              <section className="cs-access-gate">
+                <div className="cs-access-icon">
+                  <LockKeyhole size={34} />
+                </div>
 
-              <h2>Loading your profile progress...</h2>
-              <p>Please wait while we verify your access.</p>
-            </section>
+                <h2>Loading your profile progress...</h2>
+                <p>Please wait while we verify your access.</p>
+              </section>
+              <div hidden aria-hidden="true" style={{ display: "none" }}>
+                {children}
+              </div>
+            </>
           ) : isLocked ? (
-            <section className="cs-access-gate">
-              <div className="cs-access-icon">
-                <LockKeyhole size={34} />
-              </div>
-
-              <span className="cs-access-eyebrow">
-                PROFILE COMPLETION REQUIRED
-              </span>
-
-              <h1>{lockedTitle}</h1>
-
-              <p className="cs-access-description">
-                {lockedDescription}
-              </p>
-
-              <div className="cs-access-progress-card">
-                <div className="cs-access-progress-heading">
-                  <span>Your profile completion</span>
-                  <strong>{completion}%</strong>
+            <>
+              <section className="cs-access-gate">
+                <div className="cs-access-icon">
+                  <LockKeyhole size={34} />
                 </div>
 
-                <div
-                  className="cs-access-progress-track"
-                  role="progressbar"
-                  aria-valuenow={completion}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className="cs-access-progress-fill"
-                    style={{ width: `${completion}%` }}
-                  />
-                </div>
-
-                <div className="cs-access-progress-footer">
-                  <span>
-                    Required: {requiredCompletion}%
-                  </span>
-                  <span>
-                    {remaining}% remaining
-                  </span>
-                </div>
-              </div>
-
-              <div className="cs-access-requirement">
-                <CheckCircle2 size={19} />
-                <span>
-                  Only approved profile information counts toward completion.
+                <span className="cs-access-eyebrow">
+                  PROFILE COMPLETION REQUIRED
                 </span>
+
+                <h1>{lockedTitle}</h1>
+
+                <p className="cs-access-description">
+                  {lockedDescription}
+                </p>
+
+                <div className="cs-access-progress-card">
+                  <div className="cs-access-progress-heading">
+                    <span>Your profile completion</span>
+                    <strong>{completion}%</strong>
+                  </div>
+
+                  <div
+                    className="cs-access-progress-track"
+                    role="progressbar"
+                    aria-valuenow={completion}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      className="cs-access-progress-fill"
+                      style={{ width: `${completion}%` }}
+                    />
+                  </div>
+
+                  <div className="cs-access-progress-footer">
+                    <span>
+                      Required: {requiredCompletion}%
+                    </span>
+                    <span>
+                      {remaining}% remaining
+                    </span>
+                  </div>
+                </div>
+
+                <div className="cs-access-requirement">
+                  <CheckCircle2 size={19} />
+                  <span>
+                    Only approved profile information counts toward completion.
+                  </span>
+                </div>
+
+                <Link
+                  href="/candidate/profile"
+                  className="cs-access-button"
+                >
+                  Complete My Profile
+                  <ArrowRight size={18} />
+                </Link>
+
+                <span className="cs-access-note">
+                  Your progress is saved as you complete and approve profile sections.
+                </span>
+              </section>
+              <div hidden aria-hidden="true" style={{ display: "none" }}>
+                {children}
               </div>
-
-              <Link
-                href="/candidate/profile"
-                className="cs-access-button"
-              >
-                Complete My Profile
-                <ArrowRight size={18} />
-              </Link>
-
-              <span className="cs-access-note">
-                Your progress is saved as you complete and approve profile sections.
-              </span>
-            </section>
+            </>
           ) : (
             children
           )}

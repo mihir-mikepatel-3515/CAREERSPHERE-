@@ -25,8 +25,17 @@ export default function SavedJobsPage() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setJobs(getSavedJobs());
-    setLoaded(true);
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setJobs(getSavedJobs());
+      setLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function handleRemove(id) {
@@ -49,7 +58,9 @@ export default function SavedJobsPage() {
         <div className={styles.resultsHeader}>
           <div>
             <h2>My Saved Jobs</h2>
-            <p>{jobs.length} jobs saved for later</p>
+            <p>
+              {jobs.length} {jobs.length === 1 ? "job" : "jobs"} saved for later
+            </p>
           </div>
 
           <Link

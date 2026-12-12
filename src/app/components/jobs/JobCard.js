@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bookmark,
   MapPin,
@@ -10,17 +11,34 @@ import {
   Wallet,
   ArrowUpRight
 } from "lucide-react";
+import { getCurrentMember } from "@/lib/memberAuth";
 import { isJobSaved, toggleSavedJob } from "@/lib/storage";
 import styles from "./JobFinder.module.css";
 
-export default function JobCard({ job }) {
+export default function JobCard({ job, basePath = "/candidate/jobs" }) {
+  const router = useRouter();
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    setSaved(isJobSaved(job.id));
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setSaved(isJobSaved(job.id));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [job.id]);
 
   function handleSave() {
+    if (!getCurrentMember()) {
+      router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}`)}`);
+      return;
+    }
+
     const result = toggleSavedJob(job);
     setSaved(result.saved);
   }
@@ -70,7 +88,7 @@ export default function JobCard({ job }) {
 
       <div className={styles.jobCardFooter}>
         <span className={styles.postedText}>{job.posted}</span>
-        <Link href={`/candidate/jobs/${job.id}`} className={styles.detailsLink}>
+        <Link href={`${basePath}/${job.id}`} className={styles.detailsLink}>
           View details <ArrowUpRight size={16} />
         </Link>
       </div>

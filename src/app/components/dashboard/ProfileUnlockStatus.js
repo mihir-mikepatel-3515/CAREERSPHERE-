@@ -30,7 +30,13 @@ export default function ProfileUnlockStatus() {
   }, []);
 
   useEffect(() => {
-    refreshProfileStatus();
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (!cancelled) {
+        refreshProfileStatus();
+      }
+    });
 
     function handleProfileUpdate() {
       refreshProfileStatus();
@@ -45,6 +51,8 @@ export default function ProfileUnlockStatus() {
     window.addEventListener("focus", handleProfileUpdate);
 
     return () => {
+      cancelled = true;
+
       window.removeEventListener(
         "careersphere-profile-updated",
         handleProfileUpdate

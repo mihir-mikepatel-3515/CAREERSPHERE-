@@ -47,31 +47,41 @@ export default function CandidateSettingsPage() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    const currentMember = getCurrentMember();
+    let cancelled = false;
 
-    if (!currentMember) {
-      router.replace("/signin");
-      return;
-    }
+    queueMicrotask(() => {
+      if (cancelled) return;
 
-    setMember(currentMember);
+      const currentMember = getCurrentMember();
 
-    try {
-      const saved = localStorage.getItem(
-        getPreferencesKey(currentMember.id)
-      );
-
-      if (saved) {
-        setPreferences({
-          ...DEFAULT_PREFERENCES,
-          ...JSON.parse(saved),
-        });
+      if (!currentMember) {
+        router.replace("/signin");
+        return;
       }
-    } catch (error) {
-      console.error("Unable to load notification preferences:", error);
-    }
 
-    setLoaded(true);
+      setMember(currentMember);
+
+      try {
+        const saved = localStorage.getItem(
+          getPreferencesKey(currentMember.id)
+        );
+
+        if (saved) {
+          setPreferences({
+            ...DEFAULT_PREFERENCES,
+            ...JSON.parse(saved),
+          });
+        }
+      } catch (error) {
+        console.error("Unable to load notification preferences:", error);
+      }
+
+      setLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   function handlePreferenceChange(key, checked) {
@@ -220,10 +230,10 @@ export default function CandidateSettingsPage() {
 
         <div className="cs-settings-fields">
           <div className="cs-settings-field">
-            <label>
+            <span className="cs-settings-field-label">
               <Mail size={16} />
               Registered email
-            </label>
+            </span>
 
             <div className="cs-settings-value">
               <span>{member.email || "Not available"}</span>
@@ -236,10 +246,10 @@ export default function CandidateSettingsPage() {
           </div>
 
           <div className="cs-settings-field">
-            <label>
+            <span className="cs-settings-field-label">
               <Phone size={16} />
               Registered mobile
-            </label>
+            </span>
 
             <div className="cs-settings-value">
               <span>{member.mobile || "Not available"}</span>
@@ -303,9 +313,12 @@ export default function CandidateSettingsPage() {
                   <p>{item.description}</p>
                 </div>
 
-                <label className="cs-toggle">
+                <label className="cs-toggle" htmlFor={`pref-${item.key}`}>
                   <input
+                    id={`pref-${item.key}`}
+                    name={item.key}
                     type="checkbox"
+                    aria-label={item.title}
                     checked={Boolean(preferences[item.key])}
                     onChange={(event) =>
                       handlePreferenceChange(

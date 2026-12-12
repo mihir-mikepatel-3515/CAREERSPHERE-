@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,6 +26,8 @@ export default function MasterProfileWizard({
   onRequestedStepHandled,
   requestedStepData = null,
   onBuildResume,
+  restoreStepPosition = true,
+  onDone,
 }) {
   const [formData, setFormData] = useState(initialData);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -47,49 +49,81 @@ export default function MasterProfileWizard({
       )
     : 0;
 
+  const initialDataRef = useRef(initialData);
+  const stepsRef = useRef(steps);
+  const restoreStepPositionRef = useRef(restoreStepPosition);
+
+  useEffect(() => {
+    stepsRef.current = steps;
+  }, [steps]);
+
   // Restore the saved draft.
   useEffect(() => {
-    const draft = getProfileDraft();
+    let cancelled = false;
 
-    if (draft) {
-      setFormData({
-        ...initialData,
-        ...(draft.formData || {}),
-      });
+    queueMicrotask(() => {
+      if (cancelled) return;
 
-      setCompletedSteps(draft.completedSteps || []);
-      setSkippedSteps(draft.skippedSteps || []);
+      const draft = getProfileDraft();
 
-      const restoredIndex = steps.findIndex(
-        (step) => step.id === draft.currentStepId
-      );
+      if (draft) {
+        setFormData({
+          ...initialDataRef.current,
+          ...(draft.formData || {}),
+        });
 
-      setCurrentIndex(
-        restoredIndex >= 0 ? restoredIndex : 0
-      );
+        setCompletedSteps(draft.completedSteps || []);
+        setSkippedSteps(draft.skippedSteps || []);
 
-      setLastSaved(draft.updatedAt || null);
-    }
+        if (restoreStepPositionRef.current) {
+          const restoredIndex = stepsRef.current.findIndex(
+            (step) => step.id === draft.currentStepId
+          );
 
-    setLoaded(true);
+          setCurrentIndex(
+            restoredIndex >= 0 ? restoredIndex : 0
+          );
+        } else {
+          setCurrentIndex(0);
+        }
+
+        setLastSaved(draft.updatedAt || null);
+      }
+
+      setLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Open a section selected from the profile checklist.
   useEffect(() => {
     if (!loaded || !requestedStepId) return;
 
-    const requestedIndex = steps.findIndex(
-      (step) => step.id === requestedStepId
-    );
+    let cancelled = false;
 
-    if (requestedIndex >= 0) {
-      setCurrentIndex(requestedIndex);
-      if (requestedStepData && typeof requestedStepData === "object") {
-        setFormData((current) => ({ ...current, ...requestedStepData }));
+    queueMicrotask(() => {
+      if (cancelled) return;
+
+      const requestedIndex = steps.findIndex(
+        (step) => step.id === requestedStepId
+      );
+
+      if (requestedIndex >= 0) {
+        setCurrentIndex(requestedIndex);
+        if (requestedStepData && typeof requestedStepData === "object") {
+          setFormData((current) => ({ ...current, ...requestedStepData }));
+        }
       }
-    }
 
-    onRequestedStepHandled?.();
+      onRequestedStepHandled?.();
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [requestedStepId, loaded, steps, onRequestedStepHandled, requestedStepData]);
 
   // Monitor internet connection.
@@ -113,9 +147,9 @@ export default function MasterProfileWizard({
   useEffect(() => {
     if (!loaded || !currentStep) return;
 
-    setSaveStatus("saving");
-
     const timeout = setTimeout(() => {
+      setSaveStatus("saving");
+
       const result = saveProfileDraft({
         formData,
         currentStepId: currentStep.id,
@@ -135,12 +169,14 @@ export default function MasterProfileWizard({
   }, [
     formData,
     currentIndex,
+    currentStep,
     completedSteps,
     skippedSteps,
     loaded,
   ]);
 
   function updateFormData(updatedData) {
+    setSaveStatus("saving");
     setFormData((current) => ({
       ...current,
       ...updatedData,
@@ -214,6 +250,8 @@ export default function MasterProfileWizard({
 
       if (currentIndex < totalSteps - 1) {
         setCurrentIndex(nextIndex);
+      } else {
+        onDone?.();
       }
     } catch (error) {
       console.error("Unable to save wizard section:", error);
@@ -268,6 +306,8 @@ export default function MasterProfileWizard({
 
     if (currentIndex < totalSteps - 1) {
       setCurrentIndex(nextIndex);
+    } else {
+      onDone?.();
     }
   }
 
@@ -276,6 +316,10 @@ export default function MasterProfileWizard({
       Math.max(0, index - 1)
     );
   }
+
+  useEffect(() => {
+    document.querySelector(".cs-wizard-modal-body")?.scrollTo({ top: 0 });
+  }, [currentIndex]);
 
   if (!loaded) {
     return (
@@ -300,9 +344,9 @@ export default function MasterProfileWizard({
         <div className="cs-wizard-topline">
           <div>
             <p className="cs-eyebrow">
-              MASTER CAREER PROFILE
+              {restoreStepPosition ? "MASTER CAREER PROFILE" : "REMAINING PROFILE DETAILS"}
             </p>
-            <h2>Build Your Professional Profile</h2>
+            <h2>{currentIndex + 1}. {currentStep.title}</h2>
           </div>
 
           <div className="cs-wizard-save-status">
@@ -357,38 +401,6 @@ export default function MasterProfileWizard({
             Last saved: {new Date(lastSaved).toLocaleString()}
           </p>
         )}
-      </section>
-
-      {/* STEP NAVIGATION */}
-      <section className="cs-panel cs-wizard-step-list">
-        {steps.map((step, index) => {
-          const isCompleted = completedSteps.includes(step.id);
-          const isSkipped = skippedSteps.includes(step.id);
-          const isCurrent = index === currentIndex;
-
-          return (
-            <button
-              type="button"
-              key={step.id}
-              className={`cs-wizard-step-link ${
-                isCurrent ? "is-current" : ""
-              }`}
-              onClick={() => setCurrentIndex(index)}
-            >
-              <span className="cs-wizard-step-number">
-                {isCompleted ? (
-                  <CheckCircle2 size={17} />
-                ) : (
-                  index + 1
-                )}
-              </span>
-
-              <span>{step.title}</span>
-
-              {isSkipped && <small>Skipped</small>}
-            </button>
-          );
-        })}
       </section>
 
       {/* CURRENT SECTION */}

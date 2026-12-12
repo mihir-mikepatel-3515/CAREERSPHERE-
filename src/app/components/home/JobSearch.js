@@ -58,7 +58,7 @@ export default function JobSearch() {
 
         <div className="search-field">
           <label htmlFor="region">Job region</label>
-          <select id="region" name="region" defaultValue="all">
+          <select id="region" name="region" autoComplete="off" defaultValue="all">
             <option value="all">India & Worldwide</option>
             <option value="india">India</option>
             <option value="international">International</option>

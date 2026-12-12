@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -12,7 +11,6 @@ import {
   Trash2,
   Minus,
   HelpCircle,
-  Edit3,
 } from "lucide-react";
 
 const ACTION_CONFIG = {
@@ -159,7 +157,7 @@ const SECTION_EDITABLE_FIELDS = {
   supportingDocuments: [
     "documentTitle", "documentType", "issuer", "issueDate", "expiryDate", "documentUrl", "description",
   ],
-  personalInfo: ["fullName", "email", "mobile", "location", "dateOfBirth", "gender"],
+  personalInfo: ["fullName", "email", "mobile", "location", "address", "headline", "dateOfBirth", "gender"],
 };
 
 const FIELD_LABELS = {
@@ -250,14 +248,22 @@ const FIELD_LABELS = {
   sectionTitle: "Section title",
   content: "Content",
   documentTitle: "Document title",
+  value: "Information",
 };
 
 const LONG_TEXT_FIELDS = [
   "description",
   "responsibilities",
+  "achievements",
+  "additionalNotes",
+  "additionalPreferences",
+  "explanation",
   "careerGoals",
   "reason",
   "address",
+  "details",
+  "content",
+  "impact",
 ];
 
 function getFieldLabel(field) {
@@ -343,19 +349,64 @@ function getSectionKey(proposal) {
   return proposal.section || proposal.path || "";
 }
 
+function resolveSinglePersonalField(proposal) {
+  const path = String(proposal.path || "");
+  if (path.startsWith("personalInfo.")) {
+    const fieldName = path.split(".")[1];
+    if (fieldName) return fieldName;
+  }
+
+  const label = String(proposal.fieldLabel || proposal.field || "")
+    .trim()
+    .toLowerCase();
+  const map = {
+    "full name": "fullName",
+    name: "fullName",
+    email: "email",
+    "email address": "email",
+    mobile: "mobile",
+    "mobile number": "mobile",
+    phone: "mobile",
+    "phone number": "mobile",
+    location: "location",
+    address: "address",
+    headline: "headline",
+    "professional headline": "headline",
+    "date of birth": "dateOfBirth",
+    gender: "gender",
+  };
+
+  return map[label] || null;
+}
+
 function getClarificationFields(proposal) {
   const section = getSectionKey(proposal);
+  const isObjectProposal =
+    proposal.proposedValue &&
+    typeof proposal.proposedValue === "object" &&
+    !Array.isArray(proposal.proposedValue);
+
+  if (section === "personalInfo" && !isObjectProposal) {
+    const singleField = resolveSinglePersonalField(proposal);
+    if (singleField) return [singleField];
+  }
+
+  if (
+    ["professionalHeadline", "professionalSummary"].includes(section) &&
+    !isObjectProposal
+  ) {
+    return ["value"];
+  }
 
   const predefined = SECTION_EDITABLE_FIELDS[section] || [];
 
-  const proposedValue =
-    proposal.proposedValue &&
-    typeof proposal.proposedValue === "object" &&
-    !Array.isArray(proposal.proposedValue)
-      ? Object.keys(proposal.proposedValue)
-      : [];
+  const proposedKeys = isObjectProposal
+    ? Object.keys(proposal.proposedValue).filter(
+        (key) => !["id", "createdAt", "updatedAt", "deletedAt"].includes(key)
+      )
+    : [];
 
-  const fields = [...new Set([...predefined, ...proposedValue])];
+  const fields = [...new Set([...predefined, ...proposedKeys])];
 
   if (fields.length) return fields;
 
@@ -363,8 +414,7 @@ function getClarificationFields(proposal) {
     return ["fullName", "email", "mobile", "location"];
   }
 
-  if (proposal.proposedValue !== undefined &&
-      proposal.proposedValue !== null) {
+  if (proposal.proposedValue !== undefined && proposal.proposedValue !== null) {
     return ["value"];
   }
 
@@ -382,11 +432,9 @@ function getApprovalIssue(proposal) {
 
   const section = getSectionKey(proposal);
 
-  // A DELETE proposal targets an existing record by ID. It does not need
-  // a replacement record or the fields required to create a new one.
   if (proposal.action === "DELETE") {
     if (ARRAY_SECTIONS.includes(section) && !proposal.recordId) {
-      return "The exact existing record could not be identified. Edit this suggestion manually instead.";
+      return "The exact existing record could not be identified.";
     }
     return "";
   }
@@ -396,7 +444,7 @@ function getApprovalIssue(proposal) {
     proposal.action === "UPDATE" &&
     !proposal.recordId
   ) {
-    return "The existing record to update could not be identified. Please clarify or edit this suggestion manually.";
+    return "The existing record to update could not be identified.";
   }
 
   const required = REQUIRED_FIELDS[section];
@@ -426,16 +474,20 @@ function getInitialFieldValue(proposal, field, clarifications) {
     return clarifications[proposal.id][field];
   }
 
+  const raw = proposal.proposedValue;
+
   if (field === "value") {
-    return proposal.proposedValue ?? "";
+    if (Array.isArray(raw)) return raw.join(", ");
+    if (raw && typeof raw === "object") return JSON.stringify(raw, null, 2);
+    return raw ?? "";
   }
 
-  if (
-    proposal.proposedValue &&
-    typeof proposal.proposedValue === "object" &&
-    !Array.isArray(proposal.proposedValue)
-  ) {
-    const value = proposal.proposedValue[field];
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const value = raw[field];
+
+    if (typeof value === "boolean") {
+      return value ? "Yes" : "No";
+    }
 
     if (Array.isArray(value)) return value.join(", ");
 
@@ -444,6 +496,14 @@ function getInitialFieldValue(proposal, field, clarifications) {
     }
 
     return value ?? "";
+  }
+
+  // Handle single-field string proposals (such as personalInfo.fullName, personalInfo.location)
+  if (raw !== null && raw !== undefined && typeof raw !== "object") {
+    const singlePersonalField = resolveSinglePersonalField(proposal);
+    if (singlePersonalField === field) {
+      return String(raw);
+    }
   }
 
   return "";
@@ -455,9 +515,9 @@ export default function ProfileReviewPanel({
   onReject,
   onApproveAll,
   onClarifyAndApprove,
-  onEdit,
   onRefresh,
   reviewing = false,
+  statusMessage = "",
 }) {
   const [exiting, setExiting] = useState([]);
   const [clarifications, setClarifications] = useState({});
@@ -495,7 +555,7 @@ export default function ProfileReviewPanel({
       setExiting((current) =>
         current.filter((id) => id !== proposal.id)
       );
-    }, 360);
+    }, 320);
   }
 
   function updateClarification(id, field, value) {
@@ -513,13 +573,10 @@ export default function ProfileReviewPanel({
     }));
   }
 
-
-
-
-
   async function submitClarification(proposal) {
     const fields = getClarificationFields(proposal);
     const values = clarifications[proposal.id] || {};
+    const section = getSectionKey(proposal);
 
     const originalValue =
       proposal.proposedValue &&
@@ -528,17 +585,32 @@ export default function ProfileReviewPanel({
         ? proposal.proposedValue
         : {};
 
-    const proposedValue =
-      fields.length === 1 && fields[0] === "value"
-        ? values.value !== undefined
-          ? values.value
-          : proposal.proposedValue ?? ""
-        : {
-            ...originalValue,
-            ...values,
-          };
+    let proposedValue;
 
-    const section = getSectionKey(proposal);
+    if (fields.length === 1 && fields[0] === "value") {
+      proposedValue =
+        values.value !== undefined
+          ? values.value
+          : String(proposal.proposedValue ?? "");
+    } else if (
+      fields.length === 1 &&
+      (proposal.proposedValue === null ||
+        proposal.proposedValue === undefined ||
+        typeof proposal.proposedValue !== "object")
+    ) {
+      const targetField = fields[0];
+      proposedValue = {
+        [targetField]:
+          values[targetField] !== undefined
+            ? values[targetField]
+            : String(proposal.proposedValue ?? ""),
+      };
+    } else {
+      proposedValue = {
+        ...originalValue,
+        ...values,
+      };
+    }
 
     const requiredFields =
       REQUIRED_FIELDS[section] ||
@@ -585,7 +657,7 @@ export default function ProfileReviewPanel({
         setCardErrors((current) => ({
           ...current,
           [proposal.id]:
-            "Approval was not completed. Please try again.",
+            "Approval was not completed. Please check the fields and try again.",
         }));
       }
     } catch (error) {
@@ -602,15 +674,16 @@ export default function ProfileReviewPanel({
     }
   }
 
-
   function renderFullEditor(proposal, fields) {
+    const section = getSectionKey(proposal);
+
     return (
       <div className="cs-review-clarification-form">
         <div className="cs-review-clarification-heading">
-          <strong>Edit all section fields</strong>
+          <strong>Edit &amp; verify information</strong>
           <span>
-            Review the existing information and correct or complete
-            any fields before approving.
+            Review the extracted information below, edit any fields you want,
+            then approve or reject it right here.
           </span>
         </div>
 
@@ -622,11 +695,18 @@ export default function ProfileReviewPanel({
               clarifications
             );
 
-            const isLongText = LONG_TEXT_FIELDS.includes(field);
+            const isLongText =
+              LONG_TEXT_FIELDS.includes(field) ||
+              (field === "value" && section === "professionalSummary");
+
+            const labelText =
+              field === "value"
+                ? proposal.fieldLabel || getFieldLabel(section || "value")
+                : getFieldLabel(field);
 
             return (
-              <label key={field}>
-                <span>{getFieldLabel(field)}</span>
+              <label key={field} className={isLongText ? "is-wide" : undefined}>
+                <span>{labelText}</span>
 
                 {isLongText ? (
                   <textarea
@@ -639,7 +719,7 @@ export default function ProfileReviewPanel({
                         event.target.value
                       )
                     }
-                    placeholder={`Enter ${getFieldLabel(field)}`}
+                    placeholder={`Enter ${labelText}`}
                   />
                 ) : (
                   <input
@@ -652,7 +732,7 @@ export default function ProfileReviewPanel({
                         event.target.value
                       )
                     }
-                    placeholder={`Enter ${getFieldLabel(field)}`}
+                    placeholder={`Enter ${labelText}`}
                   />
                 )}
               </label>
@@ -689,6 +769,16 @@ export default function ProfileReviewPanel({
           >
             Cancel editing
           </button>
+
+          <button
+            type="button"
+            className="cs-review-reject"
+            onClick={() => animateDecision(proposal, onReject)}
+            disabled={reviewing || !onReject}
+          >
+            <Trash2 size={15} />
+            Reject
+          </button>
         </div>
       </div>
     );
@@ -703,7 +793,7 @@ export default function ProfileReviewPanel({
           <h2>Review Your Profile Suggestions</h2>
           <p>
             Review the extracted information. Only approved information
-            is added to your master profile.
+            is saved to your profile.
           </p>
         </div>
 
@@ -734,21 +824,30 @@ export default function ProfileReviewPanel({
         </div>
       </div>
 
-      {eligible.length > 1 && (
+      {statusMessage && (
+        <p className="cs-review-info" role="status">
+          {statusMessage}
+        </p>
+      )}
+
+      {eligible.length > 0 && (
         <div className="cs-review-bulk-action">
           <div>
             <strong>Approve eligible suggestions</strong>
-            <p>This approves {eligible.length} complete suggestions.</p>
+            <p>
+              This approves {eligible.length} complete{" "}
+              {eligible.length === 1 ? "suggestion" : "suggestions"} and saves them to your profile.
+            </p>
           </div>
 
           <button
             type="button"
             className="cs-review-approve-all"
-            onClick={onApproveAll}
+            onClick={() => onApproveAll?.()}
             disabled={reviewing || !onApproveAll}
           >
             <Check size={16} />
-            {reviewing ? "Processing..." : "Approve All"}
+            {reviewing ? "Processing..." : `Approve All (${eligible.length})`}
           </button>
         </div>
       )}
@@ -847,15 +946,6 @@ export default function ProfileReviewPanel({
                 renderFullEditor(proposal, fields)
               ) : (
                 <div className="cs-review-actions">
-                  <button
-                    type="button"
-                    className="cs-review-edit"
-                    onClick={() => onEdit?.(proposal)}
-                  >
-                    <Edit3 size={15} />
-                    Edit manually
-                  </button>
-
                   {["ADD", "UPDATE"].includes(displayAction) && (
                     <button
                       type="button"
@@ -868,7 +958,7 @@ export default function ProfileReviewPanel({
                       }
                     >
                       <Pencil size={15} />
-                      Edit All Fields
+                      Edit All Information
                     </button>
                   )}
 
@@ -896,7 +986,7 @@ export default function ProfileReviewPanel({
                     }
                     disabled={reviewing || !onReject}
                   >
-                    <X size={16} />
+                    <Trash2 size={15} />
                     Reject
                   </button>
                 </div>

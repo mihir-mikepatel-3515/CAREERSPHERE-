@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   ArrowUpRight,
@@ -16,6 +17,8 @@ import {
   LockKeyhole,
   Upload,
   ClipboardPenLine,
+  LoaderCircle,
+  AlertCircle,
 } from "lucide-react";
 
 import { getCurrentMember } from "@/lib/memberAuth";
@@ -25,7 +28,10 @@ import {
   getProfileCompletionDetails,
   canAccessResume,
   canAccessPortfolio,
+  createProfileProposals,
 } from "@/lib/profileManager";
+
+import { extractProfileFromDocument } from "@/lib/profileExtraction";
 
 import {
   getSavedJobs,
@@ -62,6 +68,13 @@ function getStatusClass(status) {
 }
 
 export default function CandidateDashboardPage() {
+  const router = useRouter();
+  const cvInputRef = useRef(null);
+
+  const [cvUploading, setCvUploading] = useState(false);
+  const [cvStatus, setCvStatus] = useState("");
+  const [cvError, setCvError] = useState("");
+
   const [dashboard, setDashboard] = useState({
     loaded: false,
     name: "Candidate",
@@ -115,7 +128,13 @@ export default function CandidateDashboardPage() {
   }, []);
 
   useEffect(() => {
-    loadDashboard();
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (!cancelled) {
+        loadDashboard();
+      }
+    });
 
     function handleDashboardRefresh() {
       loadDashboard();
@@ -130,6 +149,8 @@ export default function CandidateDashboardPage() {
     window.addEventListener("focus", handleDashboardRefresh);
 
     return () => {
+      cancelled = true;
+
       window.removeEventListener(
         "careersphere-profile-updated",
         handleDashboardRefresh
@@ -139,6 +160,68 @@ export default function CandidateDashboardPage() {
       window.removeEventListener("focus", handleDashboardRefresh);
     };
   }, [loadDashboard]);
+
+  async function handleDashboardCvUpload(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setCvError("");
+    setCvStatus("");
+
+    const extension = file.name
+      .slice(file.name.lastIndexOf("."))
+      .toLowerCase();
+
+    if (![".pdf", ".docx"].includes(extension)) {
+      setCvError("Please select a PDF or DOCX document.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size <= 0) {
+      setCvError("The selected document is empty.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setCvError("File size must be 10 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+
+    try {
+      setCvUploading(true);
+      setCvStatus(`Extracting information from ${file.name}...`);
+
+      const proposals = await extractProfileFromDocument(file);
+
+      if (!Array.isArray(proposals) || proposals.length === 0) {
+        setCvError("No profile information was found in this document.");
+        setCvStatus("");
+        return;
+      }
+
+      const result = createProfileProposals(proposals, "DOCUMENT_UPLOAD");
+
+      if (result?.success === false) {
+        setCvError(result.message || "Unable to prepare profile suggestions.");
+        setCvStatus("");
+        return;
+      }
+
+      setCvStatus(`${proposals.length} suggestions extracted. Opening review...`);
+      router.push("/candidate/profile");
+    } catch (error) {
+      setCvError(error.message || "Unable to extract document information.");
+      setCvStatus("");
+    } finally {
+      setCvUploading(false);
+      if (cvInputRef.current) {
+        cvInputRef.current.value = "";
+      }
+    }
+  }
 
   const recentApplications = dashboard.applications.slice(0, 5);
 
@@ -200,7 +283,7 @@ export default function CandidateDashboardPage() {
           <h1>Welcome back, {dashboard.name}! 👋</h1>
 
           <p>
-            Here's an overview of your career journey and progress.
+            Here&apos;s an overview of your career journey and progress.
           </p>
         </div>
 
@@ -260,26 +343,45 @@ export default function CandidateDashboardPage() {
           </div>
         </div>
 
+        <input
+          ref={cvInputRef}
+          type="file"
+          accept=".pdf,.docx"
+          onChange={handleDashboardCvUpload}
+          hidden
+          disabled={cvUploading}
+        />
+
         <div className="cs-ai-builder-options">
-          <Link
-            href="/candidate/profile?mode=upload"
+          <button
+            type="button"
             className="cs-ai-builder-option"
+            onClick={() => cvInputRef.current?.click()}
+            disabled={cvUploading}
           >
             <div className="cs-ai-option-icon">
-              <Upload size={22} />
+              {cvUploading ? (
+                <LoaderCircle size={22} className="cs-spin" />
+              ) : (
+                <Upload size={22} />
+              )}
             </div>
 
             <div>
-              <strong>Upload CV for Extract Data</strong>
+              <strong>
+                {cvUploading
+                  ? "Extracting CV Data..."
+                  : "Upload CV for Extract Data"}
+              </strong>
 
               <span>
-                Upload your existing resume and extract your
-                professional information for review.
+                Select a PDF or DOCX resume directly from your device to
+                extract career details for review.
               </span>
             </div>
 
             <ArrowUpRight size={19} />
-          </Link>
+          </button>
 
           <Link
             href="/candidate/profile?mode=manual"
@@ -301,6 +403,20 @@ export default function CandidateDashboardPage() {
             <ArrowUpRight size={19} />
           </Link>
         </div>
+
+        {cvStatus && (
+          <div className="cs-ai-builder-status" role="status">
+            <LoaderCircle size={16} className="cs-spin" />
+            <span>{cvStatus}</span>
+          </div>
+        )}
+
+        {cvError && (
+          <div className="cs-ai-builder-error" role="alert">
+            <AlertCircle size={16} />
+            <span>{cvError}</span>
+          </div>
+        )}
 
         <div className="cs-ai-builder-note">
           <LockKeyhole size={16} />
@@ -334,109 +450,105 @@ export default function CandidateDashboardPage() {
           </div>
         </div>
 
-        <Link
-          href="/candidate/profile"
-          className="cs-action-card"
-        >
-          <div className="cs-action-icon blue">
-            <CircleUserRound size={21} />
-          </div>
+        <div className="cs-quick-actions-grid">
+          <Link
+            href="/candidate/profile"
+            className="cs-action-card"
+          >
+            <div className="cs-action-icon blue">
+              <CircleUserRound size={18} />
+            </div>
 
-          <div>
-            <strong>Master Career Profile</strong>
+            <div>
+              <strong>Master Profile</strong>
+              <span>Add &amp; review info</span>
+            </div>
 
-            <span>
-              Add and review your career information.
-            </span>
-          </div>
+            <ArrowUpRight size={16} />
+          </Link>
 
-          <ArrowUpRight size={18} />
-        </Link>
+          <Link
+            href={
+              dashboard.resumeAccess
+                ? "/candidate/resume"
+                : "/candidate/profile"
+            }
+            className="cs-action-card"
+          >
+            <div className="cs-action-icon purple">
+              {dashboard.resumeAccess ? (
+                <Sparkles size={18} />
+              ) : (
+                <LockKeyhole size={18} />
+              )}
+            </div>
 
-        <Link
-          href={
-            dashboard.resumeAccess
-              ? "/candidate/resume"
-              : "/candidate/profile"
-          }
-          className="cs-action-card"
-        >
-          <div className="cs-action-icon purple">
-            {dashboard.resumeAccess ? (
-              <Sparkles size={21} />
-            ) : (
-              <LockKeyhole size={21} />
-            )}
-          </div>
+            <div>
+              <strong>
+                {dashboard.resumeAccess
+                  ? "Build Resume"
+                  : "Resume Studio"}
+              </strong>
 
-          <div>
-            <strong>
-              {dashboard.resumeAccess
-                ? "Build Resume"
-                : "Unlock Resume Studio"}
-            </strong>
+              <span>
+                {dashboard.resumeAccess
+                  ? "Ready to create"
+                  : "Unlocks at 60%"}
+              </span>
+            </div>
 
-            <span>
-              {dashboard.resumeAccess
-                ? "Create a resume from approved profile data."
-                : "Reach 60% approved profile completion."}
-            </span>
-          </div>
+            <ArrowUpRight size={16} />
+          </Link>
 
-          <ArrowUpRight size={18} />
-        </Link>
+          <Link
+            href={
+              dashboard.portfolioAccess
+                ? "/candidate/portfolio"
+                : "/candidate/profile"
+            }
+            className="cs-action-card"
+          >
+            <div className="cs-action-icon orange">
+              {dashboard.portfolioAccess ? (
+                <Target size={18} />
+              ) : (
+                <LockKeyhole size={18} />
+              )}
+            </div>
 
-        <Link
-          href={
-            dashboard.portfolioAccess
-              ? "/candidate/portfolio"
-              : "/candidate/profile"
-          }
-          className="cs-action-card"
-        >
-          <div className="cs-action-icon orange">
-            {dashboard.portfolioAccess ? (
-              <Target size={21} />
-            ) : (
-              <LockKeyhole size={21} />
-            )}
-          </div>
+            <div>
+              <strong>
+                {dashboard.portfolioAccess
+                  ? "My Portfolio"
+                  : "Portfolio"}
+              </strong>
 
-          <div>
-            <strong>
-              {dashboard.portfolioAccess
-                ? "Create Portfolio"
-                : "Unlock Portfolio"}
-            </strong>
+              <span>
+                {dashboard.portfolioAccess
+                  ? "Showcase projects"
+                  : "Unlocks at 80%"}
+              </span>
+            </div>
 
-            <span>
-              {dashboard.portfolioAccess
-                ? "Showcase your career and projects."
-                : "Reach 80% approved profile completion."}
-            </span>
-          </div>
+            <ArrowUpRight size={16} />
+          </Link>
 
-          <ArrowUpRight size={18} />
-        </Link>
+          <Link
+            href="/candidate/jobs"
+            className="cs-action-card"
+          >
+            <div className="cs-action-icon green">
+              <BriefcaseBusiness size={18} />
+            </div>
 
-        <Link
-          href="/candidate/jobs"
-          className="cs-action-card"
-        >
-          <div className="cs-action-icon green">
-            <BriefcaseBusiness size={21} />
-          </div>
+            <div>
+              <strong>Find Jobs</strong>
+              <span>Explore listings</span>
+            </div>
 
-          <div>
-            <strong>Find Opportunities</strong>
-
-            <span>
-              Explore available job listings.
-            </span>
-          </div>
-
-          <ArrowUpRight size={18} />
-        </Link>
+            <ArrowUpRight size={16} />
+          </Link>
+        </div>
       </section>
 
       {/* RECENT APPLICATIONS */}
@@ -548,7 +660,8 @@ export default function CandidateDashboardPage() {
             <h2>Saved opportunities</h2>
 
             <p>
-              {dashboard.savedJobs.length} jobs saved for later.
+              {dashboard.savedJobs.length}{" "}
+              {dashboard.savedJobs.length === 1 ? "job" : "jobs"} saved for later.
             </p>
           </div>
 

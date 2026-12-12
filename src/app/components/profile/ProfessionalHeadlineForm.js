@@ -1,7 +1,6 @@
 
 "use client";
 
-import { useState } from "react";
 import { BriefcaseBusiness, Lightbulb, Sparkles } from "lucide-react";
 
 const SUGGESTIONS = [
@@ -19,10 +18,9 @@ export default function ProfessionalHeadlineForm({
   value = "",
   onChange,
 }) {
-  const [headline, setHeadline] = useState(value);
+  const headline = typeof value === "string" ? value : "";
 
   function updateHeadline(nextValue) {
-    setHeadline(nextValue);
     onChange?.(nextValue);
   }
 

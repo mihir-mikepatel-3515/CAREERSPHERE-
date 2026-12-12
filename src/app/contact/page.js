@@ -1,3 +1,140 @@
-export default function Page() {
-  return <main style={{ padding: "2rem" }}><h1>src/app/contact/page.js</h1></main>;
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import Footer from "@/app/components/layout/Footer";
+
+export default function ContactPage() {
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    topic: "Account & Profile",
+    message: "",
+  });
+  const [submitted, setSubmitted] = useState(false);
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    setSubmitted(false);
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
+      return;
+    }
+    setSubmitted(true);
+    setForm({
+      name: "",
+      email: "",
+      topic: "Account & Profile",
+      message: "",
+    });
+  }
+
+  return (
+    <main className="cs-public-page">
+      <section className="cs-public-hero">
+        <div className="cs-public-container">
+          <span className="section-eyebrow">SUPPORT & FEEDBACK</span>
+          <h1>Contact CareerSphere</h1>
+          <p>
+            Have questions about your Master Profile, AI extraction, or Resume
+            Builder? Reach out to our team below.
+          </p>
+        </div>
+      </section>
+
+      <section className="cs-public-section">
+        <div className="cs-public-container cs-contact-layout">
+          <div className="cs-public-card">
+            <h2>Send us a message</h2>
+            <form className="cs-contact-form" onSubmit={handleSubmit}>
+              <label htmlFor="contact-name">
+                Full Name
+                <input
+                  id="contact-name"
+                  type="text"
+                  name="name"
+                  autoComplete="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Enter your name"
+                  required
+                />
+              </label>
+
+              <label htmlFor="contact-email">
+                Email Address
+                <input
+                  id="contact-email"
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="you@example.com"
+                  required
+                />
+              </label>
+
+              <label htmlFor="contact-topic">
+                Topic
+                <select id="contact-topic" name="topic" value={form.topic} onChange={handleChange}>
+                  <option value="Account & Profile">Account & Profile</option>
+                  <option value="AI CV Extraction">AI CV Extraction</option>
+                  <option value="Resume & Portfolio Builder">
+                    Resume & Portfolio Builder
+                  </option>
+                  <option value="Job Discovery">Job Discovery</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+
+              <label htmlFor="contact-message">
+                Message
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  rows={5}
+                  value={form.message}
+                  onChange={handleChange}
+                  placeholder="How can we help?"
+                  required
+                />
+              </label>
+
+              <button type="submit" className="primary-btn">
+                Send Message →
+              </button>
+
+              {submitted && (
+                <p className="cs-contact-success" role="status">
+                  Thank you for reaching out. Your message has been recorded in
+                  this preview environment.
+                </p>
+              )}
+            </form>
+          </div>
+
+          <aside className="cs-public-card cs-contact-info">
+            <h2>Quick Help</h2>
+            <p>
+              Looking to update your profile, switch resume templates, or review
+              your saved jobs? Jump straight into your workspace.
+            </p>
+            <div className="cs-contact-links">
+              <Link href="/candidate/dashboard">Candidate Dashboard →</Link>
+              <Link href="/candidate/profile">Master Career Profile →</Link>
+              <Link href="/jobs">Browse Jobs →</Link>
+              <Link href="/privacy">Privacy Policy →</Link>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <Footer />
+    </main>
+  );
 }

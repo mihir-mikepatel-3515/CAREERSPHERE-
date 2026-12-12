@@ -1,7 +1,6 @@
 
 "use client";
 
-import { useState } from "react";
 import {
   FileText,
   Lightbulb,
@@ -12,10 +11,9 @@ export default function ProfessionalSummaryStep({
   value = "",
   onChange,
 }) {
-  const [summary, setSummary] = useState(value);
+  const summary = typeof value === "string" ? value : "";
 
   function updateSummary(nextValue) {
-    setSummary(nextValue);
     onChange?.(nextValue);
   }
 
@@ -78,10 +76,10 @@ export default function ProfessionalSummaryStep({
         </div>
 
         <p>
-          "I am a [professional role] with experience in [industry
+          &ldquo;I am a [professional role] with experience in [industry
           or area]. My expertise includes [relevant skills]. I have
           worked on [responsibilities or projects] and am interested
-          in opportunities involving [career direction]."
+          in opportunities involving [career direction].&rdquo;
         </p>
 
         <p className="cs-form-helper">

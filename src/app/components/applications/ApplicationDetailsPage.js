@@ -45,8 +45,17 @@ export default function ApplicationDetailsPage({
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setApplication(getApplicationById(applicationId));
-    setLoaded(true);
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setApplication(getApplicationById(applicationId));
+      setLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [applicationId]);
 
   if (!loaded) {

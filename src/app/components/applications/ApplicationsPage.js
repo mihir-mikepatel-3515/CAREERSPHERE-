@@ -47,8 +47,17 @@ export default function ApplicationsPage() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    setApplications(getApplications());
-    setLoaded(true);
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setApplications(getApplications());
+      setLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filtered = useMemo(() => {

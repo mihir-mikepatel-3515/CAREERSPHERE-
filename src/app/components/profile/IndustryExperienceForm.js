@@ -89,10 +89,19 @@ export default function IndustryExperienceForm({
   const [deletedRecords, setDeletedRecords] = useState([]);
 
   useEffect(() => {
-    const deleted = getDeletedProfileRecords().filter(
-      (entry) => entry.section === "industryExperience"
-    );
-    setDeletedRecords(deleted);
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const deleted = getDeletedProfileRecords().filter(
+        (entry) => entry.section === "industryExperience"
+      );
+      setDeletedRecords(deleted);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function updateField(name, value) {

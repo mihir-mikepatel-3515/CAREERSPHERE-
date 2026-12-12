@@ -131,12 +131,14 @@ function ProfileRecordsForm({
   );
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
+  const [prevSection, setPrevSection] = useState(section);
 
-  useEffect(() => {
+  if (prevSection !== section) {
+    setPrevSection(section);
     setDraft(createEmptyRecord(fields));
     setEditingId(null);
     setError("");
-  }, [section]);
+  }
 
   function updateDraft(name, value) {
     setDraft((previous) => ({

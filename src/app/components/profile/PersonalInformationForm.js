@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 
 import {
   Camera,
@@ -49,6 +50,10 @@ export default function PersonalInformationForm({
     let loadedObjectUrl = "";
 
     async function loadSavedPhoto() {
+      await Promise.resolve();
+      if (cancelled) return;
+      setPhotoError("");
+
       const reference = value.profilePhoto;
 
       if (!reference) {
@@ -90,7 +95,6 @@ export default function PersonalInformationForm({
       }
     }
 
-    setPhotoError("");
     loadSavedPhoto();
 
     return () => {
@@ -220,9 +224,12 @@ export default function PersonalInformationForm({
       <div className="cs-profile-photo-section">
         <div className="cs-profile-photo-preview">
           {photoPreview ? (
-            <img
+            <Image
               src={photoPreview}
               alt="Profile preview"
+              width={96}
+              height={96}
+              unoptimized
             />
           ) : (
             <UserRound size={42} />

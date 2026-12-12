@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
+import Image from "next/image";
 import {
   Camera,
   UserRound,
@@ -25,18 +26,11 @@ export default function PersonalInformationForm({
   onSkip,
 }) {
   const fileInputRef = useRef(null);
-
-  const [photoPreview, setPhotoPreview] = useState(
-    value.profilePhoto || ""
-  );
+  const photoPreview = value.profilePhoto || "";
 
   const [photoError, setPhotoError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
-
-  useEffect(() => {
-    setPhotoPreview(value.profilePhoto || "");
-  }, [value.profilePhoto]);
 
   function updateField(field, fieldValue) {
     onChange?.({
@@ -71,8 +65,6 @@ export default function PersonalInformationForm({
     reader.onload = () => {
       const imageData = reader.result;
 
-      setPhotoPreview(imageData);
-
       updateField("profilePhoto", imageData);
     };
 
@@ -84,7 +76,6 @@ export default function PersonalInformationForm({
   }
 
   function removePhoto() {
-    setPhotoPreview("");
     updateField("profilePhoto", "");
 
     if (fileInputRef.current) {
@@ -134,9 +125,12 @@ export default function PersonalInformationForm({
       <div className="cs-photo-upload-section">
         <div className="cs-photo-preview">
           {photoPreview ? (
-            <img
+            <Image
               src={photoPreview}
               alt="Profile preview"
+              width={96}
+              height={96}
+              unoptimized
             />
           ) : (
             <UserRound size={42} />

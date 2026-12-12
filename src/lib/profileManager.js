@@ -91,8 +91,11 @@ const PERSONAL_INFO_FIELD_ALIASES = {
   phone: "mobile",
   "phone number": "mobile",
   location: "location",
+  address: "address",
   city: "city",
   country: "country",
+  headline: "headline",
+  "professional headline": "headline",
   "date of birth": "dateOfBirth",
   nationality: "nationality",
 };
@@ -1638,6 +1641,10 @@ export function approveAllEligibleProposals() {
       approvedCount: 0,
       failed,
     };
+  }
+
+  if (Array.isArray(profile.changeHistory) && profile.changeHistory.length > 150) {
+    profile.changeHistory = profile.changeHistory.slice(-150);
   }
 
   const profileResult = saveProfileData(profile);

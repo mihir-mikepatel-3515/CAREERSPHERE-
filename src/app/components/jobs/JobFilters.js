@@ -25,14 +25,26 @@ const filterOptions = [
       "All",
       "IT & Software",
       "Engineering",
-      "Customer Service",
-      "Sales & Marketing",
+      "Pharmaceutical",
       "Manufacturing",
       "Banking & Finance",
+      "Customer Service",
+      "Sales & Marketing",
       "Healthcare",
       "Education",
       "Hospitality",
+      "Logistics & Transportation",
       "Other",
+    ],
+  },
+  {
+    key: "salaryRange",
+    label: "Salary / CTC",
+    options: [
+      { value: "All", label: "All packages" },
+      { value: "10-plus", label: "10+ LPA (10 Lac+)" },
+      { value: "5-10", label: "5 - 10 LPA" },
+      { value: "0-5", label: "Up to 5 LPA" },
     ],
   },
   {
@@ -101,16 +113,23 @@ export default function JobFilters({
             <span>{filter.label}</span>
 
             <select
+              id={`job-filter-${filter.key}`}
+              name={filter.key}
+              autoComplete="off"
               value={filters[filter.key] || "All"}
               onChange={(event) =>
                 updateFilter(filter.key, event.target.value)
               }
             >
-              {filter.options.map((option) => (
-                <option value={option} key={option}>
-                  {option}
-                </option>
-              ))}
+              {filter.options.map((option) => {
+                const optionValue = typeof option === "string" ? option : option.value;
+                const optionLabel = typeof option === "string" ? option : option.label;
+                return (
+                  <option value={optionValue} key={optionValue}>
+                    {optionLabel}
+                  </option>
+                );
+              })}
             </select>
           </label>
         ))}

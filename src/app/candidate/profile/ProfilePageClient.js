@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import {
@@ -9,8 +10,8 @@ import {
   LockKeyhole,
   UserRound,
   MapPin,
-  FileText,
-  Sparkles,
+  ClipboardPenLine,
+  X,
 } from "lucide-react";
 
 import ProfileInputMethods from "@/app/components/profile/ProfileInputMethods";
@@ -63,6 +64,8 @@ import {
 } from "@/lib/profileManager";
 
 import { MASTER_PROFILE_STEPS } from "@/lib/profileSteps";
+import { getProfilePhoto } from "@/lib/profilePhotoStorage";
+import { getProfileDraft, saveProfileDraft } from "@/lib/profileDraft";
 
 // --------------------------------------------------
 // PROFILE SECTION FIELD MAPPING
@@ -172,6 +175,32 @@ function isProfileSectionAdded(profile, step) {
   return hasAnyProfileValue(profile?.[section]);
 }
 
+function isProfileSectionComplete(profile, step) {
+  if (step.id === "personal-information") {
+    const info = profile?.personalInfo || {};
+    return (
+      typeof info.fullName === "string" &&
+      info.fullName.trim().length > 0 &&
+      typeof info.email === "string" &&
+      info.email.trim().length > 0 &&
+      typeof info.mobile === "string" &&
+      info.mobile.trim().length > 0 &&
+      typeof info.location === "string" &&
+      info.location.trim().length > 0
+    );
+  }
+
+  if (step.id === "professional-headline") {
+    const headline =
+      profile?.professionalHeadline ||
+      profile?.personalInfo?.headline ||
+      "";
+    return typeof headline === "string" && headline.trim().length > 0;
+  }
+
+  return isProfileSectionAdded(profile, step);
+}
+
 // --------------------------------------------------
 // MAIN PROFILE PAGE
 // --------------------------------------------------
@@ -190,49 +219,81 @@ export default function CandidateProfilePage() {
 
   const [requestedStepId, setRequestedStepId] = useState("");
   const [requestedStepData, setRequestedStepData] = useState(null);
-  const [showManualForm, setShowManualForm] = useState(false);
-  
+  const [remainingQueueIds, setRemainingQueueIds] = useState(null);
+  const [resolvedPhotoUrl, setResolvedPhotoUrl] = useState("");
+  const [showManualForm, setShowManualForm] = useState(
+    () => profileMode === "manual"
+  );
+  const [prevProfileMode, setPrevProfileMode] = useState(profileMode);
+
+  if (prevProfileMode !== profileMode) {
+    setPrevProfileMode(profileMode);
+    if (profileMode === "manual") {
+      setRemainingQueueIds(null);
+      setShowManualForm(true);
+    } else if (profileMode === "upload") {
+      setRemainingQueueIds(null);
+      setShowManualForm(false);
+    }
+  }
+
   const availableSteps = useMemo(
     () => MASTER_PROFILE_STEPS.filter((step) => step.implemented),
     []
   );
+
+  const remainingSteps = useMemo(() => {
+    if (!profile) return availableSteps;
+    return availableSteps.filter(
+      (step) => !isProfileSectionComplete(profile, step)
+    );
+  }, [availableSteps, profile]);
+
+  const activeWizardSteps = useMemo(() => {
+    if (!remainingQueueIds) return availableSteps;
+    const queued = availableSteps.filter((step) =>
+      remainingQueueIds.includes(step.id)
+    );
+    return queued.length > 0 ? queued : availableSteps;
+  }, [availableSteps, remainingQueueIds]);
   const clearRequestedStep = useCallback(() => {
     setRequestedStepId("");
     setRequestedStepData(null);
   }, []);
 
   useEffect(() => {
-    setProfile(getProfileData());
-    setProposals(getProfileProposals());
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setProfile(getProfileData());
+      setProposals(getProfileProposals());
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-  if (!showManualForm || !requestedStepId) return;
+  if (!showManualForm) return;
 
-  // Wait for the manual forms and requested wizard step to render.
-  const frame = window.requestAnimationFrame(() => {
-    document
-      .getElementById("cs-master-profile-wizard")
-      ?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-  });
+  function handleKeyDown(event) {
+    if (event.key === "Escape") {
+      setShowManualForm(false);
+      setRemainingQueueIds(null);
+    }
+  }
 
-  return () => window.cancelAnimationFrame(frame);
-}, [showManualForm, requestedStepId]);
+  window.addEventListener("keydown", handleKeyDown);
+  return () => window.removeEventListener("keydown", handleKeyDown);
+}, [showManualForm]);
 
 // HANDLE DASHBOARD PROFILE ACTIONS
 
 useEffect(() => {
-  if (profileMode === "manual") {
-    setShowManualForm(true);
-  }
-
   if (profileMode === "upload") {
-    setShowManualForm(false);
-
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       document
         .getElementById("cs-profile-input-methods")
         ?.scrollIntoView({
@@ -240,23 +301,51 @@ useEffect(() => {
           block: "start",
         });
     });
+
+    return () => cancelAnimationFrame(frame);
   }
 }, [profileMode]);
 
-useEffect(() => {
-  if (profileMode !== "manual" || !showManualForm) return;
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = "";
 
-  const frame = requestAnimationFrame(() => {
-    document
-      .getElementById("cs-master-profile-wizard")
-      ?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-  });
+    async function loadAvatar() {
+      const ref = profile?.personalInfo?.profilePhoto || "";
+      if (!ref) {
+        if (!cancelled) setResolvedPhotoUrl("");
+        return;
+      }
 
-  return () => cancelAnimationFrame(frame);
-}, [profileMode, showManualForm]);
+      if (ref.startsWith("http") || ref.startsWith("data:image")) {
+        if (!cancelled) setResolvedPhotoUrl(ref);
+        return;
+      }
+
+      if (ref.startsWith("idb:")) {
+        try {
+          const url = await getProfilePhoto(ref);
+          if (cancelled) {
+            if (url) URL.revokeObjectURL(url);
+            return;
+          }
+          objectUrl = url || "";
+          setResolvedPhotoUrl(objectUrl);
+        } catch {
+          if (!cancelled) setResolvedPhotoUrl("");
+        }
+      }
+    }
+
+    loadAvatar();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [profile?.personalInfo?.profilePhoto]);
 
   if (!profile) {
     return (
@@ -455,7 +544,15 @@ useEffect(() => {
       updatedProfile = result.profile || getProfileData();
     }
 
-    setProfile(updatedProfile || getProfileData());
+    const finalSavedProfile = updatedProfile || getProfileData();
+    setProfile(finalSavedProfile);
+
+    // Keep draft aligned with approved profile so reopening Edit Profile never restores stale data.
+    const existingDraft = getProfileDraft() || {};
+    saveProfileDraft({
+      ...existingDraft,
+      formData: finalSavedProfile,
+    });
 
     setPageMessage(`${step.title} saved successfully.`);
 
@@ -518,58 +615,6 @@ useEffect(() => {
     refreshProfile();
     setPageMessage("Clarification saved and this profile field was approved.");
     return true;
-  }
-
-  function handleEditProposal(proposal) {
-    const aliases = {
-      personalInfo: "personal-information",
-      professionalHeadline: "professional-headline",
-      professionalSummary: "professional-summary",
-      workExperience: "work-experience",
-      internshipsTraining: "internships-training",
-      careerGapsTransitions: "career-gaps-transitions",
-      technicalSkills: "technical-skills",
-      softSkills: "soft-skills",
-      industryExperience: "industry-experience",
-      managementLeadership: "management-leadership",
-      careerPreferences: "career-preferences",
-      portfolioLinks: "portfolio-links",
-      additionalInformation: "additional-information",
-      professionalMemberships: "professional-memberships",
-      publicationsResearch: "publications-research",
-      volunteerExperience: "volunteer-experience",
-      measurableAchievements: "measurable-achievements",
-      customResumeSections: "custom-resume-sections",
-      supportingDocuments: "supporting-documents",
-    };
-    const section = proposal.section || proposal.path?.split(".")[0] || "";
-    const stepId = aliases[section] || section.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`).replace(/^-/g, "");
-    const step = availableSteps.find((item) => item.id === stepId);
-    if (!step) {
-      setPageMessage("This section cannot be opened automatically. Please choose it from the profile section list.");
-      return;
-    }
-    const current = getProfileData();
-    const value = proposal.proposedValue;
-    let sectionValue = value;
-    if (REPEATABLE_SECTION_MAP[step.id]) {
-      const existing = Array.isArray(current[section]) ? current[section] : [];
-      if (Array.isArray(value)) {
-        sectionValue = value;
-      } else if (value && typeof value === "object") {
-        const recordIndex = proposal.recordId ? existing.findIndex((item) => item.id === proposal.recordId) : -1;
-        sectionValue = recordIndex >= 0
-          ? existing.map((item, index) => index === recordIndex ? { ...item, ...value } : item)
-          : [...existing, value];
-      } else {
-        sectionValue = existing;
-      }
-    }
-
-    setShowManualForm(true);
-    setRequestedStepData({ [section]: sectionValue });
-    setRequestedStepId(step.id);
-    document.getElementById("cs-master-profile-wizard")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   // --------------------------------------------------
@@ -996,17 +1041,43 @@ setPageMessage(
   // --------------------------------------------------
 
 
-function handleOverviewSectionEdit(step) {
-  if (!step?.implemented) return;
+  function handleOpenRemainingManual() {
+    if (pendingProposals.length > 0) {
+      setPageMessage(
+        "Please approve or reject all fetched suggestions before entering remaining details."
+      );
+      return;
+    }
 
-  // Open the manual forms panel.
-  setShowManualForm(true);
+    if (remainingSteps.length === 0) {
+      setPageMessage("All profile sections already have information added.");
+      return;
+    }
 
-  // MasterProfileWizard receives the exact step ID.
-  setRequestedStepData(null);
-  setRequestedStepId(step.id);
-}
+    setRemainingQueueIds(remainingSteps.map((step) => step.id));
+    setRequestedStepData(null);
+    setRequestedStepId("");
+    setShowManualForm(true);
+    setPageMessage(
+      `Opened ${remainingSteps.length} remaining profile ${
+        remainingSteps.length === 1 ? "section" : "sections"
+      } one by one.`
+    );
+  }
 
+  function closeManualModal() {
+    setShowManualForm(false);
+    setRemainingQueueIds(null);
+  }
+
+  function handleShowManualFormChange(nextOpen) {
+    if (!nextOpen) {
+      setRemainingQueueIds(null);
+    } else if (showManualForm === false) {
+      setRemainingQueueIds(null);
+    }
+    setShowManualForm(nextOpen);
+  }
 
   return (
     <div className="cs-page">
@@ -1070,9 +1141,14 @@ function handleOverviewSectionEdit(step) {
       {/* PROFILE IDENTITY */}
       <section className="cs-panel cs-profile-identity">
         <div className="cs-profile-avatar-large">
-          {profilePhoto.startsWith("http") ||
-          profilePhoto.startsWith("data:image") ? (
-            <img src={profilePhoto} alt="Profile" />
+          {resolvedPhotoUrl ? (
+            <Image
+              src={resolvedPhotoUrl}
+              alt="Profile"
+              width={72}
+              height={72}
+              unoptimized
+            />
           ) : (
             initials || <UserRound size={24} />
           )}
@@ -1089,143 +1165,88 @@ function handleOverviewSectionEdit(step) {
         </div>
       </section>
 
-      {/* ALL 25 PROFILE SECTIONS */}
+      {/* AI INPUT + MASTER PROFILE WIZARD (HIDDEN WHILE PENDING REVIEW EXISTS) */}
+      {pendingProposals.length > 0 ? (
+        <section className="cs-panel cs-review-locked-notice" role="status">
+          <strong>Reviewing Fetched Career Information</strong>
+          <p>
+            AI Text Assistant, CV Upload, and Manual Entry are hidden until you
+            approve or reject all {pendingProposals.length} pending{" "}
+            {pendingProposals.length === 1 ? "suggestion" : "suggestions"} below.
+          </p>
+        </section>
+      ) : (
+        <ProfileInputMethods
+          onAnalyzeText={handleAIAnalysis}
+          onAnalyzeDocument={handleDocumentAnalysis}
+          showManualForm={showManualForm}
+          onShowManualFormChange={handleShowManualFormChange}
+        />
+      )}
 
-
-     {/* ALL 25 PROFILE SECTIONS - ACCORDION */}
-
-<section className="cs-panel cs-section-checklist">
-  <div className="cs-section-checklist-heading">
-    <div>
-      <p className="cs-eyebrow">PROFILE OVERVIEW</p>
-
-      <h2>Your Master Career Profile</h2>
-
-      <p>
-        Open any section to check its status or update your
-        professional information.
-      </p>
-    </div>
-
-    <span className="cs-section-total">
-      {
-        MASTER_PROFILE_STEPS.filter((step) =>
-          isProfileSectionAdded(profile, step)
-        ).length
-      }{" "}
-      / {MASTER_PROFILE_STEPS.length} started
-    </span>
-  </div>
-
-  <div className="cs-section-checklist-grid">
-    {MASTER_PROFILE_STEPS.map((step, index) => {
-      const isAdded = isProfileSectionAdded(profile, step);
-
-      return (
-        <details
-          className="cs-section-checklist-item cs-profile-accordion"
-          key={step.id}
+      {/* POPUP MODAL CARD FOR MANUAL PROFILE ENTRY */}
+      {showManualForm && pendingProposals.length === 0 && (
+        <div
+          className="cs-wizard-modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeManualModal();
+            }
+          }}
         >
-          <summary className="cs-profile-accordion-summary">
-            <div className="cs-section-checklist-number">
-              {String(index + 1).padStart(2, "0")}
-            </div>
+          <section
+            className="cs-wizard-modal"
+            id="cs-master-profile-wizard"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cs-wizard-modal-title"
+          >
+            <header className="cs-wizard-modal-header">
+              <div>
+                <p className="cs-eyebrow">
+                  {remainingQueueIds ? "REMAINING PROFILE SECTIONS" : "MASTER CAREER PROFILE"}
+                </p>
+                <h2 id="cs-wizard-modal-title">
+                  {remainingQueueIds
+                    ? "Enter Remaining Profile Information"
+                    : "Complete Your Professional Information"}
+                </h2>
+              </div>
 
-            <div className="cs-section-checklist-info">
-              <strong>{step.title}</strong>
-
-              <span>
-                {isAdded ? (
-                  <span className="cs-section-status-added">
-                    <CheckCircle2 size={14} />
-                    Information added
-                  </span>
-                ) : step.optional ? (
-                  <span className="cs-section-status-optional">
-                    Optional · Not added
-                  </span>
-                ) : (
-                  <span className="cs-section-status-missing">
-                    Not added yet
-                  </span>
-                )}
-              </span>
-            </div>
-
-            <span className="cs-profile-accordion-arrow">
-              <span aria-hidden="true">⌄</span>
-            </span>
-          </summary>
-
-          <div className="cs-profile-accordion-content">
-            <p>
-              {isAdded
-                ? "Information is available in your Master Career Profile. You can review and update it."
-                : "No information has been added to this section yet. Add details to strengthen your profile."}
-            </p>
-
-            {step.implemented ? (
               <button
                 type="button"
-                className="cs-section-edit-button"
-                onClick={() => handleOverviewSectionEdit(step)}
+                className="cs-wizard-modal-close"
+                onClick={closeManualModal}
+                aria-label="Close profile form"
               >
-                {isAdded ? "Edit Information" : "Add Information"}
+                <X size={20} />
               </button>
-            ) : (
-              <span className="cs-section-coming-soon">
-                Coming soon
-              </span>
-            )}
-          </div>
-        </details>
-      );
-    })}
-  </div>
-</section>
+            </header>
 
-      {/* AI INPUT + MASTER PROFILE WIZARD */}
-
-
-   
-  <ProfileInputMethods
-    onAnalyzeText={handleAIAnalysis}
-    onAnalyzeDocument={handleDocumentAnalysis}
-    showManualForm={showManualForm}
-    onShowManualFormChange={setShowManualForm}
-  >
-
-        <section
-          className="cs-master-profile-section"
-          id="cs-master-profile-wizard"
-        >
-          <div className="cs-master-profile-intro">
-            <div>
-              <p className="cs-eyebrow">MASTER CAREER PROFILE</p>
-
-              <h2>Complete Your Professional Information</h2>
-
-              <p>
-                Add your information one section at a time.
-                Your progress is saved as a draft so you can
-                continue later.
-              </p>
+            <div className="cs-wizard-modal-body">
+              <MasterProfileWizard
+                key={remainingQueueIds ? `remaining-${remainingQueueIds.join(",")}` : "all"}
+                steps={activeWizardSteps}
+                initialData={profile}
+                onSaveStep={handleSaveWizardStep}
+                renderStep={renderProfileStep}
+                requestedStepId={requestedStepId}
+                onRequestedStepHandled={clearRequestedStep}
+                requestedStepData={requestedStepData}
+                onBuildResume={() => {
+                  closeManualModal();
+                  handleSaveProfileAndContinue();
+                }}
+                restoreStepPosition={!remainingQueueIds}
+                onDone={() => {
+                  closeManualModal();
+                  setPageMessage("Profile sections saved. Review your updated completion above.");
+                }}
+              />
             </div>
-          </div>
-
-          <MasterProfileWizard
-            steps={availableSteps}
-            initialData={profile}
-            onSaveStep={handleSaveWizardStep}
-            renderStep={renderProfileStep}
-            requestedStepId={requestedStepId}
-            onRequestedStepHandled={clearRequestedStep}
-            requestedStepData={requestedStepData}
-            onBuildResume={handleSaveProfileAndContinue}
-          />
-        </section>
-      </ProfileInputMethods>
-      
+          </section>
+        </div>
+      )}
 
       {/* PAGE MESSAGE */}
       {pageMessage && (
@@ -1241,14 +1262,14 @@ function handleOverviewSectionEdit(step) {
       {pendingProposals.length > 0 && (
         <section className="cs-profile-review-section">
           <ProfileReviewPanel
-            proposals={pendingProposals}
+            proposals={proposals}
             onApprove={handleApproveProposal}
             onReject={handleRejectProposal}
             onApproveAll={handleApproveAll}
             onClarifyAndApprove={handleClarifyAndApprove}
-            onEdit={handleEditProposal}
             onRefresh={refreshProposals}
             reviewing={reviewing}
+            statusMessage={pageMessage}
           />
 
           {reviewing && (
@@ -1261,49 +1282,58 @@ function handleOverviewSectionEdit(step) {
 
       {/* FINAL SAVE */}
       <section className="cs-profile-final-save cs-panel">
-        <div className="cs-profile-final-save-copy">
-          <span className="cs-eyebrow">NEXT STEP</span>
+        <div className="cs-profile-final-save-top">
+          <div className="cs-profile-final-save-copy">
+            <span className="cs-eyebrow">NEXT STEP</span>
 
-          <h2>Save your approved career profile</h2>
+            <h2>Save your approved career profile</h2>
 
-          <p>
-            Save your latest approved career information.
-            Resume Builder will open when your profile reaches
-60% completion. Portfolio unlocks at 80%.
-          </p>
+            <p>
+              Save your latest approved career information. Resume Builder
+              opens at 60% completion and Portfolio unlocks at 80%.
+            </p>
+          </div>
 
           <div className="cs-profile-final-save-progress">
-  <span>Current profile completion</span>
-  <strong>{completion}%</strong>
-</div>
-
-
-
+            <span>Current profile completion</span>
+            <strong>{completion}%</strong>
+          </div>
         </div>
 
-        <button
-          type="button"
-          className="cs-profile-final-save-button"
-          onClick={handleSaveProfileAndContinue}
-          disabled={savingProfile}
-        >
-          <CheckCircle2 size={18} />
+        <div className="cs-profile-final-save-actions">
+          {pendingProposals.length === 0 && remainingSteps.length > 0 && (
+            <button
+              type="button"
+              className="cs-profile-remaining-button"
+              onClick={handleOpenRemainingManual}
+            >
+              <ClipboardPenLine size={18} />
+              Enter Remaining Details Manually ({remainingSteps.length} left)
+            </button>
+          )}
 
-          {savingProfile
-            ? "Saving Profile..."
-            : completion >= 60
-              ? "Save Profile & Continue to Resume Builder"
-              : "Save Profile & Check Resume Builder Access"}
-        </button>
+          <button
+            type="button"
+            className="cs-profile-final-save-button"
+            onClick={handleSaveProfileAndContinue}
+            disabled={savingProfile}
+          >
+            <CheckCircle2 size={18} />
+
+            {savingProfile
+              ? "Saving Profile..."
+              : completion >= 60
+                ? "Save Profile & Continue to Resume Builder"
+                : "Save Profile & Check Resume Builder Access"}
+          </button>
+        </div>
 
         {completion < 60 && (
-  <p className="cs-profile-final-save-note">
-    Resume Builder is locked until you reach 60%.
-    You need {60 - completion}% more completion.
-  </p>
-)}
-
-
+          <p className="cs-profile-final-save-note">
+            Resume Builder is locked until you reach 60%.
+            You need {60 - completion}% more completion.
+          </p>
+        )}
       </section>
     </div>
   );

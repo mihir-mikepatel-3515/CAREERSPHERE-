@@ -12,18 +12,53 @@ export default function ContactPage() {
     message: "",
   });
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
 
   function handleChange(event) {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
     setSubmitted(false);
+    setError("");
   }
 
   function handleSubmit(event) {
     event.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
+    setError("");
+    const cleanName = form.name.trim();
+    const cleanEmail = form.email.trim();
+    const cleanMsg = form.message.trim();
+
+    if (!cleanName || cleanName.length < 2) {
+      setError("Please enter your full name.");
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (!cleanMsg || cleanMsg.length < 10) {
+      setError("Please enter a message (at least 10 characters).");
+      return;
+    }
+
+    try {
+      const prev = JSON.parse(localStorage.getItem("careersphere-contact-messages") || "[]");
+      localStorage.setItem(
+        "careersphere-contact-messages",
+        JSON.stringify([
+          {
+            id: `MSG-${Date.now()}`,
+            name: cleanName,
+            email: cleanEmail,
+            topic: form.topic,
+            message: cleanMsg,
+            createdAt: new Date().toISOString(),
+          },
+          ...(Array.isArray(prev) ? prev : []),
+        ])
+      );
+    } catch {}
+
     setSubmitted(true);
     setForm({
       name: "",
@@ -108,6 +143,12 @@ export default function ContactPage() {
               <button type="submit" className="primary-btn">
                 Send Message →
               </button>
+
+              {error && (
+                <p className="cs-contact-error" role="alert">
+                  {error}
+                </p>
+              )}
 
               {submitted && (
                 <p className="cs-contact-success" role="status">

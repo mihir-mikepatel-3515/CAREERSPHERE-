@@ -16,13 +16,17 @@ import {
 import {
   saveProfilePhoto,
   getProfilePhoto,
-  deleteProfilePhoto,
 } from "@/lib/profilePhotoStorage";
 
 export default function PersonalInformationForm({
   value = {},
   onChange,
+  remainingOnly = false,
+  baselineValue = null,
 }) {
+  const baseline = baselineValue || value || {};
+  const hasSaved = (field) => Boolean(String(baseline?.[field] || "").trim());
+  const showField = (field) => !remainingOnly || !hasSaved(field);
   const fileInputRef = useRef(null);
   const previewUrlRef = useRef("");
 
@@ -141,9 +145,6 @@ export default function PersonalInformationForm({
     try {
       setPhotoLoading(true);
 
-      const oldReference = value.profilePhoto;
-
-      // Save the new photo before removing the old one.
       const newReference = await saveProfilePhoto(file);
 
       const previewUrl = URL.createObjectURL(file);
@@ -152,19 +153,7 @@ export default function PersonalInformationForm({
 
       updateField("profilePhoto", newReference);
 
-      // Delete the old photo only after the new one is saved.
-      if (
-        oldReference &&
-        oldReference.startsWith("idb:")
-      ) {
-        try {
-          await deleteProfilePhoto(oldReference);
-        } catch (error) {
-          console.error("Old photo cleanup failed:", error);
-        }
-      }
-
-      setPhotoMessage("Profile photo saved in this browser.");
+      setPhotoMessage("Profile photo ready. Save this section to update your profile.");
     } catch (error) {
       console.error("Profile photo upload failed:", error);
 
@@ -183,30 +172,13 @@ export default function PersonalInformationForm({
   async function handleRemovePhoto() {
     if (photoLoading) return;
 
-    const oldReference = value.profilePhoto;
-
     setPhotoError("");
     setPhotoMessage("");
 
-    try {
-      if (
-        oldReference &&
-        oldReference.startsWith("idb:")
-      ) {
-        await deleteProfilePhoto(oldReference);
-      }
+    replacePreview("");
+    updateField("profilePhoto", "");
 
-      replacePreview("");
-      updateField("profilePhoto", "");
-
-      setPhotoMessage("Profile photo removed.");
-    } catch (error) {
-      console.error("Photo removal failed:", error);
-
-      setPhotoError(
-        "Unable to remove the photo. Please try again."
-      );
-    }
+    setPhotoMessage("Profile photo removed. Save this section to confirm.");
   }
 
   return (
@@ -295,105 +267,123 @@ export default function PersonalInformationForm({
         </div>
       </div>
 
+      {remainingOnly && (
+        <p className="cs-form-note">
+          Only missing personal information fields are shown below. Fields already saved in your Master Profile are kept intact.
+        </p>
+      )}
+
       <div className="cs-form-grid">
-        <div className="cs-form-field">
-          <label htmlFor="profile-full-name">
-            Full Name <span>*</span>
-          </label>
+        {showField("fullName") && (
+          <div className="cs-form-field">
+            <label htmlFor="profile-full-name">
+              Full Name <span>*</span>
+            </label>
 
-          <input
-            id="profile-full-name"
-            type="text"
-            placeholder="Enter your full name"
-            value={value.fullName || ""}
-            onChange={(event) =>
-              updateField("fullName", event.target.value)
-            }
-          />
-        </div>
+            <input
+              id="profile-full-name"
+              type="text"
+              placeholder="Enter your full name"
+              value={value.fullName || ""}
+              onChange={(event) =>
+                updateField("fullName", event.target.value)
+              }
+            />
+          </div>
+        )}
 
-        <div className="cs-form-field">
-          <label htmlFor="profile-email">
-            Email Address <span>*</span>
-          </label>
+        {showField("email") && (
+          <div className="cs-form-field">
+            <label htmlFor="profile-email">
+              Email Address <span>*</span>
+            </label>
 
-          <input
-            id="profile-email"
-            type="email"
-            placeholder="Enter your email address"
-            value={value.email || ""}
-            onChange={(event) =>
-              updateField("email", event.target.value)
-            }
-          />
-        </div>
+            <input
+              id="profile-email"
+              type="email"
+              placeholder="Enter your email address"
+              value={value.email || ""}
+              onChange={(event) =>
+                updateField("email", event.target.value)
+              }
+            />
+          </div>
+        )}
 
-        <div className="cs-form-field">
-          <label htmlFor="profile-mobile">
-            Mobile Number <span>*</span>
-          </label>
+        {showField("mobile") && (
+          <div className="cs-form-field">
+            <label htmlFor="profile-mobile">
+              Mobile Number <span>*</span>
+            </label>
 
-          <input
-            id="profile-mobile"
-            type="tel"
-            placeholder="Enter your mobile number"
-            value={value.mobile || ""}
-            onChange={(event) =>
-              updateField("mobile", event.target.value)
-            }
-          />
-        </div>
+            <input
+              id="profile-mobile"
+              type="tel"
+              placeholder="Enter your mobile number"
+              value={value.mobile || ""}
+              onChange={(event) =>
+                updateField("mobile", event.target.value)
+              }
+            />
+          </div>
+        )}
 
-        <div className="cs-form-field">
-          <label htmlFor="profile-location">
-            Current Location
-          </label>
+        {showField("location") && (
+          <div className="cs-form-field">
+            <label htmlFor="profile-location">
+              Current Location
+            </label>
 
-          <input
-            id="profile-location"
-            type="text"
-            placeholder="City, State, Country"
-            value={value.location || ""}
-            onChange={(event) =>
-              updateField("location", event.target.value)
-            }
-          />
-        </div>
+            <input
+              id="profile-location"
+              type="text"
+              placeholder="City, State, Country"
+              value={value.location || ""}
+              onChange={(event) =>
+                updateField("location", event.target.value)
+              }
+            />
+          </div>
+        )}
 
-        <div className="cs-form-field">
-          <label htmlFor="profile-dob">
-            Date of Birth
-          </label>
+        {showField("dateOfBirth") && (
+          <div className="cs-form-field">
+            <label htmlFor="profile-dob">
+              Date of Birth
+            </label>
 
-          <input
-            id="profile-dob"
-            type="date"
-            value={value.dateOfBirth || ""}
-            onChange={(event) =>
-              updateField("dateOfBirth", event.target.value)
-            }
-          />
-        </div>
+            <input
+              id="profile-dob"
+              type="date"
+              value={value.dateOfBirth || ""}
+              onChange={(event) =>
+                updateField("dateOfBirth", event.target.value)
+              }
+            />
+          </div>
+        )}
 
-        <div className="cs-form-field">
-          <label htmlFor="profile-gender">
-            Gender
-          </label>
+        {showField("gender") && (
+          <div className="cs-form-field">
+            <label htmlFor="profile-gender">
+              Gender
+            </label>
 
-          <select
-            id="profile-gender"
-            value={value.gender || ""}
-            onChange={(event) =>
-              updateField("gender", event.target.value)
-            }
-          >
-            <option value="">Prefer not to say</option>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Non-binary">Non-binary</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
+            <select
+              id="profile-gender"
+              value={value.gender || ""}
+              onChange={(event) =>
+                updateField("gender", event.target.value)
+              }
+            >
+              <option value="">Prefer not to say</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Non-binary">Non-binary</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        )}
       </div>
 
       <p className="cs-form-note">

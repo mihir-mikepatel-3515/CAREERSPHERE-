@@ -11,12 +11,14 @@ import {
   BriefcaseBusiness,
   ArrowRight,
   Wallet,
+  FileText,
 } from "lucide-react";
 
 import {
   getSavedJobs,
   removeSavedJob,
 } from "@/lib/storage";
+import { getManagedJobById } from "@/services/jobService";
 
 import styles from "./JobFinder.module.css";
 
@@ -27,14 +29,24 @@ export default function SavedJobsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    queueMicrotask(() => {
-      if (cancelled) return;
-      setJobs(getSavedJobs());
+    function syncSaved() {
+      const raw = getSavedJobs();
+      const hydrated = raw.map((item) => getManagedJobById(item.id) || item);
+      setJobs(hydrated);
       setLoaded(true);
+    }
+
+    queueMicrotask(() => {
+      if (!cancelled) syncSaved();
     });
+
+    window.addEventListener("storage", syncSaved);
+    window.addEventListener("focus", syncSaved);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("storage", syncSaved);
+      window.removeEventListener("focus", syncSaved);
     };
   }, []);
 
@@ -155,12 +167,21 @@ export default function SavedJobsPage() {
                     {job.isDemo ? "DEMO" : "SAVED"}
                   </span>
 
-                  <Link
-                    href={`/candidate/jobs/${job.id}`}
-                    className={styles.detailsLink}
-                  >
-                    View details <ArrowRight size={16} />
-                  </Link>
+                  <div className={styles.jobCardLinks}>
+                    <Link
+                      href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+                      className={styles.tailorLink}
+                    >
+                      <FileText size={14} /> Make CV
+                    </Link>
+
+                    <Link
+                      href={`/candidate/jobs/${job.id}`}
+                      className={styles.detailsLink}
+                    >
+                      View details <ArrowRight size={16} />
+                    </Link>
+                  </div>
                 </div>
               </article>
             ))}

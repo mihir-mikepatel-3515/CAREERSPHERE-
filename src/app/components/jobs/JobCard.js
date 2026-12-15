@@ -9,7 +9,8 @@ import {
   BriefcaseBusiness,
   Clock3,
   Wallet,
-  ArrowUpRight
+  ArrowUpRight,
+  FileText,
 } from "lucide-react";
 import { getCurrentMember } from "@/lib/memberAuth";
 import { isJobSaved, toggleSavedJob } from "@/lib/storage";
@@ -66,7 +67,7 @@ export default function JobCard({ job, basePath = "/candidate/jobs" }) {
           <h3>{job.title}</h3>
           <p className={styles.companyName}>{job.company}</p>
         </div>
-        <span className={styles.demoBadge}>DEMO</span>
+        <span className={styles.demoBadge}>{job.isLive ? "LIVE" : "DEMO"}</span>
       </div>
 
       <div className={styles.jobMeta}>
@@ -88,9 +89,19 @@ export default function JobCard({ job, basePath = "/candidate/jobs" }) {
 
       <div className={styles.jobCardFooter}>
         <span className={styles.postedText}>{job.posted}</span>
-        <Link href={`${basePath}/${job.id}`} className={styles.detailsLink}>
-          View details <ArrowUpRight size={16} />
-        </Link>
+        <div className={styles.jobCardLinks}>
+          {!job.isLive && (
+            <Link
+              href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+              className={styles.tailorLink}
+            >
+              <FileText size={14} /> Make CV
+            </Link>
+          )}
+          <Link href={`${basePath}/${job.id}`} className={styles.detailsLink}>
+            {job.isLive ? "View & apply" : "View details"} <ArrowUpRight size={16} />
+          </Link>
+        </div>
       </div>
     </article>
   );

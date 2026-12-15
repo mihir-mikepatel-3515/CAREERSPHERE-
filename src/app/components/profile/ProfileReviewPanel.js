@@ -306,10 +306,27 @@ function getSectionKey(proposal) {
   const aliases = {
     "personal information": "personalInfo",
     "work experience": "workExperience",
+    "internships and training": "internshipsTraining",
+    "internships training": "internshipsTraining",
+    "career gaps and transitions": "careerGapsTransitions",
+    "career gaps transitions": "careerGapsTransitions",
     "industry experience": "industryExperience",
     "management and leadership": "managementLeadership",
     "management leadership": "managementLeadership",
+    "certifications and licenses": "certifications",
+    "achievements and awards": "achievements",
+    "measurable achievements": "measurableAchievements",
+    "publications and research": "publicationsResearch",
+    "publications research": "publicationsResearch",
+    "volunteer experience": "volunteerExperience",
+    "professional memberships": "professionalMemberships",
     "career preferences": "careerPreferences",
+    "portfolio and online presence": "portfolioLinks",
+    "portfolio links": "portfolioLinks",
+    "additional professional information": "additionalInformation",
+    "additional information": "additionalInformation",
+    "custom resume sections": "customResumeSections",
+    "supporting documents": "supportingDocuments",
   };
 
   for (const candidate of [
@@ -606,9 +623,32 @@ export default function ProfileReviewPanel({
             : String(proposal.proposedValue ?? ""),
       };
     } else {
+      const coercedValues = {};
+
+      for (const [key, val] of Object.entries(values)) {
+        const orig = originalValue[key];
+        if (typeof orig === "boolean") {
+          if (typeof val === "boolean") {
+            coercedValues[key] = val;
+          } else {
+            const norm = String(val || "").trim().toLowerCase();
+            coercedValues[key] = norm === "yes" || norm === "true" || norm === "1";
+          }
+        } else if (Array.isArray(orig)) {
+          coercedValues[key] = Array.isArray(val)
+            ? val
+            : String(val || "")
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean);
+        } else {
+          coercedValues[key] = val;
+        }
+      }
+
       proposedValue = {
         ...originalValue,
-        ...values,
+        ...coercedValues,
       };
     }
 
@@ -747,15 +787,17 @@ export default function ProfileReviewPanel({
         )}
 
         <div className="cs-review-actions">
-          <button
-            type="button"
-            className="cs-review-approve"
-            onClick={() => submitClarification(proposal)}
-            disabled={reviewing || !onClarifyAndApprove}
-          >
-            <Check size={16} />
-            Instant Approve
-          </button>
+          {proposal.action !== "DELETE" && (
+            <button
+              type="button"
+              className="cs-review-approve"
+              onClick={() => submitClarification(proposal)}
+              disabled={reviewing || !onClarifyAndApprove}
+            >
+              <Check size={16} />
+              Instant Approve
+            </button>
+          )}
 
           <button
             type="button"
@@ -874,7 +916,8 @@ export default function ProfileReviewPanel({
           const isExiting = exiting.includes(proposal.id);
 
           const showEditor =
-            needsClarification || editingAll[proposal.id] === true;
+            proposal.action !== "DELETE" &&
+            (needsClarification || editingAll[proposal.id] === true);
 
           return (
             <article

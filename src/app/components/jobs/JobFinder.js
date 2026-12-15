@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   BriefcaseBusiness,
@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 
 import { jobsData } from "@/data/jobsData";
-import { filterJobs } from "@/lib/utils";
+import { getAllJobs } from "@/services/jobService";
+import { filterJobs, getNormalizedSalaryInr } from "@/lib/utils";
 
 import JobSearchBar from "./JobSearchBar";
 import JobFilters from "./JobFilters";
@@ -29,8 +30,27 @@ const initialFilters = {
   experience: "All",
 };
 
+const COUNTRY_CODES = {
+  India: "in",
+  "United States": "us",
+  "United Kingdom": "gb",
+  Canada: "ca",
+  Australia: "au",
+  "United Arab Emirates": "ae",
+  Germany: "de",
+  France: "fr",
+  Singapore: "sg",
+  "New Zealand": "nz",
+  Worldwide: "worldwide",
+  International: "worldwide",
+};
+
 const CATEGORY_ALIASES = {
   "Other Industries": "Other",
+  "Hotel & Restaurant": "Hospitality",
+  "Logistics": "Logistics & Transportation",
+  "Construction": "Other",
+  "Construction & Real Estate": "Other",
 };
 
 function getInitialQueryState(searchParams) {
@@ -55,6 +75,7 @@ function getInitialQueryState(searchParams) {
   } else if (region === "international") {
     country = "International";
   } else if (region === "remote") {
+    country = "Worldwide";
     workMode = "Remote";
   }
 
@@ -95,23 +116,50 @@ function JobFinderInner({ initialQueryState, basePath }) {
   const [sortBy, setSortBy] = useState("recent");
   const [showFilters, setShowFilters] = useState(true);
 
+  const [allJobs, setAllJobs] = useState(jobsData);
+  const [liveSearch, setLiveSearch] = useState({
+    connected: false,
+    loading: false,
+    error: "",
+    jobs: [],
+    cursor: null,
+    markets: [],
+    sources: [],
+    partial: false,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setAllJobs(getAllJobs());
+    });
+    const refresh = () => setAllJobs(getAllJobs());
+    window.addEventListener("storage", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+
   const filteredJobs = useMemo(() => {
-    const results = filterJobs(jobsData, filters);
+    const results = filterJobs(allJobs, filters);
     const query = location.trim().toLowerCase();
 
     const locationFiltered = query
       ? results.filter((job) =>
-          [
-            job.location,
-            job.city,
-            job.state,
-            job.country,
-          ]
-            .filter(Boolean)
-            .join(" ")
-            .toLowerCase()
-            .includes(query)
-        )
+        [
+          job.location,
+          job.city,
+          job.state,
+          job.country,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(query)
+      )
       : results;
 
     const sorted = [...locationFiltered];
@@ -125,11 +173,70 @@ function JobFinderInner({ initialQueryState, basePath }) {
     }
 
     if (sortBy === "salary-desc") {
-      sorted.sort((a, b) => (Number(b.salaryMax) || 0) - (Number(a.salaryMax) || 0));
+      sorted.sort((a, b) => getNormalizedSalaryInr(b) - getNormalizedSalaryInr(a));
     }
 
     return sorted;
-  }, [filters, location, sortBy]);
+  }, [allJobs, filters, location, sortBy]);
+
+  const filteredLiveJobs = useMemo(() => {
+    const results = filterJobs(liveSearch.jobs, {
+      ...filters,
+      search: "",
+      country: "All",
+    });
+    const sorted = [...results];
+    if (sortBy === "title") sorted.sort((a, b) => a.title.localeCompare(b.title));
+    if (sortBy === "company") sorted.sort((a, b) => a.company.localeCompare(b.company));
+    return sorted;
+  }, [liveSearch.jobs, filters, sortBy]);
+
+  async function searchLiveJobs(options = {}) {
+    const selectedCountry = options.country || COUNTRY_CODES[filters.country] || "in";
+    const selectedLocation = options.location ?? location.trim();
+    const selectedQuery = options.query ?? filters.search.trim();
+    const append = Boolean(options.append);
+    const cursor = append ? liveSearch.cursor : null;
+
+    setLiveSearch((current) => append
+      ? { ...current, loading: true, error: "" }
+      : { connected: false, loading: true, error: "", jobs: [], cursor: null, markets: [], sources: [], partial: false }
+    );
+    const params = new URLSearchParams({
+      q: selectedQuery,
+      location: selectedLocation,
+      country: selectedCountry,
+      remote: String(filters.workMode === "Remote"),
+    });
+    if (cursor) params.set("cursor", cursor);
+
+    try {
+      const response = await fetch(`/api/jobs?${params.toString()}`, { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Live job search is unavailable.");
+
+      setLiveSearch((current) => {
+        const combined = append ? [...current.jobs, ...(payload.jobs || [])] : payload.jobs || [];
+        const uniqueJobs = [...new Map(combined.map((job) => [job.id, job])).values()];
+        return {
+          connected: true,
+          loading: false,
+          error: "",
+          jobs: uniqueJobs,
+          cursor: payload.cursor || null,
+          markets: payload.marketsSearched || [payload.country],
+          sources: payload.sources || [],
+          partial: Boolean(payload.partial),
+        };
+      });
+    } catch (error) {
+      setLiveSearch((current) => ({
+        ...current,
+        loading: false,
+        error: error.message || "Live job search is unavailable.",
+      }));
+    }
+  }
 
   function resetFilters() {
     setFilters(initialFilters);
@@ -140,14 +247,12 @@ function JobFinderInner({ initialQueryState, basePath }) {
   function applyQuickPreset(preset) {
     if (preset === "all") {
       resetFilters();
+      setLiveSearch((current) => ({ ...current, connected: false, error: "" }));
       return;
     }
 
-    if (preset === "10-plus") {
-      setFilters((current) => ({
-        ...current,
-        salaryRange: current.salaryRange === "10-plus" ? "All" : "10-plus",
-      }));
+    if (preset === "live") {
+      searchLiveJobs();
       return;
     }
 
@@ -173,9 +278,10 @@ function JobFinderInner({ initialQueryState, basePath }) {
     if (preset === "global") {
       setFilters((current) => ({
         ...current,
-        country: current.country === "International" ? "All" : "International",
+        country: "Worldwide",
       }));
       setLocation("");
+      searchLiveJobs({ country: "worldwide", location: "" });
       return;
     }
 
@@ -200,7 +306,6 @@ function JobFinderInner({ initialQueryState, basePath }) {
 
   const portalQuery = [
     filters.search.trim() || (filters.category !== "All" ? filters.category : "Software Engineer"),
-    filters.salaryRange === "10-plus" ? "10 LPA" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -208,9 +313,9 @@ function JobFinderInner({ initialQueryState, basePath }) {
   const portalLocation =
     location.trim() ||
     (filters.country === "India"
-      ? "Gujarat, India"
+      ? "India"
       : filters.country === "All"
-        ? "Gujarat, India"
+        ? "India"
         : filters.country);
 
   const portalLinks = [
@@ -233,10 +338,20 @@ function JobFinderInner({ initialQueryState, basePath }) {
   ];
 
   const isGujaratActive = location.trim().toLowerCase() === "gujarat";
+  const visibleJobs = liveSearch.connected ? filteredLiveJobs : filteredJobs;
 
   return (
     <div className={styles.page}>
       <div className={styles.container}>
+        <JobSearchBar
+          search={filters.search}
+          setSearch={(value) => setFilters((current) => ({ ...current, search: value }))}
+          location={location}
+          setLocation={setLocation}
+          onSubmit={() => searchLiveJobs()}
+          loading={liveSearch.loading}
+        />
+
         <section className={styles.hero}>
           <div className={styles.heroContent}>
             <span className={styles.eyebrow}>
@@ -247,8 +362,7 @@ function JobFinderInner({ initialQueryState, basePath }) {
             <h1>Find a job that moves your career forward.</h1>
 
             <p>
-              Explore 10+ LPA &amp; all-level roles across Gujarat (Ahmedabad,
-              Gandhinagar, Surat, Vadodara, Rajkot), India, and around the globe.
+              Find live opportunities in Navsari, Valsad, Surat, Vapi, across Gujarat and India, or search worldwide markets.
             </p>
           </div>
 
@@ -257,32 +371,20 @@ function JobFinderInner({ initialQueryState, basePath }) {
           </div>
         </section>
 
-        <JobSearchBar
-          search={filters.search}
-          setSearch={(value) =>
-            setFilters((current) => ({
-              ...current,
-              search: value,
-            }))
-          }
-          location={location}
-          setLocation={setLocation}
-        />
-
         <div className={styles.quickFilterChips} role="group" aria-label="Quick job filters">
           <button
             type="button"
             className={`${styles.quickChip} ${activeFilterCount === 0 ? styles.quickChipActive : ""}`}
             onClick={() => applyQuickPreset("all")}
           >
-            All Jobs ({jobsData.length})
+            Sample jobs ({allJobs.length})
           </button>
           <button
             type="button"
-            className={`${styles.quickChip} ${filters.salaryRange === "10-plus" ? styles.quickChipActive : ""}`}
-            onClick={() => applyQuickPreset("10-plus")}
+            className={`${styles.quickChip} ${liveSearch.connected ? styles.quickChipActive : ""}`}
+            onClick={() => applyQuickPreset("live")}
           >
-            10+ LPA (10 Lac+)
+            Search live jobs
           </button>
           <button
             type="button"
@@ -300,7 +402,7 @@ function JobFinderInner({ initialQueryState, basePath }) {
           </button>
           <button
             type="button"
-            className={`${styles.quickChip} ${filters.country === "International" ? styles.quickChipActive : ""}`}
+            className={`${styles.quickChip} ${filters.country === "Worldwide" ? styles.quickChipActive : ""}`}
             onClick={() => applyQuickPreset("global")}
           >
             Global / International
@@ -312,6 +414,23 @@ function JobFinderInner({ initialQueryState, basePath }) {
           >
             Remote
           </button>
+        </div>
+
+        <div className={styles.quickFilterChips} role="group" aria-label="South Gujarat job searches">
+          {["Navsari", "Valsad", "Surat", "Vapi"].map((city) => (
+            <button
+              key={city}
+              type="button"
+              className={styles.cityChip}
+              onClick={() => {
+                setFilters((current) => ({ ...current, country: "India" }));
+                setLocation(`${city}, Gujarat`);
+                searchLiveJobs({ country: "in", location: `${city}, Gujarat` });
+              }}
+            >
+              Jobs in {city}
+            </button>
+          ))}
         </div>
 
         <div className={styles.filterToolbar}>
@@ -352,14 +471,15 @@ function JobFinderInner({ initialQueryState, basePath }) {
           <div>
             <h2>Available opportunities</h2>
             <p>
-              {filteredJobs.length} demo{" "}
-              {filteredJobs.length === 1 ? "job" : "jobs"} found
+              {liveSearch.connected
+                ? `${filteredLiveJobs.length} live jobs loaded${liveSearch.sources?.length ? ` from ${liveSearch.sources.length} feeds` : ""}${liveSearch.partial ? " · some feeds unavailable" : ""}`
+                : `${filteredJobs.length} sample ${filteredJobs.length === 1 ? "job" : "jobs"} in the local catalog`}
             </p>
           </div>
 
           <div className={styles.resultsControls}>
             <span className={styles.demoNotice}>
-              Sample listings · Connect live API for 10+ lakh feeds
+              {liveSearch.connected ? "Live listings · Apply on the source site" : "Sample listings · Press Search live jobs for current openings"}
             </span>
 
             <label className={styles.sortControl}>
@@ -379,9 +499,15 @@ function JobFinderInner({ initialQueryState, basePath }) {
           </div>
         </div>
 
-        {filteredJobs.length > 0 ? (
+        {liveSearch.error && (
+          <p className={styles.providerMessage} role="status">
+            {liveSearch.error} The sample catalog remains available while the public feeds recover.
+          </p>
+        )}
+
+        {visibleJobs.length > 0 ? (
           <div className={styles.jobGrid}>
-            {filteredJobs.map((job) => (
+            {visibleJobs.map((job) => (
               <JobCard job={job} basePath={basePath} key={job.id} />
             ))}
           </div>
@@ -391,7 +517,7 @@ function JobFinderInner({ initialQueryState, basePath }) {
               <Search size={28} />
             </div>
 
-            <h3>No matching jobs found</h3>
+            <h3>{liveSearch.connected ? "No live matches on this page" : "No matching sample jobs found"}</h3>
 
             <p>
               Try changing your search words or removing some filters.
@@ -403,9 +529,20 @@ function JobFinderInner({ initialQueryState, basePath }) {
           </div>
         )}
 
+        {liveSearch.connected && liveSearch.cursor && (
+          <button
+            type="button"
+            className={styles.loadMoreButton}
+            onClick={() => searchLiveJobs({ append: true })}
+            disabled={liveSearch.loading}
+          >
+            {liveSearch.loading ? "Loading more…" : "Load more live jobs"}
+          </button>
+        )}
+
         <section className={styles.livePortalBox}>
           <div>
-            <strong>Search 10+ Lakh Live Global &amp; India Vacancies</strong>
+            <strong>Search more job boards</strong>
             <p>
               Open live listings matching &ldquo;{portalQuery}&rdquo; in &ldquo;{portalLocation}&rdquo; on external job networks:
             </p>
@@ -428,9 +565,7 @@ function JobFinderInner({ initialQueryState, basePath }) {
         </section>
 
         <p className={styles.disclaimer}>
-          Built-in listings above are sample data created to demonstrate
-          CareerSphere filtering across Gujarat, India, global hubs, and 10+ LPA roles.
-          Use the external job portal links above for live employer vacancies until a backend job-aggregator feed is connected.
+          India results are fetched live from JobsForce India, Workers Town, and Youth4work where available. Worldwide results use Jobicy’s recent remote feed. Jobicy links open the Jobicy listing; India feeds provide application links. CareerSphere shows only provider results and does not claim a million active listings.
         </p>
       </div>
     </div>

@@ -11,9 +11,13 @@ import {
   MapPin,
   BriefcaseBusiness,
   Wallet,
-  Clock3,
   Send,
   CheckCircle2,
+  Clock3,
+  FileText,
+  Sparkles,
+  AlertTriangle,
+  Upload,
   X,
 } from "lucide-react";
 
@@ -26,17 +30,29 @@ import {
 
 import { getCurrentMember } from "@/lib/memberAuth";
 import { getProfileData } from "@/lib/profileManager";
+import { getManagedJobById } from "@/services/jobService";
+import { getResumeCollection } from "@/services/resumeService";
+import { computeJobCompatibility } from "@/lib/utils";
 
 import styles from "./JobFinder.module.css";
 
-export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
+export default function JobDetails({ job: initialJob, jobId, basePath = "/candidate/jobs" }) {
   const router = useRouter();
 
+  const [job, setJob] = useState(initialJob || null);
+  const [resolved, setResolved] = useState(Boolean(initialJob));
+  const [detailError, setDetailError] = useState("");
   const [saved, setSaved] = useState(false);
   const [applied, setApplied] = useState(false);
+  const [profile, setProfile] = useState(null);
   const [showApplyForm, setShowApplyForm] = useState(false);
   const [message, setMessage] = useState("");
+  const [modalError, setModalError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [savedResumes, setSavedResumes] = useState([]);
+  const [resumeMode, setResumeMode] = useState("existing");
+  const [selectedResumeId, setSelectedResumeId] = useState("");
+  const [uploadedResume, setUploadedResume] = useState(null);
 
   const [form, setForm] = useState({
     fullName: "",
@@ -52,11 +68,54 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
     queueMicrotask(() => {
       if (cancelled) return;
 
-      setSaved(isJobSaved(job.id));
-      setApplied(hasAppliedToJob(job.id));
+      const currentJob = (jobId ? getManagedJobById(jobId) : null) || initialJob;
+      if (!currentJob && String(jobId || "").startsWith("LIVE-")) {
+        fetch(`/api/jobs/${encodeURIComponent(jobId)}`, { cache: "no-store" })
+          .then(async (response) => {
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || "Unable to load this live job.");
+            if (!cancelled) {
+              setJob(payload.job || null);
+              setResolved(true);
+            }
+          })
+          .catch((error) => {
+            if (!cancelled) {
+              setDetailError(error.message || "Unable to load this live job.");
+              setResolved(true);
+            }
+          });
+        return;
+      }
 
-      const profile = getProfileData();
-      const personal = profile?.personalInfo || {};
+      setJob(currentJob);
+      setResolved(true);
+      if (!currentJob) return;
+
+      setSaved(isJobSaved(currentJob.id));
+      setApplied(hasAppliedToJob(currentJob.id));
+
+      const loadedProfile = getProfileData();
+      setProfile(loadedProfile);
+      const personal = loadedProfile?.personalInfo || {};
+
+      const collection = getResumeCollection();
+      const resumeList = Array.isArray(collection?.resumes) ? collection.resumes : [];
+      setSavedResumes(resumeList);
+
+      const jobMatchResume = resumeList.find(
+        (item) =>
+          item?.jobTarget?.jobId === currentJob.id ||
+          item?.customization?.targetRole?.toLowerCase() ===
+            String(currentJob.title || "").toLowerCase()
+      );
+      if (resumeList.length > 0) {
+        setResumeMode("existing");
+        setSelectedResumeId(jobMatchResume?.id || resumeList[0]?.id || "");
+      } else {
+        setResumeMode("upload");
+        setSelectedResumeId("");
+      }
 
       setForm((current) => ({
         ...current,
@@ -69,7 +128,33 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
     return () => {
       cancelled = true;
     };
-  }, [job.id]);
+  }, [initialJob, jobId]);
+
+  if (!resolved) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.container}>Loading job details...</div>
+      </div>
+    );
+  }
+
+  if (!job) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.container}>
+          <div className={styles.emptyState}>
+            <h3>Job listing not found</h3>
+            <p>{detailError || "This listing may have expired or been removed from its source."}</p>
+            <Link href={basePath} className={styles.primaryButton}>
+              Back to job search
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const compatibility = computeJobCompatibility(job, profile);
 
   function handleSave() {
     if (!getCurrentMember()) {
@@ -96,20 +181,53 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
 
   function handleApply(event) {
     event.preventDefault();
-    setMessage("");
+    setModalError("");
 
     if (!form.fullName.trim() || !form.email.trim()) {
-      setMessage("Please enter your name and email address.");
+      setModalError("Please enter your name and email address.");
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      setMessage("Please enter a valid email address.");
+      setModalError("Please enter a valid email address.");
       return;
     }
 
+    if (resumeMode === "build") {
+      setModalError(
+        "Click \"Build Resume for This Job\" to create a tailored version first, or select/upload an existing resume."
+      );
+      return;
+    }
+
+    let attachedResume = null;
+    if (resumeMode === "existing") {
+      const chosen = savedResumes.find((r) => r.id === selectedResumeId);
+      if (!chosen) {
+        setModalError("Please select an existing resume, upload a file, or build one for this job.");
+        return;
+      }
+      attachedResume = {
+        mode: "existing",
+        resumeId: chosen.id,
+        title: chosen.title || "CareerSphere Resume",
+        template: chosen.selectedTemplate || "classic",
+      };
+    } else if (resumeMode === "upload") {
+      if (!uploadedResume?.name) {
+        setModalError("Please upload your existing resume file (PDF, DOCX, or TXT).");
+        return;
+      }
+      attachedResume = {
+        mode: "upload",
+        fileName: uploadedResume.name,
+        fileSize: uploadedResume.size,
+        fileType: uploadedResume.type,
+      };
+    }
+
     if (!form.consent) {
-      setMessage("Please confirm the demo application consent.");
+      setModalError("Please confirm the demo application consent.");
       return;
     }
 
@@ -128,6 +246,7 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
         email: form.email.trim(),
         phone: form.phone.trim(),
       },
+      resume: attachedResume,
       coverLetter: form.coverLetter.trim(),
     });
 
@@ -136,9 +255,9 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
     if (!result.success) {
       if (result.application) {
         setApplied(true);
-        setMessage("You already have an application record for this job.");
+        setModalError("You already have an application record for this job.");
       } else {
-        setMessage(result.message || "Unable to save application.");
+        setModalError(result.message || "Unable to save application.");
       }
       return;
     }
@@ -159,7 +278,7 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
         </Link>
 
         <article className={styles.detailsCard}>
-          <span className={styles.demoBadge}>DEMO LISTING</span>
+          <span className={styles.demoBadge}>{job.isLive ? `LIVE · ${job.source || "Job provider"}` : "DEMO LISTING"}</span>
 
           <div className={styles.detailsCompanyLogo}>
             {job.company?.charAt(0)?.toUpperCase() || "C"}
@@ -187,30 +306,38 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
           </div>
 
           <div className={styles.detailsActions}>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={() => {
-                if (!getCurrentMember()) {
-                  router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}`)}`);
-                  return;
-                }
+            {job.isLive && job.applyUrl ? (
+              <a
+                href={job.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.primaryButton}
+              >
+                <Send size={17} /> Apply on {job.source || "job source"}
+              </a>
+            ) : (
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={() => {
+                  if (!getCurrentMember()) {
+                    router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}`)}`);
+                    return;
+                  }
 
-                if (applied) {
-                  router.push("/candidate/applications");
-                } else {
-                  setShowApplyForm(true);
-                  setMessage("");
-                }
-              }}
-            >
-              {applied ? (
-                <CheckCircle2 size={17} />
-              ) : (
-                <Send size={17} />
-              )}
-              {applied ? "View application" : "Apply (Demo)"}
-            </button>
+                  if (applied) {
+                    router.push("/candidate/applications");
+                  } else {
+                    setShowApplyForm(true);
+                    setModalError("");
+                    setMessage("");
+                  }
+                }}
+              >
+                {applied ? <CheckCircle2 size={17} /> : <Send size={17} />}
+                {applied ? "View application" : "Apply for this job"}
+              </button>
+            )}
 
             <button
               type="button"
@@ -223,6 +350,16 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
               />
               {saved ? "Saved job" : "Save this job"}
             </button>
+
+            {!job.isLive && (
+              <Link
+                href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+                className={styles.secondaryButton}
+              >
+                <FileText size={17} />
+                Make CV for this job
+              </Link>
+            )}
           </div>
 
           {message && (
@@ -254,16 +391,74 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
             </ul>
           </div>
 
+          <div className={styles.compatibilityCard}>
+            <div className={styles.compatibilityScorePane}>
+              <span>OVERALL MATCH</span>
+              <strong>{compatibility.score}%</strong>
+              <div className={styles.compatibilityTrack}>
+                <div style={{ width: `${compatibility.score}%` }} />
+              </div>
+              <p>
+                {profile
+                  ? "Based on your approved Master Profile skills and experience."
+                  : "Sign in and complete your Master Profile for a personalized report."}
+              </p>
+              {!job.isLive && (
+                <Link
+                  href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+                  className={styles.primaryButton}
+                >
+                  <Sparkles size={16} />
+                  Create tailored CV
+                </Link>
+              )}
+            </div>
+
+            <div className={styles.compatibilityBreakdown}>
+              <div className={`${styles.compatItem} ${styles.compatPositive}`}>
+                <strong>
+                  <CheckCircle2 size={15} /> Matching qualifications &amp; skills
+                </strong>
+                <p>
+                  {compatibility.qualifications.length > 0
+                    ? compatibility.qualifications.join(" ")
+                    : "Complete your education and skills to surface matches."}
+                </p>
+              </div>
+
+              <div className={`${styles.compatItem} ${styles.compatPositive}`}>
+                <strong>
+                  <CheckCircle2 size={15} /> Transferable strengths
+                </strong>
+                <p>
+                  {compatibility.transferable.length > 0
+                    ? compatibility.transferable.join(" ")
+                    : "Add work history and a summary to highlight transferable experience."}
+                </p>
+              </div>
+
+              <div className={`${styles.compatItem} ${styles.compatWarning}`}>
+                <strong>
+                  <AlertTriangle size={15} /> Experience &amp; skill gaps
+                </strong>
+                <p>
+                  {compatibility.gaps.length > 0
+                    ? compatibility.gaps.join(" ")
+                    : "No obvious skill gaps detected for the listed requirements."}
+                </p>
+              </div>
+            </div>
+          </div>
+
           <div className={styles.demoWarning}>
-            This is sample job data. The demo application is stored only
-            in your CareerSphere browser data. It is not sent to the
-            employer. Live job feeds and employer submission require
-            backend and job-provider integration.
+            {job.isLive
+              ? `This live listing is supplied by ${job.source || "the job provider"}. Apply opens the source listing; CareerSphere does not receive or submit your application.`
+              : "This is sample job data. The demo application is stored only in your CareerSphere browser data and is not sent to the employer."}
           </div>
         </article>
       </div>
 
-      {showApplyForm && (
+      {showApplyForm && !job.isLive && (
         <div
           className={styles.applyModalOverlay}
           onMouseDown={(event) => {
@@ -329,6 +524,135 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
                 />
               </label>
 
+              <div className={styles.resumeRequiredBox}>
+                <div className={styles.resumeRequiredHead}>
+                  <strong>Resume Attachment *</strong>
+                  <span>Required to apply for this job</span>
+                </div>
+
+                <div className={styles.resumeModeTabs} role="tablist" aria-label="Resume option">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={resumeMode === "existing"}
+                    className={`${styles.resumeModeBtn} ${
+                      resumeMode === "existing" ? styles.resumeModeBtnActive : ""
+                    }`}
+                    onClick={() => {
+                      setResumeMode("existing");
+                      setModalError("");
+                    }}
+                  >
+                    <FileText size={14} /> Use Saved ({savedResumes.length})
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={resumeMode === "upload"}
+                    className={`${styles.resumeModeBtn} ${
+                      resumeMode === "upload" ? styles.resumeModeBtnActive : ""
+                    }`}
+                    onClick={() => {
+                      setResumeMode("upload");
+                      setModalError("");
+                    }}
+                  >
+                    <Upload size={14} /> Upload Existing
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={resumeMode === "build"}
+                    className={`${styles.resumeModeBtn} ${
+                      resumeMode === "build" ? styles.resumeModeBtnActive : ""
+                    }`}
+                    onClick={() => {
+                      setResumeMode("build");
+                      setModalError("");
+                    }}
+                  >
+                    <Sparkles size={14} /> Build for Job
+                  </button>
+                </div>
+
+                {resumeMode === "existing" && (
+                  <div className={styles.resumeOptionBody}>
+                    {savedResumes.length > 0 ? (
+                      <>
+                        <select
+                          aria-label="Select a saved CareerSphere resume"
+                          value={selectedResumeId}
+                          onChange={(e) => setSelectedResumeId(e.target.value)}
+                        >
+                          {savedResumes.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.title || "Untitled Resume"}
+                              {item.jobTarget?.jobId === job.id ? " (Tailored for this job)" : ""}
+                            </option>
+                          ))}
+                        </select>
+                        <Link
+                          href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+                          className={styles.resumeTailorInline}
+                        >
+                          Need to customize it? Make a tailored CV for {job.title} →
+                        </Link>
+                      </>
+                    ) : (
+                      <p className={styles.resumeEmptyHint}>
+                        No saved CareerSphere resumes yet. Upload an existing resume file or build one tailored to this job.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {resumeMode === "upload" && (
+                  <div className={styles.resumeOptionBody}>
+                    <label className={styles.resumeUploadDrop}>
+                      <input
+                        type="file"
+                        accept=".pdf,.doc,.docx,.txt"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) {
+                            setUploadedResume({
+                              name: file.name,
+                              size: file.size,
+                              type: file.type,
+                            });
+                            setModalError("");
+                          }
+                        }}
+                      />
+                      <Upload size={16} />
+                      <span>
+                        {uploadedResume
+                          ? `Selected: ${uploadedResume.name} (${Math.max(1, Math.round(uploadedResume.size / 1024))} KB)`
+                          : "Choose PDF, DOCX, or TXT resume file"}
+                      </span>
+                    </label>
+                  </div>
+                )}
+
+                {resumeMode === "build" && (
+                  <div className={styles.resumeBuildCallout}>
+                    <p>
+                      Create an ATS-aligned resume specifically for{" "}
+                      <strong>{job.title}</strong> at{" "}
+                      <strong>{job.company}</strong> ({compatibility.score}% profile match).
+                    </p>
+                    <Link
+                      href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+                      className={styles.primaryButton}
+                    >
+                      <Sparkles size={15} /> Build Resume for This Job
+                    </Link>
+                  </div>
+                )}
+              </div>
+
               <label>
                 Cover letter / Introduction
                 <textarea
@@ -355,9 +679,9 @@ export default function JobDetails({ job, basePath = "/candidate/jobs" }) {
                 </span>
               </label>
 
-              {message && (
+              {modalError && (
                 <p className={styles.applicationMessage} role="alert">
-                  {message}
+                  {modalError}
                 </p>
               )}
 

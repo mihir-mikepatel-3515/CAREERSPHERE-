@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import ApplicationDetailsPage from "@/app/components/applications/ApplicationDetailsPage";
 
+export const instant = false;
+
 export const metadata = {
   title: "Application Details | CareerSphere"
 };

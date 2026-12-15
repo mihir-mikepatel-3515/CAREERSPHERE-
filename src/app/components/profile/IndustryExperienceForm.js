@@ -182,8 +182,14 @@ export default function IndustryExperienceForm({
       return;
     }
 
+    if (!form.isCurrent && form.startDate && form.endDate && form.endDate < form.startDate) {
+      setError("End date cannot be earlier than start date.");
+      return;
+    }
+
     const record = {
       ...form,
+      endDate: form.isCurrent ? "" : form.endDate,
       id: editingId || createId(),
       industrySkillsList: splitLines(form.industrySkills),
       toolsAndTechnologiesList: splitLines(form.toolsAndTechnologies),
@@ -383,7 +389,14 @@ export default function IndustryExperienceForm({
               <input
                 type="checkbox"
                 checked={form.isCurrent}
-                onChange={(event) => updateField("isCurrent", event.target.checked)}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setForm((current) => ({
+                    ...current,
+                    isCurrent: checked,
+                    endDate: checked ? "" : current.endDate,
+                  }));
+                }}
               />
               I currently work in this role / industry
             </label>

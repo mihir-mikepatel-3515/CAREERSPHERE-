@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:smoke": "node --test scripts/smoke-test.mjs",
     "export:ai": "node scripts/export-ai.js"
   },
   "dependencies": {

@@ -3,9 +3,15 @@
 import { Search, MapPin, X } from "lucide-react";
 import styles from "./JobFinder.module.css";
 
-export default function JobSearchBar({ search, setSearch, location, setLocation }) {
+export default function JobSearchBar({ search, setSearch, location, setLocation, onSubmit, loading = false }) {
   return (
-    <div className={styles.searchBar}>
+    <form
+      className={styles.searchBar}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit?.();
+      }}
+    >
       <label className={styles.searchField}>
         <Search size={19} />
         <input
@@ -40,6 +46,10 @@ export default function JobSearchBar({ search, setSearch, location, setLocation 
           </button>
         )}
       </label>
-    </div>
+
+      <button type="submit" className={styles.searchSubmit} disabled={loading}>
+        <Search size={16} /> {loading ? "Searching…" : "Search live jobs"}
+      </button>
+    </form>
   );
 }

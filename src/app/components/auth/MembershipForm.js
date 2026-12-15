@@ -9,7 +9,7 @@ import {
   createMemberSession,
   findMember,
   getMembers,
-  registerMember,
+  registerMemberAndCreateSession,
 } from "@/lib/memberAuth";
 
 function getSafeNextPath(nextParam) {
@@ -69,8 +69,9 @@ function MembershipFormContent({ mode = "register" }) {
       return "Please enter a valid email address.";
     }
 
-    if (!/^[6-9]\d{9}$/.test(form.mobile.trim())) {
-      return "Please enter a valid 10-digit Indian mobile number.";
+    const normalizedDigits = form.mobile.replace(/\D/g, "");
+    if (!/^\d{7,15}$/.test(normalizedDigits)) {
+      return "Please enter a valid mobile number (7 to 15 digits).";
     }
 
     return "";
@@ -172,7 +173,7 @@ function MembershipFormContent({ mode = "register" }) {
       };
 
       if (isRegister) {
-        const result = registerMember(verifiedMember);
+        const result = registerMemberAndCreateSession(verifiedMember);
 
         if (!result.success) {
           setError(result.message);
@@ -181,9 +182,11 @@ function MembershipFormContent({ mode = "register" }) {
         }
 
         verifiedMember = result.member;
+      } else if (!createMemberSession(verifiedMember)) {
+        setError("Your browser could not save the sign-in session. Enable site storage and try again.");
+        setLoading(false);
+        return;
       }
-
-      createMemberSession(verifiedMember);
 
       router.push(redirectTarget);
     } catch (err) {
@@ -248,7 +251,7 @@ function MembershipFormContent({ mode = "register" }) {
               <div>
                 <span className="auth-benefit-icon">▤</span>
                 <div>
-                  <strong>20 Resume Templates</strong>
+                  <strong>25 Resume Templates</strong>
                   <p>
                     Choose a professional resume design that matches
                     your career goals.
@@ -308,6 +311,12 @@ function MembershipFormContent({ mode = "register" }) {
                   </p>
                 </div>
 
+                {isRegister && (
+                  <div className="auth-message" role="status">
+                    Demo registration: no SMS or email is sent. On the next step, enter <strong>123456</strong> in both OTP fields. This account is saved only in this browser.
+                  </div>
+                )}
+
                 <form
                   className="auth-form"
                   onSubmit={handleContinue}
@@ -348,15 +357,15 @@ function MembershipFormContent({ mode = "register" }) {
                       id="mobile"
                       name="mobile"
                       type="tel"
-                      placeholder="Enter 10-digit mobile number"
+                      placeholder="Enter your mobile number"
                       value={form.mobile}
                       onChange={updateField}
                       autoComplete="tel"
-                      inputMode="numeric"
-                      maxLength={10}
+                      inputMode="tel"
+                      maxLength={18}
                     />
                     <span className="auth-field-hint">
-                      Indian mobile number with 10 digits.
+                      7 to 15 digits (Indian or international).
                     </span>
                   </div>
 
@@ -386,6 +395,8 @@ function MembershipFormContent({ mode = "register" }) {
                     <>
                       New to CareerSphere?{" "}
                       <Link href={`/register${nextQuery}`}>Create an account</Link>
+                      {" · "}
+                      <Link href="/forgot-password">Forgot access details?</Link>
                     </>
                   )}
                 </div>
@@ -412,7 +423,7 @@ function MembershipFormContent({ mode = "register" }) {
                 <div className="auth-message">
                   <strong>Verification details</strong>
                   <p>Email: {pendingMember?.email}</p>
-                  <p>Mobile: +91 {pendingMember?.mobile}</p>
+                  <p>Mobile: {pendingMember?.mobile}</p>
                 </div>
 
                 <form

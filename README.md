@@ -27,6 +27,8 @@ CareerSphere is a Next.js App Router application for building a candidate career
 
    Keep `.env.local` private. Do not commit or share your real API key.
 
+   Live jobs use server-side public feeds and need no API key: JobsForce India, Workers Town, and Youth4work for India; Jobicy for remote worldwide listings. South Gujarat shortcuts search Navsari, Valsad, Surat, and Vapi. Listings link to the source's job page or application form. The feeds have different coverage and quotas; they do not provide a million guaranteed active jobs or a single combined total.
+
 5. Start the development server:
 
    ```bash
@@ -49,6 +51,8 @@ Candidate sign-in/session information, approved profile data, profile drafts, an
 
 Mongoose is listed as a dependency, but this project snapshot does not yet contain a database connection, MongoDB models, or database-backed authentication/profile APIs. Those pieces must be implemented before treating the application as a production multi-device service.
 
+Admin-managed listings are curated/sample and locally posted records. Live provider listings are searched on demand and are not editable from the Admin panel; the provider does not expose a global job count.
+
 ## Available scripts
 
 ```bash
@@ -56,8 +60,11 @@ npm run dev       # Start local development
 npm run build     # Create a production build
 npm run start     # Start the production server
 npm run lint      # Run ESLint
+npm run test:smoke # Check routes, demo registration, and live job APIs
 npm run export:ai # Export source files for AI-assisted review
 ```
+
+Run `npm run test:smoke` in a second terminal while the app is running. The smoke suite calls the public job feeds, so it needs an internet connection.
 
 ## Important security note
 

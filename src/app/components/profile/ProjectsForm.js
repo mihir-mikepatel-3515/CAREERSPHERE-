@@ -68,6 +68,7 @@ function ProjectField({
   onChange,
   type = "text",
   placeholder = "",
+  disabled = false,
 }) {
   return (
     <label className="cs-project-field">
@@ -78,6 +79,7 @@ function ProjectField({
         value={value ?? ""}
         onChange={onChange}
         placeholder={placeholder}
+        disabled={disabled}
       />
     </label>
   );
@@ -304,9 +306,10 @@ export default function ProjectsForm({ formData = {}, onChange }) {
             <ProjectField
               label="End Date"
               name="endDate"
-              value={project.endDate}
+              value={project.isOngoing ? "" : project.endDate}
               onChange={handleChange}
               type="date"
+              disabled={Boolean(project.isOngoing)}
             />
 
             <label className="cs-project-current">

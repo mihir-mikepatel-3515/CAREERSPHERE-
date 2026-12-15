@@ -1,41 +1,48 @@
-
 "use client";
 
+import { useEffect, useState } from "react";
 import { SlidersHorizontal, RotateCcw } from "lucide-react";
+import { getManagedCategories } from "@/services/jobService";
 import styles from "./JobFinder.module.css";
 
-const filterOptions = [
+const DEFAULT_CATEGORIES = [
+  "IT & Software",
+  "Engineering",
+  "Pharmaceutical",
+  "Manufacturing",
+  "Banking & Finance",
+  "Customer Service",
+  "Sales & Marketing",
+  "Healthcare",
+  "Education",
+  "Hospitality",
+  "Logistics & Transportation",
+  "Other",
+];
+
+const BASE_FILTER_OPTIONS = [
   {
     key: "country",
     label: "Country",
     options: [
       "All",
       "India",
-      "Canada",
       "United States",
       "United Kingdom",
+      "Canada",
+      "Australia",
+      "United Arab Emirates",
       "Germany",
-      "International",
+      "France",
+      "Singapore",
+      "New Zealand",
+      "Worldwide",
     ],
   },
   {
     key: "category",
     label: "Industry",
-    options: [
-      "All",
-      "IT & Software",
-      "Engineering",
-      "Pharmaceutical",
-      "Manufacturing",
-      "Banking & Finance",
-      "Customer Service",
-      "Sales & Marketing",
-      "Healthcare",
-      "Education",
-      "Hospitality",
-      "Logistics & Transportation",
-      "Other",
-    ],
+    options: ["All", ...DEFAULT_CATEGORIES],
   },
   {
     key: "salaryRange",
@@ -69,23 +76,28 @@ const filterOptions = [
   {
     key: "experience",
     label: "Experience",
-    options: [
-      "All",
-      "0-1",
-      "0-2",
-      "1-3",
-      "2-4",
-      "3-5",
-      "5-10",
-    ],
+    options: ["All", "0-1", "0-2", "1-3", "2-4", "3-5", "5-10"],
   },
 ];
 
-export default function JobFilters({
-  filters,
-  setFilters,
-  onReset,
-}) {
+export default function JobFilters({ filters, setFilters, onReset }) {
+  const [managedCategories, setManagedCategories] = useState(DEFAULT_CATEGORIES);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const cats = getManagedCategories();
+      if (Array.isArray(cats) && cats.length > 0) {
+        setManagedCategories(cats);
+      }
+    });
+  }, []);
+
+  const filterOptions = BASE_FILTER_OPTIONS.map((group) =>
+    group.key === "category"
+      ? { ...group, options: ["All", ...managedCategories] }
+      : group
+  );
+
   function updateFilter(key, value) {
     setFilters((current) => ({
       ...current,
@@ -117,9 +129,7 @@ export default function JobFilters({
               name={filter.key}
               autoComplete="off"
               value={filters[filter.key] || "All"}
-              onChange={(event) =>
-                updateFilter(filter.key, event.target.value)
-              }
+              onChange={(event) => updateFilter(filter.key, event.target.value)}
             >
               {filter.options.map((option) => {
                 const optionValue = typeof option === "string" ? option : option.value;

@@ -459,16 +459,28 @@ async function analyzeCareerParts(userParts) {
 
     const candidate = result?.candidates?.[0];
 
-    if (candidate?.finishReason === "SAFETY") {
+    if (candidate?.finishReason === "SAFETY" || candidate?.finishReason === "RECITATION") {
       throw new CareerSphereError(
-        "Gemini could not process this text because it triggered a safety restriction.",
+        "Gemini could not process this text because it triggered a content restriction.",
         400
       );
     }
 
-    const content = candidate?.content?.parts
+    if (candidate?.finishReason === "MAX_TOKENS") {
+      throw new CareerSphereError(
+        "The uploaded CV was too detailed for one pass. Try uploading a shorter excerpt or text.",
+        413
+      );
+    }
+
+    const rawContent = candidate?.content?.parts
       ?.map((part) => part.text || "")
       .join("")
+      .trim();
+
+    const content = rawContent
+      ?.replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
       .trim();
 
     if (!content) {
@@ -537,8 +549,8 @@ async function analyzeCareerPdf(buffer) {
 }
 
 function extractDocxText(buffer) {
-  // DOCX is a ZIP archive. Read word/document.xml without adding a runtime
-  // dependency, then extract the visible text from its WordprocessingML.
+  // DOCX is a ZIP archive. Read word/document.xml plus header/footer XML parts
+  // without adding a runtime dependency, then extract visible WordprocessingML text.
   const eocdSignature = 0x06054b50;
   const centralSignature = 0x02014b50;
   const localSignature = 0x04034b50;
@@ -553,19 +565,20 @@ function extractDocxText(buffer) {
   }
 
   if (eocdOffset < 0) {
-    throw new Error("This DOCX file is not a valid Word document.");
+    throw new CareerSphereError("This DOCX file is not a valid Word document.", 400);
   }
 
   const entryCount = buffer.readUInt16LE(eocdOffset + 10);
   let cursor = buffer.readUInt32LE(eocdOffset + 16);
-  let documentXml = null;
+  const xmlParts = [];
 
   for (let index = 0; index < entryCount; index += 1) {
     if (
+      cursor < 0 ||
       cursor + 46 > buffer.length ||
       buffer.readUInt32LE(cursor) !== centralSignature
     ) {
-      throw new Error("The uploaded DOCX file could not be read.");
+      throw new CareerSphereError("The uploaded DOCX file could not be read.", 400);
     }
 
     const compressionMethod = buffer.readUInt16LE(cursor + 10);
@@ -574,48 +587,82 @@ function extractDocxText(buffer) {
     const extraLength = buffer.readUInt16LE(cursor + 30);
     const commentLength = buffer.readUInt16LE(cursor + 32);
     const localHeaderOffset = buffer.readUInt32LE(cursor + 42);
+
+    if (cursor + 46 + fileNameLength > buffer.length) {
+      throw new CareerSphereError("The uploaded DOCX directory is corrupted.", 400);
+    }
+
     const fileName = buffer
       .subarray(cursor + 46, cursor + 46 + fileNameLength)
       .toString("utf8");
 
-    if (fileName === "word/document.xml") {
+    const isReadableWordPart =
+      fileName === "word/document.xml" ||
+      /^word\/(header|footer)\d*\.xml$/i.test(fileName);
+
+    if (isReadableWordPart) {
       if (
+        localHeaderOffset < 0 ||
         localHeaderOffset + 30 > buffer.length ||
         buffer.readUInt32LE(localHeaderOffset) !== localSignature
       ) {
-        throw new Error("The main text in this DOCX file could not be read.");
+        throw new CareerSphereError("The main text in this DOCX file could not be read.", 400);
       }
 
       const localNameLength = buffer.readUInt16LE(localHeaderOffset + 26);
       const localExtraLength = buffer.readUInt16LE(localHeaderOffset + 28);
       const dataStart =
         localHeaderOffset + 30 + localNameLength + localExtraLength;
+
+      if (dataStart < 0 || dataStart + compressedSize > buffer.length) {
+        throw new CareerSphereError("This DOCX entry is truncated or corrupted.", 400);
+      }
+
       const compressed = buffer.subarray(
         dataStart,
         dataStart + compressedSize
       );
 
+      let partXml = "";
       if (compressionMethod === 0) {
-        documentXml = compressed.toString("utf8");
+        partXml = compressed.toString("utf8");
       } else if (compressionMethod === 8) {
-        documentXml = inflateRawSync(compressed, {
-          maxOutputLength: 2 * 1024 * 1024,
-        }).toString("utf8");
+        try {
+          partXml = inflateRawSync(compressed, {
+            maxOutputLength: 2 * 1024 * 1024,
+          }).toString("utf8");
+        } catch {
+          throw new CareerSphereError(
+            "This DOCX file is too large or malformed to decompress.",
+            413
+          );
+        }
       } else {
-        throw new Error("This DOCX file uses an unsupported compression method.");
+        throw new CareerSphereError("This DOCX file uses an unsupported compression method.", 415);
       }
 
-      break;
+      if (partXml) {
+        xmlParts.push({ fileName, xml: partXml });
+      }
     }
 
     cursor += 46 + fileNameLength + extraLength + commentLength;
   }
 
-  if (!documentXml) {
-    throw new Error("No readable document text was found in this DOCX file.");
+  const docPart = xmlParts.find((part) => part.fileName === "word/document.xml");
+  if (!docPart) {
+    throw new CareerSphereError("No readable document text was found in this DOCX file.", 400);
   }
 
-  const text = documentXml
+  const orderedXml = [
+    ...xmlParts.filter((part) => /^word\/header/i.test(part.fileName)),
+    docPart,
+    ...xmlParts.filter((part) => /^word\/footer/i.test(part.fileName)),
+  ]
+    .map((part) => part.xml)
+    .join("\n");
+
+  const text = orderedXml
     .replace(/<w:tab\b[^>]*\/>/g, "\t")
     .replace(/<w:br\b[^>]*\/>/g, "\n")
     .replace(/<\/w:p>/g, "\n")
@@ -634,7 +681,7 @@ function extractDocxText(buffer) {
     .trim();
 
   if (!text) {
-    throw new Error("No readable text was found in this DOCX file.");
+    throw new CareerSphereError("No readable text was found in this DOCX file.", 400);
   }
 
   return text;
@@ -645,7 +692,16 @@ export async function POST(request) {
     const contentType = request.headers.get("content-type") || "";
 
     if (contentType.includes("multipart/form-data")) {
-      const formData = await request.formData();
+      let formData;
+      try {
+        formData = await request.formData();
+      } catch {
+        return NextResponse.json(
+          { success: false, message: "Malformed multipart form data." },
+          { status: 400 }
+        );
+      }
+
       const file = formData.get("document");
 
       if (!file || typeof file.arrayBuffer !== "function") {
@@ -669,9 +725,9 @@ export async function POST(request) {
         );
       }
 
-      const extension = file.name
-        .slice(file.name.lastIndexOf("."))
-        .toLowerCase();
+      const fileName = typeof file.name === "string" ? file.name : "";
+      const lastDot = fileName.lastIndexOf(".");
+      const extension = lastDot > 0 ? fileName.slice(lastDot).toLowerCase() : "";
 
       if (![".pdf", ".docx"].includes(extension)) {
         return NextResponse.json(
@@ -728,6 +784,16 @@ export async function POST(request) {
         {
           success: false,
           message: "Invalid request. Please submit valid career information.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid request. Please submit a JSON object.",
         },
         { status: 400 }
       );

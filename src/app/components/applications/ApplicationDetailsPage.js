@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   ArrowLeft,
@@ -13,12 +14,29 @@ import {
   UserRound,
   Mail,
   Phone,
-  Building2,
   FileText,
+  Trash2,
 } from "lucide-react";
 
-import { getApplicationById } from "@/lib/storage";
+import {
+  deleteApplication,
+  getApplicationById,
+  updateApplicationDetails,
+  updateApplicationStatus,
+} from "@/lib/storage";
+import { listResumes } from "@/services/resumeService";
+import { listCoverLetters } from "@/services/coverLetterService";
 import styles from "../jobs/JobFinder.module.css";
+
+const STAGES = [
+  "Shortlisted",
+  "Applied",
+  "Under Review",
+  "Interview",
+  "Offer",
+  "Rejected",
+  "Withdrawn",
+];
 
 function formatDate(value) {
   if (!value) return "Not available";
@@ -41,7 +59,13 @@ function formatDate(value) {
 export default function ApplicationDetailsPage({
   applicationId,
 }) {
+  const router = useRouter();
   const [application, setApplication] = useState(null);
+  const [resumes, setResumes] = useState([]);
+  const [coverLetters, setCoverLetters] = useState([]);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [interviewDate, setInterviewDate] = useState("");
+  const [savedNotice, setSavedNotice] = useState("");
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -49,7 +73,12 @@ export default function ApplicationDetailsPage({
 
     queueMicrotask(() => {
       if (cancelled) return;
-      setApplication(getApplicationById(applicationId));
+      const app = getApplicationById(applicationId);
+      setApplication(app);
+      setNoteDraft(app?.notes || "");
+      setInterviewDate(app?.interviewDate || "");
+      setResumes(listResumes());
+      setCoverLetters(listCoverLetters());
       setLoaded(true);
     });
 
@@ -140,8 +169,56 @@ export default function ApplicationDetailsPage({
           </div>
 
           <div className={styles.applicationDetailStatus}>
-            <span>Current tracking status</span>
-            <strong>{application.status}</strong>
+            <div>
+              <span>Current tracking status</span>
+              <strong>{application.status}</strong>
+            </div>
+
+            <div className={styles.jobCardLinks}>
+              <select
+                aria-label="Update application status"
+                className={styles.statusSelect}
+                value={
+                  application.status === "Submitted"
+                    ? "Applied"
+                    : application.status === "Accepted"
+                    ? "Offer"
+                    : application.status || "Applied"
+                }
+                onChange={(event) => {
+                  const res = updateApplicationStatus(application.id, event.target.value);
+                  if (res.success) {
+                    setApplication(res.application);
+                  }
+                }}
+              >
+                {STAGES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+
+              <Link
+                href={`/candidate/resume?jobId=${encodeURIComponent(application.jobId)}`}
+                className={styles.tailorLink}
+              >
+                <FileText size={14} /> Make CV
+              </Link>
+
+              <button
+                type="button"
+                className={styles.withdrawButton}
+                onClick={() => {
+                  if (window.confirm("Remove this local application tracking record?")) {
+                    deleteApplication(application.id);
+                    router.push("/candidate/applications");
+                  }
+                }}
+              >
+                <Trash2 size={14} /> Remove
+              </button>
+            </div>
           </div>
 
           <div className={styles.detailsSection}>
@@ -174,6 +251,115 @@ export default function ApplicationDetailsPage({
                 <Phone size={15} />
                 {applicant.phone || "Not recorded"}
               </p>
+            </div>
+          </div>
+
+          <div className={styles.detailsSection}>
+            <h3>
+              <FileText size={18} />
+              Connected Documents &amp; Interview Schedule
+            </h3>
+
+            <div className={styles.applicantDetails}>
+              <label>
+                <span>Resume Version</span>
+                <select
+                  className={styles.statusSelect}
+                  value={application.resume?.resumeId || ""}
+                  onChange={(e) => {
+                    const chosen = resumes.find((r) => r.id === e.target.value);
+                    const res = updateApplicationDetails(application.id, {
+                      resume: chosen
+                        ? { mode: "existing", resumeId: chosen.id, title: chosen.title }
+                        : application.resume,
+                    });
+                    if (res.success) setApplication(res.application);
+                  }}
+                >
+                  <option value="">
+                    {application.resume?.fileName
+                      ? `Uploaded: ${application.resume.fileName}`
+                      : "Select saved resume..."}
+                  </option>
+                  {resumes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                <span>Cover Letter</span>
+                <select
+                  className={styles.statusSelect}
+                  value={application.coverLetterId || ""}
+                  onChange={(e) => {
+                    const chosen = coverLetters.find((c) => c.id === e.target.value);
+                    const res = updateApplicationDetails(application.id, {
+                      coverLetterId: chosen?.id || "",
+                      coverLetterTitle: chosen?.title || "",
+                    });
+                    if (res.success) setApplication(res.application);
+                  }}
+                >
+                  <option value="">None connected</option>
+                  {coverLetters.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                <span>Interview Date</span>
+                <input
+                  type="date"
+                  className={styles.statusSelect}
+                  value={interviewDate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setInterviewDate(val);
+                    const res = updateApplicationDetails(application.id, {
+                      interviewDate: val,
+                      noteEntry: val ? `Interview scheduled for ${val}.` : "",
+                    });
+                    if (res.success) setApplication(res.application);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className={styles.detailsSection}>
+            <h3>Notes &amp; Follow-up</h3>
+            <textarea
+              rows={3}
+              className={styles.notesTextarea}
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder="Add recruiter contacts, interview topics, or follow-up reminders..."
+            />
+            <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 12 }}>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={() => {
+                  const res = updateApplicationDetails(application.id, {
+                    notes: noteDraft,
+                    noteEntry: noteDraft.trim() ? `Updated note: ${noteDraft.trim().slice(0, 80)}` : "",
+                  });
+                  if (res.success) {
+                    setApplication(res.application);
+                    setSavedNotice("Notes saved.");
+                    setTimeout(() => setSavedNotice(""), 2000);
+                  }
+                }}
+              >
+                Save Notes
+              </button>
+              {savedNotice && <span className={styles.applicationMessage}>{savedNotice}</span>}
             </div>
           </div>
 

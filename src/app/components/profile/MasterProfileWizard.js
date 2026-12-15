@@ -16,6 +16,46 @@ import {
   getProfileDraft,
   saveProfileDraft,
 } from "@/lib/profileDraft";
+import { scrollAndFocusTarget } from "@/lib/scrollToField";
+
+function mergeSavedWithDraft(savedProfile = {}, draftFormData = {}) {
+  const saved = savedProfile && typeof savedProfile === "object" ? savedProfile : {};
+  const draft = draftFormData && typeof draftFormData === "object" ? draftFormData : {};
+  const merged = { ...saved };
+
+  for (const [key, draftVal] of Object.entries(draft)) {
+    const savedVal = saved[key];
+    if (Array.isArray(savedVal)) {
+      if (savedVal.length === 0 && Array.isArray(draftVal) && draftVal.length > 0) {
+        merged[key] = draftVal;
+      }
+      continue;
+    }
+    if (savedVal && typeof savedVal === "object") {
+      const nextObj = { ...savedVal };
+      if (draftVal && typeof draftVal === "object") {
+        for (const [nestedKey, nestedVal] of Object.entries(draftVal)) {
+          const hasSavedNested =
+            typeof savedVal[nestedKey] === "boolean"
+              ? savedVal[nestedKey]
+              : Boolean(String(savedVal[nestedKey] ?? "").trim());
+          if (!hasSavedNested && nestedVal !== undefined && nestedVal !== "") {
+            nextObj[nestedKey] = nestedVal;
+          }
+        }
+      }
+      merged[key] = nextObj;
+      continue;
+    }
+    const hasSavedPrimitive =
+      typeof savedVal === "boolean" ? savedVal : Boolean(String(savedVal ?? "").trim());
+    if (!hasSavedPrimitive && draftVal !== undefined && draftVal !== "") {
+      merged[key] = draftVal;
+    }
+  }
+
+  return merged;
+}
 
 export default function MasterProfileWizard({
   steps = [],
@@ -57,39 +97,48 @@ export default function MasterProfileWizard({
     stepsRef.current = steps;
   }, [steps]);
 
-  // Restore the saved draft.
+  useEffect(() => {
+    initialDataRef.current = initialData;
+  }, [initialData]);
+
+  // Restore draft only cleanly without overwriting saved/approved Master Profile fields.
   useEffect(() => {
     let cancelled = false;
 
     queueMicrotask(() => {
       if (cancelled) return;
 
+      if (!restoreStepPositionRef.current) {
+        setFormData({ ...(initialDataRef.current || {}) });
+        setCompletedSteps([]);
+        setSkippedSteps([]);
+        setCurrentIndex(0);
+        setLastSaved(null);
+        setSaveStatus("ready");
+        setLoaded(true);
+        return;
+      }
+
       const draft = getProfileDraft();
 
       if (draft) {
-        setFormData({
-          ...initialDataRef.current,
-          ...(draft.formData || {}),
-        });
+        setFormData(
+          mergeSavedWithDraft(initialDataRef.current || {}, draft.formData || {})
+        );
 
         setCompletedSteps(draft.completedSteps || []);
         setSkippedSteps(draft.skippedSteps || []);
 
-        if (restoreStepPositionRef.current) {
-          const restoredIndex = stepsRef.current.findIndex(
-            (step) => step.id === draft.currentStepId
-          );
+        const restoredIndex = stepsRef.current.findIndex(
+          (step) => step.id === draft.currentStepId
+        );
 
-          setCurrentIndex(
-            restoredIndex >= 0 ? restoredIndex : 0
-          );
-        } else {
-          setCurrentIndex(0);
-        }
+        setCurrentIndex(restoredIndex >= 0 ? restoredIndex : 0);
 
         setLastSaved(draft.updatedAt || null);
       }
 
+      setSaveStatus("ready");
       setLoaded(true);
     });
 
@@ -183,21 +232,42 @@ export default function MasterProfileWizard({
     }));
   }
 
-  function saveDraftNow() {
-    const result = saveProfileDraft({
-      formData,
-      currentStepId: currentStep?.id || null,
-      completedSteps,
-      skippedSteps,
-    });
-
-    setSaveStatus(result.success ? "saved" : "error");
-
-    if (result.success) {
-      setLastSaved(result.updatedAt);
+  async function handleSaveOnly() {
+    if (!currentStep || !currentStep.implemented || !onSaveStep) {
+      return;
     }
 
-    return result;
+    setSaveStatus("saving");
+    try {
+      const result = await onSaveStep({
+        step: currentStep,
+        formData,
+      });
+
+      if (!result || result.success === false) {
+        setSaveStatus("error");
+        return;
+      }
+
+      const nextCompleted = [
+        ...new Set([...completedSteps, currentStep.id]),
+      ];
+      setCompletedSteps(nextCompleted);
+      setSkippedSteps(skippedSteps.filter((id) => id !== currentStep.id));
+
+      saveProfileDraft({
+        formData,
+        currentStepId: currentStep.id,
+        completedSteps: nextCompleted,
+        skippedSteps,
+      });
+
+      setLastSaved(new Date().toISOString());
+      setSaveStatus("saved");
+    } catch (error) {
+      console.error("Section save error:", error);
+      setSaveStatus("error");
+    }
   }
 
   async function handleSaveAndContinue() {
@@ -318,8 +388,8 @@ export default function MasterProfileWizard({
   }
 
   useEffect(() => {
-    document.querySelector(".cs-wizard-modal-body")?.scrollTo({ top: 0 });
-  }, [currentIndex]);
+    scrollAndFocusTarget(".cs-wizard-content", { block: "start" });
+  }, [currentIndex, requestedStepId]);
 
   if (!loaded) {
     return (
@@ -404,7 +474,21 @@ export default function MasterProfileWizard({
       </section>
 
       {/* CURRENT SECTION */}
-      <section className="cs-wizard-content">
+      <section
+        className="cs-wizard-content"
+        onClick={(event) => {
+          const trigger = event.target?.closest?.("button");
+          if (!trigger) return;
+          window.requestAnimationFrame(() => {
+            const activeForm = event.currentTarget?.querySelector?.(
+              "form, .cs-work-form, .cs-education-form, .cs-record-form, .cs-extra-form"
+            );
+            if (activeForm) {
+              scrollAndFocusTarget(activeForm, { block: "nearest", highlight: true });
+            }
+          });
+        }}
+      >
         {renderStep({
           step: currentStep,
           data: formData,
@@ -428,10 +512,11 @@ export default function MasterProfileWizard({
           <button
             type="button"
             className="cs-secondary-button"
-            onClick={saveDraftNow}
+            onClick={handleSaveOnly}
+            disabled={!currentStep.implemented || !onSaveStep}
           >
             <Save size={17} />
-            Save Draft
+            Save Section
           </button>
 
           <button

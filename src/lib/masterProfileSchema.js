@@ -43,6 +43,9 @@ export const createEmptyMasterProfile = () => ({
     email: "",
     mobile: "",
     location: "",
+    city: "",
+    country: "",
+    nationality: "",
     address: "",
     headline: "",
     dateOfBirth: "",
@@ -94,14 +97,21 @@ export const createEmptyMasterProfile = () => ({
 
   // Category 16: Career Preferences
   careerPreferences: {
+    targetJobTitles: "",
     preferredRoles: [],
     preferredIndustries: [],
     preferredLocations: [],
     employmentTypes: [],
     workModes: [],
+    workMode: "",
+    careerLevel: "",
     expectedSalary: "",
+    salaryExpectation: "",
+    salaryCurrency: "",
+    noticePeriod: "",
     availability: "",
     willingToRelocate: false,
+    additionalPreferences: "",
   },
 
   // Category 17: Measurable Achievements

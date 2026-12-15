@@ -16,6 +16,7 @@ export default function ProfileInputMethods({
   onAnalyzeDocument,
   onDocumentSelected,
   children,
+  variant = "",
   showManualForm: controlledShowManualForm,
   onShowManualFormChange,
 }) {
@@ -69,7 +70,7 @@ export default function ProfileInputMethods({
   return (
     <div
       id="cs-profile-input-methods"
-      className="cs-profile-input-methods"
+      className={`cs-profile-input-methods${variant ? ` is-${variant}` : ""}`}
     >
       <AIProfileAssistant
         onAnalyze={handleAIAnalysis}

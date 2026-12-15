@@ -328,7 +328,7 @@ export default function InternshipsTrainingForm({
 
                 {record.skillsLearned && (
                   <p className="cs-internship-skills">
-                    **Skills learned:** {record.skillsLearned}
+                    <strong>Skills learned:</strong> {record.skillsLearned}
                   </p>
                 )}
 

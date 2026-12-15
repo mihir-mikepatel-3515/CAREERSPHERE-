@@ -1,0 +1,655 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  Check,
+  Copy,
+  Download,
+  FileText,
+  Mail,
+  Plus,
+  Printer,
+  Save,
+  Sparkles,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+
+import { getProfileData } from "@/lib/profileManager";
+import { listResumes } from "@/services/resumeService";
+import { getAllJobs } from "@/services/jobService";
+import { COVER_LETTER_EXAMPLES } from "@/data/examplesData";
+import {
+  createCoverLetter,
+  deleteCoverLetter,
+  duplicateCoverLetter,
+  listCoverLetters,
+  updateCoverLetter,
+} from "@/services/coverLetterService";
+
+const LETTER_TEMPLATES = [
+  { id: "classic", label: "Classic Formal" },
+  { id: "modern", label: "Modern Clean" },
+  { id: "executive", label: "Executive" },
+  { id: "minimal", label: "Minimalist" },
+];
+const LETTER_ACCENTS = [
+  { id: "royal", label: "Royal Blue", value: "#2563eb" },
+  { id: "navy", label: "Executive Navy", value: "#1e3a5f" },
+  { id: "teal", label: "Studio Teal", value: "#0f766e" },
+  { id: "burgundy", label: "Burgundy", value: "#881337" },
+  { id: "slate", label: "Slate", value: "#334155" },
+];
+
+function formatToday() {
+  return new Date().toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function buildStarterDraft(profile, job) {
+  const name = profile?.personalInfo?.fullName || "Candidate";
+  const headline = profile?.professionalHeadline || "experienced professional";
+  const topSkills = [
+    ...(Array.isArray(profile?.technicalSkills) ? profile.technicalSkills : []),
+    ...(Array.isArray(profile?.softSkills) ? profile.softSkills : []),
+  ]
+    .map((item) => (typeof item === "string" ? item : item?.skillName || item?.name))
+    .filter(Boolean)
+    .slice(0, 5)
+    .join(", ");
+
+  const role = job?.title || "this role";
+  const company = job?.company || "your organization";
+
+  return {
+    opening: `I am writing to express my strong interest in the ${role} position at ${company}. As a ${headline}, I bring verified hands-on experience aligned with your team's goals.`,
+    body: `${
+      profile?.professionalSummary
+        ? `${profile.professionalSummary}\n\n`
+        : ""
+    }Across my career${
+      topSkills ? ` in ${topSkills}` : ""
+    }, I have focused on measurable outcomes, clear collaboration, and dependable execution. I would be proud to bring these strengths to ${company} and contribute from day one.`,
+    closing: `Thank you for reviewing my application, ${name}. I look forward to discussing how my background fits the ${role} opportunity.`,
+  };
+}
+
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function CoverLetterSheet({ letter, profile, todayStr }) {
+  const personal = profile?.personalInfo || {};
+  const fullName = personal.fullName || "Your Name";
+  const contactLine = [personal.email, personal.mobile, personal.location]
+    .filter(Boolean)
+    .join(" · ");
+  const tplClass = `cs-letter-tpl-${letter.template || "classic"}`;
+
+  return (
+    <div
+      className={`resume-paper cs-letter-paper ${tplClass}`}
+      style={{ "--letter-accent": letter.accentColor || "#2563eb" }}
+    >
+      <header className="cs-letter-header">
+        <div>
+          <h2>{fullName}</h2>
+          <p>{profile?.professionalHeadline || letter.jobTitle || "Professional"}</p>
+          {contactLine && <div className="resume-contact">{contactLine}</div>}
+        </div>
+        <span className="cs-letter-date">{todayStr}</span>
+      </header>
+
+      <div className="cs-letter-recipient">
+        <strong>{letter.recipientName || "Hiring Manager"}</strong>
+        {letter.companyName && <p>{letter.companyName}</p>}
+        {letter.jobTitle && <p className="cs-letter-subject">Re: Application for {letter.jobTitle}</p>}
+      </div>
+
+      <div className="cs-letter-body">
+        <p>{letter.salutation || "Dear Hiring Manager,"}</p>
+        {letter.opening && <p>{letter.opening}</p>}
+        {letter.body && <p style={{ whiteSpace: "pre-line" }}>{letter.body}</p>}
+        {letter.closing && <p>{letter.closing}</p>}
+      </div>
+
+      <footer className="cs-letter-signoff">
+        <p>{letter.signOff || "Sincerely,"}</p>
+        <strong>{fullName}</strong>
+      </footer>
+    </div>
+  );
+}
+
+function CoverLetterStudioContent() {
+  const searchParams = useSearchParams();
+  const exampleId = searchParams.get("example");
+
+  const [profile, setProfile] = useState(null);
+  const [resumes, setResumes] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [letters, setLetters] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [savedAt, setSavedAt] = useState("");
+  const [todayStr, setTodayStr] = useState("");
+  const [message, setMessage] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setTodayStr(formatToday());
+      const loadedProfile = getProfileData();
+      setProfile(loadedProfile);
+      setResumes(listResumes());
+      setJobs(getAllJobs());
+
+      let existing = listCoverLetters();
+      if (exampleId) {
+        const ex = COVER_LETTER_EXAMPLES.find((item) => item.id === exampleId);
+        if (ex) {
+          const alreadyCreated = existing.find((item) => item.exampleId === ex.id);
+          if (alreadyCreated) {
+            setActiveId(alreadyCreated.id);
+          } else {
+            const created = createCoverLetter({
+              title: ex.title,
+              template: ex.template || "classic",
+              exampleId: ex.id,
+              jobTitle: ex.jobTitle,
+              companyName: ex.companyName,
+              opening: ex.opening,
+              body: ex.body,
+              closing: ex.closing,
+            });
+            existing = created.letters;
+            setActiveId(created.letter.id);
+            setMessage(`Started cover letter from "${ex.title}" example.`);
+          }
+        }
+      }
+
+      if (existing.length === 0) {
+        const starter = buildStarterDraft(loadedProfile, null);
+        const created = createCoverLetter({
+          title: "My Cover Letter",
+          ...starter,
+        });
+        existing = created.letters;
+        setActiveId(created.letter.id);
+      } else if (!exampleId) {
+        setActiveId(existing[0].id);
+      }
+
+      setLetters(existing);
+      setHydrated(true);
+    });
+  }, [exampleId]);
+
+  const activeLetter = useMemo(
+    () => letters.find((item) => item.id === activeId) || letters[0] || null,
+    [letters, activeId]
+  );
+
+  function patchActive(patch) {
+    if (!activeLetter) return;
+    const next = updateCoverLetter(activeLetter.id, patch);
+    setLetters(next);
+  }
+
+  function handleNew() {
+    const starter = buildStarterDraft(profile, null);
+    const created = createCoverLetter({
+      title: `Cover Letter ${letters.length + 1}`,
+      ...starter,
+    });
+    setLetters(created.letters);
+    setActiveId(created.letter.id);
+    setMessage("Created new cover letter from your Master Profile.");
+  }
+
+  function handleDuplicate() {
+    if (!activeLetter) return;
+    const res = duplicateCoverLetter(activeLetter.id);
+    if (!res) return;
+    setLetters(res.letters);
+    setActiveId(res.letter.id);
+    setMessage("Duplicated cover letter.");
+  }
+
+  function handleDelete() {
+    if (!activeLetter || letters.length <= 1) {
+      setMessage("Keep at least one cover letter in your studio.");
+      return;
+    }
+    if (!window.confirm(`Delete "${activeLetter.title}"?`)) return;
+    const next = deleteCoverLetter(activeLetter.id);
+    setLetters(next);
+    setActiveId(next[0]?.id || null);
+    setMessage("Cover letter deleted.");
+  }
+
+  function handleApplyResumeDesign(resumeId) {
+    const target = resumes.find((item) => item.id === resumeId);
+    if (!target) return;
+    patchActive({
+      linkedResumeId: target.id,
+      accentColor: target.customization?.accentColor || "#2563eb",
+      jobTitle: target.customization?.targetRole || activeLetter?.jobTitle || "",
+    });
+    setMessage(`Matched design and role context from "${target.title}".`);
+  }
+
+  function handleSave() {
+    if (!activeLetter) return;
+    const next = updateCoverLetter(activeLetter.id, activeLetter);
+    setLetters(next);
+    const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    setSavedAt(`Saved at ${now}`);
+    setMessage(`Cover letter "${activeLetter.title || "Untitled"}" saved.`);
+  }
+
+  function handleDownloadDoc() {
+    const plain = buildFullText();
+    if (!plain.trim()) {
+      setMessage("Please add cover letter content before exporting.");
+      return;
+    }
+    const paragraphs = plain
+      .split("\n")
+      .map((line) => `<p style="margin:0 0 8px;font-family:Arial,sans-serif;font-size:11pt;">${escapeHtml(line) || "&nbsp;"}</p>`)
+      .join("");
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(
+      activeLetter?.title || "Cover Letter"
+    )}</title></head><body>${paragraphs}</body></html>`;
+    downloadFile("cover-letter.doc", html, "application/msword;charset=utf-8");
+  }
+
+  function handleApplyJobContext(jobId) {
+    const job = jobs.find((item) => String(item.id) === String(jobId));
+    if (!job) return;
+    const starter = buildStarterDraft(profile, job);
+    patchActive({
+      linkedJobId: job.id,
+      title: `${job.title} – ${job.company}`,
+      jobTitle: job.title,
+      companyName: job.company,
+      ...starter,
+    });
+    setMessage(`Drafted cover letter from your Master Profile for ${job.title}.`);
+  }
+
+  function buildFullText() {
+    if (!activeLetter) return "";
+    const personal = profile?.personalInfo || {};
+    return [
+      personal.fullName || "Your Name",
+      [personal.email, personal.mobile, personal.location].filter(Boolean).join(" | "),
+      "",
+      formatToday(),
+      activeLetter.recipientName || "Hiring Manager",
+      activeLetter.companyName || "",
+      activeLetter.jobTitle ? `Re: Application for ${activeLetter.jobTitle}` : "",
+      "",
+      activeLetter.salutation || "Dear Hiring Manager,",
+      "",
+      activeLetter.opening || "",
+      "",
+      activeLetter.body || "",
+      "",
+      activeLetter.closing || "",
+      "",
+      activeLetter.signOff || "Sincerely,",
+      personal.fullName || "Your Name",
+    ]
+      .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
+      .join("\n");
+  }
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(buildFullText());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setMessage("Unable to copy automatically. Please select and copy from preview.");
+    }
+  }
+
+  if (!hydrated || !activeLetter) {
+    return (
+      <main className="resume-builder-page">
+        <div className="resume-builder-container">Loading Cover Letter Studio...</div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="resume-builder-page">
+      <div className="resume-builder-container">
+        <header className="resume-studio-topbar">
+          <div>
+            <span className="resume-eyebrow">CAREERSPHERE · COVER LETTER STUDIO</span>
+            <h1>{activeLetter.title || "Cover Letter"}</h1>
+            <p>
+              Craft job-specific cover letters grounded in your approved Master Profile and matched to your resume design.
+            </p>
+          </div>
+
+          <div className="resume-studio-top-actions">
+            {savedAt && (
+              <div className="resume-draft-status">
+                <span className="resume-status-dot" />
+                {savedAt}
+              </div>
+            )}
+            <button type="button" className="resume-secondary-button" onClick={handleSave}>
+              <Save size={15} /> Save Letter
+            </button>
+            <Link href="/candidate/profile" className="resume-view-button">
+              <UserRound size={15} /> Master Profile
+            </Link>
+            <button type="button" className="resume-secondary-button" onClick={handleCopy}>
+              {copied ? <Check size={15} /> : <Copy size={15} />}
+              {copied ? "Copied" : "Copy Text"}
+            </button>
+            <button
+              type="button"
+              className="resume-secondary-button"
+              onClick={() => {
+                const txt = buildFullText();
+                if (!txt.trim()) {
+                  setMessage("Add cover letter content before exporting.");
+                  return;
+                }
+                downloadFile("cover-letter.txt", txt, "text/plain;charset=utf-8");
+              }}
+            >
+              <Download size={15} /> TXT
+            </button>
+            <button
+              type="button"
+              className="resume-secondary-button"
+              onClick={handleDownloadDoc}
+            >
+              <Download size={15} /> Word (.doc)
+            </button>
+            <button
+              type="button"
+              className="resume-primary-button"
+              onClick={() => window.print()}
+            >
+              <Printer size={15} /> PDF
+            </button>
+          </div>
+        </header>
+
+        <section className="resume-version-bar">
+          <div className="resume-version-select-wrap">
+            <label htmlFor="active-cover-letter">Cover letters ({letters.length})</label>
+            <select
+              id="active-cover-letter"
+              value={activeLetter.id}
+              onChange={(e) => setActiveId(e.target.value)}
+            >
+              {letters.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title || "Untitled Cover Letter"}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="resume-version-actions">
+            <button type="button" className="resume-view-button" onClick={handleNew}>
+              <Plus size={14} /> New Letter
+            </button>
+            <button type="button" className="resume-view-button" onClick={handleDuplicate}>
+              <Copy size={14} /> Duplicate
+            </button>
+            <button
+              type="button"
+              className="resume-view-button"
+              onClick={handleDelete}
+              disabled={letters.length <= 1}
+            >
+              <Trash2 size={14} /> Delete
+            </button>
+          </div>
+        </section>
+
+        {message && (
+          <p className="resume-page-message" role="status">
+            {message}
+          </p>
+        )}
+
+        <section className="resume-split-editor">
+          <div className="resume-editor-panel">
+            <div className="resume-editor-body">
+              <div className="resume-editor-note">
+                <span>
+                  <Sparkles size={13} style={{ display: "inline", marginRight: 5 }} />
+                  Match a resume design or generate a starter draft from a saved job.
+                </span>
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-title">Letter name</label>
+                <input
+                  id="cl-title"
+                  value={activeLetter.title}
+                  onChange={(e) => patchActive({ title: e.target.value })}
+                />
+              </div>
+
+              {resumes.length > 0 && (
+                <div className="resume-editor-field">
+                  <label htmlFor="cl-resume-match">Match design from Resume Version</label>
+                  <select
+                    id="cl-resume-match"
+                    className="resume-select-input"
+                    value={activeLetter.linkedResumeId || ""}
+                    onChange={(e) => handleApplyResumeDesign(e.target.value)}
+                  >
+                    <option value="">Select resume version...</option>
+                    {resumes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-job-match">Tailor for Job Listing</label>
+                <select
+                  id="cl-job-match"
+                  className="resume-select-input"
+                  value={activeLetter.linkedJobId || ""}
+                  onChange={(e) => handleApplyJobContext(e.target.value)}
+                >
+                  <option value="">Choose a job to prefill...</option>
+                  {jobs.slice(0, 15).map((job) => (
+                    <option key={job.id} value={job.id}>
+                      {job.title} — {job.company}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="resume-editor-field">
+                <label>Letter template</label>
+                <div className="resume-segmented-grid">
+                  {LETTER_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      className={`resume-segment-btn ${
+                        (activeLetter.template || "classic") === tpl.id ? "is-active" : ""
+                      }`}
+                      onClick={() => patchActive({ template: tpl.id })}
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="resume-editor-field">
+                <label>Accent color</label>
+                <div className="resume-swatch-row">
+                  {LETTER_ACCENTS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.label}
+                      aria-label={preset.label}
+                      className={`resume-swatch ${
+                        activeLetter.accentColor === preset.value ? "is-active" : ""
+                      }`}
+                      style={{ background: preset.value }}
+                      onClick={() => patchActive({ accentColor: preset.value })}
+                    >
+                      {activeLetter.accentColor === preset.value && <Check size={12} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-job-title">Target job title</label>
+                <input
+                  id="cl-job-title"
+                  value={activeLetter.jobTitle}
+                  onChange={(e) => patchActive({ jobTitle: e.target.value })}
+                  placeholder="e.g. Senior Frontend Engineer"
+                />
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-company">Company name</label>
+                <input
+                  id="cl-company"
+                  value={activeLetter.companyName}
+                  onChange={(e) => patchActive({ companyName: e.target.value })}
+                  placeholder="e.g. Northstar Systems"
+                />
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-recipient">Recipient / Hiring Manager</label>
+                <input
+                  id="cl-recipient"
+                  value={activeLetter.recipientName}
+                  onChange={(e) => patchActive({ recipientName: e.target.value })}
+                  placeholder="Hiring Manager"
+                />
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-salutation">Salutation</label>
+                <input
+                  id="cl-salutation"
+                  value={activeLetter.salutation || ""}
+                  onChange={(e) => patchActive({ salutation: e.target.value })}
+                  placeholder="Dear Hiring Manager,"
+                />
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-opening">Opening paragraph</label>
+                <textarea
+                  id="cl-opening"
+                  rows={3}
+                  value={activeLetter.opening}
+                  onChange={(e) => patchActive({ opening: e.target.value })}
+                />
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-body">Main body</label>
+                <textarea
+                  id="cl-body"
+                  rows={5}
+                  value={activeLetter.body}
+                  onChange={(e) => patchActive({ body: e.target.value })}
+                />
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-closing">Closing paragraph</label>
+                <textarea
+                  id="cl-closing"
+                  rows={3}
+                  value={activeLetter.closing}
+                  onChange={(e) => patchActive({ closing: e.target.value })}
+                />
+              </div>
+
+              <div className="resume-editor-field">
+                <label htmlFor="cl-signoff">Sign-off</label>
+                <input
+                  id="cl-signoff"
+                  value={activeLetter.signOff || ""}
+                  onChange={(e) => patchActive({ signOff: e.target.value })}
+                  placeholder="Sincerely,"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="resume-live-preview-pane">
+            <div className="resume-live-preview-toolbar">
+              <div className="resume-live-badge">
+                <FileText size={15} />
+                <strong>Live Cover Letter Preview</strong>
+                <span>A4</span>
+              </div>
+              <Link href="/cover-letter-examples" className="resume-view-button">
+                <Mail size={14} /> Browse Examples
+              </Link>
+            </div>
+
+            <div className="resume-live-canvas is-fit">
+              <CoverLetterSheet letter={activeLetter} profile={profile} todayStr={todayStr} />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div className="resume-print-sheet" aria-hidden="true">
+        <CoverLetterSheet letter={activeLetter} profile={profile} todayStr={todayStr} />
+      </div>
+    </main>
+  );
+}
+
+export default function CoverLettersPage() {
+  return (
+    <Suspense fallback={<main className="resume-builder-page"><div className="resume-builder-container">Loading Cover Letter Studio...</div></main>}>
+      <CoverLetterStudioContent />
+    </Suspense>
+  );
+}

@@ -7,9 +7,8 @@ const categories = [
   "Healthcare",
   "Pharmaceutical",
   "Sales & Marketing",
-  "Hotel & Restaurant",
+  "Hospitality",
   "Education",
-  "Construction & Real Estate",
   "Logistics & Transportation",
   "Other",
 ];

@@ -17,6 +17,7 @@ import {
   Link as LinkIcon,
   FolderOpen,
 } from "lucide-react";
+import { scrollAndFocusTarget } from "@/lib/scrollToField";
 
 // ======================================================
 // SHARED HELPERS
@@ -212,11 +213,7 @@ function ProfileRecordsForm({
 
     setEditingId(record.id);
     setError("");
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    scrollAndFocusTarget(".cs-extra-form", { block: "start", highlight: true });
   }
 
   function handleDelete(recordId) {
@@ -955,8 +952,19 @@ const careerPreferenceFields = [
 export function CareerPreferencesForm({
   formData = {},
   onChange,
+  remainingOnly = false,
+  baselineValues = null,
 }) {
   const values = formData.careerPreferences || {};
+  const savedBaseline = baselineValues || {};
+
+  const visibleFields = remainingOnly
+    ? careerPreferenceFields.filter((field) => {
+        const saved = savedBaseline[field.name];
+        if (typeof saved === "boolean") return !saved;
+        return !String(saved ?? "").trim();
+      })
+    : careerPreferenceFields;
 
   function updateField(name, value) {
     onChange({
@@ -978,23 +986,30 @@ export function CareerPreferencesForm({
         <div>
           <h2>Career Preferences</h2>
           <p>
-            Tell us what kind of opportunities you are looking
-            for. These preferences can help with future job matching.
+            {remainingOnly
+              ? "Only unfilled career preference fields are shown below. Previously saved preferences remain intact."
+              : "Tell us what kind of opportunities you are looking for. These preferences can help with future job matching."}
           </p>
         </div>
       </div>
 
       <div className="cs-extra-form">
-        <div className="cs-extra-fields-grid">
-          {careerPreferenceFields.map((field) => (
-            <ProfileField
-              key={field.name}
-              field={field}
-              value={values[field.name] ?? ""}
-              onChange={updateField}
-            />
-          ))}
-        </div>
+        {visibleFields.length === 0 ? (
+          <p className="cs-form-note">
+            All career preference fields are already filled in your Master Profile.
+          </p>
+        ) : (
+          <div className="cs-extra-fields-grid">
+            {visibleFields.map((field) => (
+              <ProfileField
+                key={field.name}
+                field={field}
+                value={values[field.name] ?? ""}
+                onChange={updateField}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

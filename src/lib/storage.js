@@ -55,11 +55,22 @@ function readMemberCollection(baseKey) {
     return readStorage(memberKey);
   }
 
-  // One-time migration from the previous shared browser keys.
+  // One-time migration from guest or previous shared browser keys (cleared after migration to avoid leaking across accounts).
+  const guestKey = `${baseKey}-guest`;
+  if (memberKey !== guestKey) {
+    const guestItems = readStorage(guestKey);
+    if (guestItems.length > 0) {
+      writeStorage(memberKey, guestItems);
+      localStorage.removeItem(guestKey);
+      return guestItems;
+    }
+  }
+
   const legacy = readStorage(baseKey);
 
   if (legacy.length > 0) {
     writeStorage(memberKey, legacy);
+    localStorage.removeItem(baseKey);
   }
 
   return legacy;
@@ -162,15 +173,17 @@ export function saveApplication(application) {
 
   const newApplication = {
     ...application,
-    id: `APP-${Date.now()}`,
-    status: "Submitted",
+    id: `APP-${Date.now()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
+    status: application.status || "Applied",
+    notes: application.notes || "",
+    interviewDate: application.interviewDate || "",
     appliedAt: new Date().toISOString(),
-    source: "CAREERSPHERE_DEMO",
+    source: application.source || "CAREERSPHERE_DEMO",
     timeline: [
       {
-        status: "Submitted",
+        status: application.status || "Applied",
         date: new Date().toISOString(),
-        note: "Application record created in CareerSphere.",
+        note: application.notes || "Application record created in CareerSphere.",
       },
     ],
   };
@@ -188,6 +201,99 @@ export function saveApplication(application) {
       ? "Your application record has been saved."
       : "Unable to save your application in this browser.",
     application: success ? newApplication : null,
+    applications: success ? updated : applications,
+  };
+}
+
+export function updateApplicationStatus(applicationId, nextStatus, note = "") {
+  const applications = getApplications();
+  const targetIndex = applications.findIndex(
+    (item) => String(item.id) === String(applicationId)
+  );
+
+  if (targetIndex === -1) {
+    return {
+      success: false,
+      message: "Application record not found.",
+      applications,
+    };
+  }
+
+  const existing = applications[targetIndex];
+  const now = new Date().toISOString();
+  const updatedRecord = {
+    ...existing,
+    status: nextStatus,
+    updatedAt: now,
+    timeline: [
+      ...(Array.isArray(existing.timeline) ? existing.timeline : []),
+      {
+        status: nextStatus,
+        date: now,
+        note: note || `Status updated to ${nextStatus}.`,
+      },
+    ],
+  };
+
+  const updated = applications.map((item, idx) =>
+    idx === targetIndex ? updatedRecord : item
+  );
+
+  const success = writeStorage(getStorageKey(APPLICATIONS_KEY), updated);
+
+  return {
+    success,
+    application: success ? updatedRecord : existing,
+    applications: success ? updated : applications,
+  };
+}
+
+export function updateApplicationDetails(applicationId, patch = {}) {
+  const applications = getApplications();
+  const targetIndex = applications.findIndex(
+    (item) => String(item.id) === String(applicationId)
+  );
+  if (targetIndex === -1) {
+    return { success: false, message: "Application not found.", applications };
+  }
+  const existing = applications[targetIndex];
+  const now = new Date().toISOString();
+  const nextTimeline = [...(Array.isArray(existing.timeline) ? existing.timeline : [])];
+  if (patch.noteEntry) {
+    nextTimeline.push({
+      status: existing.status,
+      date: now,
+      note: String(patch.noteEntry).trim(),
+    });
+  }
+  const updatedRecord = {
+    ...existing,
+    ...patch,
+    updatedAt: now,
+    timeline: nextTimeline,
+  };
+  delete updatedRecord.noteEntry;
+
+  const updated = applications.map((item, idx) =>
+    idx === targetIndex ? updatedRecord : item
+  );
+  const success = writeStorage(getStorageKey(APPLICATIONS_KEY), updated);
+  return {
+    success,
+    application: success ? updatedRecord : existing,
+    applications: success ? updated : applications,
+  };
+}
+
+export function deleteApplication(applicationId) {
+  const applications = getApplications();
+  const updated = applications.filter(
+    (item) => String(item.id) !== String(applicationId)
+  );
+
+  const success = writeStorage(getStorageKey(APPLICATIONS_KEY), updated);
+  return {
+    success,
     applications: success ? updated : applications,
   };
 }

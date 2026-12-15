@@ -1,4 +1,5 @@
 import { getCurrentMember } from "@/lib/memberAuth";
+import { getAdminSettings } from "@/lib/adminAuth";
 
 import {
   createEmptyMasterProfile,
@@ -622,11 +623,23 @@ export function getProfileProposals() {
   try {
     const proposals = JSON.parse(localStorage.getItem(key) || "[]");
 
-    return Array.isArray(proposals) ? proposals : [];
+    return Array.isArray(proposals)
+      ? proposals.filter(
+          (proposal) =>
+            !(proposal?.status === "PENDING" && proposal?.action === "UNCHANGED")
+        )
+      : [];
   } catch (error) {
     console.error("Unable to load profile proposals:", error);
     return [];
   }
+}
+
+export function getPendingProposals() {
+  return getProfileProposals().filter(
+    (proposal) =>
+      proposal?.status === "PENDING" && proposal?.action !== "UNCHANGED"
+  );
 }
 
 export function saveProfileProposals(proposals) {
@@ -820,6 +833,7 @@ export function createProfileProposals(items, source = "AI_TEXT") {
   const currentProfile = getProfileData();
   const createdAt = new Date().toISOString();
   const newProposals = [];
+  let skippedExistingCount = 0;
 
   items.forEach((item, index) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return;
@@ -897,7 +911,7 @@ export function createProfileProposals(items, source = "AI_TEXT") {
     } else if (
       resolvedSection &&
       MASTER_PROFILE_OBJECT_SECTIONS.includes(resolvedSection) &&
-      action === "ADD" &&
+      ["ADD", "UPDATE"].includes(action) &&
       proposedValue &&
       typeof proposedValue === "object" &&
       !Array.isArray(proposedValue)
@@ -911,9 +925,15 @@ export function createProfileProposals(items, source = "AI_TEXT") {
       if (changedEntries.length === 0) {
         action = "UNCHANGED";
         oldValue = existingObject;
-      } else if (changedEntries.some(([key]) => isMeaningfulProposalValue(existingObject[key]))) {
-        action = "UPDATE";
-        oldValue = existingObject;
+      } else {
+        // Only suggest fields that differ from what is already saved.
+        proposedValue = Object.fromEntries(changedEntries);
+        if (changedEntries.some(([key]) => isMeaningfulProposalValue(existingObject[key]))) {
+          action = "UPDATE";
+          oldValue = existingObject;
+        } else {
+          action = "ADD";
+        }
       }
     } else if (
       resolvedSection &&
@@ -930,6 +950,11 @@ export function createProfileProposals(items, source = "AI_TEXT") {
         action = "UPDATE";
         oldValue = existingText;
       }
+    }
+
+    if (action === "UNCHANGED") {
+      skippedExistingCount += 1;
+      return;
     }
 
     const proposal = {
@@ -965,7 +990,10 @@ export function createProfileProposals(items, source = "AI_TEXT") {
   if (newProposals.length === 0) {
     return {
       success: false,
-      message: "No new suggestions were found. These suggestions may already be pending for review.",
+      message:
+        skippedExistingCount > 0
+          ? "All extracted details are already saved in your Master Profile. Only new or updated information appears as suggestions."
+          : "No new suggestions were found. These suggestions may already be pending for review.",
     };
   }
 
@@ -1128,9 +1156,16 @@ function applyProposalToProfile(profile, proposal) {
     }
 
     if (resolvedSection === "careerPreferences") {
-      profile.careerPreferences.careerGoals = String(
-        proposedValue ?? ""
-      );
+      if (proposedValue && typeof proposedValue === "object" && !Array.isArray(proposedValue)) {
+        profile.careerPreferences = mergeObjectWithoutErasing(
+          profile.careerPreferences || {},
+          proposedValue
+        );
+      } else {
+        profile.careerPreferences.additionalPreferences = String(
+          proposedValue ?? ""
+        );
+      }
 
       return {
         success: true,
@@ -1505,13 +1540,26 @@ export function clarifyAndApproveProfileProposal(proposalId, proposedValue) {
     };
   }
 
-  const normalizedValue =
-    proposedValue && typeof proposedValue === "object" && !Array.isArray(proposedValue)
-      ? proposedValue
-      : proposedValue;
+  if (proposal.action === "DELETE") {
+    return {
+      success: false,
+      message: "Delete suggestions cannot be converted into profile additions.",
+    };
+  }
 
-  const arrayValue = ALLOWED_ARRAY_SECTIONS.includes(section) && typeof normalizedValue === "string" ? { description: normalizedValue } : normalizedValue;
-  const candidate = { ...proposal, section, path: section, action: proposal.recordId ? "UPDATE" : "ADD", proposedValue: arrayValue };
+  const normalizedValue = proposedValue;
+
+  const arrayValue =
+    ALLOWED_ARRAY_SECTIONS.includes(section) && typeof normalizedValue === "string"
+      ? { description: normalizedValue }
+      : normalizedValue;
+  const candidate = {
+    ...proposal,
+    section,
+    path: section,
+    action: proposal.recordId ? "UPDATE" : "ADD",
+    proposedValue: arrayValue,
+  };
 
   if (ALLOWED_ARRAY_SECTIONS.includes(section)) {
     if (!arrayValue || typeof arrayValue !== "object" || Array.isArray(arrayValue)) {
@@ -1882,6 +1930,7 @@ export function getProfileCompletionDetails(profile = getProfileData()) {
   );
 
   const percentage = Math.min(100, completedWeight);
+  const thresholds = getUnlockThresholds();
 
   return {
     percentage,
@@ -1891,11 +1940,19 @@ export function getProfileCompletionDetails(profile = getProfileData()) {
     incompleteSections,
     sections,
 
-    // Resume Builder unlocks at 60%.
-    resumeUnlocked: percentage >= 60,
+    // Resume Builder unlocks at configured threshold (default 60%).
+    resumeUnlocked: percentage >= thresholds.resume,
 
-    // Portfolio unlocks at 80%.
-    portfolioUnlocked: percentage >= 80,
+    // Portfolio unlocks at configured threshold (default 80%).
+    portfolioUnlocked: percentage >= thresholds.portfolio,
+  };
+}
+
+export function getUnlockThresholds() {
+  const settings = getAdminSettings();
+  return {
+    resume: Number(settings?.resumeUnlockThreshold) || 60,
+    portfolio: Number(settings?.portfolioUnlockThreshold) || 80,
   };
 }
 
@@ -1904,9 +1961,11 @@ export function calculateProfileCompletion(profile = getProfileData()) {
 }
 
 export function canAccessResume(profile = getProfileData()) {
-  return calculateProfileCompletion(profile) >= 60;
+  const { resume } = getUnlockThresholds();
+  return calculateProfileCompletion(profile) >= resume;
 }
 
 export function canAccessPortfolio(profile = getProfileData()) {
-  return calculateProfileCompletion(profile) >= 80;
+  const { portfolio } = getUnlockThresholds();
+  return calculateProfileCompletion(profile) >= portfolio;
 }

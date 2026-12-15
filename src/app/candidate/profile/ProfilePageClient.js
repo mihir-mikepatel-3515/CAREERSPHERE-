@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -19,6 +20,7 @@ import ProfileReviewPanel from "@/app/components/profile/ProfileReviewPanel";
 import MasterProfileWizard from "@/app/components/profile/MasterProfileWizard";
 
 import PersonalInformationForm from "@/app/components/profile/PersonalInformationForm";
+import ProfileAllSectionsView from "@/app/components/profile/ProfileAllSectionsView";
 import ProfessionalHeadlineForm from "@/app/components/profile/ProfessionalHeadlineForm";
 import ProfessionalSummaryStep from "@/app/components/profile/ProfessionalSummaryStep";
 import WorkExperienceForm from "@/app/components/profile/WorkExperienceForm";
@@ -65,7 +67,7 @@ import {
 
 import { MASTER_PROFILE_STEPS } from "@/lib/profileSteps";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
-import { getProfileDraft, saveProfileDraft } from "@/lib/profileDraft";
+import { getProfileDraft, saveProfileDraft, clearProfileDraft } from "@/lib/profileDraft";
 
 // --------------------------------------------------
 // PROFILE SECTION FIELD MAPPING
@@ -198,6 +200,46 @@ function isProfileSectionComplete(profile, step) {
     return typeof headline === "string" && headline.trim().length > 0;
   }
 
+  if (step.id === "technical-skills") {
+    const list = Array.isArray(profile?.technicalSkills)
+      ? profile.technicalSkills
+      : [];
+    return (
+      list.filter((item) =>
+        typeof item === "string"
+          ? item.trim().length > 0
+          : Boolean(String(item?.skillName || item?.name || "").trim())
+      ).length >= 3
+    );
+  }
+
+  if (step.id === "work-experience") {
+    const list = Array.isArray(profile?.workExperience) ? profile.workExperience : [];
+    return list.some(
+      (item) =>
+        String(item?.company || "").trim().length > 0 &&
+        String(item?.jobTitle || "").trim().length > 0
+    );
+  }
+
+  if (step.id === "education") {
+    const list = Array.isArray(profile?.education) ? profile.education : [];
+    return list.some(
+      (item) =>
+        String(item?.degree || "").trim().length > 0 &&
+        String(item?.institution || "").trim().length > 0
+    );
+  }
+
+  if (step.id === "projects") {
+    const list = Array.isArray(profile?.projects) ? profile.projects : [];
+    return list.some(
+      (item) =>
+        String(item?.projectName || "").trim().length > 0 &&
+        String(item?.description || "").trim().length > 0
+    );
+  }
+
   return isProfileSectionAdded(profile, step);
 }
 
@@ -220,6 +262,10 @@ export default function CandidateProfilePage() {
   const [requestedStepId, setRequestedStepId] = useState("");
   const [requestedStepData, setRequestedStepData] = useState(null);
   const [remainingQueueIds, setRemainingQueueIds] = useState(null);
+  const [wizardOpenKey, setWizardOpenKey] = useState(0);
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState(() =>
+    profileMode === "upload" ? "input" : "all"
+  );
   const [resolvedPhotoUrl, setResolvedPhotoUrl] = useState("");
   const [showManualForm, setShowManualForm] = useState(
     () => profileMode === "manual"
@@ -230,9 +276,11 @@ export default function CandidateProfilePage() {
     setPrevProfileMode(profileMode);
     if (profileMode === "manual") {
       setRemainingQueueIds(null);
+      setWizardOpenKey((k) => k + 1);
       setShowManualForm(true);
     } else if (profileMode === "upload") {
       setRemainingQueueIds(null);
+      setActiveWorkspaceTab("input");
       setShowManualForm(false);
     }
   }
@@ -244,9 +292,12 @@ export default function CandidateProfilePage() {
 
   const remainingSteps = useMemo(() => {
     if (!profile) return availableSteps;
-    return availableSteps.filter(
-      (step) => !isProfileSectionComplete(profile, step)
-    );
+    return availableSteps.filter((step) => {
+      if (step.id === "personal-information") {
+        return !isProfileSectionComplete(profile, step);
+      }
+      return !isProfileSectionAdded(profile, step);
+    });
   }, [availableSteps, profile]);
 
   const activeWizardSteps = useMemo(() => {
@@ -267,7 +318,11 @@ export default function CandidateProfilePage() {
     queueMicrotask(() => {
       if (cancelled) return;
       setProfile(getProfileData());
-      setProposals(getProfileProposals());
+      const loadedProposals = getProfileProposals();
+      setProposals(loadedProposals);
+      if (loadedProposals.some((p) => p.status === "PENDING")) {
+        setActiveWorkspaceTab("review");
+      }
     });
 
     return () => {
@@ -287,6 +342,15 @@ export default function CandidateProfilePage() {
 
   window.addEventListener("keydown", handleKeyDown);
   return () => window.removeEventListener("keydown", handleKeyDown);
+}, [showManualForm]);
+
+useEffect(() => {
+  if (!showManualForm) return undefined;
+  const previousOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  return () => {
+    document.body.style.overflow = previousOverflow;
+  };
 }, [showManualForm]);
 
 // HANDLE DASHBOARD PROFILE ACTIONS
@@ -582,6 +646,7 @@ useEffect(() => {
       }
 
       refreshProposals();
+      setActiveWorkspaceTab("review");
 
       setPageMessage(
         "Information extracted. Review the suggested changes below. Nothing has been saved yet."
@@ -612,7 +677,9 @@ useEffect(() => {
       setPageMessage(result?.message || "Please complete the required information.");
       return false;
     }
+    clearProfileDraft();
     refreshProfile();
+    refreshProposals();
     setPageMessage("Clarification saved and this profile field was approved.");
     return true;
   }
@@ -632,6 +699,7 @@ useEffect(() => {
         return;
       }
 
+      clearProfileDraft();
       refreshProfile();
       refreshProposals();
 
@@ -681,6 +749,7 @@ useEffect(() => {
     try {
       const result = approveAllEligibleProposals();
 
+      clearProfileDraft();
       refreshProfile();
       refreshProposals();
 
@@ -826,6 +895,8 @@ setPageMessage(
             onChange={(personalInfo) =>
               onChange({ personalInfo })
             }
+            remainingOnly={Boolean(remainingQueueIds)}
+            baselineValue={profile?.personalInfo || {}}
           />
         );
 
@@ -984,6 +1055,8 @@ setPageMessage(
           <CareerPreferencesForm
             formData={data}
             onChange={onChange}
+            remainingOnly={Boolean(remainingQueueIds)}
+            baselineValues={profile?.careerPreferences || {}}
           />
         );
 
@@ -1057,6 +1130,7 @@ setPageMessage(
     setRemainingQueueIds(remainingSteps.map((step) => step.id));
     setRequestedStepData(null);
     setRequestedStepId("");
+    setWizardOpenKey((k) => k + 1);
     setShowManualForm(true);
     setPageMessage(
       `Opened ${remainingSteps.length} remaining profile ${
@@ -1073,119 +1147,247 @@ setPageMessage(
   function handleShowManualFormChange(nextOpen) {
     if (!nextOpen) {
       setRemainingQueueIds(null);
-    } else if (showManualForm === false) {
+    } else {
       setRemainingQueueIds(null);
+      setProfile(getProfileData());
+      setWizardOpenKey((k) => k + 1);
     }
     setShowManualForm(nextOpen);
   }
 
   return (
-    <div className="cs-page">
-      {/* PROFILE COMPLETION */}
-
-
-      <section className="cs-panel cs-completion-panel">
-        <div className="cs-completion-heading">
-          <div>
-            <h2>Profile Completion</h2>
-            <p>
-              Complete your profile to unlock CareerSphere features.
-            </p>
+    <div className="cs-page cs-profile-compact-page">
+      {/* COMPACT PROFILE IDENTITY + COMPLETION HEADER */}
+      <section className="cs-panel cs-profile-hero-strip">
+        <div className="cs-profile-hero-left">
+          <div className="cs-profile-avatar-large">
+            {resolvedPhotoUrl ? (
+              <Image
+                src={resolvedPhotoUrl}
+                alt="Profile"
+                width={64}
+                height={64}
+                unoptimized
+              />
+            ) : (
+              initials || <UserRound size={24} />
+            )}
           </div>
 
-          <strong>{completion}%</strong>
+          <div className="cs-profile-identity-info">
+            <h2>{fullName}</h2>
+            <p>{headline}</p>
+            <span>
+              <MapPin size={14} />
+              {location}
+            </span>
+          </div>
         </div>
 
-        <div
-          className="cs-progress-track"
-          role="progressbar"
-          aria-valuenow={completion}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Profile completion"
-        >
+        <div className="cs-profile-hero-progress">
+          <div className="cs-completion-heading">
+            <div>
+              <strong>Master Profile Completion</strong>
+              <p>
+                Resume Studio unlocks at 60% · Portfolio unlocks at 80%
+              </p>
+            </div>
+            <strong>{completion}%</strong>
+          </div>
+
           <div
-            className="cs-progress-fill"
-            style={{ width: `${completion}%` }}
-          />
-        </div>
-
-       <div className="cs-unlock-status">
-  <span className={completion >= 60 ? "is-unlocked" : ""}>
-    {completion >= 60 ? (
-      <CheckCircle2 size={16} />
-    ) : (
-      <LockKeyhole size={16} />
-    )}
-
-    Resume Builder:{" "}
-    {completion >= 60 ? "Unlocked" : "Requires 60%"}
-  </span>
-
-<span className={completion >= 80 ? "is-unlocked" : ""}>
-  {completion >= 80 ? (
-    <CheckCircle2 size={16} />
-  ) : (
-    <LockKeyhole size={16} />
-  )}
-
-  Portfolio:{" "}
-  {completion >= 80 ? "Unlocked" : "Requires 80%"}
-</span>
-</div>
-
-
-
-      </section>
-
-      {/* PROFILE IDENTITY */}
-      <section className="cs-panel cs-profile-identity">
-        <div className="cs-profile-avatar-large">
-          {resolvedPhotoUrl ? (
-            <Image
-              src={resolvedPhotoUrl}
-              alt="Profile"
-              width={72}
-              height={72}
-              unoptimized
+            className="cs-progress-track"
+            role="progressbar"
+            aria-valuenow={completion}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Profile completion"
+          >
+            <div
+              className="cs-progress-fill"
+              style={{ width: `${completion}%` }}
             />
-          ) : (
-            initials || <UserRound size={24} />
-          )}
+          </div>
+
+          <div className="cs-unlock-status">
+            <span className={completion >= 60 ? "is-unlocked" : ""}>
+              {completion >= 60 ? <CheckCircle2 size={14} /> : <LockKeyhole size={14} />}
+              Resume: {completion >= 60 ? "Unlocked" : `${60 - completion}% left`}
+            </span>
+            <span className={completion >= 80 ? "is-unlocked" : ""}>
+              {completion >= 80 ? <CheckCircle2 size={14} /> : <LockKeyhole size={14} />}
+              Portfolio: {completion >= 80 ? "Unlocked" : `${80 - completion}% left`}
+            </span>
+          </div>
         </div>
 
-        <div className="cs-profile-identity-info">
-          <h2>{fullName}</h2>
-          <p>{headline}</p>
-
-          <span>
-            <MapPin size={15} />
-            {location}
-          </span>
+        <div className="cs-profile-hero-actions">
+          {pendingProposals.length === 0 && remainingSteps.length > 0 && (
+            <button
+              type="button"
+              className="cs-secondary-button"
+              onClick={handleOpenRemainingManual}
+            >
+              <ClipboardPenLine size={16} />
+              Fill Remaining ({remainingSteps.length})
+            </button>
+          )}
+          <button
+            type="button"
+            className="cs-primary-button"
+            onClick={handleSaveProfileAndContinue}
+            disabled={savingProfile}
+          >
+            <CheckCircle2 size={16} />
+            {savingProfile
+              ? "Saving..."
+              : completion >= 60
+                ? "Save & Open Resume"
+                : "Save Profile"}
+          </button>
         </div>
       </section>
 
-      {/* AI INPUT + MASTER PROFILE WIZARD (HIDDEN WHILE PENDING REVIEW EXISTS) */}
-      {pendingProposals.length > 0 ? (
-        <section className="cs-panel cs-review-locked-notice" role="status">
-          <strong>Reviewing Fetched Career Information</strong>
-          <p>
-            AI Text Assistant, CV Upload, and Manual Entry are hidden until you
-            approve or reject all {pendingProposals.length} pending{" "}
-            {pendingProposals.length === 1 ? "suggestion" : "suggestions"} below.
-          </p>
-        </section>
-      ) : (
-        <ProfileInputMethods
-          onAnalyzeText={handleAIAnalysis}
-          onAnalyzeDocument={handleDocumentAnalysis}
-          showManualForm={showManualForm}
-          onShowManualFormChange={handleShowManualFormChange}
+      {/* PAGE MESSAGE */}
+      {pageMessage && (
+        <div className="cs-profile-page-message" role="status">
+          {pageMessage}
+        </div>
+      )}
+
+      {/* SEGMENTED WORKSPACE TABS */}
+      <div className="cs-profile-workspace-tabs" role="tablist" aria-label="Master Profile sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeWorkspaceTab === "all"}
+          className={`cs-profile-tab-btn ${activeWorkspaceTab === "all" ? "is-active" : ""}`}
+          onClick={() => setActiveWorkspaceTab("all")}
+        >
+          All Information ({availableSteps.length})
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeWorkspaceTab === "remaining"}
+          className={`cs-profile-tab-btn ${activeWorkspaceTab === "remaining" ? "is-active" : ""}`}
+          onClick={() => setActiveWorkspaceTab("remaining")}
+        >
+          Remaining Information ({remainingSteps.length})
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeWorkspaceTab === "input"}
+          className={`cs-profile-tab-btn ${activeWorkspaceTab === "input" ? "is-active" : ""}`}
+          onClick={() => setActiveWorkspaceTab("input")}
+        >
+          Add via AI Text / Upload CV / Manual
+        </button>
+
+        {pendingProposals.length > 0 && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeWorkspaceTab === "review"}
+            className={`cs-profile-tab-btn is-alert ${activeWorkspaceTab === "review" ? "is-active" : ""}`}
+            onClick={() => setActiveWorkspaceTab("review")}
+          >
+            Pending Review ({pendingProposals.length})
+          </button>
+        )}
+      </div>
+
+      {/* TAB 1 & 2: ALL / REMAINING PROFILE INFORMATION ACCORDIONS */}
+      {(activeWorkspaceTab === "all" || activeWorkspaceTab === "remaining") && (
+        <ProfileAllSectionsView
+          profile={profile}
+          steps={availableSteps}
+          initialFilterMode={activeWorkspaceTab === "remaining" ? "empty" : "all"}
+          onEditAll={() => {
+            if (pendingProposals.length > 0) {
+              setPageMessage("Please review pending AI/document suggestions before editing manually.");
+              setActiveWorkspaceTab("review");
+              return;
+            }
+            setProfile(getProfileData());
+            setRemainingQueueIds(null);
+            setRequestedStepData(null);
+            setRequestedStepId("personal-information");
+            setWizardOpenKey((k) => k + 1);
+            setShowManualForm(true);
+          }}
+          onEditSection={(stepId) => {
+            if (pendingProposals.length > 0) {
+              setPageMessage("Please review pending AI/document suggestions before editing manually.");
+              setActiveWorkspaceTab("review");
+              return;
+            }
+            setProfile(getProfileData());
+            setRemainingQueueIds(null);
+            setRequestedStepData(null);
+            setRequestedStepId(stepId);
+            setWizardOpenKey((k) => k + 1);
+            setShowManualForm(true);
+          }}
         />
       )}
 
-      {/* POPUP MODAL CARD FOR MANUAL PROFILE ENTRY */}
-      {showManualForm && pendingProposals.length === 0 && (
+      {/* TAB 3: AI INPUT / UPLOAD CV / MANUAL */}
+      {activeWorkspaceTab === "input" && (
+        pendingProposals.length > 0 ? (
+          <section className="cs-panel cs-review-locked-notice" role="status">
+            <strong>Reviewing Fetched Career Information</strong>
+            <p>
+              AI Text Assistant, CV Upload, and Manual Entry are paused until you
+              approve or reject all {pendingProposals.length} pending{" "}
+              {pendingProposals.length === 1 ? "suggestion" : "suggestions"}.
+            </p>
+            <button
+              type="button"
+              className="cs-primary-button"
+              style={{ marginTop: 12 }}
+              onClick={() => setActiveWorkspaceTab("review")}
+            >
+              Open Pending Review ({pendingProposals.length})
+            </button>
+          </section>
+        ) : (
+          <ProfileInputMethods
+            onAnalyzeText={handleAIAnalysis}
+            onAnalyzeDocument={handleDocumentAnalysis}
+            showManualForm={showManualForm}
+            onShowManualFormChange={handleShowManualFormChange}
+          />
+        )
+      )}
+
+      {/* TAB 4: PENDING AI PROPOSAL REVIEW */}
+      {activeWorkspaceTab === "review" && pendingProposals.length > 0 && (
+        <section className="cs-profile-review-section">
+          <ProfileReviewPanel
+            proposals={proposals}
+            onApprove={handleApproveProposal}
+            onReject={handleRejectProposal}
+            onApproveAll={handleApproveAll}
+            onClarifyAndApprove={handleClarifyAndApprove}
+            onRefresh={refreshProposals}
+            reviewing={reviewing}
+            statusMessage={pageMessage}
+          />
+
+          {reviewing && (
+            <p className="cs-review-processing">
+              Applying approved changes...
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* POPUP MODAL CARD FOR PRE-POPULATED MANUAL PROFILE EDITING */}
+      {showManualForm && pendingProposals.length === 0 && typeof document !== "undefined" && createPortal(
         <div
           className="cs-wizard-modal-overlay"
           onMouseDown={(event) => {
@@ -1209,7 +1411,7 @@ setPageMessage(
                 <h2 id="cs-wizard-modal-title">
                   {remainingQueueIds
                     ? "Enter Remaining Profile Information"
-                    : "Complete Your Professional Information"}
+                    : "Edit Your Saved Career Profile"}
                 </h2>
               </div>
 
@@ -1225,7 +1427,7 @@ setPageMessage(
 
             <div className="cs-wizard-modal-body">
               <MasterProfileWizard
-                key={remainingQueueIds ? `remaining-${remainingQueueIds.join(",")}` : "all"}
+                key={`wizard-${wizardOpenKey}-${remainingQueueIds ? remainingQueueIds.join(",") : "all"}`}
                 steps={activeWizardSteps}
                 initialData={profile}
                 onSaveStep={handleSaveWizardStep}
@@ -1237,7 +1439,7 @@ setPageMessage(
                   closeManualModal();
                   handleSaveProfileAndContinue();
                 }}
-                restoreStepPosition={!remainingQueueIds}
+                restoreStepPosition={false}
                 onDone={() => {
                   closeManualModal();
                   setPageMessage("Profile sections saved. Review your updated completion above.");
@@ -1245,96 +1447,9 @@ setPageMessage(
               />
             </div>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
-
-      {/* PAGE MESSAGE */}
-      {pageMessage && (
-        <div
-          className="cs-profile-page-message"
-          role="status"
-        >
-          {pageMessage}
-        </div>
-      )}
-
-      {/* AI PROPOSAL REVIEW */}
-      {pendingProposals.length > 0 && (
-        <section className="cs-profile-review-section">
-          <ProfileReviewPanel
-            proposals={proposals}
-            onApprove={handleApproveProposal}
-            onReject={handleRejectProposal}
-            onApproveAll={handleApproveAll}
-            onClarifyAndApprove={handleClarifyAndApprove}
-            onRefresh={refreshProposals}
-            reviewing={reviewing}
-            statusMessage={pageMessage}
-          />
-
-          {reviewing && (
-            <p className="cs-review-processing">
-              Applying approved changes...
-            </p>
-          )}
-        </section>
-      )}
-
-      {/* FINAL SAVE */}
-      <section className="cs-profile-final-save cs-panel">
-        <div className="cs-profile-final-save-top">
-          <div className="cs-profile-final-save-copy">
-            <span className="cs-eyebrow">NEXT STEP</span>
-
-            <h2>Save your approved career profile</h2>
-
-            <p>
-              Save your latest approved career information. Resume Builder
-              opens at 60% completion and Portfolio unlocks at 80%.
-            </p>
-          </div>
-
-          <div className="cs-profile-final-save-progress">
-            <span>Current profile completion</span>
-            <strong>{completion}%</strong>
-          </div>
-        </div>
-
-        <div className="cs-profile-final-save-actions">
-          {pendingProposals.length === 0 && remainingSteps.length > 0 && (
-            <button
-              type="button"
-              className="cs-profile-remaining-button"
-              onClick={handleOpenRemainingManual}
-            >
-              <ClipboardPenLine size={18} />
-              Enter Remaining Details Manually ({remainingSteps.length} left)
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="cs-profile-final-save-button"
-            onClick={handleSaveProfileAndContinue}
-            disabled={savingProfile}
-          >
-            <CheckCircle2 size={18} />
-
-            {savingProfile
-              ? "Saving Profile..."
-              : completion >= 60
-                ? "Save Profile & Continue to Resume Builder"
-                : "Save Profile & Check Resume Builder Access"}
-          </button>
-        </div>
-
-        {completion < 60 && (
-          <p className="cs-profile-final-save-note">
-            Resume Builder is locked until you reach 60%.
-            You need {60 - completion}% more completion.
-          </p>
-        )}
-      </section>
     </div>
   );
 }

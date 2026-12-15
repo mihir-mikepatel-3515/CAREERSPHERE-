@@ -50,6 +50,7 @@ function CertificateField({
   onChange,
   type = "text",
   placeholder = "",
+  disabled = false,
 }) {
   return (
     <label className="cs-cert-field">
@@ -60,6 +61,7 @@ function CertificateField({
         value={value ?? ""}
         onChange={onChange}
         placeholder={placeholder}
+        disabled={disabled}
       />
     </label>
   );
@@ -276,9 +278,10 @@ export default function CertificationsForm({ formData = {}, onChange }) {
             <CertificateField
               label="Expiry Date"
               name="expiryDate"
-              value={certificate.expiryDate}
+              value={certificate.doesNotExpire ? "" : certificate.expiryDate}
               onChange={handleChange}
               type="date"
+              disabled={Boolean(certificate.doesNotExpire)}
             />
 
             <label className="cs-cert-current">

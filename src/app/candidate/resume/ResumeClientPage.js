@@ -1,0 +1,2157 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  Globe,
+  LayoutGrid,
+  LockKeyhole,
+  Palette,
+  Plus,
+  Printer,
+  Redo2,
+  RefreshCw,
+  Save,
+  SlidersHorizontal,
+  Sparkles,
+  Target,
+  Trash2,
+  Undo2,
+  UserRound,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+
+import {
+  RESUME_TEMPLATES,
+  RESUME_TEMPLATE_FILTERS,
+} from "@/data/resumeTemplates";
+import { RESUME_EXAMPLES } from "@/data/examplesData";
+import { jobsData, getJobById } from "@/data/jobsData";
+import { getManagedJobById } from "@/services/jobService";
+import { analyzeJobForProfile } from "@/lib/jobResumeTailor";
+import {
+  COUNTRY_FORMATS,
+  RESUME_FORMATS,
+  createResumeVersion,
+  deleteResumeVersion,
+  duplicateResumeVersion,
+  getResumeCollection,
+  publishPublicResume,
+  saveResumeCollection,
+  updateResumeVersion,
+} from "@/services/resumeService";
+import {
+  downloadResumeDoc,
+  downloadResumeTxt,
+} from "@/lib/resumeExport";
+import {
+  getProfileData,
+  calculateProfileCompletion,
+  canAccessResume,
+} from "@/lib/profileManager";
+import ResumeDocumentView, {
+  DEFAULT_SECTION_ORDER,
+  FONT_PRESETS,
+} from "@/app/components/resume/ResumeDocumentView";
+
+const ACCENT_PRESETS = [
+  { id: "default", label: "Template Default", value: "" },
+  { id: "royal", label: "Royal Blue", value: "#2563eb" },
+  { id: "navy", label: "Executive Navy", value: "#1e3a5f" },
+  { id: "teal", label: "Studio Teal", value: "#0f766e" },
+  { id: "emerald", label: "Emerald", value: "#15803d" },
+  { id: "burgundy", label: "Burgundy", value: "#881337" },
+  { id: "slate", label: "Slate", value: "#334155" },
+  { id: "charcoal", label: "Charcoal", value: "#18181b" },
+];
+
+const DENSITY_OPTIONS = [
+  { id: "compact", label: "Compact" },
+  { id: "standard", label: "Standard" },
+  { id: "relaxed", label: "Relaxed" },
+];
+
+const SECTION_LABELS = {
+  summary: "Professional Summary",
+  experience: "Work Experience",
+  skills: "Skills",
+  education: "Education",
+  projects: "Projects",
+  certifications: "Certifications",
+  languages: "Languages",
+  custom: "Custom Section",
+};
+
+function getList(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function getRecordSkills(profile) {
+  const technical = getList(profile?.technicalSkills);
+  const soft = getList(profile?.softSkills);
+
+  return [...technical, ...soft]
+    .map((item) => {
+      if (typeof item === "string") return item;
+      return String(
+        item?.skillName || item?.name || item?.skill || item?.title || ""
+      ).trim();
+    })
+    .filter(Boolean);
+}
+
+function createDefaultCustomization(profile) {
+  return {
+    contactName: "",
+    contactEmail: "",
+    contactPhone: "",
+    contactLocation: "",
+    headline: profile?.professionalHeadline || profile?.personalInfo?.headline || "",
+    targetRole: "",
+    summary: profile?.professionalSummary || "",
+    skills: getRecordSkills(profile).join(", "),
+    visibleSections: [...DEFAULT_SECTION_ORDER],
+    sectionOrder: [...DEFAULT_SECTION_ORDER],
+    hiddenRecordIds: [],
+    customSectionTitle: "",
+    customSectionBody: "",
+    accentColor: "",
+    fontStyle: "sans",
+    density: "standard",
+    paperSize: "a4",
+    contactSeparator: "dot",
+    showFooter: true,
+  };
+}
+
+function getOrderForFormat(formatId) {
+  if (formatId === "functional") {
+    return ["summary", "skills", "experience", "projects", "education", "certifications", "languages", "custom"];
+  }
+  if (formatId === "academic") {
+    return ["summary", "education", "projects", "certifications", "experience", "skills", "languages", "custom"];
+  }
+  return [...DEFAULT_SECTION_ORDER];
+}
+
+function ResumeStudioContent() {
+  const searchParams = useSearchParams();
+  const tailoredJobId = searchParams.get("jobId");
+  const requestedTemplateId = searchParams.get("template");
+  const requestedExampleSlug = searchParams.get("example");
+  const requestedMode = searchParams.get("mode");
+
+  const tailoredJob = useMemo(
+    () =>
+      tailoredJobId
+        ? getJobById(tailoredJobId) || getManagedJobById(tailoredJobId)
+        : null,
+    [tailoredJobId]
+  );
+
+  const [profile, setProfile] = useState(null);
+  const [resumes, setResumes] = useState([]);
+  const [activeResumeId, setActiveResumeId] = useState(null);
+
+  const [selectedTemplate, setSelectedTemplate] = useState("classic");
+  const [resumeFormat, setResumeFormat] = useState("reverse-chronological");
+  const [countryFormat, setCountryFormat] = useState("india");
+  const [activeFilter, setActiveFilter] = useState("All");
+  const [templateQuery, setTemplateQuery] = useState("");
+  const [previewTemplate, setPreviewTemplate] = useState(null);
+
+  const [studioStep, setStudioStep] = useState("templates");
+  const [editorTab, setEditorTab] = useState("content");
+  const [previewZoom, setPreviewZoom] = useState("fit");
+  const [showRecordFilter, setShowRecordFilter] = useState(false);
+
+  const [jobTarget, setJobTarget] = useState({
+    jobId: "",
+    title: "",
+    company: "",
+    description: "",
+    skillsList: [],
+  });
+  const [tailorAsNewVersion, setTailorAsNewVersion] = useState(true);
+
+  const [resumeTitle, setResumeTitle] = useState("My Professional Resume");
+  const [customization, setCustomization] = useState(() => createDefaultCustomization(null));
+  const [syncedProfileAt, setSyncedProfileAt] = useState(null);
+  const [publicSlug, setPublicSlug] = useState("");
+
+  const [undoStack, setUndoStack] = useState([]);
+  const [redoStack, setRedoStack] = useState([]);
+  const skipHistoryRef = useRef(false);
+
+  const [hydrated, setHydrated] = useState(false);
+  const [savedLabel, setSavedLabel] = useState("Saved automatically");
+  const [message, setMessage] = useState("");
+  const [aiSummaryLoading, setAiSummaryLoading] = useState(false);
+  const [aiSummarySuggestion, setAiSummarySuggestion] = useState("");
+  const [aiSummaryError, setAiSummaryError] = useState("");
+
+  const completion = profile ? calculateProfileCompletion(profile) : 0;
+  const hasAccess = profile ? canAccessResume(profile) : false;
+
+  function loadResumeIntoEditor(resumeObj, loadedProfile) {
+    const defaults = createDefaultCustomization(loadedProfile);
+    skipHistoryRef.current = true;
+    setActiveResumeId(resumeObj.id);
+    setResumeTitle(resumeObj.title || "My Professional Resume");
+    setSelectedTemplate(
+      RESUME_TEMPLATES.some((t) => t.id === resumeObj.selectedTemplate)
+        ? resumeObj.selectedTemplate
+        : "classic"
+    );
+    setResumeFormat(resumeObj.resumeFormat || "reverse-chronological");
+    setCountryFormat(resumeObj.countryFormat || "india");
+    setSyncedProfileAt(resumeObj.syncedProfileAt || null);
+    setPublicSlug(resumeObj.publicSlug || "");
+    setJobTarget({
+      jobId: resumeObj.jobTarget?.jobId || "",
+      title: resumeObj.jobTarget?.title || resumeObj.customization?.targetRole || "",
+      company: resumeObj.jobTarget?.company || "",
+      description: resumeObj.jobTarget?.description || "",
+      skillsList: Array.isArray(resumeObj.jobTarget?.skillsList)
+        ? resumeObj.jobTarget.skillsList
+        : [],
+    });
+    setCustomization({
+      ...defaults,
+      ...(resumeObj.customization || {}),
+      visibleSections:
+        Array.isArray(resumeObj.customization?.visibleSections)
+          ? resumeObj.customization.visibleSections
+          : defaults.visibleSections,
+      sectionOrder:
+        Array.isArray(resumeObj.customization?.sectionOrder)
+          ? resumeObj.customization.sectionOrder
+          : defaults.sectionOrder,
+    });
+    setUndoStack([]);
+    setRedoStack([]);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+
+      const loadedProfile = getProfileData();
+      setProfile(loadedProfile);
+      const defaults = createDefaultCustomization(loadedProfile);
+      let collection = getResumeCollection();
+
+      if (!collection.resumes || collection.resumes.length === 0) {
+        const created = createResumeVersion({
+          title: "My Professional Resume",
+          selectedTemplate: "classic",
+          customization: defaults,
+          syncedProfileAt: loadedProfile?.updatedAt || null,
+        });
+        collection = created.collection;
+      }
+
+      if (tailoredJob) {
+        const existingTailored = (collection.resumes || []).find(
+          (item) => item?.jobTarget?.jobId === tailoredJob.id
+        );
+        if (existingTailored) {
+          collection = { ...collection, activeResumeId: existingTailored.id };
+          saveResumeCollection(collection);
+          setStudioStep("editor");
+          setEditorTab("job");
+          setMessage(`Opened your saved resume tailored for ${tailoredJob.title} at ${tailoredJob.company}.`);
+        } else {
+          const jobDesc = [
+            tailoredJob.description,
+            ...(Array.isArray(tailoredJob.responsibilities) ? tailoredJob.responsibilities : []),
+            ...(Array.isArray(tailoredJob.requirements) ? tailoredJob.requirements : []),
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const jobInput = {
+            jobId: tailoredJob.id,
+            title: tailoredJob.title || "",
+            company: tailoredJob.company || "",
+            description: jobDesc,
+            skillsList: Array.isArray(tailoredJob.skills) ? tailoredJob.skills : [],
+          };
+          const analysis = analyzeJobForProfile(jobInput, loadedProfile);
+          const created = createResumeVersion({
+            title: `${tailoredJob.title} – ${tailoredJob.company}`,
+            selectedTemplate: analysis.recommendedTemplateId || "ats",
+            resumeFormat: "targeted",
+            jobTarget: jobInput,
+            customization: {
+              ...defaults,
+              targetRole: tailoredJob.title,
+              summary: analysis.suggestedSummary || defaults.summary,
+              skills:
+                analysis.prioritizedSkills.length > 0
+                  ? analysis.prioritizedSkills.join(", ")
+                  : defaults.skills,
+            },
+            syncedProfileAt: loadedProfile?.updatedAt || null,
+          });
+          collection = created.collection;
+          setStudioStep("editor");
+          setEditorTab("job");
+          setMessage(`Tailored resume ready for ${tailoredJob.title} at ${tailoredJob.company} (${analysis.matchScore}% profile keyword match).`);
+        }
+      } else if (requestedExampleSlug) {
+        const example = RESUME_EXAMPLES.find((item) => item.slug === requestedExampleSlug);
+        if (example) {
+          const existingEx = (collection.resumes || []).find(
+            (item) => item.exampleSlug === example.slug
+          );
+          if (existingEx) {
+            collection = { ...collection, activeResumeId: existingEx.id };
+            saveResumeCollection(collection);
+            setStudioStep("editor");
+          } else {
+            const created = createResumeVersion({
+              title: `${example.title} Resume`,
+              selectedTemplate: example.templateId || "classic",
+              exampleSlug: example.slug,
+              customization: {
+                ...defaults,
+                headline: example.headline,
+                summary: example.summary,
+                skills: example.skills.join(", "),
+              },
+              syncedProfileAt: loadedProfile?.updatedAt || null,
+            });
+            collection = created.collection;
+            setStudioStep("editor");
+            setMessage(`Started a new version from the "${example.title}" example.`);
+          }
+        }
+      } else if (
+        requestedMode === "existing" &&
+        (collection.resumes || []).length > 0
+      ) {
+        setStudioStep("editor");
+        setMessage("Your saved resume is ready to continue editing.");
+      } else if (
+        requestedTemplateId &&
+        RESUME_TEMPLATES.some((item) => item.id === requestedTemplateId)
+      ) {
+        const targetId = collection.activeResumeId || collection.resumes[0]?.id;
+        if (targetId) {
+          collection = updateResumeVersion(targetId, {
+            selectedTemplate: requestedTemplateId,
+          });
+          setStudioStep("editor");
+        }
+      }
+
+      setResumes(collection.resumes);
+      const active =
+        collection.resumes.find((item) => item.id === collection.activeResumeId) ||
+        collection.resumes[0];
+
+      if (active) {
+        loadResumeIntoEditor(active, loadedProfile);
+      }
+
+      setHydrated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tailoredJob, requestedTemplateId, requestedExampleSlug, requestedMode]);
+
+  useEffect(() => {
+    if (!previewTemplate) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function closeOnEscape(event) {
+      if (event.key === "Escape") setPreviewTemplate(null);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [previewTemplate]);
+
+  useEffect(() => {
+    if (!hydrated || !activeResumeId) return;
+
+    const updated = updateResumeVersion(activeResumeId, {
+      title: resumeTitle,
+      selectedTemplate,
+      resumeFormat,
+      countryFormat,
+      jobTarget,
+      customization,
+      syncedProfileAt: syncedProfileAt || profile?.updatedAt || null,
+    });
+    queueMicrotask(() => setResumes(updated.resumes));
+  }, [
+    hydrated,
+    activeResumeId,
+    resumeTitle,
+    selectedTemplate,
+    resumeFormat,
+    countryFormat,
+    jobTarget,
+    customization,
+    syncedProfileAt,
+    profile?.updatedAt,
+  ]);
+
+  function pushSnapshot(nextCustomization) {
+    if (skipHistoryRef.current) {
+      skipHistoryRef.current = false;
+      return;
+    }
+    setUndoStack((prev) => [...prev.slice(-19), customization]);
+    setRedoStack([]);
+    setCustomization(nextCustomization);
+  }
+
+  function handleUndo() {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev, customization]);
+    setCustomization(previous);
+  }
+
+  function handleRedo() {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev, customization]);
+    setCustomization(next);
+  }
+
+  function updateCustomization(field, value) {
+    pushSnapshot({
+      ...customization,
+      [field]: value,
+    });
+  }
+
+  async function handleAiSummarySuggestion() {
+    setAiSummaryLoading(true);
+    setAiSummaryError("");
+    setAiSummarySuggestion("");
+    try {
+      const experiences = getList(profile?.workExperience).slice(0, 8).map((item) => ({
+        title: item?.jobTitle || "",
+        company: item?.company || "",
+        details: [item?.description, item?.responsibilities, item?.achievements]
+          .flatMap((value) => Array.isArray(value) ? value : [value])
+          .filter((value) => typeof value === "string" && value.trim())
+          .join(" ")
+          .slice(0, 700),
+      }));
+      const response = await fetch("/api/resume/assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          summary: customization.summary,
+          headline: customization.headline,
+          targetRole: customization.targetRole || jobTarget.title,
+          skills: String(customization.skills || "").split(",").map((skill) => skill.trim()).filter(Boolean).slice(0, 40),
+          experience: experiences,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "AI suggestions are unavailable right now.");
+      setAiSummarySuggestion(result.suggestion || "");
+    } catch (error) {
+      setAiSummaryError(error.message || "AI suggestions are unavailable right now.");
+    } finally {
+      setAiSummaryLoading(false);
+    }
+  }
+
+  function handleSwitchVersion(resumeId) {
+    const target = resumes.find((item) => item.id === resumeId);
+    if (!target) return;
+    updateResumeVersion(resumeId, {});
+    loadResumeIntoEditor(target, profile);
+    setMessage(`Switched to "${target.title}".`);
+  }
+
+  function handleCreateVersion() {
+    const { resume, collection } = createResumeVersion({
+      title: `Resume Version ${resumes.length + 1}`,
+      selectedTemplate,
+      resumeFormat,
+      countryFormat,
+      customization: createDefaultCustomization(profile),
+      syncedProfileAt: profile?.updatedAt || null,
+    });
+    setResumes(collection.resumes);
+    loadResumeIntoEditor(resume, profile);
+    setStudioStep("editor");
+    setMessage("Created a new independent resume version from your Master Profile.");
+  }
+
+  function handleDuplicateVersion() {
+    if (!activeResumeId) return;
+    const res = duplicateResumeVersion(activeResumeId);
+    if (!res) return;
+    setResumes(res.collection.resumes);
+    loadResumeIntoEditor(res.resume, profile);
+    setMessage(`Duplicated as "${res.resume.title}".`);
+  }
+
+  function handleDeleteVersion() {
+    if (!activeResumeId || resumes.length <= 1) {
+      setMessage("Keep at least one resume version in your studio.");
+      return;
+    }
+    if (!window.confirm(`Delete "${resumeTitle}"? Your Master Profile will not be affected.`)) {
+      return;
+    }
+    const nextCol = deleteResumeVersion(activeResumeId);
+    setResumes(nextCol.resumes);
+    const nextActive =
+      nextCol.resumes.find((item) => item.id === nextCol.activeResumeId) ||
+      nextCol.resumes[0];
+    if (nextActive) {
+      loadResumeIntoEditor(nextActive, profile);
+    }
+    setMessage("Resume version deleted.");
+  }
+
+  function toggleSection(sectionKey) {
+    const currentList = Array.isArray(customization.visibleSections)
+      ? customization.visibleSections
+      : DEFAULT_SECTION_ORDER;
+
+    const nextList = currentList.includes(sectionKey)
+      ? currentList.filter((item) => item !== sectionKey)
+      : [...currentList, sectionKey];
+
+    updateCustomization("visibleSections", nextList);
+  }
+
+  function moveSection(sectionKey, direction) {
+    const order = [...(customization.sectionOrder || DEFAULT_SECTION_ORDER)];
+    const index = order.indexOf(sectionKey);
+    if (index < 0) return;
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= order.length) return;
+    [order[index], order[targetIndex]] = [order[targetIndex], order[index]];
+    updateCustomization("sectionOrder", order);
+  }
+
+  function toggleRecordVisibility(recordId) {
+    if (!recordId) return;
+    const current = getList(customization.hiddenRecordIds);
+    const next = current.includes(recordId)
+      ? current.filter((id) => id !== recordId)
+      : [...current, recordId];
+    updateCustomization("hiddenRecordIds", next);
+  }
+
+  function handleSelectTemplate(templateId, openEditor = true) {
+    setSelectedTemplate(templateId);
+    setPreviewTemplate(null);
+    const chosen = RESUME_TEMPLATES.find((item) => item.id === templateId);
+    setMessage(`${chosen?.name || "Resume"} template selected.`);
+    if (openEditor) {
+      setStudioStep("editor");
+    }
+  }
+
+  function handleFormatChange(nextFormat) {
+    setResumeFormat(nextFormat);
+    updateCustomization("sectionOrder", getOrderForFormat(nextFormat));
+  }
+
+  function handleCountryChange(nextCountry) {
+    setCountryFormat(nextCountry);
+    const spec = COUNTRY_FORMATS.find((item) => item.id === nextCountry);
+    if (spec?.defaultPaper) {
+      updateCustomization("paperSize", spec.defaultPaper);
+    }
+  }
+
+  function handleSyncLatestProfile() {
+    const freshProfile = getProfileData();
+    setProfile(freshProfile);
+    pushSnapshot({
+      ...customization,
+      headline: freshProfile?.professionalHeadline || freshProfile?.personalInfo?.headline || "",
+      summary: freshProfile?.professionalSummary || "",
+      skills: getRecordSkills(freshProfile).join(", "),
+    });
+    setSyncedProfileAt(freshProfile?.updatedAt || new Date().toISOString());
+    setMessage("Synced latest headline, summary, and skills from your Master Profile.");
+  }
+
+  function handleResetCustomization() {
+    if (!profile) return;
+    pushSnapshot(createDefaultCustomization(profile));
+    setSyncedProfileAt(profile?.updatedAt || new Date().toISOString());
+    setMessage("Resume content reset to your approved Master Profile.");
+  }
+
+  function handleShareOnline() {
+    const currentResume = resumes.find((r) => r.id === activeResumeId) || {
+      id: activeResumeId,
+      title: resumeTitle,
+      selectedTemplate,
+      customization,
+    };
+    const res = publishPublicResume({
+      resume: { ...currentResume, title: resumeTitle, selectedTemplate, customization },
+      profile,
+    });
+    if (res.success) {
+      setPublicSlug(res.slug);
+      setMessage("Shareable resume preview link created in this browser.");
+    } else {
+      setMessage(res.message || "Unable to create shareable link.");
+    }
+  }
+
+  function handleSaveVersion() {
+    if (!activeResumeId) return;
+    const updated = updateResumeVersion(activeResumeId, {
+      title: resumeTitle,
+      selectedTemplate,
+      resumeFormat,
+      countryFormat,
+      jobTarget,
+      customization,
+      syncedProfileAt: syncedProfileAt || profile?.updatedAt || null,
+    });
+    setResumes(updated.resumes);
+    const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    setSavedLabel(`Saved at ${timeStr}`);
+    setMessage(`Resume "${resumeTitle || "Untitled Resume"}" saved.`);
+  }
+
+  function handlePrint() {
+    window.setTimeout(() => window.print(), 60);
+  }
+
+  const profileHasNewerUpdates = Boolean(
+    profile?.updatedAt && syncedProfileAt && profile.updatedAt !== syncedProfileAt
+  );
+
+  const filteredTemplates = useMemo(() => {
+    const query = templateQuery.trim().toLowerCase();
+    return RESUME_TEMPLATES.filter((template) => {
+      const matchesFilter =
+        activeFilter === "All" ||
+        (activeFilter === "ATS"
+          ? template.atsFriendly || template.category === "ATS"
+          : template.category === activeFilter);
+
+      if (!matchesFilter) return false;
+      if (!query) return true;
+
+      return (
+        template.name.toLowerCase().includes(query) ||
+        template.category.toLowerCase().includes(query) ||
+        template.description.toLowerCase().includes(query)
+      );
+    });
+  }, [activeFilter, templateQuery]);
+
+  const selected = RESUME_TEMPLATES.find((template) => template.id === selectedTemplate);
+  const skillPills = useMemo(
+    () =>
+      String(customization.skills || "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    [customization.skills]
+  );
+
+  const printTemplateId = previewTemplate || selectedTemplate;
+  const activeCountry = COUNTRY_FORMATS.find((item) => item.id === countryFormat);
+
+  const jobAnalysis = useMemo(
+    () => analyzeJobForProfile(jobTarget, profile || {}),
+    [jobTarget, profile]
+  );
+
+  const liveJobStats = useMemo(() => {
+    const kws = jobAnalysis.jobKeywords || [];
+    if (kws.length === 0) return { score: 0, matched: [], missing: [] };
+    const editorCorpus = `${customization.targetRole || ""} ${customization.headline || ""} ${customization.summary || ""} ${customization.skills || ""}`.toLowerCase();
+    const matched = [];
+    const missing = [];
+    for (const kw of kws) {
+      if (editorCorpus.includes(kw.toLowerCase()) || jobAnalysis.matchedKeywords.includes(kw)) {
+        matched.push(kw);
+      } else {
+        missing.push(kw);
+      }
+    }
+    return {
+      score: Math.round((matched.length / kws.length) * 100),
+      matched,
+      missing,
+    };
+  }, [jobAnalysis, customization.targetRole, customization.headline, customization.summary, customization.skills]);
+
+  function handleSelectBuiltInJob(jobId) {
+    if (!jobId) {
+      setJobTarget({ jobId: "", title: "", company: "", description: "", skillsList: [] });
+      return;
+    }
+    const found = jobsData.find((j) => j.id === jobId) || getManagedJobById(jobId);
+    if (!found) return;
+    const combinedDesc = [
+      found.description,
+      ...(Array.isArray(found.responsibilities) ? found.responsibilities : []),
+      ...(Array.isArray(found.requirements) ? found.requirements : []),
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    setJobTarget({
+      jobId: found.id,
+      title: found.title || "",
+      company: found.company || "",
+      description: combinedDesc,
+      skillsList: Array.isArray(found.skills) ? found.skills : [],
+    });
+  }
+
+  function handleBuildForJob(event) {
+    if (event) event.preventDefault();
+    if (!jobTarget.title.trim() && !jobTarget.description.trim()) {
+      setMessage("Enter a target job title or paste a job description first.");
+      return;
+    }
+
+    const analysis = analyzeJobForProfile(jobTarget, profile || {});
+    const targetTitle = jobTarget.title.trim() || "Target Role";
+    const versionName = jobTarget.company.trim()
+      ? `${targetTitle} – ${jobTarget.company.trim()}`
+      : `${targetTitle} Resume`;
+
+    const defaults = createDefaultCustomization(profile);
+    const tailoredCustomization = {
+      ...defaults,
+      targetRole: targetTitle,
+      summary: analysis.suggestedSummary || defaults.summary,
+      skills:
+        analysis.prioritizedSkills.length > 0
+          ? analysis.prioritizedSkills.join(", ")
+          : defaults.skills,
+    };
+
+    if (tailorAsNewVersion) {
+      const { resume, collection } = createResumeVersion({
+        title: versionName,
+        selectedTemplate: analysis.recommendedTemplateId || selectedTemplate,
+        resumeFormat: "targeted",
+        countryFormat,
+        jobTarget,
+        customization: tailoredCustomization,
+        syncedProfileAt: profile?.updatedAt || null,
+      });
+      setResumes(collection.resumes);
+      loadResumeIntoEditor(resume, profile);
+      setMessage(`Created "${versionName}" tailored for ${targetTitle} (${analysis.matchScore}% keyword match).`);
+    } else {
+      setResumeTitle(versionName);
+      setSelectedTemplate(analysis.recommendedTemplateId || selectedTemplate);
+      setResumeFormat("targeted");
+      pushSnapshot(tailoredCustomization);
+      setMessage(`Tailored current resume for ${targetTitle} (${analysis.matchScore}% keyword match).`);
+    }
+
+    setStudioStep("editor");
+    setEditorTab("job");
+  }
+
+  const hasTargetJob = Boolean(tailoredJob || jobTarget.title);
+
+  function getSectionRecordCount(key) {
+    if (!profile) return 0;
+    if (key === "summary") return customization.summary ? 1 : 0;
+    if (key === "experience") return getList(profile.workExperience).length;
+    if (key === "education") return getList(profile.education).length;
+    if (key === "skills") return skillPills.length;
+    if (key === "projects") return getList(profile.projects).length;
+    if (key === "certifications") return getList(profile.certifications).length;
+    if (key === "languages") return getList(profile.languages).length;
+    if (key === "custom") return customization.customSectionBody ? 1 : getList(profile.customResumeSections).length;
+    return 0;
+  }
+
+  if (!hydrated || !profile) {
+    return (
+      <main className="resume-builder-page">
+        <div className="resume-builder-container">
+          <p>Loading your approved career profile...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!hasAccess) {
+    return (
+      <main className="resume-builder-page">
+        <div className="resume-builder-container">
+          <section className="resume-start-panel">
+            <div className="resume-start-copy">
+              <span className="resume-eyebrow">CAREERSPHERE · RESUME STUDIO</span>
+              <h1>Complete your profile to unlock Resume Builder</h1>
+              <p>
+                Your approved Master Profile must reach 60% completion before you
+                can create a resume.
+              </p>
+              <p>
+                Current completion: <strong>{completion}%</strong>
+              </p>
+              <Link href="/candidate/profile" className="resume-primary-button">
+                Complete My Profile
+              </Link>
+            </div>
+            <div className="resume-start-icon">
+              <LockKeyhole size={40} />
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  const orderedSectionKeys = Array.isArray(customization.sectionOrder)
+    ? customization.sectionOrder
+    : DEFAULT_SECTION_ORDER;
+
+  return (
+    <main className="resume-builder-page">
+      <div className="resume-builder-container">
+        <header className="resume-studio-topbar">
+          <div>
+            <span className="resume-eyebrow">CAREERSPHERE · RESUME STUDIO</span>
+            <h1>{resumeTitle || "My Professional Resume"}</h1>
+            <p>
+              {RESUME_TEMPLATES.length} designs · Multi-version · {activeCountry?.label} ({customization.paperSize === "letter" ? "Letter" : "A4"}) · Master Profile {completion}% synced
+            </p>
+          </div>
+
+          <div className="resume-studio-top-actions">
+            <div className="resume-draft-status">
+              <span className="resume-status-dot" />
+              {savedLabel}
+            </div>
+
+            <button type="button" className="resume-secondary-button" onClick={handleSaveVersion}>
+              <Save size={15} />
+              Save Version
+            </button>
+
+            <Link href="/candidate/profile" className="resume-view-button">
+              <UserRound size={15} />
+              Master Profile
+            </Link>
+
+            <button type="button" className="resume-primary-button" onClick={handlePrint}>
+              <Download size={15} />
+              Download PDF
+            </button>
+          </div>
+        </header>
+
+        {/* Multi-version management bar */}
+        <section className="resume-version-bar" aria-label="Resume versions">
+          <div className="resume-version-select-wrap">
+            <label htmlFor="active-resume-version">Active version ({resumes.length})</label>
+            <select
+              id="active-resume-version"
+              value={activeResumeId || ""}
+              onChange={(event) => handleSwitchVersion(event.target.value)}
+            >
+              {resumes.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title || "Untitled Resume"}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="resume-version-actions">
+            <button type="button" className="resume-view-button" onClick={handleCreateVersion}>
+              <Plus size={14} /> New Resume
+            </button>
+            <button type="button" className="resume-view-button" onClick={handleDuplicateVersion}>
+              <Copy size={14} /> Duplicate
+            </button>
+            <button
+              type="button"
+              className="resume-view-button"
+              onClick={handleDeleteVersion}
+              disabled={resumes.length <= 1}
+            >
+              <Trash2 size={14} /> Delete
+            </button>
+          </div>
+        </section>
+
+        <nav className="resume-studio-steps" aria-label="Resume Builder steps">
+          <button
+            type="button"
+            className={`resume-studio-step ${studioStep === "templates" ? "is-active" : ""}`}
+            onClick={() => setStudioStep("templates")}
+          >
+            <LayoutGrid size={16} />
+            <span>1. Templates</span>
+            <small>{RESUME_TEMPLATES.length}</small>
+          </button>
+
+          <button
+            type="button"
+            className={`resume-studio-step ${studioStep === "editor" ? "is-active" : ""}`}
+            onClick={() => setStudioStep("editor")}
+          >
+            <SlidersHorizontal size={16} />
+            <span>2. Live Editor</span>
+            <small>{selected?.name}</small>
+          </button>
+
+          <button
+            type="button"
+            className={`resume-studio-step ${studioStep === "preview" ? "is-active" : ""}`}
+            onClick={() => setStudioStep("preview")}
+          >
+            <Eye size={16} />
+            <span>3. Export &amp; Share</span>
+            <small>{customization.paperSize === "letter" ? "Letter" : "A4"}</small>
+          </button>
+        </nav>
+
+        {profileHasNewerUpdates && (
+          <div className="resume-sync-banner" role="status">
+            <span>Your Master Profile was updated after this resume version was synced.</span>
+            <button type="button" className="resume-view-button" onClick={handleSyncLatestProfile}>
+              <RefreshCw size={14} />
+              Sync Master Profile updates
+            </button>
+          </div>
+        )}
+
+        {tailoredJob && (
+          <div className="resume-tailor-banner" role="status">
+            <div>
+              <strong>Tailoring for {tailoredJob.title}</strong>
+              <span> · {tailoredJob.company} ({tailoredJob.skills?.join(", ")})</span>
+            </div>
+            <Link href={`/candidate/jobs/${tailoredJob.id}`} className="resume-view-button">
+              Back to job
+            </Link>
+          </div>
+        )}
+
+        {message && (
+          <p className="resume-page-message" role="status">
+            {message}
+          </p>
+        )}
+
+        {studioStep === "job" && (
+          <section className="cs-job-tailor-stage">
+            <div className="cs-job-tailor-grid">
+              <form className="cs-job-tailor-form" onSubmit={handleBuildForJob}>
+                <div className="cs-job-tailor-head">
+                  <span className="resume-eyebrow">SPECIFIC JOB RESUME BUILDER</span>
+                  <h2>Build a resume tailored for a specific job</h2>
+                  <p>
+                    Pick an open role or paste any job description. CareerSphere aligns your
+                    approved Master Profile without inventing unverified claims.
+                  </p>
+                </div>
+
+                <div className="resume-editor-field">
+                  <label htmlFor="job-preset-select">Pick a CareerSphere job (optional)</label>
+                  <select
+                    id="job-preset-select"
+                    className="resume-select-input"
+                    value={jobTarget.jobId || ""}
+                    onChange={(e) => handleSelectBuiltInJob(e.target.value)}
+                  >
+                    <option value="">-- Enter custom job below or pick from CareerSphere Jobs --</option>
+                    {jobsData.slice(0, 20).map((job) => (
+                      <option key={job.id} value={job.id}>
+                        {job.title} — {job.company} ({job.location})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="cs-job-tailor-row">
+                  <div className="resume-editor-field">
+                    <label htmlFor="job-target-title">Target Job Title *</label>
+                    <input
+                      id="job-target-title"
+                      type="text"
+                      value={jobTarget.title}
+                      onChange={(e) => setJobTarget((prev) => ({ ...prev, title: e.target.value }))}
+                      placeholder="e.g. Frontend Developer, Data Analyst, Operations Lead"
+                    />
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label htmlFor="job-target-company">Company Name (optional)</label>
+                    <input
+                      id="job-target-company"
+                      type="text"
+                      value={jobTarget.company}
+                      onChange={(e) => setJobTarget((prev) => ({ ...prev, company: e.target.value }))}
+                      placeholder="e.g. TechNova Solutions"
+                    />
+                  </div>
+                </div>
+
+                <div className="resume-editor-field">
+                  <label htmlFor="job-target-desc">Job Description / Required Skills</label>
+                  <textarea
+                    id="job-target-desc"
+                    rows={5}
+                    value={jobTarget.description}
+                    onChange={(e) => setJobTarget((prev) => ({ ...prev, description: e.target.value }))}
+                    placeholder="Paste the job responsibilities, tools, and requirements here..."
+                  />
+                </div>
+
+                <label className="resume-record-check">
+                  <input
+                    type="checkbox"
+                    checked={tailorAsNewVersion}
+                    onChange={(e) => setTailorAsNewVersion(e.target.checked)}
+                  />
+                  <span>Create an independent job-specific resume version (recommended)</span>
+                </label>
+
+                <div className="cs-job-tailor-actions">
+                  <button type="submit" className="resume-primary-button">
+                    <Target size={16} />
+                    Build Job-Targeted Resume
+                  </button>
+                  <button
+                    type="button"
+                    className="resume-secondary-button"
+                    onClick={() => setStudioStep("templates")}
+                  >
+                    Browse {RESUME_TEMPLATES.length} Templates
+                  </button>
+                  <button
+                    type="button"
+                    className="resume-view-button"
+                    onClick={() => setStudioStep("editor")}
+                  >
+                    Open Live Editor
+                  </button>
+                </div>
+              </form>
+
+              <aside className="cs-job-tailor-preview">
+                <div className="cs-job-score-card">
+                  <div className="cs-job-score-head">
+                    <div>
+                      <span className="resume-eyebrow">VERIFIED PROFILE MATCH</span>
+                      <h3>
+                        {jobTarget.title || "Enter a job to analyze"}
+                      </h3>
+                    </div>
+                    <strong className="cs-job-score-badge">
+                      {jobAnalysis.jobKeywords.length > 0 ? `${jobAnalysis.matchScore}%` : "Ready"}
+                    </strong>
+                  </div>
+
+                  <p className="cs-job-score-note">
+                    Recommended template:{" "}
+                    <strong>
+                      {RESUME_TEMPLATES.find((t) => t.id === jobAnalysis.recommendedTemplateId)?.name || "ATS Friendly"}
+                    </strong>
+                  </p>
+
+                  {jobAnalysis.matchedKeywords.length > 0 && (
+                    <div className="cs-job-kw-group">
+                      <strong>Matched from your Master Profile ({jobAnalysis.matchedKeywords.length})</strong>
+                      <div className="cs-job-kw-chips is-matched">
+                        {jobAnalysis.matchedKeywords.map((kw) => (
+                          <span key={kw}>{kw}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {jobAnalysis.missingKeywords.length > 0 && (
+                    <div className="cs-job-kw-group">
+                      <strong>Missing Job Keywords ({jobAnalysis.missingKeywords.length})</strong>
+                      <div className="cs-job-kw-chips is-missing">
+                        {jobAnalysis.missingKeywords.map((kw) => (
+                          <span key={kw}>{kw}</span>
+                        ))}
+                      </div>
+                      <small>
+                        Never fabricated automatically — only add keywords you genuinely possess via Master Profile.
+                      </small>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            </div>
+          </section>
+        )}
+
+        {studioStep === "templates" && (
+          <>
+            <section className="resume-start-panel">
+              <div className="resume-start-copy">
+                <span className="resume-eyebrow">CHOOSE YOUR RESUME DESIGN</span>
+                <h2>Find a layout that fits your experience and the role you want.</h2>
+                <p>
+                  {RESUME_TEMPLATES.length} distinctive designs backed by your approved Master Profile. Switch templates at any time without losing content.
+                </p>
+              </div>
+              <div className="resume-start-actions">
+                <button
+                  type="button"
+                  className="resume-primary-button"
+                  onClick={() => setStudioStep("editor")}
+                >
+                  <Sparkles size={16} />
+                  Open Live Editor
+                </button>
+              </div>
+            </section>
+
+            <section className="resume-gallery-section">
+              <div className="resume-section-heading">
+                <div>
+                  <h2>Choose your resume template</h2>
+                  <p>{RESUME_TEMPLATES.length} distinctive designs. One approved career profile.</p>
+                </div>
+
+                <div className="resume-gallery-controls">
+                  <input
+                    type="search"
+                    className="resume-template-search"
+                    value={templateQuery}
+                    onChange={(event) => setTemplateQuery(event.target.value)}
+                    placeholder="Search templates..."
+                    aria-label="Search resume templates"
+                  />
+                  <span className="resume-template-count">
+                    {filteredTemplates.length} of {RESUME_TEMPLATES.length}
+                  </span>
+                </div>
+              </div>
+
+              <div className="resume-filter-list">
+                {RESUME_TEMPLATE_FILTERS.map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    className={`resume-filter ${activeFilter === filter ? "active" : ""}`}
+                    onClick={() => setActiveFilter(filter)}
+                  >
+                    {filter}
+                  </button>
+                ))}
+              </div>
+
+              <div className="resume-template-grid">
+                {filteredTemplates.map((template) => (
+                  <article
+                    className={`resume-template-card ${
+                      selectedTemplate === template.id ? "selected" : ""
+                    }`}
+                    key={template.id}
+                  >
+                    <button
+                      type="button"
+                      className="resume-template-preview-button"
+                      onClick={() => setPreviewTemplate(template.id)}
+                      aria-label={`Preview ${template.name}`}
+                    >
+                      <div className="resume-miniature-frame">
+                        <div className="resume-miniature-scaler">
+                          <ResumeDocumentView
+                            template={template.id}
+                            profile={profile}
+                            customization={customization}
+                          />
+                        </div>
+                        <span className="resume-preview-overlay">
+                          <Eye size={15} /> View A4 Preview
+                        </span>
+                      </div>
+                    </button>
+
+                    <div className="resume-template-information">
+                      <div className="resume-template-meta-row">
+                        <span className="resume-template-category">{template.category}</span>
+                        {template.atsFriendly && (
+                          <span className="resume-ats-pill">ATS Ready</span>
+                        )}
+                      </div>
+
+                      <div className="resume-template-title-row">
+                        <div>
+                          <h3>{template.name}</h3>
+                          <p>{template.description}</p>
+                        </div>
+
+                        {selectedTemplate === template.id && (
+                          <span className="resume-selected-check" title="Currently selected">
+                            <Check size={16} />
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="resume-template-actions">
+                        <button
+                          type="button"
+                          className={`resume-use-button ${
+                            selectedTemplate === template.id ? "is-selected" : ""
+                          }`}
+                          onClick={() => handleSelectTemplate(template.id, true)}
+                        >
+                          {selectedTemplate === template.id ? "Edit Selected" : "Use Template"}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="resume-view-button"
+                          onClick={() => setPreviewTemplate(template.id)}
+                        >
+                          Preview
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {studioStep === "editor" && (
+          <section className="resume-split-editor">
+            <div className="resume-editor-panel">
+              <div className="resume-editor-tabs" role="tablist" aria-label="Editor sections">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorTab === "content"}
+                  className={`resume-editor-tab ${editorTab === "content" ? "is-active" : ""}`}
+                  onClick={() => setEditorTab("content")}
+                >
+                  <FileText size={15} />
+                  Content
+                </button>
+
+                {hasTargetJob && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorTab === "job"}
+                    className={`resume-editor-tab ${editorTab === "job" ? "is-active" : ""}`}
+                    onClick={() => setEditorTab("job")}
+                  >
+                    <Target size={15} />
+                    Job Match
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorTab === "design"}
+                  className={`resume-editor-tab ${editorTab === "design" ? "is-active" : ""}`}
+                  onClick={() => setEditorTab("design")}
+                >
+                  <Palette size={15} />
+                  Design
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorTab === "settings"}
+                  className={`resume-editor-tab ${editorTab === "settings" ? "is-active" : ""}`}
+                  onClick={() => setEditorTab("settings")}
+                >
+                  <SlidersHorizontal size={15} />
+                  Settings
+                </button>
+              </div>
+
+              {editorTab === "content" && (
+                <div className="resume-editor-body">
+                  <div className="resume-editor-note">
+                    <span>Independent version. Your Master Profile remains untouched.</span>
+                    <button
+                      type="button"
+                      className="resume-inline-reset"
+                      onClick={handleResetCustomization}
+                    >
+                      <RefreshCw size={13} />
+                      Reset
+                    </button>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label htmlFor="resume-title">Resume version name</label>
+                    <input
+                      id="resume-title"
+                      type="text"
+                      value={resumeTitle}
+                      onChange={(event) => setResumeTitle(event.target.value)}
+                      placeholder="e.g. Senior Frontend Engineer Resume"
+                    />
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label htmlFor="resume-target-role">Target role override</label>
+                    <input
+                      id="resume-target-role"
+                      type="text"
+                      value={customization.targetRole}
+                      onChange={(event) => updateCustomization("targetRole", event.target.value)}
+                      placeholder={customization.headline || "Leave blank to use your resume headline"}
+                    />
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label htmlFor="resume-headline">Resume headline</label>
+                    <input
+                      id="resume-headline"
+                      type="text"
+                      value={customization.headline}
+                      onChange={(event) => updateCustomization("headline", event.target.value)}
+                      placeholder="Your professional headline"
+                    />
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <div className="resume-field-label-row">
+                      <label htmlFor="resume-summary">Professional summary</label>
+                      <div className="resume-summary-tools">
+                        <small>{String(customization.summary || "").length} chars</small>
+                        <button type="button" className="resume-ai-action" onClick={handleAiSummarySuggestion} disabled={aiSummaryLoading}>
+                          <Sparkles size={13} />
+                          {aiSummaryLoading ? "Writing…" : "Improve with AI"}
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      id="resume-summary"
+                      rows={5}
+                      value={customization.summary}
+                      onChange={(event) => updateCustomization("summary", event.target.value)}
+                      placeholder="Write a concise summary highlighting your impact and strengths..."
+                    />
+                    {aiSummaryError && <p className="resume-ai-error" role="alert">{aiSummaryError}</p>}
+                    {aiSummarySuggestion && (
+                      <div className="resume-ai-suggestion" aria-live="polite">
+                        <div className="resume-ai-suggestion-heading"><Sparkles size={14} /> Suggested summary <span>Review before applying</span></div>
+                        <p>{aiSummarySuggestion}</p>
+                        <div className="resume-ai-suggestion-actions">
+                          <button type="button" className="resume-ai-apply" onClick={() => {
+                            updateCustomization("summary", aiSummarySuggestion);
+                            setAiSummarySuggestion("");
+                            setMessage("AI summary applied to this resume version.");
+                          }}><Check size={14} /> Apply suggestion</button>
+                          <button type="button" className="resume-ai-dismiss" onClick={() => setAiSummarySuggestion("")}>Dismiss</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label htmlFor="resume-skills">Skills (comma-separated)</label>
+                    <textarea
+                      id="resume-skills"
+                      rows={3}
+                      value={customization.skills}
+                      onChange={(event) => updateCustomization("skills", event.target.value)}
+                      placeholder="React, TypeScript, System Design, Leadership..."
+                    />
+                    {skillPills.length > 0 && (
+                      <div className="resume-skill-chips">
+                        {skillPills.slice(0, 12).map((skill, index) => (
+                          <span key={`${skill}-${index}`}>{skill}</span>
+                        ))}
+                        {skillPills.length > 12 && (
+                          <span>+{skillPills.length - 12} more</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="resume-sections-control">
+                    <div className="resume-field-label-row">
+                      <strong>Section Order &amp; Visibility</strong>
+                      <Link href="/candidate/profile">Edit Master Profile</Link>
+                    </div>
+
+                    <div className="resume-section-toggle-list">
+                      {orderedSectionKeys.map((sectionKey, idx) => {
+                        const visible = (
+                          customization.visibleSections || DEFAULT_SECTION_ORDER
+                        ).includes(sectionKey);
+                        const count = getSectionRecordCount(sectionKey);
+
+                        return (
+                          <div
+                            key={sectionKey}
+                            className={`resume-section-order-row ${visible ? "is-visible" : ""}`}
+                          >
+                            <button
+                              type="button"
+                              className="resume-section-toggle-main"
+                              onClick={() => toggleSection(sectionKey)}
+                            >
+                              {visible ? <Eye size={15} /> : <EyeOff size={15} />}
+                              <span>
+                                {SECTION_LABELS[sectionKey] || sectionKey}
+                                <small>{count} {count === 1 ? "item" : "items"}</small>
+                              </span>
+                            </button>
+
+                            <div className="resume-section-arrows">
+                              <button
+                                type="button"
+                                aria-label={`Move ${SECTION_LABELS[sectionKey]} up`}
+                                disabled={idx === 0}
+                                onClick={() => moveSection(sectionKey, -1)}
+                              >
+                                <ArrowUp size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Move ${SECTION_LABELS[sectionKey]} down`}
+                                disabled={idx === orderedSectionKeys.length - 1}
+                                onClick={() => moveSection(sectionKey, 1)}
+                              >
+                                <ArrowDown size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="resume-sections-control">
+                    <div className="resume-field-label-row">
+                      <strong>Select Records for This Version</strong>
+                      <button
+                        type="button"
+                        className="resume-inline-reset"
+                        onClick={() => setShowRecordFilter((v) => !v)}
+                      >
+                        {showRecordFilter ? "Hide" : "Customize"}
+                      </button>
+                    </div>
+
+                    {showRecordFilter && (
+                      <div className="resume-record-filter-list">
+                        {getList(profile.workExperience).map((item, idx) => {
+                          const hidden = getList(customization.hiddenRecordIds).includes(item.id);
+                          return (
+                            <label key={item.id || idx} className="resume-record-check">
+                              <input
+                                type="checkbox"
+                                checked={!hidden}
+                                onChange={() => toggleRecordVisibility(item.id)}
+                              />
+                              <span>{item.jobTitle || "Role"} · {item.company || "Company"}</span>
+                            </label>
+                          );
+                        })}
+                        {getList(profile.education).map((item, idx) => {
+                          const hidden = getList(customization.hiddenRecordIds).includes(item.id);
+                          return (
+                            <label key={item.id || `edu-${idx}`} className="resume-record-check">
+                              <input
+                                type="checkbox"
+                                checked={!hidden}
+                                onChange={() => toggleRecordVisibility(item.id)}
+                              />
+                              <span>Education: {item.degree || "Degree"} · {item.institution || "Institution"}</span>
+                            </label>
+                          );
+                        })}
+                        {getList(profile.projects).map((item, idx) => {
+                          const hidden = getList(customization.hiddenRecordIds).includes(item.id);
+                          return (
+                            <label key={item.id || `proj-${idx}`} className="resume-record-check">
+                              <input
+                                type="checkbox"
+                                checked={!hidden}
+                                onChange={() => toggleRecordVisibility(item.id)}
+                              />
+                              <span>Project: {item.projectName || item.name || "Untitled"}</span>
+                            </label>
+                          );
+                        })}
+                        {getList(profile.certifications).map((item, idx) => {
+                          const hidden = getList(customization.hiddenRecordIds).includes(item.id);
+                          return (
+                            <label key={item.id || `cert-${idx}`} className="resume-record-check">
+                              <input
+                                type="checkbox"
+                                checked={!hidden}
+                                onChange={() => toggleRecordVisibility(item.id)}
+                              />
+                              <span>Certificate: {item.certificateName || item.name || "Certificate"}</span>
+                            </label>
+                          );
+                        })}
+                        {getList(profile.languages).map((item, idx) => {
+                          if (!item || typeof item === "string" || !item.id) return null;
+                          const hidden = getList(customization.hiddenRecordIds).includes(item.id);
+                          return (
+                            <label key={item.id || `lang-${idx}`} className="resume-record-check">
+                              <input
+                                type="checkbox"
+                                checked={!hidden}
+                                onChange={() => toggleRecordVisibility(item.id)}
+                              />
+                              <span>Language: {item.language || item.name || "Language"}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="resume-sections-control">
+                    <strong>Contact Header Overrides (This CV Only)</strong>
+                    <div className="resume-editor-field">
+                      <input
+                        type="text"
+                        value={customization.contactName || ""}
+                        onChange={(e) => updateCustomization("contactName", e.target.value)}
+                        placeholder={profile?.personalInfo?.fullName || "Override display name"}
+                      />
+                      <input
+                        type="email"
+                        value={customization.contactEmail || ""}
+                        onChange={(e) => updateCustomization("contactEmail", e.target.value)}
+                        placeholder={profile?.personalInfo?.email || "Override email"}
+                      />
+                      <input
+                        type="text"
+                        value={customization.contactPhone || ""}
+                        onChange={(e) => updateCustomization("contactPhone", e.target.value)}
+                        placeholder={profile?.personalInfo?.mobile || "Override phone"}
+                      />
+                      <input
+                        type="text"
+                        value={customization.contactLocation || ""}
+                        onChange={(e) => updateCustomization("contactLocation", e.target.value)}
+                        placeholder={profile?.personalInfo?.location || "Override location"}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="resume-sections-control">
+                    <strong>Custom Section (Version Only)</strong>
+                    <div className="resume-editor-field">
+                      <input
+                        type="text"
+                        value={customization.customSectionTitle || ""}
+                        onChange={(e) => updateCustomization("customSectionTitle", e.target.value)}
+                        placeholder="Section heading (e.g. Key Achievements or Volunteering)"
+                      />
+                      <textarea
+                        rows={3}
+                        value={customization.customSectionBody || ""}
+                        onChange={(e) => updateCustomization("customSectionBody", e.target.value)}
+                        placeholder="Add custom resume-only details..."
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {editorTab === "job" && (
+                <div className="resume-editor-body">
+                  <div className="resume-editor-note">
+                    <span>
+                      Live Match: <strong>{liveJobStats.matched.length}/{jobAnalysis.jobKeywords.length || 0}</strong> keywords ({liveJobStats.score}%)
+                    </span>
+                    <button
+                      type="button"
+                      className="resume-inline-reset"
+                      onClick={() => setStudioStep("job")}
+                    >
+                      Change Job
+                    </button>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label htmlFor="editor-job-title">Target Job Title</label>
+                    <input
+                      id="editor-job-title"
+                      type="text"
+                      value={jobTarget.title}
+                      onChange={(e) => {
+                        const title = e.target.value;
+                        setJobTarget((prev) => ({ ...prev, title }));
+                        updateCustomization("targetRole", title);
+                      }}
+                      placeholder="e.g. Frontend Developer"
+                    />
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label htmlFor="editor-job-desc">Target Job Description</label>
+                    <textarea
+                      id="editor-job-desc"
+                      rows={4}
+                      value={jobTarget.description}
+                      onChange={(e) =>
+                        setJobTarget((prev) => ({ ...prev, description: e.target.value }))
+                      }
+                      placeholder="Paste job requirements to highlight matching keywords..."
+                    />
+                  </div>
+
+                  <div className="resume-sections-control">
+                    <div className="resume-field-label-row">
+                      <strong>One-Click Verified Tailoring</strong>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="resume-view-button"
+                        onClick={() => {
+                          if (jobAnalysis.prioritizedSkills.length > 0) {
+                            updateCustomization("skills", jobAnalysis.prioritizedSkills.join(", "));
+                          }
+                          if (jobAnalysis.suggestedSummary) {
+                            updateCustomization("summary", jobAnalysis.suggestedSummary);
+                          }
+                          setMessage("Applied verified profile match order & summary.");
+                        }}
+                      >
+                        <Sparkles size={14} /> Reorder Skills &amp; Summary
+                      </button>
+
+                      <button
+                        type="button"
+                        className="resume-view-button"
+                        onClick={() => handleSelectTemplate(jobAnalysis.recommendedTemplateId, false)}
+                      >
+                        Use Recommended Template ({RESUME_TEMPLATES.find((t) => t.id === jobAnalysis.recommendedTemplateId)?.name})
+                      </button>
+                    </div>
+                  </div>
+
+                  {liveJobStats.matched.length > 0 && (
+                    <div className="cs-job-kw-group">
+                      <strong>Matched in Resume ({liveJobStats.matched.length})</strong>
+                      <div className="cs-job-kw-chips is-matched">
+                        {liveJobStats.matched.map((kw) => (
+                          <span key={kw}>{kw}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {liveJobStats.missing.length > 0 && (
+                    <div className="cs-job-kw-group">
+                      <strong>Missing Keywords ({liveJobStats.missing.length})</strong>
+                      <div className="cs-job-kw-chips is-missing">
+                        {liveJobStats.missing.map((kw) => (
+                          <span key={kw}>{kw}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {editorTab === "design" && (
+                <div className="resume-editor-body">
+                  <div className="resume-editor-field">
+                    <label htmlFor="resume-format-select">Resume structure / type</label>
+                    <select
+                      id="resume-format-select"
+                      value={resumeFormat}
+                      onChange={(e) => handleFormatChange(e.target.value)}
+                      className="resume-select-input"
+                    >
+                      {RESUME_FORMATS.map((fmt) => (
+                        <option key={fmt.id} value={fmt.id}>
+                          {fmt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <small className="resume-field-hint">
+                      {RESUME_FORMATS.find((f) => f.id === resumeFormat)?.description}
+                    </small>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <div className="resume-field-label-row">
+                      <label>Template ({RESUME_TEMPLATES.length})</label>
+                      <button
+                        type="button"
+                        className="resume-inline-reset"
+                        onClick={() => setStudioStep("templates")}
+                      >
+                        Browse full gallery
+                      </button>
+                    </div>
+
+                    <div className="resume-quick-template-list">
+                      {RESUME_TEMPLATES.map((template) => (
+                        <button
+                          key={template.id}
+                          type="button"
+                          className={`resume-quick-template-pill ${
+                            selectedTemplate === template.id ? "is-selected" : ""
+                          }`}
+                          onClick={() => handleSelectTemplate(template.id, false)}
+                        >
+                          <span>{template.name}</span>
+                          <small>{template.category}</small>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label>Accent color</label>
+                    <div className="resume-swatch-row">
+                      {ACCENT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          title={preset.label}
+                          aria-label={preset.label}
+                          className={`resume-swatch ${
+                            customization.accentColor === preset.value ? "is-active" : ""
+                          }`}
+                          style={{
+                            background: preset.value || "linear-gradient(135deg, #2563eb, #0f766e)",
+                          }}
+                          onClick={() => updateCustomization("accentColor", preset.value)}
+                        >
+                          {customization.accentColor === preset.value && <Check size={12} />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label>Typography</label>
+                    <div className="resume-segmented-grid">
+                      {FONT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          className={`resume-segment-btn ${
+                            customization.fontStyle === preset.id ? "is-active" : ""
+                          }`}
+                          onClick={() => updateCustomization("fontStyle", preset.id)}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label>Spacing density</label>
+                    <div className="resume-segmented-row">
+                      {DENSITY_OPTIONS.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          className={`resume-segment-btn ${
+                            customization.density === option.id ? "is-active" : ""
+                          }`}
+                          onClick={() => updateCustomization("density", option.id)}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {editorTab === "settings" && (
+                <div className="resume-editor-body">
+                  <div className="resume-editor-field">
+                    <label htmlFor="resume-country-format">Country resume convention</label>
+                    <select
+                      id="resume-country-format"
+                      value={countryFormat}
+                      onChange={(e) => handleCountryChange(e.target.value)}
+                      className="resume-select-input"
+                    >
+                      {COUNTRY_FORMATS.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                    <small className="resume-field-hint">{activeCountry?.note}</small>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label>Paper size</label>
+                    <div className="resume-segmented-row">
+                      <button
+                        type="button"
+                        className={`resume-segment-btn ${
+                          customization.paperSize !== "letter" ? "is-active" : ""
+                        }`}
+                        onClick={() => updateCustomization("paperSize", "a4")}
+                      >
+                        A4 (210 × 297 mm)
+                      </button>
+                      <button
+                        type="button"
+                        className={`resume-segment-btn ${
+                          customization.paperSize === "letter" ? "is-active" : ""
+                        }`}
+                        onClick={() => updateCustomization("paperSize", "letter")}
+                      >
+                        US Letter (8.5 × 11 in)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <label>Contact separator</label>
+                    <div className="resume-segmented-row">
+                      <button
+                        type="button"
+                        className={`resume-segment-btn ${
+                          customization.contactSeparator !== "pipe" ? "is-active" : ""
+                        }`}
+                        onClick={() => updateCustomization("contactSeparator", "dot")}
+                      >
+                        Middle dot (·)
+                      </button>
+                      <button
+                        type="button"
+                        className={`resume-segment-btn ${
+                          customization.contactSeparator === "pipe" ? "is-active" : ""
+                        }`}
+                        onClick={() => updateCustomization("contactSeparator", "pipe")}
+                      >
+                        Vertical bar (|)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <button
+                      type="button"
+                      className={`resume-section-toggle ${
+                        customization.showFooter !== false ? "is-visible" : ""
+                      }`}
+                      onClick={() =>
+                        updateCustomization("showFooter", customization.showFooter === false)
+                      }
+                    >
+                      <span>Show document footer</span>
+                      {customization.showFooter !== false ? <Eye size={15} /> : <EyeOff size={15} />}
+                    </button>
+                  </div>
+
+                  <div className="resume-editor-field">
+                    <button
+                      type="button"
+                      className="resume-view-button"
+                      onClick={handleResetCustomization}
+                    >
+                      <RefreshCw size={15} />
+                      Reset All to Master Profile
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="resume-live-preview-pane">
+              <div className="resume-live-preview-toolbar">
+                <div className="resume-live-badge">
+                  <strong>{selected?.name}</strong>
+                  <span>{selected?.atsFriendly ? "ATS-aware" : selected?.category}</span>
+                </div>
+
+                <div className="resume-live-toolbar-actions">
+                  <button
+                    type="button"
+                    className="resume-view-button"
+                    onClick={handleUndo}
+                    disabled={undoStack.length === 0}
+                    title="Undo"
+                  >
+                    <Undo2 size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="resume-view-button"
+                    onClick={handleRedo}
+                    disabled={redoStack.length === 0}
+                    title="Redo"
+                  >
+                    <Redo2 size={14} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="resume-view-button"
+                    onClick={() =>
+                      setPreviewZoom((current) => (current === "fit" ? "full" : "fit"))
+                    }
+                    title={previewZoom === "fit" ? "Zoom to 100%" : "Fit to pane"}
+                  >
+                    {previewZoom === "fit" ? <ZoomIn size={15} /> : <ZoomOut size={15} />}
+                    {previewZoom === "fit" ? "100%" : "Fit"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="resume-secondary-button"
+                    onClick={() => setStudioStep("preview")}
+                  >
+                    <Eye size={15} />
+                    Export
+                  </button>
+
+                  <button
+                    type="button"
+                    className="resume-primary-button"
+                    onClick={handlePrint}
+                  >
+                    <Printer size={15} />
+                    PDF
+                  </button>
+                </div>
+              </div>
+
+              <div className={`resume-live-canvas ${previewZoom === "full" ? "is-full" : "is-fit"}`}>
+                <ResumeDocumentView
+                  template={selectedTemplate}
+                  profile={profile}
+                  customization={customization}
+                />
+              </div>
+            </div>
+          </section>
+        )}
+
+        {studioStep === "preview" && (
+          <section className="resume-export-stage">
+            <div className="resume-export-toolbar">
+              <div>
+                <span className="resume-eyebrow">EXPORT &amp; SHARE</span>
+                <h2>Review every page before you export</h2>
+                <p>
+                  {customization.paperSize === "letter" ? "US Letter" : "A4 document"} · {selected?.name} · Print-ready preview
+                </p>
+              </div>
+
+              <div className="resume-current-actions">
+                <button
+                  type="button"
+                  className="resume-secondary-button"
+                  onClick={() => setStudioStep("editor")}
+                >
+                  <ArrowLeft size={16} />
+                  Back to Editor
+                </button>
+
+                <button
+                  type="button"
+                  className="resume-secondary-button"
+                  onClick={() =>
+                    downloadResumeTxt({
+                      title: resumeTitle,
+                      profile,
+                      customization,
+                    })
+                  }
+                >
+                  <Download size={16} />
+                  TXT
+                </button>
+
+                <button
+                  type="button"
+                  className="resume-secondary-button"
+                  onClick={() =>
+                    downloadResumeDoc({
+                      title: resumeTitle,
+                      profile,
+                      customization,
+                    })
+                  }
+                >
+                  <Download size={16} />
+                  Word (.doc)
+                </button>
+
+                <button
+                  type="button"
+                  className="resume-secondary-button"
+                  onClick={handleShareOnline}
+                >
+                  <Globe size={16} />
+                  {publicSlug ? "Update Share Link" : "Share Link"}
+                </button>
+
+                {publicSlug && (
+                  <Link href={`/resume/${publicSlug}`} className="resume-view-button">
+                    <ExternalLink size={15} /> Open Link
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  className="resume-primary-button"
+                  onClick={handlePrint}
+                >
+                  <Download size={16} />
+                  Download PDF
+                </button>
+              </div>
+            </div>
+
+            <div className="resume-full-preview-area resume-export-sheet-wrap">
+              <ResumeDocumentView
+                template={selectedTemplate}
+                profile={profile}
+                customization={customization}
+              />
+            </div>
+          </section>
+        )}
+      </div>
+
+      {previewTemplate && typeof document !== "undefined" && createPortal(
+        <div
+          className="resume-preview-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="resume-preview-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setPreviewTemplate(null);
+            }
+          }}
+        >
+          <div className="resume-preview-dialog">
+            <header className="resume-preview-modal-header">
+              <div>
+                <span className="resume-eyebrow">RESUME PREVIEW</span>
+                <h2 id="resume-preview-title">
+                  {RESUME_TEMPLATES.find((item) => item.id === previewTemplate)?.name}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                className="resume-modal-close"
+                onClick={() => setPreviewTemplate(null)}
+                aria-label="Close preview"
+              >
+                <X size={20} />
+              </button>
+            </header>
+
+            <div className="resume-full-preview-area">
+              <ResumeDocumentView
+                template={previewTemplate}
+                profile={profile}
+                customization={customization}
+              />
+            </div>
+
+            <footer className="resume-preview-modal-footer">
+              <button
+                type="button"
+                className="resume-secondary-button"
+                onClick={() => setPreviewTemplate(null)}
+              >
+                Close Preview
+              </button>
+
+              <button
+                type="button"
+                className="resume-primary-button"
+                onClick={() => handleSelectTemplate(previewTemplate, true)}
+              >
+                <Check size={16} />
+                Use This Template
+              </button>
+
+              <button
+                type="button"
+                className="resume-primary-button"
+                onClick={handlePrint}
+              >
+                <Printer size={16} />
+                Print / PDF
+              </button>
+            </footer>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      <div className="resume-print-sheet" aria-hidden="true">
+        <ResumeDocumentView
+          template={printTemplateId}
+          profile={profile}
+          customization={customization}
+        />
+      </div>
+    </main>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense
+      fallback={
+        <main className="resume-builder-page">
+          <div className="resume-builder-container">
+            <p>Loading Resume Studio...</p>
+          </div>
+        </main>
+      }
+    >
+      <ResumeStudioContent />
+    </Suspense>
+  );
+}

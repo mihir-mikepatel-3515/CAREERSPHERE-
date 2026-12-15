@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 
 export default function HeroSection() {
@@ -7,7 +6,7 @@ export default function HeroSection() {
       <div className="hero-content">
         <div className="hero-tag">
           <span className="hero-tag-dot" />
-          YOUR NEXT CHAPTER STARTS HERE
+          CAREERSPHERE · AI CAREER PLATFORM
         </div>
 
         <h1>
@@ -17,25 +16,29 @@ export default function HeroSection() {
         </h1>
 
         <p>
-          Discover career opportunities across India and worldwide.
-          Create an AI-assisted resume, build your personal portfolio,
-          and take control of your professional journey.
+          Build one trusted Master Profile, craft tailored resumes and cover
+          letters with live preview, publish your live portfolio website, and
+          explore roles across India and worldwide.
         </p>
 
         <div className="hero-buttons">
-          <Link href="/jobs" className="primary-btn">
-            Explore Jobs <span aria-hidden="true">→</span>
+          <Link href="/candidate/resume" className="primary-btn">
+            Create Resume <span aria-hidden="true">→</span>
           </Link>
 
-          <Link href="/register" className="secondary-btn">
-            Build Your Resume
+          <Link href="/candidate/profile" className="secondary-btn">
+            Upload Existing Resume
+          </Link>
+
+          <Link href="/jobs" className="secondary-btn">
+            Explore Jobs
           </Link>
         </div>
 
         <div className="hero-trust">
-          <span>✓ AI-assisted resume building</span>
-          <span>✓ Professional portfolios</span>
-          <span>✓ India & global job search</span>
+          <span>✓ Human-approved Master Profile</span>
+          <span>✓ 25 ATS-aware templates</span>
+          <span>✓ Cover letters &amp; online portfolios</span>
         </div>
       </div>
 
@@ -46,21 +49,21 @@ export default function HeroSection() {
         <div className="hero-main-card">
           <div className="hero-card-top">
             <span className="hero-card-icon">✦</span>
-            <span>Career Dashboard</span>
+            <span>CareerSphere Studio</span>
             <span className="hero-live-dot" />
           </div>
 
           <div className="hero-profile">
             <div className="hero-avatar">CS</div>
             <div>
-              <strong>Your next opportunity</strong>
-              <p>Start building your career profile</p>
+              <strong>One Master Profile</strong>
+              <p>Powers resumes, cover letters &amp; portfolios</p>
             </div>
           </div>
 
           <div className="hero-progress-label">
-            <span>Career profile</span>
-            <strong>Get started</strong>
+            <span>Profile approval</span>
+            <strong>You stay in control</strong>
           </div>
 
           <div className="hero-progress-track">
@@ -68,20 +71,20 @@ export default function HeroSection() {
           </div>
 
           <div className="hero-feature-list">
-            <div><span>✦</span> AI Resume Builder</div>
-            <div><span>▣</span> Portfolio Templates</div>
-            <div><span>⌕</span> Global Job Discovery</div>
+            <div><span>✦</span> Multi-Version Resume Studio</div>
+            <div><span>✉</span> Matching Cover Letter Studio</div>
+            <div><span>▣</span> 20 Portfolio Layouts</div>
           </div>
         </div>
 
         <div className="hero-floating-card floating-top">
           <span>✦</span>
-          AI Career Tools
+          AI Review &amp; Approval
         </div>
 
         <div className="hero-floating-card floating-bottom">
           <span>↗</span>
-          Your career, your control
+          A4 &amp; Letter PDF Export
         </div>
       </div>
     </section>

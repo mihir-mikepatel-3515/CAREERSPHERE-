@@ -13,16 +13,25 @@ export function getMembers() {
   }
 }
 
+function normalizeMobileDigits(value) {
+  return String(value || "").replace(/\D/g, "");
+}
+
 export function registerMember(member) {
+  if (typeof window === "undefined") {
+    return { success: false, message: "Registration is available in the browser only." };
+  }
+
   const members = getMembers();
 
   const email = String(member.email || "").trim().toLowerCase();
   const mobile = String(member.mobile || "").trim();
+  const mobileDigits = normalizeMobileDigits(mobile);
 
   const duplicate = members.find(
     (item) =>
       String(item.email || "").toLowerCase() === email ||
-      String(item.mobile || "") === mobile
+      (mobileDigits && normalizeMobileDigits(item.mobile) === mobileDigits)
   );
 
   if (duplicate) {
@@ -58,27 +67,52 @@ export function registerMember(member) {
   }
 }
 
+export function registerMemberAndCreateSession(member) {
+  const result = registerMember(member);
+  if (!result.success) return result;
+
+  if (createMemberSession(result.member)) return result;
+
+  // Roll back the account if the browser cannot persist its signed-in session.
+  try {
+    const remaining = getMembers().filter((item) => item.id !== result.member.id);
+    localStorage.setItem(MEMBERS_KEY, JSON.stringify(remaining));
+  } catch {
+    // Preserve the actionable session error below even if cleanup is blocked.
+  }
+
+  return {
+    success: false,
+    message: "Your browser could not save the account session. Enable site storage and try again.",
+  };
+}
+
 export function findMember(email, mobile) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
-  const normalizedMobile = String(mobile || "").trim();
+  const normalizedDigits = normalizeMobileDigits(mobile);
 
   return getMembers().find(
     (member) =>
       String(member.email || "").toLowerCase() === normalizedEmail &&
-      String(member.mobile || "") === normalizedMobile
+      normalizeMobileDigits(member.mobile) === normalizedDigits
   );
 }
 
 export function createMemberSession(member) {
-  if (typeof window === "undefined" || !member?.id) return;
+  if (typeof window === "undefined" || !member?.id) return false;
 
-  localStorage.setItem(
-    SESSION_KEY,
-    JSON.stringify({
-      memberId: member.id,
-      loggedInAt: new Date().toISOString(),
-    })
-  );
+  try {
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        memberId: member.id,
+        loggedInAt: new Date().toISOString(),
+      })
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function getCurrentMember() {
@@ -145,12 +179,13 @@ export function updateMember(memberId, changes = {}) {
     };
   }
 
+  const updatedDigits = normalizeMobileDigits(updatedMobile);
   const duplicate = members.find(
     (member) =>
       member.id !== memberId &&
       (
         String(member.email || "").toLowerCase() === updatedEmail ||
-        String(member.mobile || "") === updatedMobile
+        (updatedDigits && normalizeMobileDigits(member.mobile) === updatedDigits)
       )
   );
 
@@ -166,6 +201,14 @@ export function updateMember(memberId, changes = {}) {
     name: updatedName,
     email: updatedEmail,
     mobile: updatedMobile,
+    emailVerified:
+      changes.emailVerified !== undefined
+        ? Boolean(changes.emailVerified)
+        : currentMember.emailVerified,
+    mobileVerified:
+      changes.mobileVerified !== undefined
+        ? Boolean(changes.mobileVerified)
+        : currentMember.mobileVerified,
     updatedAt: new Date().toISOString(),
   };
 

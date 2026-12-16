@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { extractJobSectionsFromDescription, stripHtml } from "@/lib/sanitizeText";
 
 const INDIA_FEEDS = [
   { key: "jobsforce", name: "JobsForce India", base: "https://jobsforceindia.com" },
@@ -24,13 +25,18 @@ function normalizeIndiaJob(raw, source) {
     ? hiring.display || `${source} (recruiting for a confidential client)`
     : raw.company || raw.employer || hiring.name || "Company not listed";
   const salaryInfo = raw.salary || {};
+  const parsedSections = extractJobSectionsFromDescription(
+    raw.summary || raw.description || "",
+    raw.responsibilities,
+    raw.qualifications || raw.requirements
+  );
 
   return {
     id: makeId(source, id),
     providerJobId: String(id),
     provider: source,
-    title: raw.title || "Job opportunity",
-    company,
+    title: stripHtml(raw.title || "Job opportunity", { preserveParagraphs: false }),
+    company: stripHtml(company, { preserveParagraphs: false }),
     location: [city, state, country].filter(Boolean).join(", ") || "Location not specified",
     city,
     state,
@@ -45,10 +51,10 @@ function normalizeIndiaJob(raw, source) {
       : raw.salaryLakhsPerYear ? `₹${raw.salaryLakhsPerYear} LPA` : "Salary not specified"),
     salaryMin: Number(salaryInfo.min) || 0,
     salaryMax: Number(salaryInfo.max) || 0,
-    skills: Array.isArray(raw.skills) ? raw.skills : typeof raw.skills === "string" ? raw.skills.split(",").map((item) => item.trim()).filter(Boolean) : [],
-    description: raw.summary || raw.description || "Open the source listing for the full description.",
-    responsibilities: [],
-    requirements: [],
+    skills: Array.isArray(raw.skills) ? raw.skills.map((item) => stripHtml(item, { preserveParagraphs: false })).filter(Boolean) : typeof raw.skills === "string" ? raw.skills.split(",").map((item) => stripHtml(item, { preserveParagraphs: false })).filter(Boolean) : [],
+    description: parsedSections.description || "Open the job listing for complete details.",
+    responsibilities: parsedSections.responsibilities,
+    requirements: parsedSections.requirements,
     posted: raw.posted_date || raw.posted || "Recently posted",
     source,
     sourceUrl: raw.url || "",
@@ -62,13 +68,14 @@ function normalizeJobicyJob(raw) {
   if (!raw?.id) return null;
   const categories = Array.isArray(raw.jobIndustry) ? raw.jobIndustry : [];
   const types = Array.isArray(raw.jobType) ? raw.jobType : [];
-  const geo = raw.jobGeo || "Worldwide";
+  const geo = stripHtml(raw.jobGeo || "Worldwide", { preserveParagraphs: false });
+  const parsedJobicy = extractJobSectionsFromDescription(raw.jobDescription || raw.jobExcerpt || "");
   return {
     id: makeId("Jobicy", raw.id),
     providerJobId: String(raw.id),
     provider: "Jobicy",
-    title: raw.jobTitle || "Remote job opportunity",
-    company: raw.companyName || "Company not listed",
+    title: stripHtml(raw.jobTitle || "Remote job opportunity", { preserveParagraphs: false }),
+    company: stripHtml(raw.companyName || "Company not listed", { preserveParagraphs: false }),
     location: `${geo} · Remote`,
     city: "",
     state: "",
@@ -83,9 +90,9 @@ function normalizeJobicyJob(raw) {
     salaryMin: Number(raw.salaryMin) || 0,
     salaryMax: Number(raw.salaryMax) || 0,
     skills: [],
-    description: raw.jobExcerpt || "Open Jobicy for the complete job description.",
-    responsibilities: [],
-    requirements: [],
+    description: parsedJobicy.description || "Open the job details to view full responsibilities and requirements.",
+    responsibilities: parsedJobicy.responsibilities,
+    requirements: parsedJobicy.requirements,
     posted: raw.pubDate || "Recently posted",
     source: "Jobicy",
     sourceUrl: raw.url || "",

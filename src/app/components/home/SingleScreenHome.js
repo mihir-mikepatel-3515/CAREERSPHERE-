@@ -1,205 +1,155 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  ArrowUpRight,
-  Bell,
-  Bookmark,
+  Award,
   BriefcaseBusiness,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Compass,
   FileText,
-  HelpCircle,
+  Globe,
   Layers,
-  LayoutDashboard,
-  LayoutGrid,
-  LockKeyhole,
+  LogIn,
   Mail,
   Search,
   Sparkles,
-  Settings,
   Target,
   UserPlus,
-  UserRound,
-  X,
+  Zap,
 } from "lucide-react";
 
 import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
 import { RESUME_EXAMPLES } from "@/data/examplesData";
-import { getCurrentMember } from "@/lib/memberAuth";
+import { useAuth } from "@/context/AuthContext";
 import Footer from "@/app/components/layout/Footer";
-import {
-  calculateProfileCompletion,
-  canAccessPortfolio,
-  canAccessResume,
-  createProfileProposals,
-  getProfileData,
-} from "@/lib/profileManager";
 import ResumeDocumentView from "@/app/components/resume/ResumeDocumentView";
-import ProfileInputMethods from "@/app/components/profile/ProfileInputMethods";
 
-const CAREER_TOOLS = [
+const HERO_SLIDES = [
   {
-    title: "AI Profile Builder",
-    text: "Add career details by writing naturally, uploading a CV, or entering information manually.",
-    href: "/candidate/profile",
+    id: "enhancv-double-contour",
+    label: "Contour Split",
+    accent: "#1e3a8a",
+  },
+  {
+    id: "enhancv-executive-navy-sidebar",
+    label: "Executive Navy",
+    accent: "#2563eb",
+  },
+  {
+    id: "enhancv-modern-cyan-banner",
+    label: "Sky Banner",
+    accent: "#0284c7",
+  },
+];
+
+const MARQUEE_COMPANIES = [
+  "Northstar Tech",
+  "Meridian Systems",
+  "Atlas Health",
+  "Vertex Financial",
+  "Crestline Ops",
+  "CloudScale Labs",
+  "Aether Design",
+  "Summit Logistics",
+];
+
+const VALUE_FEATURES = [
+  {
     icon: Sparkles,
-    tone: "violet",
+    title: "Master Profile + AI Review",
+    text: "Paste career notes or upload an existing CV. Every extracted fact enters review first so AI never invents experience.",
   },
   {
-    title: "Resume Studio",
-    text: "Create, tailor, preview, and export multiple resume versions.",
-    href: "/candidate/resume",
-    icon: FileText,
-    tone: "blue",
+    icon: Layers,
+    title: "All ATS-Aware Templates",
+    text: "Switch cleanly between chronological, two-column, executive, technical, and minimal layouts without losing content.",
   },
   {
-    title: "Cover Letter Studio",
-    text: "Build a matching letter for a role and keep each version organized.",
-    href: "/candidate/cover-letters",
-    icon: Mail,
-    tone: "rose",
-  },
-  {
-    title: "Portfolio Studio",
-    text: "Turn projects, skills, and work samples into a shareable portfolio.",
-    href: "/candidate/portfolio",
     icon: Target,
-    tone: "green",
+    title: "Instant Job Tailoring",
+    text: "Target specific job descriptions using verified skills and export independent resume versions for each application.",
   },
   {
-    title: "ATS Resume Check",
-    text: "Review resume structure and job keyword coverage before applying.",
-    href: "/candidate/ats",
-    icon: Search,
-    tone: "amber",
+    icon: Mail,
+    title: "Matching Cover Letters",
+    text: "Craft role-specific cover letters grounded in your Master Profile with synchronized colors and typography.",
   },
   {
-    title: "Interview Practice",
-    text: "Prepare with role-focused questions and keep your interview practice in one place.",
-    href: "/candidate/interview",
-    icon: HelpCircle,
-    tone: "cyan",
+    icon: Globe,
+    title: "All Live Portfolio Designs",
+    text: "Generate an instant shareable online portfolio website featuring animated Swiss, Minimal, Creative, and Bento designs.",
   },
   {
-    title: "Career Development",
-    text: "Explore skills, career paths, and next steps for your professional goals.",
-    href: "/candidate/career-development",
-    icon: Compass,
-    tone: "indigo",
-  },
-  {
-    title: "Application Tracker",
-    text: "Keep saved jobs and application progress together in your workspace.",
-    href: "/candidate/applications",
-    icon: LayoutDashboard,
-    tone: "teal",
-  },
-  {
-    title: "Saved Jobs",
-    text: "Save roles from the India and worldwide job boards to revisit later.",
-    href: "/candidate/saved-jobs",
-    icon: Bookmark,
-    tone: "blue",
-  },
-  {
-    title: "Notifications",
-    text: "Keep profile reviews and workspace updates easy to find.",
-    href: "/candidate/notifications",
-    icon: Bell,
-    tone: "amber",
-  },
-  {
-    title: "Account Settings",
-    text: "Manage workspace preferences and account details.",
-    href: "/candidate/settings",
-    icon: Settings,
-    tone: "indigo",
+    icon: BriefcaseBusiness,
+    title: "Job Search & Kanban Tracker",
+    text: "Discover roles across India and worldwide, save jobs, inspect ATS match scores, and track applications by stage.",
   },
 ];
 
-const JOB_MARKETS = [
-  { label: "Surat", href: "/jobs?region=india&location=Surat" },
-  { label: "Navsari", href: "/jobs?region=india&location=Navsari" },
-  { label: "Valsad", href: "/jobs?region=india&location=Valsad" },
-  { label: "Vapi", href: "/jobs?region=india&location=Vapi" },
-  { label: "Gujarat", href: "/jobs?region=gujarat" },
-  { label: "Worldwide remote", href: "/jobs?region=remote" },
-];
-
-const CATEGORIES = [
-  { icon: "💻", name: "IT & Software", description: "Development & software" },
-  { icon: "⚙️", name: "Engineering", description: "Technical & engineering" },
-  { icon: "🏭", name: "Manufacturing", description: "Production & ops" },
-  { icon: "📊", name: "Banking & Finance", description: "Finance & accounting" },
-  { icon: "🏥", name: "Healthcare", description: "Medical & clinical" },
-  { icon: "💊", name: "Pharmaceutical", description: "Pharma & life sciences" },
-  { icon: "📢", name: "Sales & Marketing", description: "Sales & brand growth" },
-  { icon: "🏨", name: "Hospitality", description: "Hotels & tourism" },
-  { icon: "🎓", name: "Education", description: "Teaching & training" },
-  { icon: "🚚", name: "Logistics", description: "Supply chain & ops" },
-  { icon: "🏗️", name: "Construction", description: "Infrastructure & build" },
-  { icon: "✨", name: "Other Industries", description: "More career fields" },
-];
-
-const JOB_SEARCH_CATEGORIES = [
-  "IT & Software",
-  "Engineering",
-  "Manufacturing",
-  "Banking & Finance",
-  "Healthcare",
-  "Pharmaceutical",
-  "Sales & Marketing",
-  "Hospitality",
-  "Education",
-  "Logistics & Transportation",
-  "Other",
-];
-
-const STEPS = [
+const PARALLAX_HIGHLIGHTS = [
   {
-    number: "01",
-    title: "Build Master Profile",
-    text: "Start manually, paste career notes, or upload an existing PDF/DOCX CV.",
+    kicker: "HUMAN-APPROVED ACCURACY",
+    title: "Your Master Career Profile stays the single source of truth",
+    text: "Unlike generic generators that silently overwrite data or invent bullet points, CareerSphere routes AI & PDF/DOCX extraction through a clear approval panel.",
+    cta: "Open Master Profile",
+    href: "/candidate/profile",
+    tone: "violet",
+    highlights: ["Pre-populated manual edits", "Record recovery history", "Live completion milestones"],
   },
   {
-    number: "02",
-    title: "Review & Approve AI",
-    text: "Verify every extracted suggestion before anything enters your profile.",
+    kicker: "SPLIT-SCREEN LIVE STUDIO",
+    title: "Customize typography, accents, sections & export A4 PDFs",
+    text: "Edit every section side-by-side next to an instant live A4 or US Letter preview, toggle individual records, and print crisp single or multi-page PDFs.",
+    cta: "Try Resume Studio",
+    href: "/templates",
+    tone: "coral",
+    highlights: ["A4 & US Letter support", "Word (.doc) & Print PDF", "Unlimited saved resume versions"],
+  },
+];
+
+const REVIEW_QUOTES = [
+  {
+    source: "Product & Ops",
+    quote: "Having one Master Profile saved hours—every tailored resume kept my exact dates, metrics, and projects aligned.",
+    author: "Riya Desai · Operations Supervisor",
   },
   {
-    number: "03",
-    title: "Customize Resumes",
-    text: "Pick templates, reorder sections live, and build job-targeted versions.",
+    source: "Frontend Engineering",
+    quote: "Nothing updated my CV without approval. Switching across clean templates and exporting A4 PDFs worked right away.",
+    author: "Arjun Mehta · UI Engineer",
   },
   {
-    number: "04",
-    title: "Publish & Track",
-    text: "Export clean PDFs, share your live portfolio URL, and manage applications.",
+    source: "Business Analytics",
+    quote: "Matching cover letters and live online portfolio links gave my applications a cohesive look on desktop and mobile.",
+    author: "Neha Kapoor · Business Analyst",
   },
 ];
 
 const FAQS = [
   {
-    q: "Does AI overwrite my Master Profile automatically?",
-    a: "No. Every detail extracted from pasted text or PDF/DOCX uploads enters the Profile Review panel so you can edit, clarify, approve, or reject each item.",
+    q: "Does AI overwrite my Master Career Profile automatically?",
+    a: "No. Every suggestion extracted from pasted text or uploaded PDF/DOCX CVs enters your Review Panel so you can clarify, approve, or reject individual fields.",
   },
   {
-    q: "Can I keep multiple resume versions for different jobs?",
-    a: "Yes. Resume Studio lets you create, duplicate, rename, and tailor independent resume versions without modifying your Master Profile.",
+    q: "Can I create multiple resume versions without changing my saved profile?",
+    a: "Yes. Resume Studio maintains independent saved versions for different jobs, companies, or formats without altering other resumes or your Master Profile.",
   },
   {
     q: "When do Resume Studio and Portfolio Studio unlock?",
-    a: "Resume Studio unlocks once your approved Master Profile reaches 60% completion. Reaching 80% unlocks Portfolio Studio and live portfolio links.",
+    a: "Resume Studio unlocks at 60% approved Master Profile completion, and Portfolio Studio unlocks at 80% completion (configurable in the Admin Panel).",
   },
   {
-    q: "Which export formats are supported?",
-    a: "You can export print-ready single/multi-page A4 PDFs, plain text (.txt), Word-compatible (.doc), and shareable preview links.",
+    q: "Which export formats are supported right now?",
+    a: "You can print/save crisp A4 & Letter PDFs, export plain-text (.txt), download Word-compatible (.doc) files, and share live online portfolio links.",
+  },
+  {
+    q: "Where do candidates and admins sign in?",
+    a: "Candidates register or sign in at /register and /login. Demo administrators can manage jobs, categories, users, and thresholds via the Admin Portal (/admin/login).",
   },
 ];
 
@@ -208,626 +158,605 @@ const HOME_DEMO_PROFILE = {
     fullName: "Alex Morgan",
     email: "alex.morgan@example.com",
     mobile: "+91 98765 43210",
-    location: "Ahmedabad, India",
+    location: "Bengaluru / Remote",
   },
-  professionalHeadline: "Senior Operations Specialist",
+  professionalHeadline: "Senior Product & Operations Lead",
   professionalSummary:
-    "Detail-oriented operations leader with 6+ years streamlining teams and KPI delivery.",
+    "Structured product operations specialist with 6+ years streamlining cross-functional workflows and scalable delivery.",
   workExperience: [
     {
       id: "home-exp-1",
       jobTitle: "Operations Lead",
-      company: "Northstar Services",
+      company: "Northstar Systems",
       startDate: "2021",
       isCurrent: true,
-      description: "Standardized KPI reporting and raised on-time delivery to 98%.",
+      description: "Standardized KPI reporting and raised on-time release delivery to 98%.",
+    },
+    {
+      id: "home-exp-2",
+      jobTitle: "Process Analyst",
+      company: "Meridian Group",
+      startDate: "2019",
+      endDate: "2021",
+      description: "Automated weekly ops dashboards across 4 regional product squads.",
     },
   ],
   education: [
     {
       id: "home-edu-1",
-      degree: "MBA in Operations",
+      degree: "MBA in Operations Management",
       institution: "Gujarat University",
-      graduationYear: "2020",
+      graduationYear: "2019",
     },
   ],
 };
 
-const HOME_DEMO_CUSTOMIZATION = {
-  headline: HOME_DEMO_PROFILE.professionalHeadline,
-  summary: HOME_DEMO_PROFILE.professionalSummary,
-  skills: "Operations Planning, Process Improvement, KPI Reporting, Stakeholder Alignment",
-};
-
 export default function SingleScreenHome() {
-  const router = useRouter();
-  const [authReady, setAuthReady] = useState(false);
-  const [member, setMember] = useState(null);
-  const [profileSnapshot, setProfileSnapshot] = useState({
-    name: "Candidate",
-    completion: 0,
-    resumeAccess: false,
-    portfolioAccess: false,
-  });
+  const { currentUser } = useAuth();
 
-  const [activeFaqIndex, setActiveFaqIndex] = useState(0);
-  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
+  const [heroAccent, setHeroAccent] = useState("#2563eb");
+  const [templateDotIdx, setTemplateDotIdx] = useState(0);
+  const [selectedExampleSlug, setSelectedExampleSlug] = useState(
+    RESUME_EXAMPLES[0]?.slug || ""
+  );
+  const [openFaqIndex, setOpenFaqIndex] = useState(0);
 
-  const syncAuthAndProfile = useCallback(() => {
-    const currentMember = getCurrentMember();
-    setMember(currentMember);
-
-    if (currentMember) {
-      const profile = getProfileData();
-      setProfileSnapshot({
-        name:
-          profile?.personalInfo?.fullName ||
-          currentMember?.name ||
-          "Candidate",
-        completion: calculateProfileCompletion(profile),
-        resumeAccess: canAccessResume(profile),
-        portfolioAccess: canAccessPortfolio(profile),
-      });
-    }
-    setAuthReady(true);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) syncAuthAndProfile();
-    });
-
-    function onStorageOrFocus() {
-      syncAuthAndProfile();
-    }
-
-    function onKeyDown(event) {
-      if (event.key === "Escape") {
-        setDirectoryOpen(false);
-      }
-    }
-
-    window.addEventListener("storage", onStorageOrFocus);
-    window.addEventListener("focus", onStorageOrFocus);
-    window.addEventListener("careersphere-profile-updated", onStorageOrFocus);
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener("storage", onStorageOrFocus);
-      window.removeEventListener("focus", onStorageOrFocus);
-      window.removeEventListener("careersphere-profile-updated", onStorageOrFocus);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [syncAuthAndProfile]);
-
-  async function handleQuickAnalysis(proposals, source) {
-    if (!Array.isArray(proposals) || proposals.length === 0) {
-      throw new Error("No profile suggestions were received.");
-    }
-    const proposalSource =
-      source === "DOCUMENT_UPLOAD" ? "DOCUMENT_UPLOAD" : "AI_TEXT";
-    const result = createProfileProposals(proposals, proposalSource);
-    if (result === false || result?.success === false) {
-      throw new Error(
-        result?.message || "Unable to prepare profile suggestions for review."
-      );
-    }
-    router.push("/candidate/profile");
-    return result;
-  }
-
-  function handleQuickManualRedirect(isOpen) {
-    if (isOpen) {
-      router.push("/candidate/profile?mode=manual");
-    }
-  }
-
-  const previewTemplates = RESUME_TEMPLATES.slice(0, 8);
-  const previewExamples = RESUME_EXAMPLES.slice(0, 3);
   const templateRailRef = useRef(null);
 
+  // Smooth hero card slide rotation
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const previewTemplates = useMemo(() => RESUME_TEMPLATES.slice(0, 10), []);
+  const selectedExample = useMemo(
+    () =>
+      RESUME_EXAMPLES.find((ex) => ex.slug === selectedExampleSlug) ||
+      RESUME_EXAMPLES[0],
+    [selectedExampleSlug]
+  );
+
+  const activeExampleProfile = useMemo(() => {
+    if (!selectedExample) return HOME_DEMO_PROFILE;
+    return {
+      personalInfo: {
+        fullName: "Sample Candidate",
+        email: "candidate@careersphere.local",
+        mobile: "+91 98765 43210",
+        location: "India / Remote",
+      },
+      professionalHeadline: selectedExample.headline,
+      professionalSummary: selectedExample.summary,
+      workExperience: (selectedExample.sampleExperience || []).map((item, idx) => ({
+        id: `home-ex-${idx}`,
+        jobTitle: item.jobTitle,
+        company: item.company,
+        startDate: item.dates?.split("–")[0]?.trim() || "2022",
+        endDate: item.dates?.split("–")[1]?.trim() || "Present",
+        description: item.description,
+      })),
+      education: HOME_DEMO_PROFILE.education,
+    };
+  }, [selectedExample]);
+
   function scrollTemplateRail(direction) {
+    const nextDot =
+      (templateDotIdx + direction + previewTemplates.length) %
+      previewTemplates.length;
+    setTemplateDotIdx(nextDot);
     templateRailRef.current?.scrollBy({
-      left: direction * Math.max(260, templateRailRef.current.clientWidth * 0.72),
+      left: direction * 290,
       behavior: "smooth",
     });
   }
 
-  // ========================================================
-  // LOGGED-IN USER VIEW: Focused Candidate Workspace Console
-  // (No marketing landing page or onboarding clutter)
-  // ========================================================
-  if (authReady && member) {
-    return (
-      <main className="cs-home-viewport">
-        <div className="cs-home-stage">
-          <section className="cs-home-panel cs-logged-workspace" aria-label="Candidate Quick Workspace">
-            <div className="cs-logged-header-card">
-              <div>
-                <span className="cs-completion-eyebrow">LOGGED-IN WORKSPACE</span>
-                <h1>Welcome back, {profileSnapshot.name}</h1>
-                <p>
-                  Manage your Master Profile, generate tailored resumes, and track applications.
-                </p>
-              </div>
-
-              <div className="cs-logged-completion-box">
-                <div className="cs-logged-completion-meta">
-                  <span>Profile Completion</span>
-                  <strong>{profileSnapshot.completion}%</strong>
-                </div>
-                <div className="cs-progress-track">
-                  <div
-                    className="cs-progress-fill"
-                    style={{ width: `${profileSnapshot.completion}%` }}
-                  />
-                </div>
-                <div className="cs-unlock-status">
-                  <span className={profileSnapshot.resumeAccess ? "is-unlocked" : ""}>
-                    {profileSnapshot.resumeAccess ? <CheckCircle2 size={13} /> : <LockKeyhole size={13} />}
-                    Resume: {profileSnapshot.resumeAccess ? "Unlocked" : "60% required"}
-                  </span>
-                  <span className={profileSnapshot.portfolioAccess ? "is-unlocked" : ""}>
-                    {profileSnapshot.portfolioAccess ? <CheckCircle2 size={13} /> : <LockKeyhole size={13} />}
-                    Portfolio: {profileSnapshot.portfolioAccess ? "Unlocked" : "80% required"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="cs-logged-primary-ctas">
-                <Link href="/candidate/dashboard" className="primary-btn">
-                  <LayoutDashboard size={15} /> Open Dashboard
-                </Link>
-                <Link href="/candidate/profile" className="secondary-btn">
-                  <UserRound size={15} /> Master Profile
-                </Link>
-              </div>
-            </div>
-
-            {/* Direct Studio Navigation Cards */}
-            <div className="cs-logged-studios-row">
-              <Link
-                href={profileSnapshot.resumeAccess ? "/candidate/resume" : "/candidate/profile"}
-                className="cs-logged-studio-link"
-              >
-                <FileText size={17} />
-                <div>
-                  <strong>Resume Studio</strong>
-                  <span>{profileSnapshot.resumeAccess ? "Create & export CVs" : "Unlocks at 60%"}</span>
-                </div>
-                <ArrowUpRight size={15} />
-              </Link>
-
-              <Link href="/candidate/cover-letters" className="cs-logged-studio-link">
-                <Mail size={17} />
-                <div>
-                  <strong>Cover Letters</strong>
-                  <span>Tailored job letters</span>
-                </div>
-                <ArrowUpRight size={15} />
-              </Link>
-
-              <Link
-                href={profileSnapshot.portfolioAccess ? "/candidate/portfolio" : "/candidate/profile"}
-                className="cs-logged-studio-link"
-              >
-                <Target size={17} />
-                <div>
-                  <strong>Portfolio Studio</strong>
-                  <span>{profileSnapshot.portfolioAccess ? "Live website links" : "Unlocks at 80%"}</span>
-                </div>
-                <ArrowUpRight size={15} />
-              </Link>
-
-              <Link href="/candidate/jobs" className="cs-logged-studio-link">
-                <BriefcaseBusiness size={17} />
-                <div>
-                  <strong>Find Jobs &amp; Tracker</strong>
-                  <span>Browse &amp; apply cleanly</span>
-                </div>
-                <ArrowUpRight size={15} />
-              </Link>
-            </div>
-
-            {/* Essential AI Text Box, Upload CV & Fill Manually Quick Panel */}
-            <div className="cs-logged-input-panel">
-              <ProfileInputMethods
-                onAnalyzeText={handleQuickAnalysis}
-                onAnalyzeDocument={handleQuickAnalysis}
-                showManualForm={false}
-                onShowManualFormChange={handleQuickManualRedirect}
-              />
-            </div>
-          </section>
-        </div>
-
-        <footer className="cs-home-statusbar">
-          <div className="cs-home-status-left">
-            <span>© 2026 CareerSphere</span>
-            <span className="cs-home-status-dot">·</span>
-            <span>Signed in as {member.email || profileSnapshot.name}</span>
-          </div>
-          <nav className="cs-home-status-links" aria-label="Workspace quick links">
-            <Link href="/candidate/dashboard">Dashboard</Link>
-            <Link href="/candidate/profile">Profile</Link>
-            <Link href="/candidate/resume">Resumes</Link>
-            <Link href="/candidate/portfolio">Portfolio</Link>
-            <Link href="/candidate/settings">Settings</Link>
-          </nav>
-        </footer>
-      </main>
-    );
+  function jumpToTemplateDot(index) {
+    setTemplateDotIdx(index);
+    if (!templateRailRef.current) return;
+    templateRailRef.current.scrollTo({
+      left: index * 250,
+      behavior: "smooth",
+    });
   }
 
-  // ========================================================
-  // FIRST-TIME / LOGGED-OUT VISITOR VIEW
-  // Focused landing with Sign In, Create Account & CareerSphere Preview
-  // ========================================================
+  const activeHeroSlide = HERO_SLIDES[heroSlideIdx] || HERO_SLIDES[0];
+
   return (
     <>
-    <main className="cs-home-viewport cs-marketing-home">
-      <div className="cs-home-stage cs-marketing-stage">
-          <section id="home-overview" className="cs-home-panel cs-home-hero-grid cs-marketing-hero" aria-label="CareerSphere Visitor Preview">
-            <div className="cs-home-hero-copy">
-              <div className="hero-tag">
-                <span className="hero-tag-dot" />
-                CAREERSPHERE · RESUME &amp; CAREER STUDIO
-              </div>
+      <main className="rb-home">
+        {/* 1. HERO SECTION (ResumeBuilder 2-col split: Live Interactive Preview Left + Copy/Stats/Marquee Right) */}
+        <section className="rb-hero-section">
+          <div className="rb-container rb-hero-grid">
+            {/* Left: Layered interactive resume builder preview card with floating geometric backdrop */}
+            <div className="rb-hero-visual">
+              <div className="rb-hero-blob rb-hero-blob-one" aria-hidden="true" />
+              <div className="rb-hero-blob rb-hero-blob-two" aria-hidden="true" />
 
-              <h1>
-                Build a resume that <span>opens new doors.</span>
-              </h1>
+              <div className="rb-hero-preview-frame">
+                <div className="rb-hero-overlay-bar">
+                  <div className="rb-hero-slide-pills" role="tablist" aria-label="Preview template style">
+                    {HERO_SLIDES.map((slide, idx) => (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={heroSlideIdx === idx}
+                        className={heroSlideIdx === idx ? "is-active" : ""}
+                        onClick={() => {
+                          setHeroSlideIdx(idx);
+                          setHeroAccent(slide.accent);
+                        }}
+                      >
+                        {slide.label}
+                      </button>
+                    ))}
+                  </div>
 
-              <p className="cs-home-hero-sub">
-                Create a polished, ATS-aware resume from your career profile or an existing CV. Refine every detail, explore roles, and keep your application tools together.
-              </p>
+                  <div className="rb-hero-swatches" aria-label="Accent color preview">
+                    {["#1e3a8a", "#2563eb", "#0284c7", "#0ea5e9"].map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Use accent ${hex}`}
+                        className={`rb-swatch ${heroAccent === hex ? "is-active" : ""}`}
+                        style={{ backgroundColor: hex }}
+                        onClick={() => setHeroAccent(hex)}
+                      />
+                    ))}
+                  </div>
+                </div>
 
-              <div className="cs-home-cta-row">
-                <Link href="/register" className="primary-btn">
-                  <UserPlus size={15} /> Create My Resume
-                </Link>
-                <Link href="/candidate/profile?mode=upload" className="secondary-btn">
-                  <FileText size={15} /> Import Existing CV
-                </Link>
-                <a href="#home-templates" className="cs-home-text-link">
-                  Browse templates <ArrowRight size={14} />
-                </a>
-              </div>
-
-              <div className="hero-trust cs-home-trust-row">
-                <span>
-                  <CheckCircle2 size={14} /> Guided writing and profile review
-                </span>
-                <span>
-                  <CheckCircle2 size={14} /> {RESUME_TEMPLATES.length} resume templates
-                </span>
-                <span>
-                  <CheckCircle2 size={14} /> Job search in India and worldwide
-                </span>
-              </div>
-            </div>
-
-            <div className="cs-home-hero-showcase">
-              <div className="cs-home-hero-showcase-head">
-                <div><span>SAMPLE RESUME PREVIEW</span><strong>Choose a design. Make it yours.</strong></div>
-                <span className="cs-home-template-count">{RESUME_TEMPLATES.length}+ layouts</span>
-              </div>
-              <div className="cs-home-hero-paper-frame" aria-label="Sample resume template preview">
-                <div className="cs-home-hero-paper-scale">
-                  <ResumeDocumentView
-                    template={previewTemplates[0]?.id || "classic"}
-                    profile={HOME_DEMO_PROFILE}
-                    customization={HOME_DEMO_CUSTOMIZATION}
-                  />
+                <div className="rb-hero-paper-stage" key={`${activeHeroSlide.id}-${heroAccent}`}>
+                  <div className="rb-hero-paper-scaler">
+                    <ResumeDocumentView
+                      template={activeHeroSlide.id}
+                      profile={HOME_DEMO_PROFILE}
+                      customization={{
+                        headline: HOME_DEMO_PROFILE.professionalHeadline,
+                        summary: HOME_DEMO_PROFILE.professionalSummary,
+                        skills: "Operations Strategy, Process Automation, KPI Reporting, Stakeholder Alignment",
+                        accentColor: heroAccent,
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
-              <div className="cs-home-hero-showcase-foot">
-                <span><CheckCircle2 size={14} /> Preview your resume as you edit</span>
-                <Link href="/templates">Explore designs <ArrowRight size={14} /></Link>
-              </div>
-            </div>
-          </section>
-
-          <section id="home-tools" className="cs-home-panel cs-home-section-panel cs-marketing-section" aria-label="CareerSphere career tools">
-            <div className="cs-home-panel-head">
-              <div>
-                <span className="section-eyebrow">ONE CONNECTED WORKSPACE</span>
-                <h2>Every career tool, in the right place</h2>
-                <p>Start with one profile, then move naturally from building documents to finding work and tracking progress.</p>
-              </div>
-            </div>
-            <div className="cs-home-grid-4 cs-marketing-tools-grid">
-              {CAREER_TOOLS.map((tool) => {
-                const Icon = tool.icon;
-                return (
-                  <Link href={tool.href} key={tool.title} className="cs-home-card cs-marketing-tool-card">
-                    <span className={`cs-marketing-tool-icon ${tool.tone}`}><Icon size={19} /></span>
-                    <h3>{tool.title}</h3>
-                    <p>{tool.text}</p>
-                    <span className="cs-home-card-link">Explore tool <ArrowRight size={14} /></span>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-
-        <section id="home-jobs" className="cs-home-panel cs-home-section-panel cs-marketing-section" aria-label="Find Jobs">
-            <div className="cs-home-panel-head">
-              <div>
-                <span className="section-eyebrow">FIND YOUR OPPORTUNITY</span>
-                <h2>Find live opportunities near you or worldwide</h2>
-              </div>
-              <Link href="/jobs" className="cs-home-card-link">
-                Open Full Job Board <ArrowRight size={14} />
-              </Link>
             </div>
 
-            <form className="job-search-box cs-home-search-compact" action="/jobs" method="GET">
-              <div className="search-field">
-                <label htmlFor="ss-keyword">Role or keyword</label>
-                <input
-                  id="ss-keyword"
-                  type="search"
-                  name="keyword"
-                  placeholder="Job title, skills or company"
-                />
-              </div>
-              <div className="search-field">
-                <label htmlFor="ss-location">Where?</label>
-                <input
-                  id="ss-location"
-                  type="text"
-                  name="location"
-                  placeholder="City, state or country"
-                />
-              </div>
-              <div className="search-field">
-                <label htmlFor="ss-category">Industry</label>
-                <select id="ss-category" name="category" defaultValue="">
-                  <option value="">All categories</option>
-                  {JOB_SEARCH_CATEGORIES.map((category) => (
-                    <option value={category} key={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="search-field">
-                <label htmlFor="ss-region">Region</label>
-                <select id="ss-region" name="region" defaultValue="india">
-                  <option value="india">India</option>
-                  <option value="remote">Worldwide remote</option>
-                </select>
-              </div>
-              <button type="submit" className="search-submit">
-                Search <ArrowRight size={15} />
-              </button>
-            </form>
+            {/* Right: Copy, Dual CTA, Purple Stats & Hiring Marquee */}
+            <div className="rb-hero-copy">
+              <span className="rb-eyebrow">
+                <Sparkles size={13} /> CAREERSPHERE AI RESUME &amp; CAREER STUDIO
+              </span>
 
-            <div className="cs-home-grid-3 cs-home-compact-cards cs-marketing-market-grid">
-              {JOB_MARKETS.map((market) => (
-                <Link href={market.href} className="cs-home-card cs-marketing-market-card" key={market.label}>
-                  <span className="cs-marketing-market-pin"><BriefcaseBusiness size={16} /></span>
-                  <strong>{market.label}</strong>
-                  <span>Browse live job listings <ArrowRight size={13} /></span>
-                </Link>
-              ))}
+              <h1>
+                The Smarter Online <span>Resume Builder</span>
+              </h1>
+
+              <p className="rb-hero-sub">
+                Build a verified Master Career Profile, tailor ATS-aware resumes in minutes,
+                match cover letters automatically, and launch your live portfolio website.
+              </p>
+
+              <div className="rb-hero-ctas">
+                {currentUser ? (
+                  <>
+                    <Link href="/candidate/dashboard" className="rb-btn-gradient">
+                      <Sparkles size={16} /> Open User Dashboard
+                    </Link>
+                    <Link href="/candidate/resume" className="rb-btn-outline">
+                      <FileText size={16} /> Resume Builder
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/register" className="rb-btn-gradient">
+                      <UserPlus size={16} /> Create My Resume Now
+                    </Link>
+                    <Link href="/login" className="rb-btn-outline">
+                      <LogIn size={16} /> Sign In / Account
+                    </Link>
+                  </>
+                )}
+              </div>
+
+              <div className="rb-hero-stats">
+                <div className="rb-stat-item">
+                  <strong>All ATS Formats</strong>
+                  <span>Customizable resume layouts</span>
+                </div>
+                <div className="rb-stat-divider" aria-hidden="true" />
+                <div className="rb-stat-item">
+                  <strong>Live Websites</strong>
+                  <span>Animated portfolio designs</span>
+                </div>
+                <div className="rb-stat-divider" aria-hidden="true" />
+                <div className="rb-stat-item">
+                  <strong>Global &amp; India</strong>
+                  <span>Live job search &amp; apply</span>
+                </div>
+              </div>
+
+              <div className="rb-marquee-wrap">
+                <p className="rb-marquee-label">
+                  Designed for candidates applying to leading teams worldwide:
+                </p>
+                <div className="rb-marquee-viewport" aria-hidden="true">
+                  <div className="rb-marquee-track">
+                    {[...MARQUEE_COMPANIES, ...MARQUEE_COMPANIES].map((name, idx) => (
+                      <span className="rb-marquee-logo" key={`${name}-${idx}`}>
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
+          </div>
         </section>
 
-        <section id="home-templates" className="cs-home-panel cs-home-section-panel cs-marketing-section" aria-label="Templates">
-              <div className="cs-home-panel-head">
-              <div>
-                <span className="section-eyebrow">TEMPLATE LIBRARY</span>
-                <h2>{RESUME_TEMPLATES.length} ATS-aware templates built for clarity</h2>
+        {/* 2. QUICK JOB SEARCH STRIP */}
+        <section className="rb-search-band">
+          <div className="rb-container">
+            <form className="rb-search-form" action="/jobs" method="GET">
+              <div className="rb-search-input">
+                <Search size={16} />
+                <input
+                  type="search"
+                  name="keyword"
+                  placeholder="Job title, skill, or company..."
+                  aria-label="Search job keyword"
+                />
               </div>
-              <div className="cs-home-head-links">
-                  <div className="cs-home-rail-controls" aria-label="Template carousel controls">
-                    <button type="button" aria-label="Previous templates" onClick={() => scrollTemplateRail(-1)}><ChevronLeft size={17} /></button>
-                    <button type="button" aria-label="Next templates" onClick={() => scrollTemplateRail(1)}><ChevronRight size={17} /></button>
-                  </div>
-                <Link href="/templates" className="primary-btn cs-home-mini-btn">
-                  Explore All {RESUME_TEMPLATES.length} Templates <ArrowRight size={14} />
-                </Link>
+              <div className="rb-search-input">
+                <Compass size={16} />
+                <input
+                  type="text"
+                  name="location"
+                  placeholder="City, India, or Remote..."
+                  aria-label="Search location"
+                />
               </div>
-            </div>
+              <button type="submit" className="rb-btn-gradient">
+                Find Jobs <ArrowRight size={15} />
+              </button>
+            </form>
+          </div>
+        </section>
 
-            <div className="cs-home-template-rail" ref={templateRailRef}>
+        {/* 3. TEMPLATE CAROUSEL SHOWCASE (Ambient purple radial glow + live ResumeDocumentView cards) */}
+        <section id="home-templates" className="rb-section rb-template-showcase">
+          <div className="rb-container">
+            <div className="rb-section-center-head">
+              <h2>
+                Pick From All ATS-Friendly Resume Templates
+              </h2>
+              <p>
+                Preview real resume designs powered by CareerSphere’s layout engine. Switch templates anytime without losing your saved data.
+              </p>
+            </div>
+          </div>
+
+          <div className="rb-carousel-stage">
+            <div className="rb-carousel-glow" aria-hidden="true" />
+            <div className="rb-carousel-track" ref={templateRailRef}>
               {previewTemplates.map((tpl) => (
                 <Link
                   href={`/templates/${tpl.id}`}
                   key={tpl.id}
-                  className="cs-home-card cs-home-template-preview cs-home-tpl-compact"
+                  className="rb-template-slide"
                 >
-                  <div className="resume-miniature-frame cs-home-stage-frame">
+                  <div className="rb-template-thumb">
                     <div className="resume-miniature-scaler">
                       <ResumeDocumentView
                         template={tpl.id}
                         profile={HOME_DEMO_PROFILE}
-                        customization={HOME_DEMO_CUSTOMIZATION}
+                        customization={{
+                          headline: HOME_DEMO_PROFILE.professionalHeadline,
+                          summary: HOME_DEMO_PROFILE.professionalSummary,
+                          skills: "Leadership, Process Improvement, Reporting",
+                        }}
                       />
                     </div>
                   </div>
-                  <div className="cs-home-tpl-meta">
-                    <span className="resume-template-category">{tpl.category}</span>
-                    <h3>{tpl.name}</h3>
-                    <span className="cs-home-card-link">Preview &amp; Use →</span>
+                  <div className="rb-template-slide-meta">
+                    <span>{tpl.category}</span>
+                    <strong>{tpl.name}</strong>
                   </div>
                 </Link>
               ))}
             </div>
+          </div>
+
+          <div className="rb-carousel-controls">
+            <button
+              type="button"
+              className="rb-arrow-btn"
+              aria-label="Previous templates"
+              onClick={() => scrollTemplateRail(-1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+
+            <div className="rb-dots" role="tablist" aria-label="Template slides">
+              {previewTemplates.map((tpl, idx) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  aria-label={`Show template ${idx + 1}`}
+                  className={`rb-dot ${templateDotIdx === idx ? "is-active" : ""}`}
+                  onClick={() => jumpToTemplateDot(idx)}
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="rb-arrow-btn"
+              aria-label="Next templates"
+              onClick={() => scrollTemplateRail(1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+
+          <div className="rb-center-cta">
+            <Link href="/templates" className="rb-btn-outline">
+              See All Resume Templates <ArrowRight size={15} />
+            </Link>
+          </div>
         </section>
 
-        <section id="home-examples" className="cs-home-panel cs-home-section-panel cs-marketing-section" aria-label="Examples and Categories">
-            <div className="cs-home-panel-head">
-              <div>
-                <span className="section-eyebrow">ROLE EXAMPLES &amp; INDUSTRIES</span>
-                <h2>Inspect sample CVs and explore top categories</h2>
-              </div>
-              <div className="cs-home-head-links">
-                <Link href="/resume-examples" className="cs-home-card-link">
-                  Resume Examples →
-                </Link>
-                <Link href="/cover-letter-examples" className="cs-home-card-link">
-                  Cover Letter Examples →
-                </Link>
-              </div>
+        {/* 4. 6-CARD VALUE GRID */}
+        <section className="rb-section rb-section-soft">
+          <div className="rb-container">
+            <div className="rb-section-center-head">
+              <h2>Everything you need to land your next opportunity faster</h2>
+              <p>Built around one verified career profile so every studio stays accurate and synced.</p>
             </div>
 
-            <div className="cs-home-grid-3 cs-home-compact-cards">
-              {previewExamples.map((ex) => (
-                <article key={ex.slug} className="cs-home-card cs-home-example-tile">
-                  <span className="resume-template-category">{ex.industry}</span>
-                  <h3>{ex.title}</h3>
-                  <p>{ex.summary}</p>
-                  <Link href={`/resume-examples/${ex.slug}`} className="cs-home-card-link">
-                    Inspect example →
-                  </Link>
-                </article>
-              ))}
+            <div className="rb-value-grid">
+              {VALUE_FEATURES.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <article className="rb-value-card" key={item.title}>
+                    <div className="rb-value-icon">
+                      <Icon size={20} />
+                    </div>
+                    <h3>{item.title}</h3>
+                    <p>{item.text}</p>
+                  </article>
+                );
+              })}
             </div>
 
-            <div className="cs-home-categories-grid">
-              {CATEGORIES.slice(0, 8).map((category) => (
-                <Link
-                  className="cs-home-category-tile"
-                  href={`/jobs?category=${encodeURIComponent(category.name)}`}
-                  key={category.name}
-                >
-                  <span className="cs-home-cat-icon">{category.icon}</span>
-                  <div>
-                    <strong>{category.name}</strong>
-                    <span>{category.description}</span>
-                  </div>
-                </Link>
-              ))}
+            <div className="rb-center-cta">
+              <Link href="/register" className="rb-btn-gradient">
+                Build My Resume Now <ArrowRight size={15} />
+              </Link>
             </div>
+          </div>
         </section>
 
-        <section id="home-workflow" className="cs-home-panel cs-home-section-panel cs-marketing-section" aria-label="Workflow and FAQ">
-            <div className="cs-home-grid-4 cs-home-compact-cards">
-              {STEPS.map((step) => (
-                <article key={step.number} className="cs-home-card cs-home-step-tile">
-                  <span className="cs-home-step-num">{step.number}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.text}</p>
-                </article>
-              ))}
-            </div>
-
-            <div className="cs-home-workflow-split">
-              <div className="cs-home-faq-compact">
-                <div className="cs-home-mini-title">Common Questions</div>
-                <div className="cs-home-faq-tabs">
-                  {FAQS.map((faq, idx) => (
-                    <button
-                      key={faq.q}
-                      type="button"
-                      className={`cs-home-faq-btn ${activeFaqIndex === idx ? "is-active" : ""}`}
-                      onClick={() => setActiveFaqIndex(idx)}
-                    >
-                      {faq.q}
-                    </button>
-                  ))}
-                </div>
-                <div className="cs-home-faq-answer">
-                  <p>{FAQS[activeFaqIndex]?.a}</p>
-                </div>
-              </div>
-
-              <div className="cs-home-testimonials-compact">
-                <div className="cs-home-mini-title">A workflow that keeps you in control</div>
-                <div className="cs-home-quotes-stack">
-                  <p className="cs-marketing-proof-point"><CheckCircle2 size={15} /> Review profile suggestions before saving.</p>
-                  <p className="cs-marketing-proof-point"><CheckCircle2 size={15} /> Keep separate resume versions for different roles.</p>
-                  <p className="cs-marketing-proof-point"><CheckCircle2 size={15} /> Apply through links to the original job listing.</p>
-                </div>
-              </div>
-            </div>
-          </section>
-      </div>
-
-      {/* Minimal Status & Navigation Footer Bar */}
-      <footer className="cs-home-statusbar">
-        <div className="cs-home-status-left">
-          <span>© 2026 CareerSphere</span>
-          <span className="cs-home-status-dot">·</span>
-          <span>Sign in or create an account to start building</span>
-        </div>
-
-        <nav className="cs-home-status-links" aria-label="Footer quick links">
-          <Link href="/resources">Resources</Link>
-          <Link href="/about">About</Link>
-          <Link href="/contact">Contact</Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
-          <button
-            type="button"
-            className="cs-home-directory-btn"
-            onClick={() => setDirectoryOpen(true)}
-          >
-            All Links
-          </button>
-        </nav>
-      </footer>
-
-      {directoryOpen && (
-        <div
-          className="cs-home-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="CareerSphere directory"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setDirectoryOpen(false);
-          }}
-        >
-          <div className="cs-home-modal-card">
-            <header className="cs-home-modal-head">
-              <div>
-                <strong>CareerSphere Directory</strong>
-                <span>Explore all templates, examples, job boards, and guides</span>
-              </div>
-              <button
-                type="button"
-                aria-label="Close directory"
-                onClick={() => setDirectoryOpen(false)}
+        {/* 5. PARALLAX / FEATURE SPLIT BLOCKS */}
+        <section className="rb-section">
+          <div className="rb-container rb-parallax-stack">
+            {PARALLAX_HIGHLIGHTS.map((block, index) => (
+              <div
+                className={`rb-feature-split ${index % 2 === 1 ? "is-reversed" : ""}`}
+                key={block.title}
               >
-                <X size={18} />
-              </button>
-            </header>
+                <div className="rb-feature-copy">
+                  <span className="rb-eyebrow">{block.kicker}</span>
+                  <h2>{block.title}</h2>
+                  <p>{block.text}</p>
+                  <ul className="rb-feature-list">
+                    {block.highlights.map((pt) => (
+                      <li key={pt}>
+                        <CheckCircle2 size={15} /> {pt}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href={block.href} className="rb-btn-outline">
+                    {block.cta} <ArrowRight size={15} />
+                  </Link>
+                </div>
 
-            <div className="cs-home-directory-grid">
-              <div>
-                <h3>Templates &amp; Examples</h3>
-                <Link href="/templates" onClick={() => setDirectoryOpen(false)}>Resume Templates</Link>
-                <Link href="/resume-examples" onClick={() => setDirectoryOpen(false)}>Resume Examples</Link>
-                <Link href="/cover-letter-examples" onClick={() => setDirectoryOpen(false)}>Cover Letter Examples</Link>
-                <Link href="/register" onClick={() => setDirectoryOpen(false)}>Create Account</Link>
-                <Link href="/signin" onClick={() => setDirectoryOpen(false)}>Sign In</Link>
+                <div className={`rb-feature-visual is-${block.tone}`}>
+                  <div className="rb-feature-float-card">
+                    <div className="rb-float-head">
+                      <Zap size={16} />
+                      <span>CareerSphere Interactive Workflow</span>
+                    </div>
+                    <div className="rb-float-rows">
+                      <div>
+                        <strong>Step 1 · Parse &amp; Review</strong>
+                        <span>Verify extracted career suggestions cleanly</span>
+                      </div>
+                      <div>
+                        <strong>Step 2 · Customize Live</strong>
+                        <span>Fonts, colors, sections &amp; A4 layout</span>
+                      </div>
+                      <div>
+                        <strong>Step 3 · Share or Export</strong>
+                        <span>Print PDF, Word (.doc) &amp; live web URL</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div>
-                <h3>Explore Jobs</h3>
-                <Link href="/jobs" onClick={() => setDirectoryOpen(false)}>Find Jobs</Link>
-                <Link href="/jobs?region=india" onClick={() => setDirectoryOpen(false)}>Jobs in India</Link>
-                <Link href="/jobs?region=remote" onClick={() => setDirectoryOpen(false)}>Worldwide Remote Jobs</Link>
-                <Link href="/jobs?region=remote" onClick={() => setDirectoryOpen(false)}>Remote Jobs</Link>
+            ))}
+          </div>
+        </section>
+
+        {/* 6. INTERACTIVE RESUME EXAMPLES EXPLORER (2-Col Frosted Sidebar + Live Full Preview) */}
+        <section id="home-examples" className="rb-section rb-section-soft">
+          <div className="rb-container">
+            <div className="rb-section-center-head">
+              <h2>Get Inspired by Real CareerSphere Resume Examples</h2>
+              <p>Select any role on the left to inspect its structured layout, summary, and skills right away.</p>
+            </div>
+
+            <div className="rb-examples-explorer">
+              <div className="rb-examples-list" role="tablist" aria-label="Sample industries">
+                {RESUME_EXAMPLES.slice(0, 8).map((ex) => {
+                  const active = ex.slug === selectedExample?.slug;
+                  return (
+                    <button
+                      key={ex.slug}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={`rb-example-item ${active ? "is-active" : ""}`}
+                      onClick={() => setSelectedExampleSlug(ex.slug)}
+                    >
+                      <strong>{ex.title}</strong>
+                      <span>{ex.industry}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <div>
-                <h3>Resources &amp; Legal</h3>
-                <Link href="/resources" onClick={() => setDirectoryOpen(false)}>Career Resources &amp; Help</Link>
-                <Link href="/about" onClick={() => setDirectoryOpen(false)}>About Us</Link>
-                <Link href="/contact" onClick={() => setDirectoryOpen(false)}>Contact Support</Link>
-                <Link href="/privacy" onClick={() => setDirectoryOpen(false)}>Privacy Policy</Link>
-                <Link href="/terms" onClick={() => setDirectoryOpen(false)}>Terms of Use</Link>
+
+              <div className="rb-examples-preview-pane">
+                <div className="rb-examples-preview-head">
+                  <div>
+                    <span className="rb-eyebrow">{selectedExample?.industry}</span>
+                    <h3>{selectedExample?.title}</h3>
+                  </div>
+                  {selectedExample && (
+                    <Link
+                      href={`/resume-examples/${selectedExample.slug}`}
+                      className="rb-btn-outline"
+                    >
+                      Inspect Full Example <ArrowRight size={14} />
+                    </Link>
+                  )}
+                </div>
+
+                <div className="rb-examples-paper-box">
+                  <div className="rb-examples-paper-scaler">
+                    <ResumeDocumentView
+                      template={selectedExample?.templateId || "classic"}
+                      profile={activeExampleProfile}
+                      customization={{
+                        headline: selectedExample?.headline,
+                        summary: selectedExample?.summary,
+                        skills: (selectedExample?.skills || []).join(", "),
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="rb-center-cta">
+              <Link href="/resume-examples" className="rb-btn-outline">
+                See All Resume Examples <ArrowRight size={15} />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. BENTO PROOF CARD (#EDF1FF) + FAQ ACCORDION */}
+        <section className="rb-section">
+          <div className="rb-container rb-proof-faq-stack">
+            <div className="rb-bento-proof">
+              <div className="rb-bento-proof-left">
+                <span className="rb-eyebrow">CANDIDATE FEEDBACK</span>
+                <h2>Designed around clarity, control, and speed</h2>
+                <p>Built for job seekers creating tailored applications without sacrificing accuracy.</p>
+              </div>
+              <div className="rb-bento-proof-cards">
+                {REVIEW_QUOTES.map((q) => (
+                  <blockquote key={q.author} className="rb-proof-card">
+                    <span className="rb-proof-tag">
+                      <Award size={13} /> {q.source}
+                    </span>
+                    <p>“{q.quote}”</p>
+                    <footer>{q.author}</footer>
+                  </blockquote>
+                ))}
+              </div>
+            </div>
+
+            <div className="rb-faq-split">
+              <div className="rb-faq-left">
+                <span className="rb-eyebrow">FREQUENTLY ASKED QUESTIONS</span>
+                <h2>Quick answers before you begin</h2>
+                <p>Everything about how CareerSphere saves data, handles AI suggestions, and exports files.</p>
+                <Link href="/resources" className="rb-btn-outline">
+                  <FileText size={15} /> Explore Career Resources
+                </Link>
+              </div>
+
+              <div className="rb-faq-list">
+                {FAQS.map((faq, idx) => {
+                  const isOpen = openFaqIndex === idx;
+                  return (
+                    <div
+                      key={faq.q}
+                      className={`rb-faq-item ${isOpen ? "is-open" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        className="rb-faq-trigger"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                      >
+                        <span>{faq.q}</span>
+                        <ChevronDown size={17} />
+                      </button>
+                      {isOpen && (
+                        <div className="rb-faq-body">
+                          <p>{faq.a}</p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
-        </div>
-      )}
-    </main>
-    <Footer />
+        </section>
+
+        {/* 8. FULL-WIDTH GRADIENT CTA BANNER */}
+        <section className="rb-bottom-banner">
+          <div className="rb-banner-orb rb-banner-orb-a" aria-hidden="true" />
+          <div className="rb-banner-orb rb-banner-orb-b" aria-hidden="true" />
+          <div className="rb-container rb-banner-content">
+            <h2>Let&apos;s Land Your Dream Job Together</h2>
+            <p>
+              Create your CareerSphere account in seconds and organize every resume, cover letter, portfolio, and job target in one place.
+            </p>
+            <div className="rb-banner-ctas">
+              {currentUser ? (
+                <>
+                  <Link href="/candidate/dashboard" className="rb-btn-gradient">
+                    Open Dashboard <ArrowRight size={16} />
+                  </Link>
+                  <Link href="/candidate/resume" className="rb-btn-white-outline">
+                    Go to Resume Studio
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link href="/register" className="rb-btn-gradient">
+                    Start Your Resume Now <ArrowRight size={16} />
+                  </Link>
+                  <Link href="/login" className="rb-btn-white-outline">
+                    Sign In to Account
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer />
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -9,15 +10,18 @@ import {
   Download,
   FileText,
   Mail,
+  Maximize2,
   Plus,
   Printer,
   Save,
   Sparkles,
   Trash2,
   UserRound,
+  X,
 } from "lucide-react";
 
 import { getProfileData } from "@/lib/profileManager";
+import { downloadCoverLetterDoc } from "@/lib/resumeExport";
 import { listResumes } from "@/services/resumeService";
 import { getAllJobs } from "@/services/jobService";
 import { COVER_LETTER_EXAMPLES } from "@/data/examplesData";
@@ -37,10 +41,10 @@ const LETTER_TEMPLATES = [
 ];
 const LETTER_ACCENTS = [
   { id: "royal", label: "Royal Blue", value: "#2563eb" },
-  { id: "navy", label: "Executive Navy", value: "#1e3a5f" },
-  { id: "teal", label: "Studio Teal", value: "#0f766e" },
-  { id: "burgundy", label: "Burgundy", value: "#881337" },
-  { id: "slate", label: "Slate", value: "#334155" },
+  { id: "navy", label: "Executive Navy", value: "#1e3a8a" },
+  { id: "sky", label: "Sky Blue", value: "#0284c7" },
+  { id: "cobalt", label: "Deep Cobalt", value: "#1d4ed8" },
+  { id: "slate", label: "Slate Blue", value: "#334155" },
 ];
 
 function formatToday() {
@@ -79,25 +83,6 @@ function buildStarterDraft(profile, job) {
   };
 }
 
-function downloadFile(filename, content, mimeType) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
-
-function escapeHtml(value) {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
 function CoverLetterSheet({ letter, profile, todayStr }) {
   const personal = profile?.personalInfo || {};
   const fullName = personal.fullName || "Your Name";
@@ -108,7 +93,7 @@ function CoverLetterSheet({ letter, profile, todayStr }) {
 
   return (
     <div
-      className={`resume-paper cs-letter-paper ${tplClass}`}
+      className={`resume-paper resume-sheet cover-letter-sheet cs-letter-paper ${tplClass}`}
       style={{ "--letter-accent": letter.accentColor || "#2563eb" }}
     >
       <header className="cs-letter-header">
@@ -155,6 +140,14 @@ function CoverLetterStudioContent() {
   const [todayStr, setTodayStr] = useState("");
   const [message, setMessage] = useState("");
   const [hydrated, setHydrated] = useState(false);
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!previewFullscreen) return undefined;
+    const onKey = (e) => e.key === "Escape" && setPreviewFullscreen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewFullscreen]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -275,14 +268,11 @@ function CoverLetterStudioContent() {
       setMessage("Please add cover letter content before exporting.");
       return;
     }
-    const paragraphs = plain
-      .split("\n")
-      .map((line) => `<p style="margin:0 0 8px;font-family:Arial,sans-serif;font-size:11pt;">${escapeHtml(line) || "&nbsp;"}</p>`)
-      .join("");
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(
-      activeLetter?.title || "Cover Letter"
-    )}</title></head><body>${paragraphs}</body></html>`;
-    downloadFile("cover-letter.doc", html, "application/msword;charset=utf-8");
+    downloadCoverLetterDoc({
+      letter: activeLetter,
+      profile,
+      todayStr,
+    });
   }
 
   function handleApplyJobContext(jobId) {
@@ -372,20 +362,6 @@ function CoverLetterStudioContent() {
             <button type="button" className="resume-secondary-button" onClick={handleCopy}>
               {copied ? <Check size={15} /> : <Copy size={15} />}
               {copied ? "Copied" : "Copy Text"}
-            </button>
-            <button
-              type="button"
-              className="resume-secondary-button"
-              onClick={() => {
-                const txt = buildFullText();
-                if (!txt.trim()) {
-                  setMessage("Add cover letter content before exporting.");
-                  return;
-                }
-                downloadFile("cover-letter.txt", txt, "text/plain;charset=utf-8");
-              }}
-            >
-              <Download size={15} /> TXT
             </button>
             <button
               type="button"
@@ -627,9 +603,19 @@ function CoverLetterStudioContent() {
                 <strong>Live Cover Letter Preview</strong>
                 <span>A4</span>
               </div>
-              <Link href="/cover-letter-examples" className="resume-view-button">
-                <Mail size={14} /> Browse Examples
-              </Link>
+              <div className="resume-preview-toolbar-actions">
+                <button
+                  type="button"
+                  className="resume-view-button"
+                  onClick={() => setPreviewFullscreen(true)}
+                  aria-label="Maximize fullscreen preview"
+                >
+                  <Maximize2 size={14} /> Fullscreen
+                </button>
+                <Link href="/cover-letter-examples" className="resume-view-button">
+                  <Mail size={14} /> Browse Examples
+                </Link>
+              </div>
             </div>
 
             <div className="resume-live-canvas is-fit">
@@ -638,6 +624,52 @@ function CoverLetterStudioContent() {
           </div>
         </section>
       </div>
+
+      {previewFullscreen && typeof document !== "undefined" && createPortal(
+        <div
+          className="cs-doc-fullscreen-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen cover letter preview"
+          onMouseDown={(event) => {
+            if (!event.target.closest(".cs-doc-fullscreen-paper-wrap")) {
+              setPreviewFullscreen(false);
+            }
+          }}
+        >
+          <div className="cs-doc-fullscreen-bar">
+            <strong>{activeLetter.title || "Cover Letter Preview"}</strong>
+            <div className="cs-doc-fullscreen-bar-actions">
+              <button
+                type="button"
+                className="resume-secondary-button"
+                onClick={handleDownloadDoc}
+              >
+                <Download size={14} /> Word (.doc)
+              </button>
+              <button
+                type="button"
+                className="resume-primary-button"
+                onClick={() => window.print()}
+              >
+                <Printer size={14} /> PDF
+              </button>
+              <button
+                type="button"
+                className="cs-wizard-modal-close"
+                onClick={() => setPreviewFullscreen(false)}
+                aria-label="Close fullscreen preview"
+              >
+                <X size={20} />
+              </button>
+            </div>
+          </div>
+          <div className="cs-doc-fullscreen-paper-wrap">
+            <CoverLetterSheet letter={activeLetter} profile={profile} todayStr={todayStr} />
+          </div>
+        </div>,
+        document.body
+      )}
 
       <div className="resume-print-sheet" aria-hidden="true">
         <CoverLetterSheet letter={activeLetter} profile={profile} todayStr={todayStr} />

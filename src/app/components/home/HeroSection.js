@@ -37,7 +37,7 @@ export default function HeroSection() {
 
         <div className="hero-trust">
           <span>✓ Human-approved Master Profile</span>
-          <span>✓ 25 ATS-aware templates</span>
+          <span>✓ All ATS-aware templates</span>
           <span>✓ Cover letters &amp; online portfolios</span>
         </div>
       </div>

@@ -5,8 +5,10 @@ import Link from "next/link";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 
 import { deleteAdminJob, getAllJobs } from "@/services/jobService";
+import { useToast } from "@/context/ToastContext";
 
 export default function AdminJobsPage() {
+  const toast = useToast();
   const [jobs, setJobs] = useState([]);
   const [query, setQuery] = useState("");
 
@@ -32,6 +34,7 @@ export default function AdminJobsPage() {
     }
     deleteAdminJob(job.id);
     setJobs(getAllJobs());
+    toast.success(`Removed "${job.title}".`);
   }
 
   return (

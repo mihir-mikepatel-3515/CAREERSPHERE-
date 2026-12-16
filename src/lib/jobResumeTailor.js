@@ -191,32 +191,32 @@ export function extractJobKeywords({ title = "", description = "", skillsList = 
 export function recommendTemplateForJob(jobTitle = "", description = "") {
   const text = `${jobTitle} ${description}`.toLowerCase();
 
-  if (/\b(data|analyst|analytics|bi|machine learning|scientist)\b/.test(text)) return "data";
+  if (/\b(data|analyst|analytics|bi|machine learning|scientist)\b/.test(text)) return "enhancv-sky-sidebar-left";
   if (/\b(software|developer|frontend|backend|fullstack|engineer|devops|cloud|it)\b/.test(text)) {
-    return "technical";
+    return "enhancv-google-tech-bar";
   }
   if (/\b(hospitality|hotel|chef|restaurant|guest|tourism|culinary)\b/.test(text)) {
-    return "hospitality";
+    return "enhancv-frame-box";
   }
   if (/\b(sales|account executive|business development|marketing|growth)\b/.test(text)) {
-    return "sales";
+    return "enhancv-modern-cyan-banner";
   }
   if (/\b(nurse|medical|doctor|clinic|healthcare|pharmacy|patient)\b/.test(text)) {
-    return "healthcare";
+    return "enhancv-navy-top-banner";
   }
   if (/\b(director|vp|chief|head of|executive|principal|senior manager)\b/.test(text)) {
-    return "executive";
+    return "enhancv-executive-navy-sidebar";
   }
   if (/\b(design|creative|brand|ui|ux|media|content)\b/.test(text)) {
-    return "creative";
+    return "enhancv-slate-sidebar-right";
   }
   if (/\b(research|academic|professor|lecturer|phd|fellow)\b/.test(text)) {
-    return "academic";
+    return "enhancv-double-rule-serif";
   }
   if (/\b(intern|graduate|fresher|entry|junior|trainee)\b/.test(text)) {
-    return "entry";
+    return "enhancv-google-college-stripe";
   }
-  return "ats";
+  return "enhancv-classic-slate";
 }
 
 export function analyzeJobForProfile(jobInput = {}, profile = {}) {

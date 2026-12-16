@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { extractJobSectionsFromDescription, stripHtml } from "@/lib/sanitizeText";
 
 async function fetchJson(url, options = {}) {
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(18000), ...options });
@@ -13,13 +14,15 @@ function normalize(source, raw, id) {
     const job = raw.jobs?.[0] || raw;
     if (!job.id) return null;
     return {
-      id, providerJobId: String(job.id), title: job.jobTitle || "Remote job opportunity",
-      company: job.companyName || "Company not listed", location: `${job.jobGeo || "Worldwide"} · Remote`,
+      id, providerJobId: String(job.id), title: stripHtml(job.jobTitle || "Remote job opportunity", { preserveParagraphs: false }),
+      company: stripHtml(job.companyName || "Company not listed", { preserveParagraphs: false }), location: `${stripHtml(job.jobGeo || "Worldwide", { preserveParagraphs: false })} · Remote`,
       city: "", state: "", country: job.jobGeo || "Worldwide", category: job.jobIndustry?.[0] || "Other",
       employmentType: job.jobType?.join(", ") || "Not specified", workMode: "Remote", experience: job.jobLevel || "Not specified",
       salary: job.salaryMin || job.salaryMax ? `${job.salaryCurrency || ""} ${job.salaryMin || ""}${job.salaryMax ? `–${job.salaryMax}` : ""} ${job.salaryPeriod || ""}`.trim() : "Salary not specified",
       salaryMin: Number(job.salaryMin) || 0, salaryMax: Number(job.salaryMax) || 0, skills: [],
-      description: job.jobDescription || job.jobExcerpt || "Open the original listing for the full description.",
+      description: extractJobSectionsFromDescription(job.jobDescription || job.jobExcerpt || "").description || "Open the job summary to review full details.",
+      responsibilities: extractJobSectionsFromDescription(job.jobDescription || job.jobExcerpt || "").responsibilities,
+      requirements: extractJobSectionsFromDescription(job.jobDescription || job.jobExcerpt || "").requirements,
       posted: job.pubDate || "Recently posted", source, sourceUrl: job.url, applyUrl: job.url, isDemo: false, isLive: true,
     };
   }
@@ -35,7 +38,7 @@ function normalize(source, raw, id) {
   const sourceUrl = job.url || job.jobUrl || "";
   const applyUrl = job.apply_url || job.applyUrl || job.url || "";
   return {
-    id, providerJobId: String(job.id || ""), title: job.title || "Job opportunity", company,
+    id, providerJobId: String(job.id || ""), title: stripHtml(job.title || "Job opportunity", { preserveParagraphs: false }), company: stripHtml(company, { preserveParagraphs: false }),
     location: [city, state, country].filter(Boolean).join(", ") || "Location not specified", city, state, country,
     category: job.category || "Other", employmentType: job.job_type || job.type || "Not specified",
     workMode: job.work_mode === "remote" || location.remote ? "Remote" : job.work_mode === "hybrid" ? "Hybrid" : "On-site",
@@ -43,8 +46,9 @@ function normalize(source, raw, id) {
     salary: salary.label || (salary.min || salary.max ? `${salary.currency === "INR" ? "₹" : ""}${salary.min || ""}${salary.max ? `–${salary.max}` : ""} ${salary.period || ""}`.trim() : job.salaryLakhsPerYear ? `₹${job.salaryLakhsPerYear} LPA` : "Salary not specified"),
     salaryMin: Number(salary.min) || 0, salaryMax: Number(salary.max) || 0,
     skills: Array.isArray(job.skills) ? job.skills : [],
-    description: job.description || job.summary || "Open the original listing for the full description.",
-    responsibilities: job.responsibilities || [], requirements: job.qualifications || job.requirements || [],
+    description: extractJobSectionsFromDescription(job.description || job.summary || "").description || "Open the job summary to review full details.",
+    responsibilities: extractJobSectionsFromDescription(job.description || job.summary || "", job.responsibilities, job.qualifications || job.requirements).responsibilities,
+    requirements: extractJobSectionsFromDescription(job.description || job.summary || "", job.responsibilities, job.qualifications || job.requirements).requirements,
     posted: job.posted_date || job.posted || "Recently posted", source, sourceUrl, applyUrl,
     isDemo: false, isLive: true,
   };

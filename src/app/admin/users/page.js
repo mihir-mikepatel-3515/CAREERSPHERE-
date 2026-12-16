@@ -50,6 +50,7 @@ export default function AdminUsersPage() {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Mobile</th>
+                <th>Plan</th>
                 <th>Verification</th>
                 <th>Actions</th>
               </tr>
@@ -59,7 +60,12 @@ export default function AdminUsersPage() {
                 <tr key={member.id}>
                   <td><strong>{member.name}</strong></td>
                   <td>{member.email}</td>
-                  <td>{member.mobile}</td>
+                  <td>{member.mobile || "—"}</td>
+                  <td>
+                    <span className={`cs-admin-badge ${member.plan === "pro" ? "is-green" : ""}`}>
+                      {member.plan === "pro" ? "Pro" : "Free"}
+                    </span>
+                  </td>
                   <td>
                     <span className={`cs-admin-badge ${member.emailVerified ? "is-green" : "is-amber"}`}>
                       {member.emailVerified ? "Verified" : "Pending"}
@@ -77,7 +83,7 @@ export default function AdminUsersPage() {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: "center", color: "#64748b", padding: 24 }}>
+                  <td colSpan={6} style={{ textAlign: "center", color: "#64748b", padding: 24 }}>
                     No registered members found in this browser yet.
                   </td>
                 </tr>

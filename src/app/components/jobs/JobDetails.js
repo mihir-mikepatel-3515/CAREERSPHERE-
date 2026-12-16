@@ -19,9 +19,12 @@ import {
   AlertTriangle,
   Upload,
   X,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 
 import {
+  getSavedJobs,
   isJobSaved,
   toggleSavedJob,
   hasAppliedToJob,
@@ -33,19 +36,25 @@ import { getProfileData } from "@/lib/profileManager";
 import { getManagedJobById } from "@/services/jobService";
 import { getResumeCollection } from "@/services/resumeService";
 import { computeJobCompatibility } from "@/lib/utils";
+import {
+  cacheJobForSession,
+  readCachedJobFromSession,
+  sanitizeJobRecord,
+} from "@/lib/sanitizeText";
 
 import styles from "./JobFinder.module.css";
 
 export default function JobDetails({ job: initialJob, jobId, basePath = "/candidate/jobs" }) {
   const router = useRouter();
 
-  const [job, setJob] = useState(initialJob || null);
+  const [job, setJob] = useState(() => (initialJob ? sanitizeJobRecord(initialJob) : null));
   const [resolved, setResolved] = useState(Boolean(initialJob));
   const [detailError, setDetailError] = useState("");
   const [saved, setSaved] = useState(false);
   const [applied, setApplied] = useState(false);
   const [profile, setProfile] = useState(null);
   const [showApplyForm, setShowApplyForm] = useState(false);
+  const [applyModalFullscreen, setApplyModalFullscreen] = useState(false);
   const [message, setMessage] = useState("");
   const [modalError, setModalError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -65,35 +74,16 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
   useEffect(() => {
     let cancelled = false;
 
-    queueMicrotask(() => {
-      if (cancelled) return;
-
-      const currentJob = (jobId ? getManagedJobById(jobId) : null) || initialJob;
-      if (!currentJob && String(jobId || "").startsWith("LIVE-")) {
-        fetch(`/api/jobs/${encodeURIComponent(jobId)}`, { cache: "no-store" })
-          .then(async (response) => {
-            const payload = await response.json();
-            if (!response.ok) throw new Error(payload.error || "Unable to load this live job.");
-            if (!cancelled) {
-              setJob(payload.job || null);
-              setResolved(true);
-            }
-          })
-          .catch((error) => {
-            if (!cancelled) {
-              setDetailError(error.message || "Unable to load this live job.");
-              setResolved(true);
-            }
-          });
-        return;
-      }
-
-      setJob(currentJob);
+    function hydrateResolvedJob(rawJob) {
+      if (cancelled || !rawJob) return;
+      const cleanJob = sanitizeJobRecord(rawJob);
+      setJob(cleanJob);
       setResolved(true);
-      if (!currentJob) return;
+      cacheJobForSession(cleanJob);
 
-      setSaved(isJobSaved(currentJob.id));
-      setApplied(hasAppliedToJob(currentJob.id));
+      setSaved(isJobSaved(cleanJob.id));
+      const alreadyApplied = hasAppliedToJob(cleanJob.id);
+      setApplied(alreadyApplied);
 
       const loadedProfile = getProfileData();
       setProfile(loadedProfile);
@@ -105,9 +95,9 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
 
       const jobMatchResume = resumeList.find(
         (item) =>
-          item?.jobTarget?.jobId === currentJob.id ||
+          item?.jobTarget?.jobId === cleanJob.id ||
           item?.customization?.targetRole?.toLowerCase() ===
-            String(currentJob.title || "").toLowerCase()
+            String(cleanJob.title || "").toLowerCase()
       );
       if (resumeList.length > 0) {
         setResumeMode("existing");
@@ -123,6 +113,51 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
         email: personal.email || "",
         phone: personal.mobile || "",
       }));
+
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("apply") === "1" && !alreadyApplied && getCurrentMember()) {
+          setShowApplyForm(true);
+        }
+      }
+    }
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+
+      const cachedLive = jobId ? readCachedJobFromSession(jobId) : null;
+      const savedMatch = jobId
+        ? getSavedJobs().find((item) => String(item.id) === String(jobId))
+        : null;
+      const currentJob =
+        (jobId ? getManagedJobById(jobId) : null) ||
+        initialJob ||
+        cachedLive ||
+        savedMatch;
+
+      if (!currentJob && String(jobId || "").startsWith("LIVE-")) {
+        fetch(`/api/jobs/${encodeURIComponent(jobId)}`, { cache: "no-store" })
+          .then(async (response) => {
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || "Unable to load this live job.");
+            hydrateResolvedJob(payload.job || null);
+          })
+          .catch((error) => {
+            if (!cancelled) {
+              setDetailError(error.message || "Unable to load this live job.");
+              setResolved(true);
+            }
+          });
+        return;
+      }
+
+      if (!currentJob) {
+        setJob(null);
+        setResolved(true);
+        return;
+      }
+
+      hydrateResolvedJob(currentJob);
     });
 
     return () => {
@@ -306,38 +341,28 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
           </div>
 
           <div className={styles.detailsActions}>
-            {job.isLive && job.applyUrl ? (
-              <a
-                href={job.applyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.primaryButton}
-              >
-                <Send size={17} /> Apply on {job.source || "job source"}
-              </a>
-            ) : (
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={() => {
-                  if (!getCurrentMember()) {
-                    router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}`)}`);
-                    return;
-                  }
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={() => {
+                if (!getCurrentMember()) {
+                  router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}?apply=1`)}`);
+                  return;
+                }
 
-                  if (applied) {
-                    router.push("/candidate/applications");
-                  } else {
-                    setShowApplyForm(true);
-                    setModalError("");
-                    setMessage("");
-                  }
-                }}
-              >
-                {applied ? <CheckCircle2 size={17} /> : <Send size={17} />}
-                {applied ? "View application" : "Apply for this job"}
-              </button>
-            )}
+                if (applied) {
+                  router.push("/candidate/applications");
+                } else {
+                  cacheJobForSession(job);
+                  setShowApplyForm(true);
+                  setModalError("");
+                  setMessage("");
+                }
+              }}
+            >
+              {applied ? <CheckCircle2 size={17} /> : <Send size={17} />}
+              {applied ? "View application" : "Apply for this job"}
+            </button>
 
             <button
               type="button"
@@ -351,15 +376,14 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
               {saved ? "Saved job" : "Save this job"}
             </button>
 
-            {!job.isLive && (
-              <Link
-                href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
-                className={styles.secondaryButton}
-              >
-                <FileText size={17} />
-                Make CV for this job
-              </Link>
-            )}
+            <Link
+              href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}&apply=1`}
+              className={styles.secondaryButton}
+              onClick={() => cacheJobForSession(job)}
+            >
+              <FileText size={17} />
+              Make Resume / CV for this job
+            </Link>
           </div>
 
           {message && (
@@ -370,25 +394,33 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
 
           <div className={styles.detailsSection}>
             <h3>About this role</h3>
-            <p>{job.description}</p>
+            <p style={{ whiteSpace: "pre-line" }}>{job.description}</p>
           </div>
 
           <div className={styles.detailsSection}>
             <h3>Responsibilities</h3>
-            <ul>
-              {(job.responsibilities || []).map((item, index) => (
-                <li key={`${item}-${index}`}>{item}</li>
-              ))}
-            </ul>
+            {(job.responsibilities || []).length > 0 ? (
+              <ul>
+                {job.responsibilities.map((item, index) => (
+                  <li key={`${item}-${index}`}>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>Review the role overview above for core responsibilities and day-to-day expectations.</p>
+            )}
           </div>
 
           <div className={styles.detailsSection}>
             <h3>Requirements</h3>
-            <ul>
-              {(job.requirements || []).map((item, index) => (
-                <li key={`${item}-${index}`}>{item}</li>
-              ))}
-            </ul>
+            {(job.requirements || []).length > 0 ? (
+              <ul>
+                {job.requirements.map((item, index) => (
+                  <li key={`${item}-${index}`}>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>Match your core technical skills, tools, and experience directly from your Master Profile.</p>
+            )}
           </div>
 
           <div className={styles.compatibilityCard}>
@@ -403,15 +435,14 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                   ? "Based on your approved Master Profile skills and experience."
                   : "Sign in and complete your Master Profile for a personalized report."}
               </p>
-              {!job.isLive && (
-                <Link
-                  href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
-                  className={styles.primaryButton}
-                >
-                  <Sparkles size={16} />
-                  Create tailored CV
-                </Link>
-              )}
+              <Link
+                href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}&apply=1`}
+                className={styles.primaryButton}
+                onClick={() => cacheJobForSession(job)}
+              >
+                <Sparkles size={16} />
+                Make Resume / CV for this job
+              </Link>
             </div>
 
             <div className={styles.compatibilityBreakdown}>
@@ -452,41 +483,59 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
 
           <div className={styles.demoWarning}>
             {job.isLive
-              ? `This live listing is supplied by ${job.source || "the job provider"}. Apply opens the source listing; CareerSphere does not receive or submit your application.`
-              : "This is sample job data. The demo application is stored only in your CareerSphere browser data and is not sent to the employer."}
+              ? `Listing supplied by ${job.source || "job provider"}. Your application is prepared and tracked in-app inside CareerSphere.`
+              : "This application is stored securely in your CareerSphere account and increments your Applied Jobs count upon completion."}
           </div>
         </article>
       </div>
 
-      {showApplyForm && !job.isLive && (
+      {showApplyForm && (
         <div
           className={styles.applyModalOverlay}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              setShowApplyForm(false);
+              if (applyModalFullscreen) {
+                setApplyModalFullscreen(false);
+              } else {
+                setShowApplyForm(false);
+              }
             }
           }}
         >
           <section
-            className={styles.applyModal}
+            className={`${styles.applyModal} ${applyModalFullscreen ? "cs-modal-fullscreen" : ""}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="apply-modal-title"
           >
             <header className={styles.applyModalHeader}>
               <div>
-                <span className={styles.eyebrow}>DEMO APPLICATION</span>
+                <span className={styles.eyebrow}>IN-APP JOB APPLICATION</span>
                 <h2 id="apply-modal-title">Apply for {job.title}</h2>
                 <p>{job.company}</p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowApplyForm(false)}
-                aria-label="Close application form"
-              >
-                <X size={21} />
-              </button>
+              <div className="cs-modal-header-actions">
+                <button
+                  type="button"
+                  onClick={() => setApplyModalFullscreen((v) => !v)}
+                  aria-label={applyModalFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                  title={applyModalFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                >
+                  {applyModalFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setApplyModalFullscreen(false);
+                    setShowApplyForm(false);
+                  }}
+                  aria-label="Close application form"
+                  title="Close"
+                >
+                  <X size={21} />
+                </button>
+              </div>
             </header>
 
             <form onSubmit={handleApply} className={styles.applyForm}>
@@ -526,8 +575,8 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
 
               <div className={styles.resumeRequiredBox}>
                 <div className={styles.resumeRequiredHead}>
-                  <strong>Resume Attachment *</strong>
-                  <span>Required to apply for this job</span>
+                  <strong>Choose How to Apply *</strong>
+                  <span>Option 1: Use existing resume · Option 2: Make CV for this job</span>
                 </div>
 
                 <div className={styles.resumeModeTabs} role="tablist" aria-label="Resume option">
@@ -543,7 +592,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                       setModalError("");
                     }}
                   >
-                    <FileText size={14} /> Use Saved ({savedResumes.length})
+                    <FileText size={14} /> 1. Existing Saved ({savedResumes.length})
                   </button>
 
                   <button
@@ -558,7 +607,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                       setModalError("");
                     }}
                   >
-                    <Upload size={14} /> Upload Existing
+                    <Upload size={14} /> 1b. Upload Existing
                   </button>
 
                   <button
@@ -573,7 +622,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                       setModalError("");
                     }}
                   >
-                    <Sparkles size={14} /> Build for Job
+                    <Sparkles size={14} /> 2. Make CV for This Job
                   </button>
                 </div>
 
@@ -594,10 +643,11 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                           ))}
                         </select>
                         <Link
-                          href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+                          href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}&apply=1`}
                           className={styles.resumeTailorInline}
+                          onClick={() => cacheJobForSession(job)}
                         >
-                          Need to customize it? Make a tailored CV for {job.title} →
+                          Or switch to Option 2: Make a tailored CV for {job.title} →
                         </Link>
                       </>
                     ) : (
@@ -639,15 +689,16 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                 {resumeMode === "build" && (
                   <div className={styles.resumeBuildCallout}>
                     <p>
-                      Create an ATS-aligned resume specifically for{" "}
+                      Create an ATS-aligned resume specifically tailored to{" "}
                       <strong>{job.title}</strong> at{" "}
-                      <strong>{job.company}</strong> ({compatibility.score}% profile match).
+                      <strong>{job.company}</strong> ({compatibility.score}% profile match) using this job&apos;s exact requirements, then submit your application directly.
                     </p>
                     <Link
-                      href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+                      href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}&apply=1`}
                       className={styles.primaryButton}
+                      onClick={() => cacheJobForSession(job)}
                     >
-                      <Sparkles size={15} /> Build Resume for This Job
+                      <Sparkles size={15} /> Make Resume / CV for This Job
                     </Link>
                   </div>
                 )}

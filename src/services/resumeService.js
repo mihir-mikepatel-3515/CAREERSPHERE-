@@ -78,7 +78,7 @@ export function getResumeCollection() {
           {
             id,
             title: draft.resumeTitle || draft.customizations?.resumeTitle || "My Professional Resume",
-            selectedTemplate: draft.selectedTemplate || "classic",
+            selectedTemplate: draft.selectedTemplate || "enhancv-double-contour",
             resumeFormat: "reverse-chronological",
             countryFormat: "india",
             customization: draft.customization || draft.customizations || {},
@@ -121,7 +121,7 @@ export function createResumeVersion(initial = {}) {
   const newResume = {
     id: createResumeId(),
     title: initial.title || "Untitled Resume",
-    selectedTemplate: initial.selectedTemplate || "classic",
+    selectedTemplate: initial.selectedTemplate || "enhancv-double-contour",
     resumeFormat: initial.resumeFormat || "reverse-chronological",
     countryFormat: initial.countryFormat || "india",
     jobTarget: initial.jobTarget || null,

@@ -1,7 +1,8 @@
 
 "use client";
 
-import { Globe, Eye, EyeOff, RotateCcw } from "lucide-react";
+import { Globe, Eye, EyeOff, Palette, RotateCcw, Sun, Moon } from "lucide-react";
+import { PORTFOLIO_ACCENT_PRESETS } from "@/data/portfolioTemplates";
 
 const SECTIONS = [
   ["about", "About Me"],
@@ -10,6 +11,7 @@ const SECTIONS = [
   ["skills", "Skills"],
   ["projects", "Projects"],
   ["certifications", "Certifications"],
+  ["testimonials", "Testimonials & Impact"],
   ["contact", "Contact Information"],
 ];
 
@@ -79,6 +81,66 @@ export default function PortfolioEditor({ value = {}, onChange }) {
 
       <div className="cs-studio-section-toggles">
         <div className="cs-studio-subheading">
+          <Palette size={17} />
+          <strong>Theme &amp; Accent</strong>
+        </div>
+
+        <div className="wx-editor-theme-row" role="group" aria-label="Theme polarity">
+          {[
+            ["default", "Auto"],
+            ["light", "Light"],
+            ["dark", "Dark"],
+          ].map(([mode, label]) => {
+            const active = (value.themeMode || "default") === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                className={`wx-theme-pill ${active ? "is-active" : ""}`}
+                onClick={() => update("themeMode", mode)}
+              >
+                {mode === "light" && <Sun size={13} />}
+                {mode === "dark" && <Moon size={13} />}
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="wx-accent-swatch-row" role="group" aria-label="Accent color presets">
+          <button
+            type="button"
+            className={`wx-accent-chip ${!value.accentColor ? "is-active" : ""}`}
+            onClick={() => update("accentColor", "")}
+            title="Template Default Accent"
+          >
+            Auto
+          </button>
+          {PORTFOLIO_ACCENT_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`wx-accent-dot ${
+                value.accentColor === preset.value ? "is-active" : ""
+              }`}
+              style={{ backgroundColor: preset.value }}
+              onClick={() => update("accentColor", preset.value)}
+              title={preset.label}
+              aria-label={preset.label}
+            />
+          ))}
+          <input
+            type="color"
+            className="wx-accent-custom"
+            value={value.accentColor || "#2563eb"}
+            onChange={(event) => update("accentColor", event.target.value)}
+            aria-label="Custom accent color"
+          />
+        </div>
+      </div>
+
+      <div className="cs-studio-section-toggles">
+        <div className="cs-studio-subheading">
           <Eye size={17} />
           <strong>Portfolio sections</strong>
         </div>
@@ -109,6 +171,9 @@ export default function PortfolioEditor({ value = {}, onChange }) {
             tagline: "",
             about: "",
             featuredProjects: "",
+            visualMode: "studio-bento",
+            themeMode: "default",
+            accentColor: "",
             visibleSections: SECTIONS.map(([key]) => key),
           })
         }

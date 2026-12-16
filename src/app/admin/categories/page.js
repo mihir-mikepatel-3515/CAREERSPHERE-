@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { useToast } from "@/context/ToastContext";
 
 import {
   getAllJobs,
@@ -10,9 +11,11 @@ import {
 } from "@/services/jobService";
 
 export default function AdminCategoriesPage() {
+  const toast = useToast();
   const [categories, setCategories] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [newCategory, setNewCategory] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -23,23 +26,37 @@ export default function AdminCategoriesPage() {
 
   function handleAdd(event) {
     event.preventDefault();
+    setErrorMsg("");
     const cleaned = newCategory.trim();
-    if (!cleaned) return;
+    if (!cleaned) {
+      setErrorMsg("Enter a category name first.");
+      return;
+    }
     const exists = categories.some(
       (item) => item.toLowerCase() === cleaned.toLowerCase()
     );
-    if (exists) return;
+    if (exists) {
+      const msg = `"${cleaned}" already exists.`;
+      setErrorMsg(msg);
+      toast.info(msg);
+      return;
+    }
     const next = [...categories, cleaned];
     saveManagedCategories(next);
     setCategories(next);
     setNewCategory("");
+    toast.success(`Added category "${cleaned}".`);
   }
 
   function handleRemove(category) {
-    if (categories.length <= 1) return;
+    if (categories.length <= 1) {
+      toast.error("At least one category must remain.");
+      return;
+    }
     const next = categories.filter((item) => item !== category);
     saveManagedCategories(next);
     setCategories(next);
+    toast.info(`Removed category "${category}".`);
   }
 
   return (
@@ -69,6 +86,11 @@ export default function AdminCategoriesPage() {
             <Plus size={16} /> Add Category
           </button>
         </form>
+        {errorMsg && (
+          <p style={{ color: "#dc2626", fontSize: 12.5, marginTop: -10, marginBottom: 14 }} role="alert">
+            {errorMsg}
+          </p>
+        )}
 
         <div className="cs-admin-table-wrap">
           <table className="cs-admin-table">

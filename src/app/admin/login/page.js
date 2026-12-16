@@ -8,27 +8,49 @@ import {
   DEMO_ADMIN_EMAIL,
   DEMO_ADMIN_PASSCODE,
 } from "@/lib/adminAuth";
+import { useToast } from "@/context/ToastContext";
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const toast = useToast();
   const [email, setEmail] = useState(DEMO_ADMIN_EMAIL);
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (loading) return;
     setError("");
+    setLoading(true);
 
-    if (
-      email.trim().toLowerCase() !== DEMO_ADMIN_EMAIL ||
-      passcode.trim() !== DEMO_ADMIN_PASSCODE
-    ) {
-      setError("Invalid demo administrator credentials.");
-      return;
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password: passcode.trim(),
+          role: "admin",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data?.success) {
+        const msg = data?.message || "Invalid administrator credentials.";
+        setError(msg);
+        toast.error(msg);
+        setLoading(false);
+        return;
+      }
+
+      createAdminSession(email.trim().toLowerCase());
+      toast.success("Signed in to Admin Panel.");
+      router.push("/admin/dashboard");
+    } catch {
+      setError("Unable to reach authentication server.");
+      setLoading(false);
     }
-
-    createAdminSession(email.trim().toLowerCase());
-    router.push("/admin/dashboard");
   }
 
   return (

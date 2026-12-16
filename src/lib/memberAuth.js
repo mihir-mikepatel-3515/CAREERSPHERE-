@@ -1,199 +1,437 @@
+"use client";
 
-const MEMBERS_KEY = "careersphere-members";
-const SESSION_KEY = "careersphere-member-session";
+export const CS_USERS_KEY = "cs_users";
+export const CS_SESSION_KEY = "cs_session";
 
-export function getMembers() {
-  if (typeof window === "undefined") return [];
+// Legacy keys retained only for automatic one-time migration so existing browser accounts carry over.
+const LEGACY_MEMBERS_KEY = "careersphere-members";
+const LEGACY_SESSION_KEY = "careersphere-member-session";
+
+function notifyAuthUpdated() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event("careersphere-auth-updated"));
+  window.dispatchEvent(new Event("storage"));
+}
+
+function migrateLegacyStorageIfNeeded() {
+  if (typeof window === "undefined") return;
 
   try {
-    const value = JSON.parse(localStorage.getItem(MEMBERS_KEY) || "[]");
-    return Array.isArray(value) ? value : [];
+    const existingUsersRaw = localStorage.getItem(CS_USERS_KEY);
+    if (!existingUsersRaw) {
+      const legacyMembersRaw = localStorage.getItem(LEGACY_MEMBERS_KEY);
+      if (legacyMembersRaw) {
+        const parsed = JSON.parse(legacyMembersRaw);
+        if (Array.isArray(parsed)) {
+          localStorage.setItem(CS_USERS_KEY, JSON.stringify(parsed));
+        }
+      }
+    }
+
+    const existingSessionRaw = localStorage.getItem(CS_SESSION_KEY);
+    if (!existingSessionRaw) {
+      const legacySessionRaw = localStorage.getItem(LEGACY_SESSION_KEY);
+      if (legacySessionRaw) {
+        const parsedSession = JSON.parse(legacySessionRaw);
+        const userId = parsedSession?.userId || parsedSession?.memberId;
+        if (userId) {
+          const users = JSON.parse(localStorage.getItem(CS_USERS_KEY) || "[]");
+          const matched = Array.isArray(users)
+            ? users.find((u) => u.id === userId)
+            : null;
+          localStorage.setItem(
+            CS_SESSION_KEY,
+            JSON.stringify({
+              userId,
+              email: matched?.email || "",
+              loggedInAt: parsedSession.loggedInAt || new Date().toISOString(),
+            })
+          );
+        }
+      }
+    }
+  } catch {
+    // Ignore storage migration errors cleanly
+  }
+}
+
+export function getUsers() {
+  if (typeof window === "undefined") return [];
+  migrateLegacyStorageIfNeeded();
+
+  try {
+    const raw = JSON.parse(localStorage.getItem(CS_USERS_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
   } catch {
     return [];
   }
 }
 
-function normalizeMobileDigits(value) {
-  return String(value || "").replace(/\D/g, "");
-}
-
-export function registerMember(member) {
-  if (typeof window === "undefined") {
-    return { success: false, message: "Registration is available in the browser only." };
-  }
-
-  const members = getMembers();
-
-  const email = String(member.email || "").trim().toLowerCase();
-  const mobile = String(member.mobile || "").trim();
-  const mobileDigits = normalizeMobileDigits(mobile);
-
-  const duplicate = members.find(
-    (item) =>
-      String(item.email || "").toLowerCase() === email ||
-      (mobileDigits && normalizeMobileDigits(item.mobile) === mobileDigits)
-  );
-
-  if (duplicate) {
-    return {
-      success: false,
-      message: "This email or mobile number is already registered.",
-    };
-  }
-
-  const newMember = {
-    id: `MEM-${Date.now()}`,
-    name: String(member.name || "").trim(),
-    email,
-    mobile,
-    emailVerified: true,
-    mobileVerified: true,
-    profile: {},
-    createdAt: new Date().toISOString(),
-  };
-
+export function saveUsers(users) {
+  if (typeof window === "undefined") return false;
   try {
-    localStorage.setItem(
-      MEMBERS_KEY,
-      JSON.stringify([...members, newMember])
-    );
-
-    return { success: true, member: newMember };
-  } catch {
-    return {
-      success: false,
-      message: "Unable to save registration information.",
-    };
-  }
-}
-
-export function registerMemberAndCreateSession(member) {
-  const result = registerMember(member);
-  if (!result.success) return result;
-
-  if (createMemberSession(result.member)) return result;
-
-  // Roll back the account if the browser cannot persist its signed-in session.
-  try {
-    const remaining = getMembers().filter((item) => item.id !== result.member.id);
-    localStorage.setItem(MEMBERS_KEY, JSON.stringify(remaining));
-  } catch {
-    // Preserve the actionable session error below even if cleanup is blocked.
-  }
-
-  return {
-    success: false,
-    message: "Your browser could not save the account session. Enable site storage and try again.",
-  };
-}
-
-export function findMember(email, mobile) {
-  const normalizedEmail = String(email || "").trim().toLowerCase();
-  const normalizedDigits = normalizeMobileDigits(mobile);
-
-  return getMembers().find(
-    (member) =>
-      String(member.email || "").toLowerCase() === normalizedEmail &&
-      normalizeMobileDigits(member.mobile) === normalizedDigits
-  );
-}
-
-export function createMemberSession(member) {
-  if (typeof window === "undefined" || !member?.id) return false;
-
-  try {
-    localStorage.setItem(
-      SESSION_KEY,
-      JSON.stringify({
-        memberId: member.id,
-        loggedInAt: new Date().toISOString(),
-      })
-    );
+    localStorage.setItem(CS_USERS_KEY, JSON.stringify(users));
+    notifyAuthUpdated();
     return true;
   } catch {
     return false;
   }
 }
 
-export function getCurrentMember() {
+export function getSession() {
   if (typeof window === "undefined") return null;
+  migrateLegacyStorageIfNeeded();
 
   try {
-    const session = JSON.parse(
-      localStorage.getItem(SESSION_KEY) || "null"
-    );
-
-    if (!session?.memberId) return null;
-
-    return (
-      getMembers().find(
-        (member) => member.id === session.memberId
-      ) || null
-    );
+    const parsed = JSON.parse(localStorage.getItem(CS_SESSION_KEY) || "null");
+    if (!parsed?.userId) return null;
+    return parsed;
   } catch {
     return null;
   }
 }
 
-export function updateMember(memberId, changes = {}) {
+export function setSession(user) {
+  if (typeof window === "undefined" || !user?.id) return false;
+  try {
+    localStorage.setItem(
+      CS_SESSION_KEY,
+      JSON.stringify({
+        userId: user.id,
+        email: String(user.email || "").trim().toLowerCase(),
+        loggedInAt: new Date().toISOString(),
+      })
+    );
+    notifyAuthUpdated();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearSession() {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(CS_SESSION_KEY);
+    localStorage.removeItem(LEGACY_SESSION_KEY);
+    notifyAuthUpdated();
+  } catch {
+    // Ignore
+  }
+}
+
+export function getCurrentUser() {
+  const session = getSession();
+  if (!session?.userId) return null;
+  return getUsers().find((u) => u.id === session.userId) || null;
+}
+
+export function registerUser({ name, email, password, confirmPassword }) {
   if (typeof window === "undefined") {
+    return { success: false, message: "Registration is available in the browser only." };
+  }
+
+  const trimmedName = String(name || "").trim();
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const rawPassword = String(password || "");
+  const rawConfirm = String(confirmPassword ?? rawPassword);
+
+  if (trimmedName.length < 2) {
+    return { success: false, message: "Please enter your full name (at least 2 characters)." };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return { success: false, message: "Please enter a valid email address." };
+  }
+  if (rawPassword.length < 8) {
+    return { success: false, message: "Password must be at least 8 characters long." };
+  }
+  if (rawPassword !== rawConfirm) {
+    return { success: false, message: "Passwords do not match." };
+  }
+
+  const users = getUsers();
+  const duplicate = users.find(
+    (item) => String(item.email || "").toLowerCase() === normalizedEmail
+  );
+  if (duplicate) {
     return {
       success: false,
-      message: "Browser storage unavailable.",
+      message: "An account with this email already exists. Please sign in.",
     };
   }
 
-  const members = getMembers();
-  const memberIndex = members.findIndex(
-    (member) => member.id === memberId
+  const newUser = {
+    id: `USR-${Date.now()}`,
+    name: trimmedName,
+    email: normalizedEmail,
+    password: rawPassword,
+    mobile: "",
+    role: "member",
+    plan: "free",
+    emailVerified: false,
+    mobileVerified: false,
+    profile: {},
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (!saveUsers([...users, newUser])) {
+    return { success: false, message: "Unable to save account in browser storage." };
+  }
+
+  if (!setSession(newUser)) {
+    saveUsers(users);
+    return { success: false, message: "Unable to create user session." };
+  }
+
+  return { success: true, user: newUser, member: newUser };
+}
+
+export function loginUser({ email, password }) {
+  if (typeof window === "undefined") {
+    return { success: false, message: "Sign in is available in the browser only." };
+  }
+
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const rawPassword = String(password || "");
+
+  if (!normalizedEmail || !rawPassword) {
+    return { success: false, message: "Please enter your email and password." };
+  }
+
+  const users = getUsers();
+  const matched = users.find(
+    (u) =>
+      String(u.email || "").toLowerCase() === normalizedEmail &&
+      String(u.password || "") === rawPassword
   );
 
-  if (memberIndex === -1) {
+  if (!matched) {
+    return { success: false, message: "Invalid email or password." };
+  }
+
+  if (!setSession(matched)) {
+    return { success: false, message: "Unable to start sign-in session." };
+  }
+
+  return { success: true, user: matched, member: matched };
+}
+
+export function verifyResetEmail(email) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return { success: false, message: "Please enter a valid email address." };
+  }
+
+  const matched = getUsers().find(
+    (u) => String(u.email || "").toLowerCase() === normalizedEmail
+  );
+
+  if (!matched) {
     return {
       success: false,
-      message: "Member account could not be found.",
+      message: "No account was found with that email address.",
     };
   }
 
-  const currentMember = members[memberIndex];
+  return {
+    success: true,
+    user: { id: matched.id, name: matched.name, email: matched.email },
+  };
+}
 
+export function resetPassword({ email, newPassword, confirmPassword }) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const nextPass = String(newPassword || "");
+  const confirmPass = String(confirmPassword || "");
+
+  if (nextPass.length < 8) {
+    return { success: false, message: "New password must be at least 8 characters." };
+  }
+  if (nextPass !== confirmPass) {
+    return { success: false, message: "New password and confirm password do not match." };
+  }
+
+  const users = getUsers();
+  const index = users.findIndex(
+    (u) => String(u.email || "").toLowerCase() === normalizedEmail
+  );
+
+  if (index === -1) {
+    return { success: false, message: "Registered email could not be found." };
+  }
+
+  const updated = {
+    ...users[index],
+    password: nextPass,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const nextUsers = [...users];
+  nextUsers[index] = updated;
+
+  if (!saveUsers(nextUsers)) {
+    return { success: false, message: "Unable to save new password." };
+  }
+
+  return { success: true, user: updated };
+}
+
+export function changePassword({ currentPassword, newPassword, confirmPassword }) {
+  const active = getCurrentUser();
+  if (!active) {
+    return { success: false, message: "Please sign in first." };
+  }
+
+  const currentInput = String(currentPassword || "");
+  const nextInput = String(newPassword || "");
+  const confirmInput = String(confirmPassword || "");
+
+  if (currentInput !== String(active.password || "")) {
+    return { success: false, message: "Current password is incorrect." };
+  }
+  if (nextInput.length < 8) {
+    return { success: false, message: "New password must be at least 8 characters." };
+  }
+  if (nextInput === currentInput) {
+    return {
+      success: false,
+      message: "New password must be different from your current password.",
+    };
+  }
+  if (nextInput !== confirmInput) {
+    return {
+      success: false,
+      message: "New password and confirm password do not match.",
+    };
+  }
+
+  const users = getUsers();
+  const index = users.findIndex((u) => u.id === active.id);
+  if (index === -1) {
+    return { success: false, message: "Account record could not be found." };
+  }
+
+  const updated = {
+    ...users[index],
+    password: nextInput,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const nextUsers = [...users];
+  nextUsers[index] = updated;
+
+  if (!saveUsers(nextUsers)) {
+    return { success: false, message: "Unable to save updated password." };
+  }
+
+  return { success: true, user: updated };
+}
+
+export function updateProfileForCurrentUser(nextProfile) {
+  const active = getCurrentUser();
+  if (!active) {
+    return { success: false, message: "Please sign in first." };
+  }
+
+  const users = getUsers();
+  const index = users.findIndex((u) => u.id === active.id);
+  if (index === -1) {
+    return { success: false, message: "Account record could not be found." };
+  }
+
+  const updated = {
+    ...users[index],
+    name: nextProfile?.personalInfo?.fullName || users[index].name,
+    profile: nextProfile,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const nextUsers = [...users];
+  nextUsers[index] = updated;
+
+  if (!saveUsers(nextUsers)) {
+    return { success: false, message: "Unable to update saved profile." };
+  }
+
+  return { success: true, user: updated };
+}
+
+// ======================================================
+// COMPATIBILITY ALIASES FOR EXISTING MODULES & ADMIN
+// ======================================================
+
+export function getMembers() {
+  return getUsers();
+}
+
+export function getCurrentMember() {
+  return getCurrentUser();
+}
+
+export function logoutMember() {
+  clearSession();
+}
+
+export function createMemberSession(member) {
+  return setSession(member);
+}
+
+export function findMember(email, mobile) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedDigits = String(mobile || "").replace(/\D/g, "");
+  return getUsers().find(
+    (u) =>
+      String(u.email || "").toLowerCase() === normalizedEmail &&
+      (!normalizedDigits || String(u.mobile || "").replace(/\D/g, "") === normalizedDigits)
+  );
+}
+
+export function registerMember(member) {
+  return registerUser({
+    name: member?.name,
+    email: member?.email,
+    password: member?.password || "CareerSphere2026",
+    confirmPassword: member?.password || "CareerSphere2026",
+  });
+}
+
+export function registerMemberAndCreateSession(member) {
+  return registerMember(member);
+}
+
+export function updateMember(memberId, changes = {}) {
+  if (typeof window === "undefined") {
+    return { success: false, message: "Browser storage unavailable." };
+  }
+
+  const users = getUsers();
+  const memberIndex = users.findIndex((member) => member.id === memberId);
+  if (memberIndex === -1) {
+    return { success: false, message: "Member account could not be found." };
+  }
+
+  const currentMember = users[memberIndex];
   const updatedName =
-    changes.name !== undefined
-      ? String(changes.name).trim()
-      : currentMember.name;
-
+    changes.name !== undefined ? String(changes.name).trim() : currentMember.name;
   const updatedEmail =
     changes.email !== undefined
       ? String(changes.email).trim().toLowerCase()
       : currentMember.email;
-
   const updatedMobile =
-    changes.mobile !== undefined
-      ? String(changes.mobile).trim()
-      : currentMember.mobile;
+    changes.mobile !== undefined ? String(changes.mobile).trim() : currentMember.mobile;
 
-  if (!updatedName || !updatedEmail || !updatedMobile) {
-    return {
-      success: false,
-      message: "Name, email and mobile number are required.",
-    };
+  if (!updatedName || !updatedEmail) {
+    return { success: false, message: "Name and email are required." };
   }
 
-  const updatedDigits = normalizeMobileDigits(updatedMobile);
-  const duplicate = members.find(
+  const duplicate = users.find(
     (member) =>
       member.id !== memberId &&
-      (
-        String(member.email || "").toLowerCase() === updatedEmail ||
-        (updatedDigits && normalizeMobileDigits(member.mobile) === updatedDigits)
-      )
+      String(member.email || "").toLowerCase() === updatedEmail
   );
-
   if (duplicate) {
-    return {
-      success: false,
-      message: "Another account already uses this email or mobile number.",
-    };
+    return { success: false, message: "Another account already uses this email." };
   }
 
   const updatedMember = {
@@ -201,6 +439,9 @@ export function updateMember(memberId, changes = {}) {
     name: updatedName,
     email: updatedEmail,
     mobile: updatedMobile,
+    role: changes.role || currentMember.role || "member",
+    plan: changes.plan === "pro" ? "pro" : changes.plan === "free" ? "free" : currentMember.plan || "free",
+    profile: changes.profile !== undefined ? changes.profile : currentMember.profile,
     emailVerified:
       changes.emailVerified !== undefined
         ? Boolean(changes.emailVerified)
@@ -212,26 +453,58 @@ export function updateMember(memberId, changes = {}) {
     updatedAt: new Date().toISOString(),
   };
 
-  const updatedMembers = [...members];
-  updatedMembers[memberIndex] = updatedMember;
+  const nextUsers = [...users];
+  nextUsers[memberIndex] = updatedMember;
 
-  try {
-    localStorage.setItem(MEMBERS_KEY, JSON.stringify(updatedMembers));
-
-    return {
-      success: true,
-      member: updatedMember,
-    };
-  } catch {
-    return {
-      success: false,
-      message: "Unable to update account information.",
-    };
+  if (!saveUsers(nextUsers)) {
+    return { success: false, message: "Unable to update member details." };
   }
+
+  return { success: true, member: updatedMember, user: updatedMember };
 }
 
-export function logoutMember() {
-  if (typeof window !== "undefined") {
-    localStorage.removeItem(SESSION_KEY);
-  }
+export function upsertSyncedUser(serverUser, passwordForLocalMirror = "") {
+  if (typeof window === "undefined" || !serverUser?.id) return null;
+  const users = getUsers();
+  const normalizedEmail = String(serverUser.email || "").trim().toLowerCase();
+  const existingIdx = users.findIndex(
+    (u) => u.id === serverUser.id || String(u.email || "").toLowerCase() === normalizedEmail
+  );
+
+  const mergedUser =
+    existingIdx >= 0
+      ? {
+          ...users[existingIdx],
+          ...serverUser,
+          email: normalizedEmail,
+          password: passwordForLocalMirror || users[existingIdx].password || "",
+          role: serverUser.role || users[existingIdx].role || "member",
+          plan: serverUser.plan || users[existingIdx].plan || "free",
+          profile: users[existingIdx].profile || {},
+        }
+      : {
+          ...serverUser,
+          email: normalizedEmail,
+          password: passwordForLocalMirror,
+          role: serverUser.role || "member",
+          plan: serverUser.plan || "free",
+          profile: {},
+        };
+
+  const nextUsers =
+    existingIdx >= 0
+      ? users.map((u, i) => (i === existingIdx ? mergedUser : u))
+      : [...users, mergedUser];
+
+  saveUsers(nextUsers);
+  setSession(mergedUser);
+  return mergedUser;
+}
+
+export function deleteUserLocally(userId) {
+  if (typeof window === "undefined" || !userId) return false;
+  const users = getUsers().filter((u) => u.id !== userId);
+  saveUsers(users);
+  clearSession();
+  return true;
 }

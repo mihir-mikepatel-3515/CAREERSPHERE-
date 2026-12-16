@@ -11,7 +11,7 @@ const features = [
   {
     icon: "▤",
     title: "Multi-Version Resume Studio",
-    text: "Switch across 25 ATS-aware templates, reorder sections, tailor versions per job, and export PDF, Word, or TXT.",
+    text: "Switch across all ATS-aware templates, reorder sections, tailor versions per job, and export PDF or Word.",
     href: "/templates",
     cta: "Browse Templates",
   },

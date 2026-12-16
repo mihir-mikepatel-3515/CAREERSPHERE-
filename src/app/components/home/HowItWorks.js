@@ -12,12 +12,12 @@ const steps = [
   {
     number: "03",
     title: "Customize resumes & letters",
-    text: "Pick from 25 templates, reorder sections live, and create job-specific versions.",
+    text: "Pick from all templates, reorder sections live, and create job-specific versions.",
   },
   {
     number: "04",
     title: "Export, publish & track",
-    text: "Download PDF/DOC/TXT, publish a portfolio preview, and track job applications.",
+    text: "Download PDF or Word (.doc), publish a live portfolio website, and track job applications.",
   },
 ];
 

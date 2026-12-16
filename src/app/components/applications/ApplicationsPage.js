@@ -11,6 +11,8 @@ import {
   FileText,
   List,
   MapPin,
+  Maximize2,
+  Minimize2,
   Plus,
   Trash2,
   X,
@@ -24,6 +26,7 @@ import {
 } from "@/lib/storage";
 import { listResumes } from "@/services/resumeService";
 import { listCoverLetters } from "@/services/coverLetterService";
+import { useToast } from "@/context/ToastContext";
 import styles from "../jobs/JobFinder.module.css";
 
 const STAGES = [
@@ -56,12 +59,14 @@ function formatDate(value) {
 }
 
 export default function ApplicationsPage() {
+  const toast = useToast();
   const [applications, setApplications] = useState([]);
   const [resumes, setResumes] = useState([]);
   const [coverLetters, setCoverLetters] = useState([]);
   const [filter, setFilter] = useState("All");
   const [viewMode, setViewMode] = useState("list");
   const [showAddModal, setShowAddModal] = useState(false);
+  const [addModalFullscreen, setAddModalFullscreen] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   const [newForm, setNewForm] = useState({
@@ -114,6 +119,7 @@ export default function ApplicationsPage() {
     const result = updateApplicationStatus(id, nextStatus);
     if (result.success) {
       setApplications(result.applications);
+      toast.success(`Status updated to ${nextStatus}.`);
     }
   }
 
@@ -124,6 +130,7 @@ export default function ApplicationsPage() {
     const result = deleteApplication(id);
     if (result.success) {
       setApplications(result.applications);
+      toast.info("Application record removed.");
     }
   }
 
@@ -154,6 +161,7 @@ export default function ApplicationsPage() {
     if (res.success) {
       setApplications(res.applications);
       setShowAddModal(false);
+      toast.success(`Added "${newForm.jobTitle.trim()}" to Job Tracker.`);
       setNewForm({
         jobTitle: "",
         company: "",
@@ -422,22 +430,46 @@ export default function ApplicationsPage() {
         <div
           className={styles.applyModalOverlay}
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowAddModal(false);
+            if (event.target === event.currentTarget) {
+              if (addModalFullscreen) {
+                setAddModalFullscreen(false);
+              } else {
+                setShowAddModal(false);
+              }
+            }
           }}
         >
-          <section className={styles.applyModal} role="dialog" aria-modal="true">
+          <section
+            className={`${styles.applyModal} ${addModalFullscreen ? "cs-modal-fullscreen" : ""}`}
+            role="dialog"
+            aria-modal="true"
+          >
             <header className={styles.applyModalHeader}>
               <div>
                 <span className={styles.eyebrow}>ADD TO TRACKER</span>
                 <h2>Add Manual / External Application</h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
+              <div className="cs-modal-header-actions">
+                <button
+                  type="button"
+                  onClick={() => setAddModalFullscreen((v) => !v)}
+                  aria-label={addModalFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                  title={addModalFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                >
+                  {addModalFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddModalFullscreen(false);
+                    setShowAddModal(false);
+                  }}
+                  aria-label="Close"
+                  title="Close"
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </header>
 
             <form onSubmit={handleAddManual} className={styles.applyForm}>

@@ -1,23 +1,7 @@
 "use client";
 
+import { resolvePortfolioTemplateId } from "@/data/portfolioTemplates";
 import PortfolioPreview from "./PortfolioPreview";
-
-const LAYOUT_LABELS = {
-  developer: "Bento Interactive",
-  software: "Bento Interactive",
-  data: "Bento Interactive",
-  creative: "Split Studio",
-  designer: "Split Studio",
-  marketing: "Split Studio",
-  minimal: "Editorial Minimal",
-  elegant: "Editorial Minimal",
-  academic: "Editorial Minimal",
-  compact: "Editorial Minimal",
-  photography: "Visual Showcase",
-  bold: "Visual Showcase",
-  freelancer: "Visual Showcase",
-  student: "Visual Showcase",
-};
 
 const FALLBACK_SAMPLE_PROFILE = {
   personalInfo: {
@@ -64,13 +48,15 @@ export default function PortfolioTemplates({
       ? previewProfile
       : FALLBACK_SAMPLE_PROFILE;
 
+  const resolvedSelected = resolvePortfolioTemplateId(selectedTemplate);
+
   return (
     <div className="cs-studio-template-grid cs-portfolio-template-grid">
       {templates.map((template) => (
         <article
           key={template.id}
           className={`cs-studio-template-card ${
-            selectedTemplate === template.id ? "selected" : ""
+            resolvedSelected === template.id ? "selected" : ""
           }`}
         >
           <div className="cs-portfolio-preview-trigger">
@@ -83,7 +69,12 @@ export default function PortfolioTemplates({
                 <PortfolioPreview
                   profile={effectiveProfile}
                   template={template.id}
-                  customizations={customizations}
+                  customizations={{
+                    ...customizations,
+                    visualMode: "",
+                    themeMode: "default",
+                    accentColor: "",
+                  }}
                   isMiniature
                 />
               </div>
@@ -99,19 +90,19 @@ export default function PortfolioTemplates({
           <div className="cs-studio-template-info">
             <div>
               <span className="cs-pf-layout-badge">
-                {LAYOUT_LABELS[template.id] || "Executive Flagship"}
+                {template.badge || template.category || "Portfolio Site"}
               </span>
               <h3>{template.name}</h3>
               <p>{template.description}</p>
             </div>
-            {selectedTemplate === template.id && (
+            {resolvedSelected === template.id && (
               <span className="cs-studio-selected-mark">✓</span>
             )}
           </div>
 
           <div className="cs-studio-template-actions">
             <button type="button" onClick={() => onSelect(template.id)}>
-              {selectedTemplate === template.id ? "Selected" : "Use Template"}
+              {resolvedSelected === template.id ? "Selected" : "Use Template"}
             </button>
             <button
               type="button"

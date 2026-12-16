@@ -13,6 +13,7 @@ import {
 import { getCurrentMember } from "@/lib/memberAuth";
 import { getProfileData } from "@/lib/profileManager";
 import { getAllJobs } from "@/services/jobService";
+import { useToast } from "@/context/ToastContext";
 
 const INTERVIEW_TYPES = [
   { id: "behavioral", label: "Behavioral (STAR)" },
@@ -79,6 +80,7 @@ function evaluateAnswer(answer, role) {
 }
 
 export default function InterviewStudioPage() {
+  const toast = useToast();
   const [profile, setProfile] = useState(null);
   const [jobs, setJobs] = useState([]);
   const [targetRole, setTargetRole] = useState("");
@@ -144,6 +146,7 @@ export default function InterviewStudioPage() {
     };
     persistSessions([entry, ...sessions]);
     setFeedback(evaluation);
+    toast.success(`Practice answer saved (score: ${evaluation.score}%).`);
   }
 
   return (

@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Wallet,
   FileText,
+  Send,
 } from "lucide-react";
 
 import {
@@ -19,6 +20,7 @@ import {
   removeSavedJob,
 } from "@/lib/storage";
 import { getManagedJobById } from "@/services/jobService";
+import { cacheJobForSession, sanitizeJobRecord } from "@/lib/sanitizeText";
 
 import styles from "./JobFinder.module.css";
 
@@ -31,7 +33,7 @@ export default function SavedJobsPage() {
 
     function syncSaved() {
       const raw = getSavedJobs();
-      const hydrated = raw.map((item) => getManagedJobById(item.id) || item);
+      const hydrated = raw.map((item) => sanitizeJobRecord(getManagedJobById(item.id) || item)).filter(Boolean);
       setJobs(hydrated);
       setLoaded(true);
     }
@@ -169,17 +171,27 @@ export default function SavedJobsPage() {
 
                   <div className={styles.jobCardLinks}>
                     <Link
-                      href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
+                      href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}&apply=1`}
                       className={styles.tailorLink}
+                      onClick={() => cacheJobForSession(job)}
                     >
                       <FileText size={14} /> Make CV
                     </Link>
 
                     <Link
+                      href={`/candidate/jobs/${job.id}?apply=1`}
+                      className={styles.tailorLink}
+                      onClick={() => cacheJobForSession(job)}
+                    >
+                      <Send size={14} /> Apply
+                    </Link>
+
+                    <Link
                       href={`/candidate/jobs/${job.id}`}
                       className={styles.detailsLink}
+                      onClick={() => cacheJobForSession(job)}
                     >
-                      View details <ArrowRight size={16} />
+                      Details <ArrowRight size={16} />
                     </Link>
                   </div>
                 </div>

@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 
 import { getCurrentMember, logoutMember } from "@/lib/memberAuth";
+import ThemeToggle from "@/app/components/common/ThemeToggle";
 import { scrollAndFocusTarget } from "@/lib/scrollToField";
 import {
   getProfileData,
@@ -40,6 +41,7 @@ import {
   canAccessResume,
   canAccessPortfolio,
   getPendingProposals,
+  getUnlockThresholds,
 } from "@/lib/profileManager";
 
 const navigation = [
@@ -346,13 +348,14 @@ function CandidateShellContent({ children }) {
     setSidebarOpen(false);
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
     logoutMember();
     setMember(null);
     setProfile(null);
     setProfileLoaded(false);
     setProfileMenuOpen(false);
-    router.replace("/signin");
+    router.replace("/login");
   }
 
   function handleSearch(event) {
@@ -422,17 +425,16 @@ function CandidateShellContent({ children }) {
 
 
 
-const requiredCompletion = isPortfolioPage ? 80 : 60;
+const { resume: resumeThreshold, portfolio: portfolioThreshold } = getUnlockThresholds();
+const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshold;
 
   const lockedTitle = isPortfolioPage
     ? "Unlock Your Professional Portfolio"
     : "Unlock Your AI Resume Builder";
 
-
-
  const lockedDescription = isPortfolioPage
-  ? "Complete and approve at least 80% of your Master Profile to unlock your professional portfolio."
-  : "Complete and approve at least 60% of your Master Profile to start building your professional resume.";
+  ? `Complete and approve at least ${portfolioThreshold}% of your Master Profile to unlock your professional portfolio.`
+  : `Complete and approve at least ${resumeThreshold}% of your Master Profile to start building your professional resume.`;
 
   const remaining = Math.max(0, requiredCompletion - completion);
 
@@ -499,12 +501,12 @@ const requiredCompletion = isPortfolioPage ? 80 : 60;
           </Link>
 
           <Link
-            href="/"
+            href="/jobs"
             className="cs-nav-link"
             onClick={closeSidebar}
           >
             <Home size={19} />
-            <span>Back to Website</span>
+            <span>Explore Public Site</span>
           </Link>
 
           <button
@@ -578,6 +580,8 @@ const requiredCompletion = isPortfolioPage ? 80 : 60;
                 Search
               </button>
             </form>
+
+            <ThemeToggle />
 
             <Link
               href="/candidate/notifications"
@@ -660,7 +664,7 @@ const requiredCompletion = isPortfolioPage ? 80 : 60;
             </section>
           )}
 
-          {profileLoaded && isLocked && (
+          {profileLoaded && isLocked ? (
             <section className="cs-access-gate">
               <div className="cs-access-icon">
                 <LockKeyhole size={34} />
@@ -724,9 +728,9 @@ const requiredCompletion = isPortfolioPage ? 80 : 60;
                 Your progress is saved as you complete and approve profile sections.
               </span>
             </section>
+          ) : (
+            children
           )}
-
-          <div hidden={isLocked}>{children}</div>
         </main>
       </div>
     </div>

@@ -11,12 +11,15 @@ import {
   Wallet,
   ArrowUpRight,
   FileText,
+  Send,
 } from "lucide-react";
 import { getCurrentMember } from "@/lib/memberAuth";
 import { isJobSaved, toggleSavedJob } from "@/lib/storage";
+import { cacheJobForSession, sanitizeJobRecord } from "@/lib/sanitizeText";
 import styles from "./JobFinder.module.css";
 
-export default function JobCard({ job, basePath = "/candidate/jobs" }) {
+export default function JobCard({ job: rawJob, basePath = "/candidate/jobs" }) {
+  const job = sanitizeJobRecord(rawJob) || rawJob;
   const router = useRouter();
   const [saved, setSaved] = useState(false);
 
@@ -90,16 +93,26 @@ export default function JobCard({ job, basePath = "/candidate/jobs" }) {
       <div className={styles.jobCardFooter}>
         <span className={styles.postedText}>{job.posted}</span>
         <div className={styles.jobCardLinks}>
-          {!job.isLive && (
-            <Link
-              href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}`}
-              className={styles.tailorLink}
-            >
-              <FileText size={14} /> Make CV
-            </Link>
-          )}
-          <Link href={`${basePath}/${job.id}`} className={styles.detailsLink}>
-            {job.isLive ? "View & apply" : "View details"} <ArrowUpRight size={16} />
+          <Link
+            href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}&apply=1`}
+            className={styles.tailorLink}
+            onClick={() => cacheJobForSession(job)}
+          >
+            <FileText size={14} /> Make CV
+          </Link>
+          <Link
+            href={`${basePath}/${job.id}?apply=1`}
+            className={styles.tailorLink}
+            onClick={() => cacheJobForSession(job)}
+          >
+            <Send size={14} /> Apply
+          </Link>
+          <Link
+            href={`${basePath}/${job.id}`}
+            className={styles.detailsLink}
+            onClick={() => cacheJobForSession(job)}
+          >
+            Details <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>

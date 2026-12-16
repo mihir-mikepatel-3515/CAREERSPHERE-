@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { getAdminSession, logoutAdmin } from "@/lib/adminAuth";
+import ThemeToggle from "@/app/components/common/ThemeToggle";
 
 const links = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
@@ -51,7 +52,8 @@ function AdminShellContent({ children }) {
     });
   }, [isLoginPage, pathname, router]);
 
-  function handleLogout() {
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
     logoutAdmin();
     setSession(null);
     router.replace("/admin/login");
@@ -140,6 +142,7 @@ function AdminShellContent({ children }) {
             <h2>Administration Panel</h2>
           </div>
           <div className="cs-admin-user">
+            <ThemeToggle />
             <span className="cs-admin-avatar">A</span>
             <span>{session?.email || "Admin"}</span>
           </div>

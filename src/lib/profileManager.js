@@ -1,4 +1,7 @@
-import { getCurrentMember } from "@/lib/memberAuth";
+import {
+  getCurrentMember,
+  updateProfileForCurrentUser,
+} from "@/lib/memberAuth";
 import { getAdminSettings } from "@/lib/adminAuth";
 
 import {
@@ -294,9 +297,16 @@ export function getProfileData() {
   try {
     const savedProfile = localStorage.getItem(key);
 
-    if (!savedProfile) return createEmptyProfile();
+    if (savedProfile) {
+      return mergeProfileDefaults(JSON.parse(savedProfile));
+    }
 
-    return mergeProfileDefaults(JSON.parse(savedProfile));
+    const memberProfile = getCurrentMember()?.profile;
+    if (memberProfile && typeof memberProfile === "object" && Object.keys(memberProfile).length > 0) {
+      return mergeProfileDefaults(memberProfile);
+    }
+
+    return createEmptyProfile();
   } catch (error) {
     console.error("Unable to load member profile:", error);
     return createEmptyProfile();
@@ -327,6 +337,7 @@ export function saveProfileData(profile) {
     };
 
     localStorage.setItem(key, JSON.stringify(updatedProfile));
+    updateProfileForCurrentUser(updatedProfile);
     window.dispatchEvent(
       new Event("careersphere-profile-updated")
     );

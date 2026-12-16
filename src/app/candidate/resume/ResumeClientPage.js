@@ -3,27 +3,29 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   Check,
+  CheckCircle2,
   Copy,
   Download,
-  ExternalLink,
   Eye,
   EyeOff,
   FileText,
-  Globe,
   LayoutGrid,
   LockKeyhole,
+  Maximize2,
+  Minimize2,
   Palette,
   Plus,
   Printer,
   Redo2,
   RefreshCw,
   Save,
+  Send,
   SlidersHorizontal,
   Sparkles,
   Target,
@@ -38,6 +40,7 @@ import {
 import {
   RESUME_TEMPLATES,
   RESUME_TEMPLATE_FILTERS,
+  resolveEnhancvTemplateId,
 } from "@/data/resumeTemplates";
 import { RESUME_EXAMPLES } from "@/data/examplesData";
 import { jobsData, getJobById } from "@/data/jobsData";
@@ -50,19 +53,27 @@ import {
   deleteResumeVersion,
   duplicateResumeVersion,
   getResumeCollection,
-  publishPublicResume,
   saveResumeCollection,
   updateResumeVersion,
 } from "@/services/resumeService";
+import { downloadResumeDoc } from "@/lib/resumeExport";
 import {
-  downloadResumeDoc,
-  downloadResumeTxt,
-} from "@/lib/resumeExport";
+  getSavedJobs,
+  hasAppliedToJob,
+  saveApplication,
+} from "@/lib/storage";
+import {
+  readCachedJobFromSession,
+  sanitizeJobRecord,
+} from "@/lib/sanitizeText";
 import {
   getProfileData,
   calculateProfileCompletion,
   canAccessResume,
 } from "@/lib/profileManager";
+import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
+import { canUseFeature } from "@/lib/planFeatures";
 import ResumeDocumentView, {
   DEFAULT_SECTION_ORDER,
   FONT_PRESETS,
@@ -134,7 +145,7 @@ function createDefaultCustomization(profile) {
     density: "standard",
     paperSize: "a4",
     contactSeparator: "dot",
-    showFooter: true,
+    showFooter: false,
   };
 }
 
@@ -149,25 +160,53 @@ function getOrderForFormat(formatId) {
 }
 
 function ResumeStudioContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const tailoredJobId = searchParams.get("jobId");
   const requestedTemplateId = searchParams.get("template");
   const requestedExampleSlug = searchParams.get("example");
   const requestedMode = searchParams.get("mode");
+  const isApplyFlow = searchParams.get("apply") === "1";
 
-  const tailoredJob = useMemo(
-    () =>
-      tailoredJobId
-        ? getJobById(tailoredJobId) || getManagedJobById(tailoredJobId)
-        : null,
-    [tailoredJobId]
-  );
+  const [fetchedTailoredJob, setFetchedTailoredJob] = useState(null);
 
+  const tailoredJob = useMemo(() => {
+    if (!tailoredJobId) return null;
+    const direct = getJobById(tailoredJobId) || getManagedJobById(tailoredJobId);
+    if (direct) return sanitizeJobRecord(direct);
+    if (typeof window !== "undefined") {
+      const cached = readCachedJobFromSession(tailoredJobId);
+      if (cached) return cached;
+      const fromSaved = getSavedJobs().find((j) => String(j.id) === String(tailoredJobId));
+      if (fromSaved) return sanitizeJobRecord(fromSaved);
+    }
+    return fetchedTailoredJob;
+  }, [tailoredJobId, fetchedTailoredJob]);
+
+  useEffect(() => {
+    if (!tailoredJobId || tailoredJob) return undefined;
+    if (!String(tailoredJobId).startsWith("LIVE-")) return undefined;
+    let cancelled = false;
+    fetch(`/api/jobs/${encodeURIComponent(tailoredJobId)}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!cancelled && payload?.job) {
+          setFetchedTailoredJob(sanitizeJobRecord(payload.job));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [tailoredJobId, tailoredJob]);
+
+  const { currentUser } = useAuth();
+  const toast = useToast();
   const [profile, setProfile] = useState(null);
   const [resumes, setResumes] = useState([]);
   const [activeResumeId, setActiveResumeId] = useState(null);
 
-  const [selectedTemplate, setSelectedTemplate] = useState("classic");
+  const [selectedTemplate, setSelectedTemplate] = useState("enhancv-double-contour");
   const [resumeFormat, setResumeFormat] = useState("reverse-chronological");
   const [countryFormat, setCountryFormat] = useState("india");
   const [activeFilter, setActiveFilter] = useState("All");
@@ -191,7 +230,9 @@ function ResumeStudioContent() {
   const [resumeTitle, setResumeTitle] = useState("My Professional Resume");
   const [customization, setCustomization] = useState(() => createDefaultCustomization(null));
   const [syncedProfileAt, setSyncedProfileAt] = useState(null);
-  const [publicSlug, setPublicSlug] = useState("");
+  const [livePreviewFullscreen, setLivePreviewFullscreen] = useState(false);
+  const [previewModalFullscreen, setPreviewModalFullscreen] = useState(false);
+  const [jobApplied, setJobApplied] = useState(false);
 
   const [undoStack, setUndoStack] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
@@ -212,15 +253,10 @@ function ResumeStudioContent() {
     skipHistoryRef.current = true;
     setActiveResumeId(resumeObj.id);
     setResumeTitle(resumeObj.title || "My Professional Resume");
-    setSelectedTemplate(
-      RESUME_TEMPLATES.some((t) => t.id === resumeObj.selectedTemplate)
-        ? resumeObj.selectedTemplate
-        : "classic"
-    );
+    setSelectedTemplate(resolveEnhancvTemplateId(resumeObj.selectedTemplate));
     setResumeFormat(resumeObj.resumeFormat || "reverse-chronological");
     setCountryFormat(resumeObj.countryFormat || "india");
     setSyncedProfileAt(resumeObj.syncedProfileAt || null);
-    setPublicSlug(resumeObj.publicSlug || "");
     setJobTarget({
       jobId: resumeObj.jobTarget?.jobId || "",
       title: resumeObj.jobTarget?.title || resumeObj.customization?.targetRole || "",
@@ -260,7 +296,7 @@ function ResumeStudioContent() {
       if (!collection.resumes || collection.resumes.length === 0) {
         const created = createResumeVersion({
           title: "My Professional Resume",
-          selectedTemplate: "classic",
+          selectedTemplate: "enhancv-double-contour",
           customization: defaults,
           syncedProfileAt: loadedProfile?.updatedAt || null,
         });
@@ -295,7 +331,7 @@ function ResumeStudioContent() {
           const analysis = analyzeJobForProfile(jobInput, loadedProfile);
           const created = createResumeVersion({
             title: `${tailoredJob.title} – ${tailoredJob.company}`,
-            selectedTemplate: analysis.recommendedTemplateId || "ats",
+            selectedTemplate: analysis.recommendedTemplateId || "enhancv-classic-slate",
             resumeFormat: "targeted",
             jobTarget: jobInput,
             customization: {
@@ -327,7 +363,7 @@ function ResumeStudioContent() {
           } else {
             const created = createResumeVersion({
               title: `${example.title} Resume`,
-              selectedTemplate: example.templateId || "classic",
+              selectedTemplate: resolveEnhancvTemplateId(example.templateId),
               exampleSlug: example.slug,
               customization: {
                 ...defaults,
@@ -349,13 +385,12 @@ function ResumeStudioContent() {
         setStudioStep("editor");
         setMessage("Your saved resume is ready to continue editing.");
       } else if (
-        requestedTemplateId &&
-        RESUME_TEMPLATES.some((item) => item.id === requestedTemplateId)
+        requestedTemplateId
       ) {
         const targetId = collection.activeResumeId || collection.resumes[0]?.id;
         if (targetId) {
           collection = updateResumeVersion(targetId, {
-            selectedTemplate: requestedTemplateId,
+            selectedTemplate: resolveEnhancvTemplateId(requestedTemplateId),
           });
           setStudioStep("editor");
         }
@@ -379,18 +414,32 @@ function ResumeStudioContent() {
   }, [tailoredJob, requestedTemplateId, requestedExampleSlug, requestedMode]);
 
   useEffect(() => {
-    if (!previewTemplate) return undefined;
+    if (tailoredJob?.id) {
+      queueMicrotask(() => setJobApplied(hasAppliedToJob(tailoredJob.id)));
+    }
+  }, [tailoredJob]);
+
+  useEffect(() => {
+    if (!previewTemplate && !livePreviewFullscreen) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function closeOnEscape(event) {
-      if (event.key === "Escape") setPreviewTemplate(null);
+      if (event.key === "Escape") {
+        if (previewModalFullscreen) {
+          setPreviewModalFullscreen(false);
+        } else if (previewTemplate) {
+          setPreviewTemplate(null);
+        } else if (livePreviewFullscreen) {
+          setLivePreviewFullscreen(false);
+        }
+      }
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [previewTemplate]);
+  }, [previewTemplate, previewModalFullscreen, livePreviewFullscreen]);
 
   useEffect(() => {
     if (!hydrated || !activeResumeId) return;
@@ -495,6 +544,12 @@ function ResumeStudioContent() {
   }
 
   function handleCreateVersion() {
+    const gate = canUseFeature(currentUser, "resumes", resumes.length);
+    if (!gate.allowed) {
+      setMessage(`${gate.reason} Go to Settings → Plan & Feature Access to upgrade.`);
+      toast.info(gate.reason);
+      return;
+    }
     const { resume, collection } = createResumeVersion({
       title: `Resume Version ${resumes.length + 1}`,
       selectedTemplate,
@@ -511,6 +566,12 @@ function ResumeStudioContent() {
 
   function handleDuplicateVersion() {
     if (!activeResumeId) return;
+    const gate = canUseFeature(currentUser, "resumes", resumes.length);
+    if (!gate.allowed) {
+      setMessage(`${gate.reason} Go to Settings → Plan & Feature Access to upgrade.`);
+      toast.info(gate.reason);
+      return;
+    }
     const res = duplicateResumeVersion(activeResumeId);
     if (!res) return;
     setResumes(res.collection.resumes);
@@ -611,22 +672,36 @@ function ResumeStudioContent() {
     setMessage("Resume content reset to your approved Master Profile.");
   }
 
-  function handleShareOnline() {
-    const currentResume = resumes.find((r) => r.id === activeResumeId) || {
-      id: activeResumeId,
-      title: resumeTitle,
-      selectedTemplate,
-      customization,
-    };
-    const res = publishPublicResume({
-      resume: { ...currentResume, title: resumeTitle, selectedTemplate, customization },
-      profile,
+  function handleSubmitTailoredApplication() {
+    if (!tailoredJob?.id) return;
+    handleSaveVersion();
+    const personal = profile?.personalInfo || {};
+    const res = saveApplication({
+      jobId: tailoredJob.id,
+      jobTitle: tailoredJob.title,
+      company: tailoredJob.company,
+      location: tailoredJob.location,
+      employmentType: tailoredJob.employmentType,
+      workMode: tailoredJob.workMode,
+      salary: tailoredJob.salary,
+      applicant: {
+        fullName: customization.contactName || personal.fullName || "Candidate",
+        email: customization.contactEmail || personal.email || "",
+        phone: customization.contactPhone || personal.mobile || "",
+      },
+      resume: {
+        mode: "tailored",
+        resumeId: activeResumeId,
+        title: resumeTitle || `${tailoredJob.title} Resume`,
+        template: selectedTemplate,
+      },
+      coverLetter: "",
     });
-    if (res.success) {
-      setPublicSlug(res.slug);
-      setMessage("Shareable resume preview link created in this browser.");
+    if (res.success || res.application) {
+      setJobApplied(true);
+      setMessage(`Application submitted for ${tailoredJob.title} with "${resumeTitle}". Applied jobs count updated!`);
     } else {
-      setMessage(res.message || "Unable to create shareable link.");
+      setMessage(res.message || "Unable to complete application.");
     }
   }
 
@@ -851,7 +926,7 @@ function ResumeStudioContent() {
             <span className="resume-eyebrow">CAREERSPHERE · RESUME STUDIO</span>
             <h1>{resumeTitle || "My Professional Resume"}</h1>
             <p>
-              {RESUME_TEMPLATES.length} designs · Multi-version · {activeCountry?.label} ({customization.paperSize === "letter" ? "Letter" : "A4"}) · Master Profile {completion}% synced
+              All Enhancv-style layouts · Multi-version · {activeCountry?.label} ({customization.paperSize === "letter" ? "Letter" : "A4"}) · Master Profile {completion}% synced
             </p>
           </div>
 
@@ -921,7 +996,7 @@ function ResumeStudioContent() {
           >
             <LayoutGrid size={16} />
             <span>1. Templates</span>
-            <small>{RESUME_TEMPLATES.length}</small>
+            <small>All</small>
           </button>
 
           <button
@@ -940,7 +1015,7 @@ function ResumeStudioContent() {
             onClick={() => setStudioStep("preview")}
           >
             <Eye size={16} />
-            <span>3. Export &amp; Share</span>
+            <span>3. Preview &amp; Export</span>
             <small>{customization.paperSize === "letter" ? "Letter" : "A4"}</small>
           </button>
         </nav>
@@ -958,12 +1033,42 @@ function ResumeStudioContent() {
         {tailoredJob && (
           <div className="resume-tailor-banner" role="status">
             <div>
-              <strong>Tailoring for {tailoredJob.title}</strong>
-              <span> · {tailoredJob.company} ({tailoredJob.skills?.join(", ")})</span>
+              <strong>Tailoring CV for {tailoredJob.title}</strong>
+              <span>
+                {" "}
+                · {tailoredJob.company}
+                {tailoredJob.skills?.length ? ` (${tailoredJob.skills.slice(0, 5).join(", ")})` : ""}
+              </span>
+              {Array.isArray(tailoredJob.requirements) && tailoredJob.requirements.length > 0 && (
+                <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#475569" }}>
+                  Requirements: {tailoredJob.requirements.slice(0, 2).join(" · ")}
+                </p>
+              )}
             </div>
-            <Link href={`/candidate/jobs/${tailoredJob.id}`} className="resume-view-button">
-              Back to job
-            </Link>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+              {isApplyFlow || !jobApplied ? (
+                jobApplied ? (
+                  <button
+                    type="button"
+                    className="resume-primary-button"
+                    onClick={() => router.push("/candidate/applications")}
+                  >
+                    <CheckCircle2 size={14} /> Application Submitted · View Tracker
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="resume-primary-button"
+                    onClick={handleSubmitTailoredApplication}
+                  >
+                    <Send size={14} /> Finish &amp; Submit Application
+                  </button>
+                )
+              ) : null}
+              <Link href={`/candidate/jobs/${tailoredJob.id}`} className="resume-view-button">
+                Back to job
+              </Link>
+            </div>
           </div>
         )}
 
@@ -1057,7 +1162,7 @@ function ResumeStudioContent() {
                     className="resume-secondary-button"
                     onClick={() => setStudioStep("templates")}
                   >
-                    Browse {RESUME_TEMPLATES.length} Templates
+                    Browse All Templates
                   </button>
                   <button
                     type="button"
@@ -1127,7 +1232,7 @@ function ResumeStudioContent() {
                 <span className="resume-eyebrow">CHOOSE YOUR RESUME DESIGN</span>
                 <h2>Find a layout that fits your experience and the role you want.</h2>
                 <p>
-                  {RESUME_TEMPLATES.length} distinctive designs backed by your approved Master Profile. Switch templates at any time without losing content.
+                  All distinctive resume designs backed by your approved Master Profile. Switch templates at any time without losing content.
                 </p>
               </div>
               <div className="resume-start-actions">
@@ -1146,7 +1251,7 @@ function ResumeStudioContent() {
               <div className="resume-section-heading">
                 <div>
                   <h2>Choose your resume template</h2>
-                  <p>{RESUME_TEMPLATES.length} distinctive designs. One approved career profile.</p>
+                  <p>All distinctive templates. One approved career profile.</p>
                 </div>
 
                 <div className="resume-gallery-controls">
@@ -1159,7 +1264,9 @@ function ResumeStudioContent() {
                     aria-label="Search resume templates"
                   />
                   <span className="resume-template-count">
-                    {filteredTemplates.length} of {RESUME_TEMPLATES.length}
+                    {filteredTemplates.length === RESUME_TEMPLATES.length
+                      ? "All Templates"
+                      : `${filteredTemplates.length} matching`}
                   </span>
                 </div>
               </div>
@@ -1216,7 +1323,6 @@ function ResumeStudioContent() {
                       <div className="resume-template-title-row">
                         <div>
                           <h3>{template.name}</h3>
-                          <p>{template.description}</p>
                         </div>
 
                         {selectedTemplate === template.id && (
@@ -1716,7 +1822,7 @@ function ResumeStudioContent() {
 
                   <div className="resume-editor-field">
                     <div className="resume-field-label-row">
-                      <label>Template ({RESUME_TEMPLATES.length})</label>
+                      <label>Template (All)</label>
                       <button
                         type="button"
                         className="resume-inline-reset"
@@ -1941,11 +2047,29 @@ function ResumeStudioContent() {
 
                   <button
                     type="button"
-                    className="resume-secondary-button"
-                    onClick={() => setStudioStep("preview")}
+                    className="resume-view-button"
+                    onClick={() => setLivePreviewFullscreen(true)}
+                    title="Maximize to full screen"
+                    aria-label="Maximize resume preview to full screen"
                   >
-                    <Eye size={15} />
-                    Export
+                    <Maximize2 size={15} />
+                    Maximize
+                  </button>
+
+                  <button
+                    type="button"
+                    className="resume-secondary-button"
+                    onClick={() =>
+                      downloadResumeDoc({
+                        title: resumeTitle,
+                        profile,
+                        customization,
+                        selectedTemplate,
+                      })
+                    }
+                  >
+                    <Download size={15} />
+                    Word (.doc)
                   </button>
 
                   <button
@@ -1974,10 +2098,10 @@ function ResumeStudioContent() {
           <section className="resume-export-stage">
             <div className="resume-export-toolbar">
               <div>
-                <span className="resume-eyebrow">EXPORT &amp; SHARE</span>
-                <h2>Review every page before you export</h2>
+                <span className="resume-eyebrow">PREVIEW &amp; EXPORT</span>
+                <h2>Review your resume before downloading</h2>
                 <p>
-                  {customization.paperSize === "letter" ? "US Letter" : "A4 document"} · {selected?.name} · Print-ready preview
+                  {customization.paperSize === "letter" ? "US Letter" : "A4 document"} · {selected?.name} · Print &amp; Word match this preview
                 </p>
               </div>
 
@@ -1994,16 +2118,10 @@ function ResumeStudioContent() {
                 <button
                   type="button"
                   className="resume-secondary-button"
-                  onClick={() =>
-                    downloadResumeTxt({
-                      title: resumeTitle,
-                      profile,
-                      customization,
-                    })
-                  }
+                  onClick={() => setLivePreviewFullscreen(true)}
                 >
-                  <Download size={16} />
-                  TXT
+                  <Maximize2 size={16} />
+                  Maximize Fullscreen
                 </button>
 
                 <button
@@ -2014,27 +2132,13 @@ function ResumeStudioContent() {
                       title: resumeTitle,
                       profile,
                       customization,
+                      selectedTemplate,
                     })
                   }
                 >
                   <Download size={16} />
                   Word (.doc)
                 </button>
-
-                <button
-                  type="button"
-                  className="resume-secondary-button"
-                  onClick={handleShareOnline}
-                >
-                  <Globe size={16} />
-                  {publicSlug ? "Update Share Link" : "Share Link"}
-                </button>
-
-                {publicSlug && (
-                  <Link href={`/resume/${publicSlug}`} className="resume-view-button">
-                    <ExternalLink size={15} /> Open Link
-                  </Link>
-                )}
 
                 <button
                   type="button"
@@ -2058,6 +2162,64 @@ function ResumeStudioContent() {
         )}
       </div>
 
+      {livePreviewFullscreen && typeof document !== "undefined" && createPortal(
+        <div
+          className="cs-doc-fullscreen-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen resume preview"
+          onMouseDown={(event) => {
+            if (!event.target.closest(".cs-doc-fullscreen-paper-wrap")) {
+              setLivePreviewFullscreen(false);
+            }
+          }}
+        >
+          <div className="cs-doc-fullscreen-bar">
+            <strong>{resumeTitle || selected?.name || "Resume Preview"}</strong>
+            <div className="cs-doc-fullscreen-bar-actions">
+              <button
+                type="button"
+                className="resume-secondary-button"
+                onClick={() =>
+                  downloadResumeDoc({
+                    title: resumeTitle,
+                    profile,
+                    customization,
+                    selectedTemplate,
+                  })
+                }
+              >
+                <Download size={14} /> Word (.doc)
+              </button>
+              <button
+                type="button"
+                className="resume-primary-button"
+                onClick={handlePrint}
+              >
+                <Printer size={14} /> PDF
+              </button>
+              <button
+                type="button"
+                className="cs-wizard-modal-close"
+                onClick={() => setLivePreviewFullscreen(false)}
+                aria-label="Close fullscreen preview"
+                title="Close fullscreen"
+              >
+                <X size={20} />
+              </button>
+            </div>
+          </div>
+          <div className="cs-doc-fullscreen-paper-wrap">
+            <ResumeDocumentView
+              template={selectedTemplate}
+              profile={profile}
+              customization={customization}
+            />
+          </div>
+        </div>,
+        document.body
+      )}
+
       {previewTemplate && typeof document !== "undefined" && createPortal(
         <div
           className="resume-preview-modal"
@@ -2066,11 +2228,15 @@ function ResumeStudioContent() {
           aria-labelledby="resume-preview-title"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              setPreviewTemplate(null);
+              if (previewModalFullscreen) {
+                setPreviewModalFullscreen(false);
+              } else {
+                setPreviewTemplate(null);
+              }
             }
           }}
         >
-          <div className="resume-preview-dialog">
+          <div className={`resume-preview-dialog ${previewModalFullscreen ? "cs-modal-fullscreen" : ""}`}>
             <header className="resume-preview-modal-header">
               <div>
                 <span className="resume-eyebrow">RESUME PREVIEW</span>
@@ -2079,14 +2245,29 @@ function ResumeStudioContent() {
                 </h2>
               </div>
 
-              <button
-                type="button"
-                className="resume-modal-close"
-                onClick={() => setPreviewTemplate(null)}
-                aria-label="Close preview"
-              >
-                <X size={20} />
-              </button>
+              <div className="cs-modal-header-actions">
+                <button
+                  type="button"
+                  className="resume-modal-close"
+                  onClick={() => setPreviewModalFullscreen((v) => !v)}
+                  aria-label={previewModalFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                  title={previewModalFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                >
+                  {previewModalFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+                <button
+                  type="button"
+                  className="resume-modal-close"
+                  onClick={() => {
+                    setPreviewModalFullscreen(false);
+                    setPreviewTemplate(null);
+                  }}
+                  aria-label="Close preview"
+                  title="Close"
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </header>
 
             <div className="resume-full-preview-area">
@@ -2101,7 +2282,10 @@ function ResumeStudioContent() {
               <button
                 type="button"
                 className="resume-secondary-button"
-                onClick={() => setPreviewTemplate(null)}
+                onClick={() => {
+                  setPreviewModalFullscreen(false);
+                  setPreviewTemplate(null);
+                }}
               >
                 Close Preview
               </button>
@@ -2109,7 +2293,10 @@ function ResumeStudioContent() {
               <button
                 type="button"
                 className="resume-primary-button"
-                onClick={() => handleSelectTemplate(previewTemplate, true)}
+                onClick={() => {
+                  setPreviewModalFullscreen(false);
+                  handleSelectTemplate(previewTemplate, true);
+                }}
               >
                 <Check size={16} />
                 Use This Template

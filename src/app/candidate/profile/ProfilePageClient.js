@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import {
@@ -13,7 +14,13 @@ import {
   MapPin,
   ClipboardPenLine,
   X,
+  Maximize2,
+  Minimize2,
+  BriefcaseBusiness,
+  ArrowUpRight,
 } from "lucide-react";
+
+import { useAuth } from "@/context/AuthContext";
 
 import ProfileInputMethods from "@/app/components/profile/ProfileInputMethods";
 import ProfileReviewPanel from "@/app/components/profile/ProfileReviewPanel";
@@ -68,6 +75,7 @@ import {
 import { MASTER_PROFILE_STEPS } from "@/lib/profileSteps";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
 import { getProfileDraft, saveProfileDraft, clearProfileDraft } from "@/lib/profileDraft";
+import { getApplications } from "@/lib/storage";
 
 // --------------------------------------------------
 // PROFILE SECTION FIELD MAPPING
@@ -251,6 +259,7 @@ export default function CandidateProfilePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const profileMode = searchParams.get("mode") || "";
+  const { updateProfile: syncAuthProfile, currentUser } = useAuth();
 
   const [profile, setProfile] = useState(null);
   const [proposals, setProposals] = useState([]);
@@ -267,6 +276,8 @@ export default function CandidateProfilePage() {
     profileMode === "upload" ? "input" : "all"
   );
   const [resolvedPhotoUrl, setResolvedPhotoUrl] = useState("");
+  const [applications, setApplications] = useState([]);
+  const [wizardFullscreen, setWizardFullscreen] = useState(false);
   const [showManualForm, setShowManualForm] = useState(
     () => profileMode === "manual"
   );
@@ -315,9 +326,15 @@ export default function CandidateProfilePage() {
   useEffect(() => {
     let cancelled = false;
 
+    function syncAppsAndProfile() {
+      if (cancelled) return;
+      setApplications(getApplications());
+    }
+
     queueMicrotask(() => {
       if (cancelled) return;
       setProfile(getProfileData());
+      setApplications(getApplications());
       const loadedProposals = getProfileProposals();
       setProposals(loadedProposals);
       if (loadedProposals.some((p) => p.status === "PENDING")) {
@@ -325,8 +342,13 @@ export default function CandidateProfilePage() {
       }
     });
 
+    window.addEventListener("storage", syncAppsAndProfile);
+    window.addEventListener("focus", syncAppsAndProfile);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("storage", syncAppsAndProfile);
+      window.removeEventListener("focus", syncAppsAndProfile);
     };
   }, []);
 
@@ -609,6 +631,7 @@ useEffect(() => {
     }
 
     const finalSavedProfile = updatedProfile || getProfileData();
+    syncAuthProfile(finalSavedProfile);
     setProfile(finalSavedProfile);
 
     // Keep draft aligned with approved profile so reopening Edit Profile never restores stale data.
@@ -618,7 +641,8 @@ useEffect(() => {
       formData: finalSavedProfile,
     });
 
-    setPageMessage(`${step.title} saved successfully.`);
+    const nextPct = calculateProfileCompletion(finalSavedProfile);
+    setPageMessage(`Saved! ${step.title} updated (Profile completion: ${nextPct}%).`);
 
     return { success: true };
   }
@@ -862,7 +886,7 @@ setPageMessage(
   // --------------------------------------------------
 
   const fullName =
-    profile.personalInfo?.fullName || "Your Name";
+    profile.personalInfo?.fullName || currentUser?.name || "Your Name";
 
   const headline =
     profile.professionalHeadline ||
@@ -1218,6 +1242,10 @@ setPageMessage(
               {completion >= 80 ? <CheckCircle2 size={14} /> : <LockKeyhole size={14} />}
               Portfolio: {completion >= 80 ? "Unlocked" : `${80 - completion}% left`}
             </span>
+            <span className="is-unlocked">
+              <BriefcaseBusiness size={14} />
+              Jobs Applied: {applications.length}
+            </span>
           </div>
         </div>
 
@@ -1287,6 +1315,16 @@ setPageMessage(
           Add via AI Text / Upload CV / Manual
         </button>
 
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeWorkspaceTab === "applications"}
+          className={`cs-profile-tab-btn ${activeWorkspaceTab === "applications" ? "is-active" : ""}`}
+          onClick={() => setActiveWorkspaceTab("applications")}
+        >
+          Applied Jobs ({applications.length})
+        </button>
+
         {pendingProposals.length > 0 && (
           <button
             type="button"
@@ -1303,6 +1341,7 @@ setPageMessage(
       {/* TAB 1 & 2: ALL / REMAINING PROFILE INFORMATION ACCORDIONS */}
       {(activeWorkspaceTab === "all" || activeWorkspaceTab === "remaining") && (
         <ProfileAllSectionsView
+          key={activeWorkspaceTab}
           profile={profile}
           steps={availableSteps}
           initialFilterMode={activeWorkspaceTab === "remaining" ? "empty" : "all"}
@@ -1356,6 +1395,7 @@ setPageMessage(
           </section>
         ) : (
           <ProfileInputMethods
+            variant="dashboard-compact"
             onAnalyzeText={handleAIAnalysis}
             onAnalyzeDocument={handleDocumentAnalysis}
             showManualForm={showManualForm}
@@ -1386,18 +1426,69 @@ setPageMessage(
         </section>
       )}
 
+      {/* TAB 5: COMPLETED JOB APPLICATIONS COUNT & HISTORY */}
+      {activeWorkspaceTab === "applications" && (
+        <section className="cs-panel cs-profile-apps-panel">
+          <div className="cs-profile-apps-head">
+            <div>
+              <h3>Submitted Job Applications ({applications.length})</h3>
+              <p>Applications are counted here only after your full apply workflow is completed.</p>
+            </div>
+            <div className="cs-profile-apps-links">
+              <Link href="/candidate/jobs" className="cs-secondary-button">
+                Find Jobs
+              </Link>
+              <Link href="/candidate/applications" className="cs-primary-button">
+                Open Job Tracker <ArrowUpRight size={15} />
+              </Link>
+            </div>
+          </div>
+
+          {applications.length === 0 ? (
+            <div className="cs-profile-apps-empty">
+              <p>No completed job applications yet. Open Find Jobs or Saved Jobs and complete an application to track it here.</p>
+            </div>
+          ) : (
+            <div className="cs-profile-apps-list">
+              {applications.map((app) => (
+                <article key={app.id} className="cs-profile-app-card">
+                  <div>
+                    <strong>{app.jobTitle}</strong>
+                    <p>{app.company} · {app.location || app.workMode || "Remote"}</p>
+                    <small>
+                      Resume: {app.resume?.title || app.resume?.fileName || "Attached CV"} ·{" "}
+                      {app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : "Submitted"}
+                    </small>
+                  </div>
+                  <div className="cs-profile-app-right">
+                    <span className="cs-profile-app-badge">{app.status || "Applied"}</span>
+                    <Link href={`/candidate/applications/${app.id}`} className="cs-secondary-button">
+                      View <ArrowUpRight size={14} />
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* POPUP MODAL CARD FOR PRE-POPULATED MANUAL PROFILE EDITING */}
       {showManualForm && pendingProposals.length === 0 && typeof document !== "undefined" && createPortal(
         <div
           className="cs-wizard-modal-overlay"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              closeManualModal();
+              if (wizardFullscreen) {
+                setWizardFullscreen(false);
+              } else {
+                closeManualModal();
+              }
             }
           }}
         >
           <section
-            className="cs-wizard-modal"
+            className={`cs-wizard-modal ${wizardFullscreen ? "cs-modal-fullscreen" : ""}`}
             id="cs-master-profile-wizard"
             role="dialog"
             aria-modal="true"
@@ -1415,14 +1506,29 @@ setPageMessage(
                 </h2>
               </div>
 
-              <button
-                type="button"
-                className="cs-wizard-modal-close"
-                onClick={closeManualModal}
-                aria-label="Close profile form"
-              >
-                <X size={20} />
-              </button>
+              <div className="cs-modal-header-actions">
+                <button
+                  type="button"
+                  className="cs-wizard-modal-close"
+                  onClick={() => setWizardFullscreen((v) => !v)}
+                  aria-label={wizardFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                  title={wizardFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                >
+                  {wizardFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+                <button
+                  type="button"
+                  className="cs-wizard-modal-close"
+                  onClick={() => {
+                    setWizardFullscreen(false);
+                    closeManualModal();
+                  }}
+                  aria-label="Close profile form"
+                  title="Close"
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </header>
 
             <div className="cs-wizard-modal-body">

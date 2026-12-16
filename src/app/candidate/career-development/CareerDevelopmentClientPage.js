@@ -13,6 +13,7 @@ import {
 
 import { getCurrentMember } from "@/lib/memberAuth";
 import { getProfileData } from "@/lib/profileManager";
+import { useToast } from "@/context/ToastContext";
 
 const PATHWAYS = [
   {
@@ -48,6 +49,7 @@ const DEFAULT_PLAN = [
 ];
 
 export default function CareerDevelopmentPage() {
+  const toast = useToast();
   const [profile, setProfile] = useState(null);
   const [selectedPathId, setSelectedPathId] = useState("frontend");
   const [planItems, setPlanItems] = useState(DEFAULT_PLAN);
@@ -108,6 +110,7 @@ export default function CareerDevelopmentPage() {
       { id: `p-${Date.now()}`, horizon, text: goalText.trim(), done: false },
     ]);
     setGoalText("");
+    toast.success("Career milestone added to your plan.");
   }
 
   return (

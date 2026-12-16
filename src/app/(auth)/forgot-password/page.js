@@ -2,44 +2,42 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { getMembers } from "@/lib/memberAuth";
+import { CheckCircle2, Mail } from "lucide-react";
+
+import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
 
 export default function ForgotPasswordPage() {
+  const { requestPasswordReset } = useAuth();
+  const toast = useToast();
+
   const [email, setEmail] = useState("");
-  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [resetResult, setResetResult] = useState(null);
 
-  function handleLookup(event) {
+  async function handleRequestReset(event) {
     event.preventDefault();
+    if (loading) return;
     setError("");
-    setResult(null);
+    setLoading(true);
 
-    const normalized = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
-      setError("Please enter a valid email address.");
+    const res = await requestPasswordReset(email);
+    setLoading(false);
+
+    if (!res?.success) {
+      const msg = res?.message || "Unable to issue reset link.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
-    const member = getMembers().find(
-      (item) => String(item.email || "").toLowerCase() === normalized
-    );
-
-    if (!member) {
-      setError("No registered CareerSphere member was found with that email in this browser.");
-      return;
-    }
-
-    const maskedMobile = String(member.mobile || "").replace(/^.*(\d{4})$/, "••••••$1");
-    setResult({
-      id: member.id,
-      name: member.name,
-      email: member.email,
-      maskedMobile,
-    });
+    setResetResult(res);
+    toast.success("Password reset token generated.");
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page cs-auth-page">
       <div className="auth-layout">
         <section className="auth-intro">
           <Link href="/" className="auth-brand">
@@ -49,11 +47,10 @@ export default function ForgotPasswordPage() {
 
           <div className="auth-intro-content">
             <span className="auth-eyebrow">ACCOUNT RECOVERY</span>
-            <h1>Recover access to your CareerSphere workspace.</h1>
+            <h1>Reset your CareerSphere password securely.</h1>
             <p>
-              CareerSphere uses email and mobile OTP sign-in in this preview
-              environment. Look up your registered email or update your recovery
-              contact details.
+              Enter your registered email address to receive a signed 30-minute
+              password reset token.
             </p>
           </div>
 
@@ -62,48 +59,81 @@ export default function ForgotPasswordPage() {
 
         <section className="auth-form-side">
           <div className="auth-form-card">
-            <div className="auth-heading">
-              <span className="auth-eyebrow">MEMBER LOOKUP</span>
-              <h2>Find your account</h2>
-              <p>Enter the email address you registered with in this browser.</p>
+            <div className="auth-mobile-brand">
+              <Link href="/" className="auth-brand">
+                <span>✦</span>
+                <span>Career<span>Sphere</span></span>
+              </Link>
             </div>
 
-            <form className="auth-form" onSubmit={handleLookup}>
-              <div className="auth-field">
-                <label htmlFor="recover-email">Email address</label>
-                <input
-                  id="recover-email"
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  required
-                />
+            <div className="auth-heading">
+              <span className="auth-eyebrow">
+                {resetResult ? "TOKEN ISSUED · CHECK INBOX" : "PASSWORD RECOVERY"}
+              </span>
+              <h2>{resetResult ? "Reset link ready" : "Forgot your password?"}</h2>
+              <p>
+                {resetResult
+                  ? `A signed password reset link for ${resetResult.email} is valid for 30 minutes.`
+                  : "Enter the email address associated with your CareerSphere account."}
+              </p>
+            </div>
+
+            {!resetResult ? (
+              <form className="auth-form" onSubmit={handleRequestReset}>
+                <div className="auth-field">
+                  <label htmlFor="recover-email">Registered Email</label>
+                  <div className="auth-input-wrap">
+                    <Mail size={16} />
+                    <input
+                      id="recover-email"
+                      type="email"
+                      value={email}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="you@example.com"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="auth-message is-error" role="alert">
+                    {error}
+                  </div>
+                )}
+
+                <button type="submit" className="auth-submit" disabled={loading}>
+                  {loading ? "Generating Reset Link..." : "Send Reset Link"}
+                </button>
+              </form>
+            ) : (
+              <div className="auth-form">
+                <div className="auth-message is-success" role="status">
+                  <CheckCircle2 size={18} />
+                  <span>{resetResult.message}</span>
+                </div>
+
+                {resetResult.resetPath && (
+                  <Link href={resetResult.resetPath} className="auth-submit" style={{ textAlign: "center", textDecoration: "none" }}>
+                    Open Reset Password Page
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  style={{ width: "100%" }}
+                  onClick={() => setResetResult(null)}
+                >
+                  Try Another Email
+                </button>
               </div>
-
-              {error && (
-                <div className="auth-message" role="alert">
-                  {error}
-                </div>
-              )}
-
-              {result && (
-                <div className="auth-message" role="status">
-                  <strong>Account found: {result.name}</strong>
-                  <p>Registered mobile ends in: {result.maskedMobile || "N/A"}</p>
-                  <p>Demo verification OTP for sign-in: <code>123456</code></p>
-                </div>
-              )}
-
-              <button type="submit" className="auth-submit">
-                Check Account
-              </button>
-            </form>
+            )}
 
             <div className="auth-switch">
-              <Link href="/reset-password">Update registered mobile / reset access</Link>
-              {" · "}
-              <Link href="/signin">Back to Sign In</Link>
+              Remembered your password? <Link href="/login">Back to Sign In</Link>
             </div>
           </div>
         </section>

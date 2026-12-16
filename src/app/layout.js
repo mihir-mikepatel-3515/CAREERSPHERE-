@@ -1,21 +1,37 @@
-
 import "./globals.css";
 import SiteChrome from "./components/layout/SiteChrome";
+import { AuthProvider } from "@/context/AuthContext";
+import { ToastProvider } from "@/context/ToastContext";
+import { ThemeProvider } from "@/context/ThemeContext";
+import { MotionProvider } from "@/app/components/common/MotionPrimitives";
 
 export const metadata = {
-  title: "CareerSphere | Build Your Career",
+  title: {
+    default: "CareerSphere | AI Career Management & Resume Builder",
+    template: "%s | CareerSphere",
+  },
   description:
-    "Discover jobs, build your resume, and grow your career with CareerSphere.",
+    "Build your Master Career Profile, create ATS-friendly resumes and cover letters, publish live portfolios, and explore global jobs.",
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("cs_theme");if(t==="dark"){document.documentElement.setAttribute("data-theme","dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.setAttribute("data-theme","light");document.documentElement.style.colorScheme="light";}}catch(e){}})();`;
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="en"
-      data-scroll-behavior="smooth"
-    >
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body suppressHydrationWarning>
-        <SiteChrome>{children}</SiteChrome>
+        <ThemeProvider>
+          <MotionProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <SiteChrome>{children}</SiteChrome>
+              </AuthProvider>
+            </ToastProvider>
+          </MotionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

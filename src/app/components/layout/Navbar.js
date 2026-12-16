@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { getCurrentMember } from "@/lib/memberAuth";
+import { useAuth } from "@/context/AuthContext";
+import ThemeToggle from "@/app/components/common/ThemeToggle";
 
 const navigationGroups = [
   {
@@ -36,25 +37,10 @@ const navigationGroups = [
 
 export default function Navbar() {
   const pathname = usePathname() || "/";
-  const [member, setMember] = useState(null);
+  const { currentUser: member } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState("");
   const menuRef = useRef(null);
-
-  useEffect(() => {
-    function syncMember() {
-      setMember(getCurrentMember());
-    }
-
-    syncMember();
-    window.addEventListener("storage", syncMember);
-    window.addEventListener("focus", syncMember);
-
-    return () => {
-      window.removeEventListener("storage", syncMember);
-      window.removeEventListener("focus", syncMember);
-    };
-  }, [pathname]);
 
   useEffect(() => {
     function closeOnOutsideClick(event) {
@@ -130,6 +116,7 @@ export default function Navbar() {
         </nav>
 
         <div className="navbar-actions">
+          <ThemeToggle />
           {member ? (
             <>
               <Link
@@ -148,17 +135,25 @@ export default function Navbar() {
               </Link>
               <Link
                 href="/"
-                className="register-btn"
+                className="login-link"
                 onClick={() => setMobileOpen(false)}
-                aria-label="Open CareerSphere workspace dashboard"
+                aria-label="Open CareerSphere home workspace"
               >
                 Workspace
+              </Link>
+              <Link
+                href="/candidate/dashboard"
+                className="register-btn"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Open CareerSphere user dashboard"
+              >
+                Dashboard
               </Link>
             </>
           ) : (
             <>
               <Link
-                href="/signin"
+                href="/login"
                 className="login-link"
                 onClick={() => setMobileOpen(false)}
               >
@@ -169,7 +164,7 @@ export default function Navbar() {
                 className="register-btn"
                 onClick={() => setMobileOpen(false)}
               >
-                Get Started
+                Create Account
               </Link>
             </>
           )}

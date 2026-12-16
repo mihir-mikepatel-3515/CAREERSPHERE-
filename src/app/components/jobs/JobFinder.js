@@ -17,6 +17,7 @@ import { filterJobs, getNormalizedSalaryInr } from "@/lib/utils";
 import JobSearchBar from "./JobSearchBar";
 import JobFilters from "./JobFilters";
 import JobCard from "./JobCard";
+import { MotionStaggerItem } from "@/app/components/common/MotionPrimitives";
 
 import styles from "./JobFinder.module.css";
 
@@ -479,7 +480,7 @@ function JobFinderInner({ initialQueryState, basePath }) {
 
           <div className={styles.resultsControls}>
             <span className={styles.demoNotice}>
-              {liveSearch.connected ? "Live listings · Apply on the source site" : "Sample listings · Press Search live jobs for current openings"}
+              {liveSearch.connected ? "Live listings · Apply in-app or make a tailored CV" : "Sample listings · Press Search live jobs for current openings"}
             </span>
 
             <label className={styles.sortControl}>
@@ -507,8 +508,10 @@ function JobFinderInner({ initialQueryState, basePath }) {
 
         {visibleJobs.length > 0 ? (
           <div className={styles.jobGrid}>
-            {visibleJobs.map((job) => (
-              <JobCard job={job} basePath={basePath} key={job.id} />
+            {visibleJobs.map((job, idx) => (
+              <MotionStaggerItem index={idx} key={job.id}>
+                <JobCard job={job} basePath={basePath} />
+              </MotionStaggerItem>
             ))}
           </div>
         ) : (

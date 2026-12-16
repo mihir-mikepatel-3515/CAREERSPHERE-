@@ -24,6 +24,7 @@ import {
 import { getCurrentMember } from "@/lib/memberAuth";
 import { listResumes } from "@/services/resumeService";
 import { listCoverLetters } from "@/services/coverLetterService";
+import { AnimatedNumber } from "@/app/components/common/MotionPrimitives";
 
 import {
   getProfileData,
@@ -326,7 +327,15 @@ export default function CandidateDashboardPage() {
                   </div>
 
                   <p>{item.label}</p>
-                  <h2>{item.value}</h2>
+                  <h2>
+                    {typeof item.value === "number" ? (
+                      <AnimatedNumber value={item.value} />
+                    ) : /^\d+%$/.test(String(item.value)) ? (
+                      <AnimatedNumber value={parseInt(item.value, 10)} suffix="%" />
+                    ) : (
+                      item.value
+                    )}
+                  </h2>
                   <span>{item.detail}</span>
                 </Link>
               );
@@ -471,6 +480,7 @@ export default function CandidateDashboardPage() {
           </div>
 
           <ProfileInputMethods
+            variant="dashboard-compact"
             onAnalyzeText={handleDashboardAnalysis}
             onAnalyzeDocument={handleDashboardAnalysis}
             showManualForm={false}

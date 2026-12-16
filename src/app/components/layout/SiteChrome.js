@@ -3,6 +3,7 @@
 import { Suspense, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Navbar from "./Navbar";
+import ThemeToggle from "@/app/components/common/ThemeToggle";
 import { scrollAndFocusTarget } from "@/lib/scrollToField";
 
 function SiteChromeContent({ children }) {
@@ -28,16 +29,31 @@ function SiteChromeContent({ children }) {
   const hideNavbar =
     pathname.startsWith("/candidate") ||
     pathname.startsWith("/admin") ||
+    pathname.startsWith("/p/") ||
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/resume/") ||
+    pathname === "/login" ||
     pathname === "/signin" ||
     pathname === "/register" ||
     pathname === "/forgot-password" ||
     pathname === "/reset-password";
 
+  const isBareAuthOrPublicRoute =
+    pathname === "/login" ||
+    pathname === "/signin" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/verify-email" ||
+    pathname === "/admin/login" ||
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/portfolio/") ||
+    pathname.startsWith("/resume/");
+
   return (
     <>
       {!hideNavbar && <Navbar />}
+      {isBareAuthOrPublicRoute && <ThemeToggle className="cs-global-theme-toggle" />}
       {children}
     </>
   );

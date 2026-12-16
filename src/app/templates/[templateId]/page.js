@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 
-import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
+import { RESUME_TEMPLATES, resolveEnhancvTemplateId } from "@/data/resumeTemplates";
 import ResumeDocumentView from "@/app/components/resume/ResumeDocumentView";
 import PrintResumeButton from "@/app/components/resume/PrintResumeButton";
 import Footer from "@/app/components/layout/Footer";
@@ -72,7 +72,8 @@ const SAMPLE_CUSTOMIZATION = {
 
 export async function generateMetadata({ params }) {
   const { templateId } = await params;
-  const template = RESUME_TEMPLATES.find((item) => item.id === templateId);
+  const resolvedId = resolveEnhancvTemplateId(templateId);
+  const template = RESUME_TEMPLATES.find((item) => item.id === resolvedId);
   return {
     title: template ? `${template.name} Template | CareerSphere` : "Template Not Found | CareerSphere",
   };
@@ -80,14 +81,15 @@ export async function generateMetadata({ params }) {
 
 async function TemplateDetailContent({ params }) {
   const { templateId } = await params;
-  const template = RESUME_TEMPLATES.find((item) => item.id === templateId);
+  const resolvedId = resolveEnhancvTemplateId(templateId);
+  const template = RESUME_TEMPLATES.find((item) => item.id === resolvedId);
   if (!template) notFound();
 
   return (
     <section className="cs-public-section">
       <div className="cs-public-container">
         <Link href="/templates" className="cs-studio-back" style={{ marginBottom: 20 }}>
-          <ArrowLeft size={16} /> Back to all {RESUME_TEMPLATES.length} templates
+          <ArrowLeft size={16} /> Back to all templates
         </Link>
 
         <div className="cs-template-detail-grid">
@@ -107,7 +109,7 @@ async function TemplateDetailContent({ params }) {
               </li>
               <li>
                 <CheckCircle2 size={16} />
-                <span>A4 &amp; US Letter PDF/Word/TXT export ready</span>
+                <span>A4 &amp; US Letter PDF &amp; Word (.doc) export ready</span>
               </li>
               <li>
                 <CheckCircle2 size={16} />

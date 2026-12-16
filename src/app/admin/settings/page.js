@@ -8,8 +8,10 @@ import {
   getAdminSettings,
   saveAdminSettings,
 } from "@/lib/adminAuth";
+import { useToast } from "@/context/ToastContext";
 
 export default function AdminSettingsPage() {
+  const toast = useToast();
   const [settings, setSettings] = useState(DEFAULT_ADMIN_SETTINGS);
   const [message, setMessage] = useState("");
 
@@ -20,7 +22,10 @@ export default function AdminSettingsPage() {
   function handleSave(event) {
     event.preventDefault();
     const ok = saveAdminSettings(settings);
-    setMessage(ok ? "Admin platform settings saved locally." : "Unable to save settings.");
+    const msg = ok ? "Admin platform settings saved locally." : "Unable to save settings.";
+    setMessage(msg);
+    if (ok) toast.success(msg);
+    else toast.error(msg);
   }
 
   return (

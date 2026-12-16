@@ -1,31 +1,5 @@
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-
-# Next.js
-/.next/
-/out/
-/build/
-
-# local environment and secrets
-.env
-.env.*
-!.env.example
-
-# logs
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*
-
-# OS / editor
+node_modules/
+.next/
+.env*
 .DS_Store
-*.swp
-*.swo
-.vscode/
-
-# deployment
-.vercel
-
-# generated exports
-ai-export/
+*.zip

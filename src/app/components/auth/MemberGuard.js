@@ -1,10 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Suspense, useEffect } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { getCurrentMember } from "@/lib/memberAuth";
+import { useAuth } from "@/context/AuthContext";
 
 function MemberGuardLoading() {
   return (
@@ -30,7 +29,7 @@ function MemberGuardLoading() {
         }}
       />
 
-      <p>Checking your membership...</p>
+      <p>Checking your CareerSphere session...</p>
 
       <style jsx>{`
         @keyframes careersphere-spin {
@@ -43,71 +42,34 @@ function MemberGuardLoading() {
   );
 }
 
-function MemberSessionWatcher({ onStatusChange }) {
-  const pathname = usePathname() || "/candidate/profile";
+function MemberSessionWatcher() {
+  const router = useRouter();
+  const pathname = usePathname() || "/candidate/dashboard";
+  const searchParams = useSearchParams();
+  const { ready, isAuthenticated } = useAuth();
 
   useEffect(() => {
-    let cancelled = false;
+    if (!ready || isAuthenticated) return;
 
-    if (pathname === "/candidate/jobs") {
-      onStatusChange({ checking: false, authorized: true, pathname });
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    queueMicrotask(() => {
-      if (cancelled) return;
-      const currentMember = getCurrentMember();
-      onStatusChange({ checking: false, authorized: Boolean(currentMember), pathname });
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pathname, onStatusChange]);
+    const query = searchParams?.toString();
+    const fullTarget = query ? `${pathname}?${query}` : pathname;
+    const redirectPath = encodeURIComponent(fullTarget);
+    router.replace(`/login?next=${redirectPath}`);
+  }, [ready, isAuthenticated, pathname, searchParams, router]);
 
   return null;
 }
 
-function MemberGuardContent({ children }) {
-  const pathname = usePathname() || "/candidate/profile";
-  const [status, setStatus] = useState({
-    checking: true,
-    authorized: false,
-    pathname: null,
-  });
-
-  const target = encodeURIComponent(pathname);
+export default function MemberGuard({ children }) {
+  const { ready, isAuthenticated } = useAuth();
 
   return (
     <>
-      <MemberSessionWatcher onStatusChange={setStatus} />
+      <Suspense fallback={null}>
+        <MemberSessionWatcher />
+      </Suspense>
 
-      {status.authorized && status.pathname === pathname
-        ? children
-        : status.checking || status.pathname !== pathname
-          ? <MemberGuardLoading />
-          : (
-            <main style={{ minHeight: "60vh", display: "grid", placeItems: "center", padding: "32px 16px", background: "#f5f8fc" }}>
-              <section style={{ maxWidth: 440, padding: 28, border: "1px solid #d9e2ec", borderRadius: 16, background: "#fff", textAlign: "center", boxShadow: "0 12px 32px #102a4310" }}>
-                <h1 style={{ margin: "0 0 8px", color: "#102a43", fontSize: 22 }}>Sign in to continue</h1>
-                <p style={{ margin: "0 0 20px", color: "#627d98", fontSize: 14, lineHeight: 1.6 }}>This area is for CareerSphere members. Sign in to open your dashboard and saved work.</p>
-                <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
-                  <Link href={`/signin?next=${target}`} style={{ padding: "10px 16px", borderRadius: 9, color: "#fff", background: "#2563eb", fontSize: 14, fontWeight: 700, textDecoration: "none" }}>Sign in</Link>
-                  <Link href={`/register?next=${target}`} style={{ padding: "10px 16px", borderRadius: 9, color: "#1d4ed8", background: "#eff6ff", fontSize: 14, fontWeight: 700, textDecoration: "none" }}>Create account</Link>
-                </div>
-              </section>
-            </main>
-          )}
+      {!ready || !isAuthenticated ? <MemberGuardLoading /> : children}
     </>
-  );
-}
-
-export default function MemberGuard({ children }) {
-  return (
-    <Suspense fallback={<MemberGuardLoading />}>
-      <MemberGuardContent>{children}</MemberGuardContent>
-    </Suspense>
   );
 }

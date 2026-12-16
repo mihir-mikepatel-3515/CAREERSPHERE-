@@ -1,0 +1,1365 @@
+/* ==========================================================================
+   CareerSphere Enhancv-Matched A4 Template Stylesheet
+   Strict A4 Proportions (210mm x 297mm) + Print Exact Color Preservation
+   ========================================================================== */
+
+.resume-paper.ecv-paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  max-width: 100%;
+  min-height: 296mm;
+  margin: 0 auto;
+  padding: 0;
+  background: #ffffff;
+  color: #1f2937;
+  font-family: var(--resume-font, Inter, "Segoe UI", Arial, Helvetica, sans-serif);
+  box-shadow: 0 12px 34px rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+  box-sizing: border-box;
+  line-height: 1.42;
+}
+
+.resume-paper.ecv-paper.is-multipage {
+  overflow: visible;
+}
+
+.resume-paper.ecv-paper.resume-size-letter {
+  width: 215.9mm;
+  min-height: 278.4mm;
+}
+
+.resume-paper.ecv-paper * {
+  box-sizing: border-box;
+}
+
+.ecv-doc {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 0;
+  padding: 13mm 14mm;
+  font-size: 9.2pt;
+  color: #242b35;
+}
+
+.ecv-doc > *:last-child,
+.ecv-main-col > *:last-child,
+.ecv-side-col > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+.resume-density-compact .ecv-doc {
+  padding: 10mm 12mm;
+  font-size: 8.6pt;
+}
+
+.resume-density-relaxed .ecv-doc {
+  padding: 15mm 16mm;
+  font-size: 9.7pt;
+}
+
+.ecv-doc.ecv-bleed-two-col {
+  padding: 0;
+  display: grid;
+  flex: 1 0 auto;
+  min-height: 296mm;
+}
+
+.resume-paper.ecv-paper .resume-paper-footer {
+  margin-top: 0;
+  padding: 6px 14mm 8px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+/* Shared Typography & Helpers */
+.ecv-accent-text {
+  color: var(--resume-accent, #2563eb) !important;
+}
+
+.ecv-muted {
+  color: #64748b;
+  font-size: 8.4pt;
+}
+
+.ecv-regular {
+  font-weight: 400;
+}
+
+.ecv-serif-display {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.ecv-serif-bold {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+}
+
+.ecv-serif-upper {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ecv-is-centered,
+.ecv-header.is-centered,
+.ecv-body-copy.is-centered {
+  text-align: center;
+}
+
+.is-italic {
+  font-style: italic;
+}
+
+.ecv-mt-6 { margin-top: 6px; }
+.ecv-mt-8 { margin-top: 8px; }
+.ecv-mb-6 { margin-bottom: 6px; }
+.ecv-mb-10 { margin-bottom: 10px; }
+.ecv-mb-12 { margin-bottom: 12px; }
+
+.ecv-header {
+  margin-bottom: 13px;
+}
+
+.ecv-header h1 {
+  margin: 0;
+  font-size: 22pt;
+  line-height: 1.1;
+  font-weight: 800;
+  color: #111827;
+}
+
+.ecv-headline {
+  margin: 3px 0 6px;
+  font-size: 10.5pt;
+  font-weight: 600;
+}
+
+.ecv-upper-thin {
+  text-transform: uppercase;
+  font-weight: 400 !important;
+  letter-spacing: 0.05em;
+  font-size: 23pt !important;
+}
+
+.ecv-upper-bold {
+  text-transform: uppercase;
+  font-weight: 800 !important;
+  letter-spacing: 0.03em;
+}
+
+.ecv-upper-spaced {
+  text-transform: uppercase;
+  font-weight: 500 !important;
+  letter-spacing: 0.14em;
+  font-size: 19pt !important;
+}
+
+.ecv-clean-light {
+  font-weight: 400 !important;
+  font-size: 23pt !important;
+  color: #1f2937 !important;
+}
+
+.ecv-big-clean {
+  font-weight: 500 !important;
+  font-size: 22pt !important;
+  color: #111827 !important;
+}
+
+/* Sections & Entries */
+.ecv-sec {
+  margin-bottom: 12px;
+  break-inside: auto;
+}
+
+.ecv-sec-title {
+  margin: 0 0 6px;
+  font-size: 9.2pt;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1f2937;
+  break-after: avoid;
+}
+
+.ecv-sec-title.is-gray-caps {
+  color: #6b7280;
+  font-size: 8.8pt;
+  letter-spacing: 0.09em;
+}
+
+.ecv-thick-rule .ecv-sec-title {
+  padding-bottom: 3px;
+  border-bottom: 1.8px solid #1f2937;
+}
+
+.ecv-rule-subtle .ecv-sec-title {
+  padding-bottom: 3px;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.ecv-rule-top {
+  padding-top: 8px;
+  border-top: 1px solid #cbd5e1;
+}
+
+.ecv-rule-accent-bottom {
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--resume-accent, #2563eb);
+}
+
+.ecv-body-copy {
+  margin: 0;
+  font-size: 8.8pt;
+  line-height: 1.48;
+  color: #374151;
+}
+
+.ecv-entry {
+  margin-bottom: 9px;
+  break-inside: avoid;
+}
+
+.ecv-entry:last-child {
+  margin-bottom: 0;
+}
+
+.ecv-entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.ecv-entry-subhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 8.7pt;
+}
+
+.ecv-entry-role {
+  font-size: 9.6pt;
+  color: #111827;
+}
+
+.ecv-entry-date {
+  font-size: 8.2pt;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.ecv-entry-summary {
+  margin: 3px 0;
+  font-size: 8.6pt;
+  color: #374151;
+}
+
+.ecv-right-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 8.2pt;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.ecv-bullets {
+  margin: 3px 0 0;
+  padding-left: 14px;
+  font-size: 8.6pt;
+  line-height: 1.45;
+  color: #374151;
+}
+
+.ecv-bullets li {
+  margin-bottom: 2px;
+}
+
+.ecv-bullets.is-square {
+  list-style-type: square;
+}
+
+.ecv-bullets.is-circle {
+  list-style-type: circle;
+}
+
+.ecv-bullets.is-dash {
+  list-style-type: "- ";
+  padding-left: 11px;
+}
+
+/* Contact inline & icons */
+.ecv-contact-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 8.3pt;
+  color: #374151;
+}
+
+.ecv-contact-inline.is-inverse {
+  color: #f8fafc;
+}
+
+.ecv-contact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ecv-contact-ic {
+  display: inline-flex;
+  align-items: center;
+  color: var(--resume-accent, #2563eb);
+}
+
+.ecv-contact-inline.is-inverse .ecv-contact-ic {
+  color: #ffffff;
+}
+
+.ecv-contact-ic.is-boxed,
+.ecv-boxed-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--resume-accent, #2563eb);
+  color: #ffffff !important;
+  flex-shrink: 0;
+}
+
+.ecv-contact-sep {
+  margin-left: 6px;
+  opacity: 0.5;
+}
+
+/* Grids */
+.ecv-grid-58-42 {
+  display: grid;
+  grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ecv-grid-32-68 {
+  display: grid;
+  grid-template-columns: minmax(0, 32fr) minmax(0, 68fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ecv-grid-two-equal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+.ecv-grid-three-equal {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.ecv-grid-four-skills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+/* Avatars */
+.ecv-avatar {
+  overflow: hidden;
+  background: #e2e8f0;
+  color: #1e293b;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 16pt;
+  flex-shrink: 0;
+}
+
+.ecv-avatar.is-circle { border-radius: 50%; }
+.ecv-avatar.is-rounded { border-radius: 6px; }
+
+.ecv-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ecv-header-split-photo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* Decorative SVGs (Contour & Botanical) */
+.ecv-contour-backdrop,
+.ecv-botanical-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.ecv-contour-backdrop > svg,
+.ecv-botanical-backdrop > svg {
+  position: absolute;
+  color: rgba(148, 163, 184, 0.28);
+}
+
+.ecv-contour-top {
+  top: -10px;
+  right: -20px;
+  width: 390px;
+}
+
+.ecv-contour-bottom {
+  bottom: -10px;
+  left: -20px;
+  width: 340px;
+}
+
+.ecv-botanical-top {
+  top: 0;
+  right: 0;
+  width: 190px;
+  color: rgba(37, 99, 235, 0.16) !important;
+}
+
+.ecv-botanical-bottom {
+  bottom: 0;
+  right: 0;
+  width: 220px;
+  color: rgba(37, 99, 235, 0.16) !important;
+}
+
+.ecv-tpl-contour > header,
+.ecv-tpl-contour > div:not(.ecv-contour-backdrop),
+.ecv-tpl-high-performer > header,
+.ecv-tpl-high-performer > div:not(.ecv-contour-backdrop),
+.ecv-tpl-botanical > header,
+.ecv-tpl-botanical > div:not(.ecv-botanical-backdrop) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Underlined Skill Tags, GPA Box, Badges, Language Meters */
+.ecv-underline-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+
+.ecv-underline-tags span {
+  font-size: 8.5pt;
+  font-weight: 600;
+  color: #1f2937;
+  padding-bottom: 2px;
+  border-bottom: 1.5px solid #cbd5e1;
+}
+
+.ecv-underline-tags.is-bold span {
+  font-weight: 700;
+  border-bottom-color: #1f2937;
+}
+
+.ecv-edu-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.ecv-gpa-box {
+  font-size: 7.8pt;
+  font-weight: 700;
+  padding: 1px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  color: #334155;
+}
+
+.ecv-ach-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-bottom: 7px;
+}
+
+.ecv-ach-row strong {
+  display: block;
+  font-size: 8.7pt;
+  color: #111827;
+}
+
+.ecv-ach-row p {
+  margin: 1px 0 0;
+  font-size: 8.2pt;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.ecv-ach-row.is-inverse strong { color: #ffffff; }
+.ecv-ach-row.is-inverse p { color: #cbd5e1; }
+
+.ecv-ach-icon {
+  color: var(--resume-accent, #2563eb);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.ecv-ach-row.is-inverse .ecv-ach-icon {
+  color: #93c5fd;
+}
+
+.ecv-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ecv-badge-row strong { display: block; font-size: 8.6pt; }
+.ecv-badge-row span { display: block; font-size: 8pt; }
+
+.ecv-circle-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #eff6ff;
+  color: var(--resume-accent, #2563eb);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ecv-lang-item {
+  margin-bottom: 7px;
+}
+
+.ecv-lang-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.4pt;
+  margin-bottom: 3px;
+}
+
+.ecv-lang-bar {
+  display: block;
+  height: 3.5px;
+  background: #e2e8f0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ecv-lang-bar-fill {
+  display: block;
+  height: 100%;
+  background: #111827;
+}
+
+.ecv-lang-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ecv-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cbd5e1;
+}
+
+.ecv-dot.is-filled {
+  background: var(--resume-accent, #0284c7);
+}
+
+.ecv-lang-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 8.4pt;
+}
+
+.ecv-lang-dots-row strong { margin-right: 6px; }
+.ecv-lang-dots-row span { color: #64748b; font-size: 8pt; }
+
+.ecv-lang-vpills {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.ecv-vpill {
+  width: 5px;
+  height: 13px;
+  border-radius: 3px;
+  background: #e2e8f0;
+}
+
+.ecv-vpill.is-filled {
+  background: var(--resume-accent, #2563eb);
+}
+
+.ecv-lang-inline-row {
+  display: grid;
+  grid-template-columns: 1fr auto 58px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 8.3pt;
+}
+
+.ecv-lang-stripes {
+  display: block;
+  height: 7px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.ecv-lang-stripes-fill {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(
+    -55deg,
+    #38bdf8,
+    #38bdf8 3px,
+    #0284c7 3px,
+    #0284c7 6px
+  );
+}
+
+/* Segmented Skill Meter & Progress Bar */
+.ecv-segmented-skill-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 8.2pt;
+}
+
+.ecv-skill-segments {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+
+.ecv-seg-block {
+  height: 4px;
+  background: #cbd5e1;
+}
+
+.ecv-seg-block.is-filled {
+  background: #111827;
+}
+
+.ecv-skill-bar-row {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 5px;
+  font-size: 8.5pt;
+}
+
+.ecv-skill-progress {
+  display: block;
+  height: 7px;
+  background: #e2e8f0;
+}
+
+.ecv-skill-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--resume-accent, #2563eb);
+}
+
+/* Full-Bleed Sidebars & Banners */
+.ecv-tpl-exec-navy {
+  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+}
+
+.ecv-tpl-slate-right {
+  grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
+}
+
+.ecv-tpl-dark-left,
+.ecv-tpl-frame-box {
+  grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+}
+
+.ecv-tpl-sky-left {
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+}
+
+.ecv-main-pane {
+  padding: 13mm 12mm;
+  min-width: 0;
+}
+
+.ecv-navy-sidebar {
+  background: var(--resume-accent, #1b3b5c);
+  color: #f8fafc;
+  padding: 13mm 11mm;
+}
+
+.ecv-slate-sidebar {
+  background: #424b5d;
+  color: #f8fafc;
+  padding: 13mm 11mm;
+}
+
+.ecv-pastel-sidebar {
+  background: #dbeafe;
+  color: #1e293b;
+  padding: 13mm 11mm;
+}
+
+.ecv-tinted-gray-rail {
+  background: #f1f5f9;
+  color: #1e293b;
+  padding: 12mm 10mm;
+}
+
+.ecv-navy-sidebar .ecv-sec-title,
+.ecv-slate-sidebar .ecv-sec-title {
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  padding-bottom: 3px;
+}
+
+.ecv-side-sub {
+  font-size: 8pt;
+  color: #cbd5e1;
+}
+
+.ecv-side-name {
+  margin: 0;
+  color: #ffffff !important;
+  font-size: 19pt !important;
+  line-height: 1.15;
+}
+
+.ecv-side-contact-line {
+  font-size: 8.2pt;
+  color: #e2e8f0;
+  margin-bottom: 3px;
+  word-break: break-word;
+}
+
+.ecv-navy-photo-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.ecv-boxed-contact-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 8.2pt;
+  margin-bottom: 6px;
+  word-break: break-word;
+}
+
+.ecv-slate-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ecv-slate-pills span {
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #1e293b;
+  font-size: 7.6pt;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.ecv-tinted-bar-title {
+  margin: 0 0 8px;
+  padding: 4px 8px;
+  background: #e2e8f0;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #334155;
+}
+
+.ecv-stacked-two-line {
+  font-size: 23pt !important;
+  font-weight: 400 !important;
+  line-height: 1.05 !important;
+  color: #334155 !important;
+}
+
+.ecv-thin-line {
+  height: 1.5px;
+  background: #94a3b8;
+  margin-top: 6px;
+}
+
+.ecv-skill-subgroup {
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 8.2pt;
+}
+
+.ecv-skill-subgroup strong {
+  color: #93c5fd;
+  margin-bottom: 2px;
+}
+
+.ecv-star-row {
+  display: flex;
+  gap: 6px;
+  font-size: 8.2pt;
+  margin-bottom: 5px;
+}
+
+.ecv-accent-thick-bar {
+  height: 3px;
+  background: var(--resume-accent, #2563eb);
+  margin-top: 10px;
+}
+
+/* Top Banners */
+.ecv-top-banner {
+  background: var(--resume-accent, #0284c7);
+  color: #ffffff;
+  padding: 10mm 14mm;
+}
+
+.ecv-top-banner.is-deep-navy {
+  background: var(--resume-accent, #1f3a52);
+}
+
+.ecv-top-banner.is-centered {
+  text-align: center;
+}
+
+.ecv-top-banner h1 {
+  color: #ffffff;
+  font-size: 21pt;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+.ecv-banner-sub {
+  margin: 3px 0 6px;
+  color: #e0f2fe;
+  font-size: 9.8pt;
+}
+
+.ecv-banner-body {
+  padding: 11mm 14mm;
+}
+
+.ecv-right-aligned-rail {
+  text-align: right;
+  font-size: 8.3pt;
+}
+
+.ecv-rail-icon-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 8.2pt;
+}
+
+/* Geometric Corner Photo */
+.ecv-tpl-geo-corner {
+  padding-top: 10mm;
+}
+
+.ecv-geo-corner-shape {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 56mm;
+  height: 44mm;
+  background: var(--resume-accent, #1e3a5f);
+  clip-path: polygon(0 0, 100% 0, 74% 100%, 0 100%);
+  z-index: 0;
+}
+
+.ecv-geo-header {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 44mm 1fr;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.ecv-geo-avatar-slot {
+  display: flex;
+  justify-content: center;
+}
+
+.ecv-geo-title-slot h1 {
+  font-size: 24pt;
+  color: var(--resume-accent, #1e3a5f);
+}
+
+.ecv-geo-sub {
+  margin: 2px 0 8px;
+  font-style: italic;
+  color: #475569;
+  font-size: 10pt;
+}
+
+/* Split Masthead, Pulse, Swiss, Boxed, Timeline, Monogram, Google, Serif */
+.ecv-masthead-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ecv-masthead-left {
+  flex: 1;
+  padding-right: 16px;
+  border-right: 2px solid #0f172a;
+}
+
+.ecv-masthead-left h1 {
+  font-size: 21pt;
+  letter-spacing: 0.08em;
+  font-weight: 500;
+}
+
+.ecv-masthead-left p {
+  margin: 4px 0 0;
+  font-size: 8.5pt;
+  letter-spacing: 0.08em;
+  color: #475569;
+}
+
+.ecv-pulse-rule svg {
+  width: 100%;
+  height: 14px;
+  display: block;
+}
+
+.ecv-pulse-icon {
+  color: var(--resume-accent, #0284c7);
+  display: inline-flex;
+}
+
+.ecv-swiss-row {
+  display: grid;
+  grid-template-columns: 27% 73%;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.ecv-swiss-label h1 {
+  font-size: 20pt;
+  line-height: 1.08;
+  margin: 0;
+}
+
+.ecv-heavy-bar-top {
+  border-top: 3px solid #111827;
+  padding-top: 6px;
+}
+
+.ecv-dash-mark {
+  display: block;
+  font-weight: 900;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+.ecv-frame-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ecv-frame-header h1 {
+  font-size: 20pt;
+  line-height: 1.08;
+}
+
+.ecv-frame-box-border {
+  border: 1.5px solid #334155;
+  padding: 10px 12px;
+}
+
+.ecv-frame-box-sec {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.ecv-frame-box-sec:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.ecv-dual-bar-contact {
+  margin-top: 8px;
+  padding: 5px 0;
+  border-top: 2px solid #111827;
+  border-bottom: 2px solid var(--resume-accent, #2563eb);
+  display: flex;
+  justify-content: center;
+}
+
+.ecv-vertical-accent-divider {
+  position: relative;
+}
+
+.ecv-vertical-accent-divider > aside {
+  border-right: 1.5px solid var(--resume-accent, #2563eb);
+  padding-right: 12px;
+}
+
+.ecv-classic-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 5px;
+  font-size: 8.6pt;
+  font-weight: 600;
+}
+
+.ecv-date-gutter-row {
+  display: grid;
+  grid-template-columns: 24% 76%;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+
+.ecv-date-gutter {
+  font-size: 8.2pt;
+  color: #374151;
+}
+
+.ecv-tl-row {
+  display: grid;
+  grid-template-columns: 20% 16px 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ecv-tl-dates {
+  font-size: 8pt;
+  display: flex;
+  flex-direction: column;
+}
+
+.ecv-tl-spine {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.ecv-tl-spine::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: -10px;
+  width: 1px;
+  background: #cbd5e1;
+}
+
+.ecv-tl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #111827;
+  margin-top: 3px;
+  z-index: 1;
+}
+
+.ecv-tl-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ecv-tl-org {
+  font-size: 9.5pt;
+  color: #1e3a8a;
+}
+
+.ecv-org-seal {
+  width: 24px;
+  height: 24px;
+  background: var(--resume-accent, #1e3a8a);
+  color: #ffffff;
+  font-size: 7.5pt;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.ecv-mono-mark {
+  font-size: 10pt;
+  letter-spacing: 0.16em;
+  color: #334155;
+  margin-bottom: 5px;
+}
+
+.ecv-mono-name {
+  font-size: 24pt !important;
+  letter-spacing: 0.08em;
+  font-weight: 400 !important;
+}
+
+.ecv-mono-contact-line {
+  margin-top: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid #111827;
+  font-size: 8.5pt;
+}
+
+.ecv-gray-band-title {
+  margin: 0 0 8px;
+  padding: 5px 10px;
+  background: #e5e7eb;
+  text-align: center;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #111827;
+}
+
+.ecv-double-rule-contact {
+  margin-top: 8px;
+  padding: 5px 0;
+  border-top: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+  display: flex;
+  justify-content: center;
+}
+
+.ecv-serif-underlined .ecv-sec-title {
+  font-family: Georgia, "Times New Roman", serif;
+  text-transform: none;
+  font-size: 10.5pt;
+  letter-spacing: 0;
+  padding-bottom: 3px;
+  border-bottom: 1.5px solid #94a3b8;
+}
+
+.ecv-framed-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.ecv-framed-left {
+  flex: 1;
+}
+
+.ecv-framed-center-title {
+  margin: 0 0 8px;
+  padding: 4px 0;
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10.5pt;
+  font-weight: 600;
+  color: var(--resume-accent, #1e40af);
+  border-top: 1px solid #94a3b8;
+  border-bottom: 1px solid #94a3b8;
+}
+
+.ecv-stacked-small-top {
+  font-size: 8.2pt;
+  line-height: 1.35;
+  margin-bottom: 6px;
+}
+
+.ecv-heavy-charcoal-bottom {
+  border-bottom: 4.5px solid #374151;
+  padding-bottom: 8px;
+}
+
+.ecv-condensed-title {
+  font-size: 22pt !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em;
+}
+
+.ecv-condensed-sec {
+  margin: 0 0 5px;
+  font-size: 9.8pt;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #374151;
+}
+
+.ecv-mono-copy {
+  margin: 0;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 8.6pt;
+  line-height: 1.45;
+  color: #334155;
+}
+
+.ecv-mono-heading {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 9.2pt;
+}
+
+.ecv-top-stripe-bar {
+  position: absolute;
+  top: 6mm;
+  left: 14mm;
+  right: 14mm;
+  height: 5px;
+  background: var(--resume-accent, #2563eb);
+}
+
+.ecv-tpl-gdocs-stripe {
+  padding-top: 16mm;
+}
+
+.ecv-project-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.2pt;
+  margin-top: 4px;
+}
+
+.ecv-project-table th,
+.ecv-project-table td {
+  border: 1px solid #cbd5e1;
+  padding: 5px 7px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ecv-project-table th {
+  background: #f8fafc;
+  color: var(--resume-accent, #1d4ed8);
+}
+
+.ecv-quad-skill {
+  font-size: 8.7pt;
+  padding: 4px 8px;
+  border-left: 2.5px solid var(--resume-accent, #1e3a8a);
+  background: #f8fafc;
+}
+
+.ecv-meta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 8pt;
+  color: #64748b;
+}
+
+.ecv-meta-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ecv-hp-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Miniature Scaling Fix so A4 210mm fits cleanly inside 100%-accurate card thumbnails */
+.resume-miniature-scaler .resume-paper.ecv-paper {
+  width: 210mm !important;
+  min-height: 296mm !important;
+}
+
+/* Strict A4 Print Rules: zero 2nd blank page on 1-page resumes, clean flow on multi-page CVs */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  .resume-paper.ecv-paper,
+  .resume-sheet {
+    width: 210mm !important;
+    min-height: 296mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .resume-paper.ecv-paper:not(.is-multipage),
+  .resume-sheet:not(.is-multipage) {
+    height: 296mm !important;
+    max-height: 297mm !important;
+    overflow: hidden !important;
+  }
+
+  .resume-paper.ecv-paper.is-multipage,
+  .resume-sheet.is-multipage {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .resume-paper.ecv-paper > *:last-child,
+  .resume-sheet > *:last-child,
+  .ecv-doc > *:last-child,
+  .ecv-main-col > *:last-child,
+  .ecv-side-col > *:last-child {
+    margin-bottom: 0 !important;
+  }
+
+  .ecv-doc,
+  .ecv-doc * {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .ecv-bleed-two-col {
+    min-height: 296mm !important;
+  }
+
+  .ecv-doc.is-single-page,
+  .resume-paper.ecv-paper:not(.is-multipage) .ecv-bleed-two-col {
+    min-height: 295mm !important;
+  }
+}

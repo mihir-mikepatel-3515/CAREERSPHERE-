@@ -81,6 +81,8 @@ function sanitizeShareProfile(profile = {}) {
     measurableAchievements: Array.isArray(profile.measurableAchievements)
       ? profile.measurableAchievements
       : [],
+    achievements: Array.isArray(profile.achievements) ? profile.achievements : [],
+    references: Array.isArray(profile.references) ? profile.references : [],
     socialLinks: profile.socialLinks || {},
   };
 }
@@ -89,7 +91,7 @@ export function buildShareablePortfolioHash(entry) {
   if (typeof window === "undefined" || !entry) return "";
   try {
     const compact = {
-      t: entry.template || "developer",
+      t: entry.template || "wix-web-dev",
       c: entry.customizations || {},
       p: sanitizeShareProfile(entry.profile || {}),
       a: entry.publishedAt || "",
@@ -112,7 +114,7 @@ export function decodePortfolioShareHash(hashString) {
     if (!parsed || typeof parsed !== "object") return null;
 
     return {
-      template: parsed.t || "developer",
+      template: parsed.t || "wix-web-dev",
       customizations: parsed.c || {},
       profile: parsed.p || {},
       publishedAt: parsed.a || "",
@@ -128,8 +130,8 @@ export function getShareablePortfolioUrl(entry, origin = "") {
   const base = origin || (typeof window !== "undefined" ? window.location.origin : "");
   const hashToken = buildShareablePortfolioHash(entry);
   return hashToken
-    ? `${base}/portfolio/${entry.slug}#p=${hashToken}`
-    : `${base}/portfolio/${entry.slug}`;
+    ? `${base}/p/${entry.slug}#p=${hashToken}`
+    : `${base}/p/${entry.slug}`;
 }
 
 function createPortfolioId() {
@@ -161,7 +163,7 @@ export function getPortfolioCollection() {
           {
             id,
             title: legacy.customizations?.title || "My Professional Portfolio",
-            selectedTemplate: legacy.selectedTemplate || "developer",
+            selectedTemplate: legacy.selectedTemplate || "wix-web-dev",
             customizations: legacy.customizations || {},
             publicSlug: legacy.publicSlug || "",
             publishedAt: legacy.publishedAt || "",
@@ -198,7 +200,7 @@ export function createPortfolioVersion(initial = {}) {
   const item = {
     id: createPortfolioId(),
     title: initial.title || "My Professional Portfolio",
-    selectedTemplate: initial.selectedTemplate || "developer",
+    selectedTemplate: initial.selectedTemplate || "wix-web-dev",
     customizations: initial.customizations || {},
     publicSlug: "",
     publishedAt: "",

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -10,8 +11,13 @@ import {
   ExternalLink,
   Eye,
   Globe,
+  LayoutGrid,
+  Maximize2,
+  Minimize2,
+  Monitor,
   Plus,
   Save,
+  Smartphone,
   Sparkles,
   Trash2,
   X,
@@ -22,6 +28,9 @@ import {
   calculateProfileCompletion,
   canAccessPortfolio,
 } from "@/lib/profileManager";
+import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
+import { canUseFeature } from "@/lib/planFeatures";
 
 import {
   createPortfolioVersion,
@@ -36,6 +45,8 @@ import {
 import {
   PORTFOLIO_TEMPLATES,
   PORTFOLIO_TEMPLATE_FILTERS,
+  PORTFOLIO_VISUAL_MODES,
+  resolvePortfolioTemplateId,
 } from "@/data/portfolioTemplates";
 
 import PortfolioEditor from "@/app/components/portfolio/PortfolioEditor";
@@ -47,6 +58,9 @@ const DEFAULT_CUSTOMIZATIONS = {
   tagline: "",
   about: "",
   featuredProjects: "",
+  visualMode: "studio-bento",
+  themeMode: "default",
+  accentColor: "",
   visibleSections: [
     "about",
     "experience",
@@ -54,35 +68,55 @@ const DEFAULT_CUSTOMIZATIONS = {
     "skills",
     "projects",
     "certifications",
+    "testimonials",
     "contact",
   ],
 };
 
 export default function PortfolioPage() {
+  const { currentUser } = useAuth();
+  const toast = useToast();
   const [profile, setProfile] = useState(null);
   const [completion, setCompletion] = useState(0);
   const [portfolios, setPortfolios] = useState([]);
   const [activePortfolioId, setActivePortfolioId] = useState(null);
 
-  const [selectedTemplate, setSelectedTemplate] = useState("developer");
+  const [selectedTemplate, setSelectedTemplate] = useState("wix-web-dev");
   const [activeFilter, setActiveFilter] = useState("All");
+  const [templateQuery, setTemplateQuery] = useState("");
+  const [viewportMode, setViewportMode] = useState("desktop");
   const [customizations, setCustomizations] = useState(DEFAULT_CUSTOMIZATIONS);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryFullscreen, setGalleryFullscreen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState("");
   const [saveError, setSaveError] = useState("");
   const [publicSlug, setPublicSlug] = useState("");
   const [linkCopied, setLinkCopied] = useState(false);
   const [ready, setReady] = useState(false);
+  const [publishCountdown, setPublishCountdown] = useState({
+    active: false,
+    secondsLeft: 10,
+    progress: 0,
+    url: "",
+    readyToOpen: false,
+  });
+  const publishTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (publishTimerRef.current) {
+        window.clearInterval(publishTimerRef.current);
+      }
+    };
+  }, []);
 
   function loadVersion(item) {
     if (!item) return;
     setActivePortfolioId(item.id);
-    setSelectedTemplate(
-      PORTFOLIO_TEMPLATES.some((t) => t.id === item.selectedTemplate)
-        ? item.selectedTemplate
-        : "developer"
-    );
+    setSelectedTemplate(resolvePortfolioTemplateId(item.selectedTemplate));
     setCustomizations({
       ...DEFAULT_CUSTOMIZATIONS,
       ...(item.customizations || {}),
@@ -98,9 +132,7 @@ export default function PortfolioPage() {
       ...(item.customizations || {}),
       title: item.customizations?.title || item.title || "My Professional Portfolio",
     };
-    const templateId = PORTFOLIO_TEMPLATES.some((t) => t.id === item.selectedTemplate)
-      ? item.selectedTemplate
-      : "developer";
+    const templateId = resolvePortfolioTemplateId(item.selectedTemplate);
 
     const res = publishPublicPortfolio({
       portfolioId: item.id,
@@ -128,7 +160,7 @@ export default function PortfolioPage() {
       if (!collection.portfolios || collection.portfolios.length === 0) {
         const created = createPortfolioVersion({
           title: "My Professional Portfolio",
-          selectedTemplate: "developer",
+          selectedTemplate: "wix-web-dev",
           customizations: DEFAULT_CUSTOMIZATIONS,
         });
         collection = created.collection;
@@ -154,9 +186,18 @@ export default function PortfolioPage() {
   }, []);
 
   const filteredTemplates = useMemo(() => {
-    if (activeFilter === "All") return PORTFOLIO_TEMPLATES;
-    return PORTFOLIO_TEMPLATES.filter((item) => item.category === activeFilter);
-  }, [activeFilter]);
+    const query = templateQuery.trim().toLowerCase();
+    return PORTFOLIO_TEMPLATES.filter((item) => {
+      if (activeFilter !== "All" && item.category !== activeFilter) return false;
+      if (!query) return true;
+      return (
+        item.name.toLowerCase().includes(query) ||
+        item.category.toLowerCase().includes(query) ||
+        item.badge.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query)
+      );
+    });
+  }, [activeFilter, templateQuery]);
 
   function handleSave() {
     if (!activePortfolioId) return;
@@ -187,6 +228,14 @@ export default function PortfolioPage() {
 
   function handlePublish() {
     setSaveError("");
+    if (activePortfolioId) {
+      updatePortfolioVersion(activePortfolioId, {
+        title: customizations.title || "My Professional Portfolio",
+        selectedTemplate,
+        customizations,
+      });
+    }
+
     const result = publishPublicPortfolio({
       portfolioId: activePortfolioId,
       profile,
@@ -199,6 +248,57 @@ export default function PortfolioPage() {
       setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
       const next = getPortfolioCollection();
       setPortfolios(next.portfolios);
+
+      const liveTargetUrl = getShareablePortfolioUrl(
+        { slug: result.slug, profile, template: selectedTemplate, customizations },
+        typeof window !== "undefined" ? window.location.origin : ""
+      );
+
+      if (publishTimerRef.current) {
+        window.clearInterval(publishTimerRef.current);
+      }
+
+      const startedAt = Date.now();
+      const totalMs = 10000;
+      setPublishCountdown({
+        active: true,
+        secondsLeft: 10,
+        progress: 2,
+        url: liveTargetUrl,
+        readyToOpen: false,
+      });
+
+      publishTimerRef.current = window.setInterval(() => {
+        const elapsed = Date.now() - startedAt;
+        const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
+        const remaining = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+
+        if (elapsed >= totalMs) {
+          window.clearInterval(publishTimerRef.current);
+          publishTimerRef.current = null;
+          setPublishCountdown({
+            active: true,
+            secondsLeft: 0,
+            progress: 100,
+            url: liveTargetUrl,
+            readyToOpen: true,
+          });
+          if (typeof window !== "undefined" && liveTargetUrl) {
+            window.open(liveTargetUrl, "_blank", "noopener,noreferrer");
+          }
+          window.setTimeout(() => {
+            setPublishCountdown((prev) => ({ ...prev, active: false }));
+          }, 900);
+        } else {
+          setPublishCountdown({
+            active: true,
+            secondsLeft: remaining,
+            progress: pct,
+            url: liveTargetUrl,
+            readyToOpen: false,
+          });
+        }
+      }, 200);
     } else {
       setSaveError(result.message || "Unable to publish live portfolio link.");
     }
@@ -216,6 +316,12 @@ export default function PortfolioPage() {
   }
 
   function handleNewVersion() {
+    const gate = canUseFeature(currentUser, "portfolios", portfolios.length);
+    if (!gate.allowed) {
+      setSaveError(`${gate.reason} Go to Settings → Plan & Feature Access to upgrade.`);
+      toast.info(gate.reason);
+      return;
+    }
     const { portfolio } = createPortfolioVersion({
       title: `Portfolio ${portfolios.length + 1}`,
       selectedTemplate,
@@ -233,6 +339,12 @@ export default function PortfolioPage() {
 
   function handleDuplicateVersion() {
     if (!activePortfolioId) return;
+    const gate = canUseFeature(currentUser, "portfolios", portfolios.length);
+    if (!gate.allowed) {
+      setSaveError(`${gate.reason} Go to Settings → Plan & Feature Access to upgrade.`);
+      toast.info(gate.reason);
+      return;
+    }
     const res = duplicatePortfolioVersion(activePortfolioId);
     if (!res) return;
     const synced = ensurePublishedForVersion(res.portfolio, profile);
@@ -300,13 +412,42 @@ export default function PortfolioPage() {
   }
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const cleanLiveUrl = publicSlug ? `${origin}/portfolio/${publicSlug}` : "";
+  const cleanLiveUrl = publicSlug ? `${origin}/p/${publicSlug}` : "";
   const liveHref = publicSlug
     ? getShareablePortfolioUrl(
         { slug: publicSlug, profile, template: selectedTemplate, customizations },
         ""
       )
     : "";
+
+  function handleSelectTemplate(id) {
+    const resolvedId = resolvePortfolioTemplateId(id);
+    const nextCustomizations = {
+      ...customizations,
+      themeMode: "default",
+      accentColor: "",
+      visualMode: "",
+    };
+    setSelectedTemplate(resolvedId);
+    setCustomizations(nextCustomizations);
+    if (activePortfolioId) {
+      updatePortfolioVersion(activePortfolioId, {
+        selectedTemplate: resolvedId,
+        customizations: nextCustomizations,
+      });
+      const pub = publishPublicPortfolio({
+        portfolioId: activePortfolioId,
+        profile,
+        selectedTemplate: resolvedId,
+        customizations: nextCustomizations,
+      });
+      if (pub.success) {
+        setPublicSlug(pub.slug);
+      }
+      const next = getPortfolioCollection();
+      setPortfolios(next.portfolios);
+    }
+  }
 
   if (!ready) {
     return <main className="cs-studio-page">Loading Portfolio Studio...</main>;
@@ -335,37 +476,31 @@ export default function PortfolioPage() {
     );
   }
 
+  const activeTemplateObj =
+    PORTFOLIO_TEMPLATES.find((item) => item.id === resolvePortfolioTemplateId(selectedTemplate)) ||
+    PORTFOLIO_TEMPLATES[0];
+
   return (
-    <main className="cs-studio-page">
-      <header className="cs-studio-header">
-        <div>
-          <p className="cs-studio-eyebrow">CAREERSPHERE · PORTFOLIO STUDIO</p>
-          <h1>Create &amp; publish your live portfolio website</h1>
-          <p>
-            Choose from {PORTFOLIO_TEMPLATES.length} live-previewed website designs,
-            save multiple portfolio versions, and share a live online URL.
-          </p>
-        </div>
-
-        <div className="cs-studio-header-actions">
-          <span className="cs-studio-completion">
-            <CheckCircle2 size={16} />
-            Profile {completion}% complete
-          </span>
+    <main className="wx-studio-shell">
+      {/* Compact Top Control Bar */}
+      <header className="wx-studio-topbar">
+        <div className="wx-studio-topbar-group">
           <Link href="/candidate/dashboard" className="cs-studio-back">
-            <ArrowLeft size={16} /> Dashboard
+            <ArrowLeft size={15} /> Dashboard
           </Link>
+          <span className="wx-studio-badge">
+            <Globe size={14} /> Portfolio Studio
+          </span>
+          <span className="cs-studio-completion">
+            <CheckCircle2 size={14} /> {completion}%
+          </span>
         </div>
-      </header>
 
-      {/* Saved Portfolios Selector Bar */}
-      <section className="resume-version-bar" aria-label="Saved portfolios">
-        <div className="resume-version-select-wrap">
-          <label htmlFor="active-portfolio-version">
-            Saved Portfolios ({portfolios.length})
-          </label>
+        <div className="wx-studio-topbar-group" aria-label="Saved portfolios">
           <select
             id="active-portfolio-version"
+            className="wx-studio-select"
+            aria-label="Select saved portfolio"
             value={activePortfolioId || ""}
             onChange={(e) => handleSwitchVersion(e.target.value)}
           >
@@ -375,13 +510,11 @@ export default function PortfolioPage() {
               </option>
             ))}
           </select>
-        </div>
 
-        <div className="resume-version-actions">
-          <button type="button" className="resume-view-button" onClick={handleNewVersion}>
-            <Plus size={14} /> New Portfolio
+          <button type="button" className="resume-view-button" onClick={handleNewVersion} title="New Portfolio">
+            <Plus size={14} /> New
           </button>
-          <button type="button" className="resume-view-button" onClick={handleDuplicateVersion}>
+          <button type="button" className="resume-view-button" onClick={handleDuplicateVersion} title="Duplicate Portfolio">
             <Copy size={14} /> Duplicate
           </button>
           <button
@@ -389,231 +522,358 @@ export default function PortfolioPage() {
             className="resume-view-button"
             onClick={handleDeleteVersion}
             disabled={portfolios.length <= 1}
+            title="Delete Portfolio"
           >
-            <Trash2 size={14} /> Delete
+            <Trash2 size={14} />
           </button>
         </div>
-      </section>
 
-      {publicSlug && (
-        <section className="cs-pf-live-banner" aria-label="Live online portfolio link">
-          <div className="cs-pf-live-info">
-            <span className="cs-pf-live-pill">
-              <Globe size={14} /> LIVE PORTFOLIO LINK READY
+        <div className="wx-studio-topbar-group">
+          {savedAt && (
+            <span className="wx-studio-saved-pill">
+              <CheckCircle2 size={13} /> Saved {savedAt}
             </span>
-            <a
-              href={liveHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="cs-pf-live-url"
-            >
-              {cleanLiveUrl}
-            </a>
-          </div>
-          <div className="cs-pf-live-actions">
+          )}
+          {saveError && (
+            <span className="cs-studio-error-message" role="alert">
+              {saveError}
+            </span>
+          )}
+
+          <button
+            type="button"
+            className="cs-studio-secondary"
+            onClick={handleSave}
+            disabled={saving}
+          >
+            <Save size={15} /> {saving ? "Saving..." : "Save Portfolio"}
+          </button>
+
+          {publicSlug && (
             <button
               type="button"
               className="cs-studio-secondary"
               onClick={() => copyLiveUrl(publicSlug)}
+              title={cleanLiveUrl}
             >
-              <Copy size={14} /> {linkCopied ? "Link Copied!" : "Copy Live Link"}
+              <Copy size={15} /> {linkCopied ? "Link Copied!" : "Copy Live Website Link"}
             </button>
-            <a
-              href={liveHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="cs-studio-primary"
-            >
-              <ExternalLink size={14} /> Open Live Website
-            </a>
-          </div>
-        </section>
-      )}
+          )}
 
-      <section className="cs-studio-intro">
-        <div className="cs-studio-intro-icon">
-          <Sparkles size={27} />
+          <button
+            type="button"
+            className="cs-studio-primary"
+            onClick={handlePublish}
+          >
+            <Globe size={15} />
+            {publicSlug ? "Live Website Link" : "Publish Website"}
+          </button>
         </div>
-        <div>
-          <h2>Your career identity as a live online website.</h2>
-          <p>
-            Every design card below previews your actual approved Master Profile.
-            Changes here never overwrite your Master Profile.
-          </p>
-        </div>
-      </section>
+      </header>
 
-      <div className="cs-studio-workspace">
-        <section className="cs-studio-main-panel">
-          <div className="cs-studio-section-heading">
-            <div>
-              <h2>Choose a portfolio design</h2>
-              <p>{PORTFOLIO_TEMPLATES.length} live interactive website designs.</p>
-            </div>
-            <span>{filteredTemplates.length} templates</span>
-          </div>
-
-          <div className="cs-studio-filters">
-            {PORTFOLIO_TEMPLATE_FILTERS.map((filter) => (
+      {/* Main 100dvh Split Workspace */}
+      <div className="wx-studio-grid">
+        {/* Left Scrollable Controls Panel */}
+        <aside className="wx-studio-left">
+          <div className="wx-studio-left-block">
+            <div className="wx-studio-block-head">
+              <strong>Portfolio Website Templates</strong>
               <button
-                key={filter}
                 type="button"
-                className={activeFilter === filter ? "active" : ""}
-                onClick={() => setActiveFilter(filter)}
+                className="resume-view-button"
+                onClick={() => setGalleryOpen(true)}
+                style={{ padding: "4px 8px", fontSize: 11 }}
               >
-                {filter}
+                <LayoutGrid size={13} /> Visual Gallery
               </button>
-            ))}
+            </div>
+
+            <input
+              type="search"
+              className="wx-studio-search-input"
+              value={templateQuery}
+              onChange={(e) => setTemplateQuery(e.target.value)}
+              placeholder="Search styles (Photography, SaaS, Motion, Minimal...)"
+              aria-label="Search portfolio templates"
+            />
+
+            <div className="wx-studio-chips" role="tablist" aria-label="Filter portfolio categories">
+              {PORTFOLIO_TEMPLATE_FILTERS.map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeFilter === filter}
+                  className={activeFilter === filter ? "is-active" : ""}
+                  onClick={() => setActiveFilter(filter)}
+                >
+                  {filter}
+                </button>
+              ))}
+            </div>
+
+            <div className="wx-tpl-picker-list">
+              {filteredTemplates.map((tpl) => {
+                const isSelected = activeTemplateObj.id === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    className={`wx-tpl-picker-btn ${isSelected ? "is-selected" : ""}`}
+                    onClick={() => handleSelectTemplate(tpl.id)}
+                  >
+                    <div className="wx-tpl-picker-head">
+                      <span>{tpl.badge || tpl.category}</span>
+                      <i
+                        className="wx-tpl-dot"
+                        title={`${tpl.defaultTheme === "dark" ? "Dark" : "Light"} theme`}
+                        style={{
+                          background:
+                            tpl.defaultTheme === "dark"
+                              ? "#0f172a"
+                              : tpl.defaultAccent || "#2563eb",
+                        }}
+                      />
+                    </div>
+                    <strong>{tpl.name}</strong>
+                    <p>{tpl.description}</p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <PortfolioTemplates
-            templates={filteredTemplates}
-            selectedTemplate={selectedTemplate}
-            previewProfile={profile}
-            customizations={customizations}
-            onSelect={(id) => {
-              setSelectedTemplate(id);
-              if (activePortfolioId) {
-                updatePortfolioVersion(activePortfolioId, { selectedTemplate: id });
-                const pub = publishPublicPortfolio({
-                  portfolioId: activePortfolioId,
-                  profile,
-                  selectedTemplate: id,
-                  customizations,
-                });
-                if (pub.success) {
-                  setPublicSlug(pub.slug);
-                }
-                const next = getPortfolioCollection();
-                setPortfolios(next.portfolios);
-              }
-            }}
-            onPreview={(templateId) => {
-              setSelectedTemplate(templateId);
-              setPreviewOpen(true);
-            }}
-          />
-
-          <div className="cs-studio-selected-template">
-            <span>Selected design</span>
-            <strong>
-              {PORTFOLIO_TEMPLATES.find((item) => item.id === selectedTemplate)?.name}
-            </strong>
-            <button type="button" onClick={() => setPreviewOpen(true)}>
-              <Eye size={16} /> Live Website Preview
-            </button>
-          </div>
-        </section>
-
-        <aside className="cs-studio-side-panel">
           <PortfolioEditor
             value={customizations}
             onChange={setCustomizations}
           />
+        </aside>
 
-          <div className="cs-studio-save-panel">
-            <button
-              type="button"
-              className="cs-studio-primary full"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              <Save size={17} />
-              {saving ? "Saving..." : "Save Portfolio"}
-            </button>
-
-            <button
-              type="button"
-              className="cs-studio-secondary full"
-              onClick={handlePublish}
-            >
-              <Globe size={17} />
-              {publicSlug ? "Update Live Website Link" : "Generate Live Website Link"}
-            </button>
-
-            {savedAt && (
-              <p className="cs-studio-saved-message">
-                <CheckCircle2 size={15} /> Saved at {savedAt}
-              </p>
-            )}
-
-            {saveError && (
-              <p className="cs-studio-error-message" role="alert">
-                {saveError}
-              </p>
-            )}
-
-            {publicSlug && (
-              <div className="cs-pf-share-box">
-                <span>Live Online Website Link</span>
-                <a
-                  href={liveHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="cs-pf-share-url"
-                >
-                  {cleanLiveUrl}
-                </a>
-                <div className="cs-pf-share-actions">
-                  <button
-                    type="button"
-                    className="cs-studio-secondary"
-                    onClick={() => copyLiveUrl(publicSlug)}
-                  >
-                    <Copy size={14} /> {linkCopied ? "Link Copied!" : "Copy Online Link"}
-                  </button>
+        {/* Right Live Website Preview Panel */}
+        <section className="wx-studio-right" aria-label="Live interactive portfolio website preview">
+          <div className="wx-studio-preview-toolbar">
+            <div className="wx-studio-topbar-group">
+              <Sparkles size={15} />
+              <strong style={{ fontSize: 13 }}>{activeTemplateObj.name}</strong>
+              {publicSlug && (
+                <>
                   <a
                     href={liveHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="cs-studio-primary"
+                    className="wx-studio-link-pill"
+                    title={cleanLiveUrl}
                   >
-                    <ExternalLink size={14} /> Open Live Website
+                    /p/{publicSlug} <ExternalLink size={12} />
                   </a>
-                </div>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    className="resume-view-button"
+                    onClick={() => copyLiveUrl(publicSlug)}
+                  >
+                    <Copy size={13} /> {linkCopied ? "Copied!" : "Copy URL"}
+                  </button>
+                </>
+              )}
+            </div>
 
-            <button
-              type="button"
-              className="cs-studio-secondary full"
-              onClick={() => setPreviewOpen(true)}
-            >
-              <Eye size={17} /> Live Website Preview
-            </button>
+            <div className="wx-studio-topbar-group">
+              <div className="wx-mode-pills" role="group" aria-label="Visual layout mode">
+                {PORTFOLIO_VISUAL_MODES.map((mode) => {
+                  const active = (customizations.visualMode || "studio-bento") === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      className={active ? "is-active" : ""}
+                      onClick={() =>
+                        setCustomizations((prev) => ({
+                          ...prev,
+                          visualMode: mode.id,
+                          themeMode: mode.themeMode,
+                          accentColor: mode.accentColor,
+                        }))
+                      }
+                    >
+                      {mode.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="wx-studio-viewport-toggle" role="group" aria-label="Preview viewport">
+                <button
+                  type="button"
+                  className={viewportMode === "desktop" ? "is-active" : ""}
+                  onClick={() => setViewportMode("desktop")}
+                  title="Desktop view"
+                >
+                  <Monitor size={14} /> Desktop
+                </button>
+                <button
+                  type="button"
+                  className={viewportMode === "mobile" ? "is-active" : ""}
+                  onClick={() => setViewportMode("mobile")}
+                  title="Mobile view"
+                >
+                  <Smartphone size={14} /> Mobile
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="resume-view-button"
+                onClick={() => {
+                  setPreviewFullscreen(true);
+                  setPreviewOpen(true);
+                }}
+                title="Maximize Fullscreen Preview"
+              >
+                <Maximize2 size={14} /> Fullscreen
+              </button>
+            </div>
           </div>
-        </aside>
+
+          <div className="wx-studio-preview-scroll">
+            <div
+              className={`wx-studio-preview-frame ${
+                viewportMode === "mobile" ? "is-mobile" : ""
+              }`}
+            >
+              <PortfolioPreview
+                profile={profile}
+                template={activeTemplateObj.id}
+                customizations={customizations}
+                viewport={viewportMode}
+              />
+            </div>
+          </div>
+        </section>
       </div>
+
+      {galleryOpen && (
+        <div
+          className="cs-studio-modal"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              if (galleryFullscreen) setGalleryFullscreen(false);
+              else setGalleryOpen(false);
+            }
+          }}
+        >
+          <div className={`cs-studio-modal-dialog ${galleryFullscreen ? "cs-modal-fullscreen" : ""}`}>
+            <header className="cs-studio-modal-header">
+              <div>
+                <p className="cs-studio-eyebrow">ALL PORTFOLIO WEBSITE DESIGNS</p>
+                <h2>Explore Visual Portfolio Styles</h2>
+              </div>
+
+              <div className="cs-modal-header-actions">
+                <button
+                  type="button"
+                  onClick={() => setGalleryFullscreen((v) => !v)}
+                  aria-label={galleryFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                  title={galleryFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                >
+                  {galleryFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGalleryFullscreen(false);
+                    setGalleryOpen(false);
+                  }}
+                  aria-label="Close gallery"
+                  title="Close"
+                >
+                  <X size={22} />
+                </button>
+              </div>
+            </header>
+
+            <div className="wx-gallery-modal-body">
+              <div className="wx-studio-chips" style={{ marginBottom: 14 }}>
+                {PORTFOLIO_TEMPLATE_FILTERS.map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    className={activeFilter === filter ? "is-active" : ""}
+                    onClick={() => setActiveFilter(filter)}
+                  >
+                    {filter}
+                  </button>
+                ))}
+              </div>
+
+              <PortfolioTemplates
+                templates={filteredTemplates}
+                selectedTemplate={activeTemplateObj.id}
+                previewProfile={profile}
+                customizations={customizations}
+                onSelect={(id) => {
+                  handleSelectTemplate(id);
+                  setGalleryFullscreen(false);
+                  setGalleryOpen(false);
+                }}
+                onPreview={(id) => {
+                  handleSelectTemplate(id);
+                  setGalleryFullscreen(false);
+                  setGalleryOpen(false);
+                  setPreviewOpen(true);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {previewOpen && (
         <div
           className="cs-studio-modal"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setPreviewOpen(false);
+            if (event.target === event.currentTarget) {
+              if (previewFullscreen) {
+                setPreviewFullscreen(false);
+              } else {
+                setPreviewOpen(false);
+              }
+            }
           }}
         >
-          <div className="cs-studio-modal-dialog">
+          <div className={`cs-studio-modal-dialog ${previewFullscreen ? "cs-modal-fullscreen" : ""}`}>
             <header className="cs-studio-modal-header">
               <div>
                 <p className="cs-studio-eyebrow">LIVE PORTFOLIO WEBSITE PREVIEW</p>
-                <h2>
-                  {PORTFOLIO_TEMPLATES.find((item) => item.id === selectedTemplate)?.name}
-                </h2>
+                <h2>{activeTemplateObj.name}</h2>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setPreviewOpen(false)}
-                aria-label="Close preview"
-              >
-                <X size={22} />
-              </button>
+              <div className="cs-modal-header-actions">
+                <button
+                  type="button"
+                  onClick={() => setPreviewFullscreen((v) => !v)}
+                  aria-label={previewFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                  title={previewFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                >
+                  {previewFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewFullscreen(false);
+                    setPreviewOpen(false);
+                  }}
+                  aria-label="Close preview"
+                  title="Close"
+                >
+                  <X size={22} />
+                </button>
+              </div>
             </header>
 
             <div className="cs-studio-document-wrap">
               <PortfolioPreview
                 profile={profile}
-                template={selectedTemplate}
+                template={activeTemplateObj.id}
                 customizations={customizations}
               />
             </div>
@@ -622,7 +882,10 @@ export default function PortfolioPage() {
               <button
                 type="button"
                 className="cs-studio-secondary"
-                onClick={() => setPreviewOpen(false)}
+                onClick={() => {
+                  setPreviewFullscreen(false);
+                  setPreviewOpen(false);
+                }}
               >
                 Close
               </button>
@@ -630,15 +893,73 @@ export default function PortfolioPage() {
                 type="button"
                 className="cs-studio-primary"
                 onClick={() => {
-                  handlePublish();
+                  setPreviewFullscreen(false);
                   setPreviewOpen(false);
+                  handlePublish();
                 }}
               >
-                <Globe size={16} /> Publish &amp; Get Live Link
+                <Globe size={16} /> Publish &amp; Open Live Link
               </button>
             </footer>
           </div>
         </div>
+      )}
+
+      {publishCountdown.active && typeof document !== "undefined" && createPortal(
+        <div
+          className="cs-pf-publish-loader-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Publishing live portfolio website"
+        >
+          <div className="cs-pf-publish-loader-card">
+            <div className="cs-pf-loader-spinner" aria-hidden="true" />
+            <h3>
+              {publishCountdown.readyToOpen
+                ? "Your live portfolio website is ready!"
+                : "Building & Publishing Live Portfolio..."}
+            </h3>
+            <p>
+              {publishCountdown.readyToOpen
+                ? "Opening your live portfolio link in a new tab now."
+                : "Applying your animated theme, compiling profile projects, and preparing your live URL."}
+            </p>
+            <div className="cs-pf-loader-track" role="progressbar" aria-valuenow={publishCountdown.progress} aria-valuemin={0} aria-valuemax={100}>
+              <div className="cs-pf-loader-fill" style={{ width: `${publishCountdown.progress}%` }} />
+            </div>
+            <div className="cs-pf-loader-meta">
+              <span>{publishCountdown.progress}%</span>
+              <span>{publishCountdown.secondsLeft}s remaining</span>
+            </div>
+            <div style={{ marginTop: 16, display: "flex", gap: 8, justifyContent: "center" }}>
+              {publishCountdown.url && (
+                <a
+                  href={publishCountdown.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cs-studio-primary"
+                  onClick={() => setPublishCountdown((p) => ({ ...p, active: false }))}
+                >
+                  <ExternalLink size={15} /> Open Live Portfolio
+                </a>
+              )}
+              <button
+                type="button"
+                className="cs-studio-secondary"
+                onClick={() => {
+                  if (publishTimerRef.current) {
+                    window.clearInterval(publishTimerRef.current);
+                    publishTimerRef.current = null;
+                  }
+                  setPublishCountdown((p) => ({ ...p, active: false }));
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </main>
   );

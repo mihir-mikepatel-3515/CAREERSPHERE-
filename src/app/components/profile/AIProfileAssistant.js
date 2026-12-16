@@ -14,7 +14,14 @@ import {
 import { extractProfileFromText } from "@/lib/profileExtraction";
 
 export default function AIProfileAssistant({ onAnalyze }) {
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return sessionStorage.getItem("careersphere-ai-draft-text") || "";
+    } catch {
+      return "";
+    }
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -47,9 +54,15 @@ export default function AIProfileAssistant({ onAnalyze }) {
         `${proposals.length} suggestions are ready for your review.`
       );
       setDescription("");
+      try {
+        sessionStorage.removeItem("careersphere-ai-draft-text");
+      } catch {
+        // Ignore
+      }
     } 
     catch (error) {
-      setError(error.message || "Unable to analyze your information.");
+      const msg = error?.message || "Unable to analyze your information.";
+      setError(`${msg} Your entered text is preserved so you can retry without retyping.`);
     } 
     finally {
       setLoading(false);
@@ -87,9 +100,15 @@ export default function AIProfileAssistant({ onAnalyze }) {
           id="ai-career-description"
           value={description}
           onChange={(event) => {
-            setDescription(event.target.value);
+            const nextVal = event.target.value;
+            setDescription(nextVal);
             setError("");
             setSuccess("");
+            try {
+              sessionStorage.setItem("careersphere-ai-draft-text", nextVal);
+            } catch {
+              // Ignore
+            }
           }}
           placeholder="Example: I completed my Bachelor's degree in Computer Science in 2014. Later, I completed my Master's degree in Poland. I have experience working as a supervisor from 2021 to 2024. My technical skills include HTML, CSS, JavaScript and React..."
           rows={7}

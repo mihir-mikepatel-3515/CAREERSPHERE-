@@ -6,9 +6,11 @@ import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { getMembers, updateMember } from "@/lib/memberAuth";
+import { useToast } from "@/context/ToastContext";
 
 function AdminUserDetailsContent() {
   const params = useParams();
+  const toast = useToast();
   const userId = Array.isArray(params?.userId) ? params.userId[0] : params?.userId;
 
   const [member, setMember] = useState(null);
@@ -43,6 +45,16 @@ function AdminUserDetailsContent() {
     });
     if (res.success) {
       setMember(res.member);
+      toast.success(next ? "Member marked verified." : "Member marked unverified.");
+    }
+  }
+
+  function togglePlan() {
+    const nextPlan = member.plan === "pro" ? "free" : "pro";
+    const res = updateMember(member.id, { plan: nextPlan });
+    if (res.success) {
+      setMember(res.member);
+      toast.success(`Switched member to ${nextPlan === "pro" ? "Pro" : "Free"} plan.`);
     }
   }
 
@@ -66,7 +78,15 @@ function AdminUserDetailsContent() {
           </div>
           <div>
             <strong>Mobile</strong>
-            <p>{member.mobile}</p>
+            <p>{member.mobile || "Not provided"}</p>
+          </div>
+          <div>
+            <strong>Plan Tier</strong>
+            <p>
+              <span className={`cs-admin-badge ${member.plan === "pro" ? "is-green" : ""}`}>
+                {member.plan === "pro" ? "Pro Plan" : "Free Plan"}
+              </span>
+            </p>
           </div>
           <div>
             <strong>Joined</strong>
@@ -89,6 +109,13 @@ function AdminUserDetailsContent() {
             onClick={toggleVerification}
           >
             {member.emailVerified ? "Mark Unverified" : "Mark Verified"}
+          </button>
+          <button
+            type="button"
+            className="cs-admin-btn-secondary"
+            onClick={togglePlan}
+          >
+            {member.plan === "pro" ? "Switch to Free Plan" : "Grant Pro Plan"}
           </button>
         </div>
       </div>

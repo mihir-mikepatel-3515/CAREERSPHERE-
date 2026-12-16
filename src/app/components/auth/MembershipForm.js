@@ -1,16 +1,12 @@
-
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
 
-import {
-  createMemberSession,
-  findMember,
-  getMembers,
-  registerMemberAndCreateSession,
-} from "@/lib/memberAuth";
+import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/context/ToastContext";
 
 function getSafeNextPath(nextParam) {
   if (
@@ -20,200 +16,114 @@ function getSafeNextPath(nextParam) {
   ) {
     return nextParam;
   }
-
   return "/candidate/dashboard";
 }
 
 function MembershipFormContent({ mode = "register" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { ready, currentUser, serverAuthenticated, registerUser, loginUser } = useAuth();
+  const toast = useToast();
+
   const isRegister = mode === "register";
   const nextParam = searchParams.get("next");
   const redirectTarget = getSafeNextPath(nextParam);
   const nextQuery = nextParam ? `?next=${encodeURIComponent(redirectTarget)}` : "";
 
-  const [step, setStep] = useState("details");
   const [form, setForm] = useState({
     name: "",
     email: "",
-    mobile: "",
-    mobileOtp: "",
-    emailOtp: "",
+    password: "",
+    confirmPassword: "",
   });
-
-  const [pendingMember, setPendingMember] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const DEMO_OTP = "123456";
+  // Route Guard: redirect logged-in users once server cookie session is active (prevents proxy loops)
+  useEffect(() => {
+    if (ready && currentUser && serverAuthenticated) {
+      router.replace(redirectTarget);
+    }
+  }, [ready, currentUser, serverAuthenticated, router, redirectTarget]);
 
   function updateField(event) {
     const { name, value } = event.target;
-
-    setForm((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
+    setForm((previous) => ({ ...previous, [name]: value }));
     setError("");
   }
 
-  function validateDetails() {
-    if (isRegister && form.name.trim().length < 2) {
-      return "Please enter your full name.";
-    }
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (loading) return;
+    setError("");
 
     const email = form.email.trim().toLowerCase();
-
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return "Please enter a valid email address.";
-    }
-
-    const normalizedDigits = form.mobile.replace(/\D/g, "");
-    if (!/^\d{7,15}$/.test(normalizedDigits)) {
-      return "Please enter a valid mobile number (7 to 15 digits).";
-    }
-
-    return "";
-  }
-
-  function handleContinue(event) {
-    event.preventDefault();
-    setError("");
-
-    const validationError = validateDetails();
-
-    if (validationError) {
-      setError(validationError);
+      setError("Please enter a valid email address.");
       return;
     }
-
-    const email = form.email.trim().toLowerCase();
-    const mobile = form.mobile.trim();
 
     if (isRegister) {
-      const members = getMembers();
-
-      const duplicate = members.find(
-        (member) =>
-          member.email.toLowerCase() === email ||
-          member.mobile === mobile
-      );
-
-      if (duplicate) {
-        setError(
-          "This email or mobile number is already registered. Please sign in."
-        );
+      if (form.name.trim().length < 2) {
+        setError("Please enter your full name.");
+        return;
+      }
+      if (form.password.length < 8) {
+        setError("Password must be at least 8 characters long.");
+        return;
+      }
+      if (form.password !== form.confirmPassword) {
+        setError("Password and confirm password do not match.");
         return;
       }
 
-      setPendingMember({
-        id: `MEM-${Date.now()}`,
-        name: form.name.trim(),
+      setLoading(true);
+      const res = await registerUser({
+        name: form.name,
         email,
-        mobile,
-        emailVerified: false,
-        mobileVerified: false,
-        profile: {},
-        createdAt: new Date().toISOString(),
+        password: form.password,
+        confirmPassword: form.confirmPassword,
       });
-    } else {
-      const member = findMember(email, mobile);
 
-      if (!member) {
-        setError(
-          "Member not found. Please check your details or register first."
-        );
-        return;
-      }
-
-      setPendingMember(member);
-    }
-
-    setStep("verification");
-    setError("");
-  }
-
-  function handleVerify(event) {
-    event.preventDefault();
-    setError("");
-
-    if (!/^\d{6}$/.test(form.mobileOtp)) {
-      setError("Please enter a valid 6-digit mobile OTP.");
-      return;
-    }
-
-    if (!/^\d{6}$/.test(form.emailOtp)) {
-      setError("Please enter a valid 6-digit email OTP.");
-      return;
-    }
-
-    if (
-      form.mobileOtp !== DEMO_OTP ||
-      form.emailOtp !== DEMO_OTP
-    ) {
-      setError("Incorrect OTP. Please check both OTP fields.");
-      return;
-    }
-
-    if (!pendingMember) {
-      setError("Your verification session expired. Please try again.");
-      setStep("details");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      let verifiedMember = {
-        ...pendingMember,
-        emailVerified: true,
-        mobileVerified: true,
-        verifiedAt: new Date().toISOString(),
-      };
-
-      if (isRegister) {
-        const result = registerMemberAndCreateSession(verifiedMember);
-
-        if (!result.success) {
-          setError(result.message);
-          setLoading(false);
-          return;
-        }
-
-        verifiedMember = result.member;
-      } else if (!createMemberSession(verifiedMember)) {
-        setError("Your browser could not save the sign-in session. Enable site storage and try again.");
+      if (!res?.success) {
+        const msg = res?.message || "Unable to register account.";
+        setError(msg);
+        toast.error(msg);
         setLoading(false);
         return;
       }
 
-      router.push(redirectTarget);
-    } catch (err) {
-      console.error("Membership verification error:", err);
-      setError("Something went wrong. Please try again.");
-      setLoading(false);
+      toast.success("Account created! Verify your email anytime from Settings.");
+      router.replace(redirectTarget);
+      return;
     }
-  }
 
-  function handleBack() {
-    setStep("details");
-    setPendingMember(null);
-    setError("");
+    if (!form.password) {
+      setError("Please enter your password.");
+      return;
+    }
 
-    setForm((previous) => ({
-      ...previous,
-      mobileOtp: "",
-      emailOtp: "",
-    }));
+    setLoading(true);
+    const res = await loginUser({ email, password: form.password });
+
+    if (!res?.success) {
+      const msg = res?.message || "Invalid email or password.";
+      setError(msg);
+      toast.error(msg);
+      setLoading(false);
+      return;
+    }
+
+    toast.success(`Welcome back, ${res.user?.name || "Member"}!`);
+    router.replace(redirectTarget);
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page cs-auth-page">
       <div className="auth-layout">
-
         {/* LEFT INTRODUCTION PANEL */}
-
         <section className="auth-intro">
           <Link href="/" className="auth-brand">
             <span>✦</span>
@@ -223,27 +133,20 @@ function MembershipFormContent({ mode = "register" }) {
           </Link>
 
           <div className="auth-intro-content">
-            <span className="auth-eyebrow">
-              YOUR CAREER. YOUR FUTURE.
-            </span>
-
-            <h1>
-              Build your professional identity with confidence.
-            </h1>
-
+            <span className="auth-eyebrow">YOUR CAREER. YOUR FUTURE.</span>
+            <h1>Build your professional identity with confidence.</h1>
             <p>
-              Create your professional profile, build impressive
-              resumes and publish your online portfolio with CareerSphere.
+              Create one Master Profile, generate ATS-aware resumes and cover
+              letters, and publish your live online portfolio website.
             </p>
 
             <div className="auth-benefits">
               <div>
                 <span className="auth-benefit-icon">✦</span>
                 <div>
-                  <strong>AI-Powered Profile</strong>
+                  <strong>Master Profile + AI Review</strong>
                   <p>
-                    Turn your career information into an organized
-                    professional profile.
+                    Paste career notes or upload PDF/DOCX CVs—you review and approve every update.
                   </p>
                 </div>
               </div>
@@ -251,37 +154,27 @@ function MembershipFormContent({ mode = "register" }) {
               <div>
                 <span className="auth-benefit-icon">▤</span>
                 <div>
-                  <strong>25 Resume Templates</strong>
-                  <p>
-                    Choose a professional resume design that matches
-                    your career goals.
-                  </p>
+                  <strong>All Resume Templates</strong>
+                  <p>Switch layouts live and export clean A4 PDF or Word (.doc).</p>
                 </div>
               </div>
 
               <div>
                 <span className="auth-benefit-icon">◈</span>
                 <div>
-                  <strong>Online Portfolio</strong>
-                  <p>
-                    Publish your professional portfolio and share
-                    it with companies.
-                  </p>
+                  <strong>All Live Portfolio Designs</strong>
+                  <p>Publish a shareable online portfolio straight from your profile.</p>
                 </div>
               </div>
             </div>
           </div>
 
-          <p className="auth-copyright">
-       © 2026 CareerSphere. All rights reserved.
-          </p>
+          <p className="auth-copyright">© 2026 CareerSphere. All rights reserved.</p>
         </section>
 
         {/* RIGHT FORM PANEL */}
-
         <section className="auth-form-side">
           <div className="auth-form-card">
-
             <div className="auth-mobile-brand">
               <Link href="/" className="auth-brand">
                 <span>✦</span>
@@ -291,217 +184,151 @@ function MembershipFormContent({ mode = "register" }) {
               </Link>
             </div>
 
-            {step === "details" ? (
-              <>
-                <div className="auth-heading">
-                  <span className="auth-eyebrow">
-                    {isRegister ? "JOIN CAREERSPHERE" : "MEMBER ACCESS"}
-                  </span>
+            <div className="auth-heading">
+              <span className="auth-eyebrow">
+                {isRegister ? "CREATE ACCOUNT" : "MEMBER SIGN IN"}
+              </span>
+              <h2>{isRegister ? "Create your account" : "Welcome back"}</h2>
+              <p>
+                {isRegister
+                  ? "Register once to save your Master Profile, resumes, and portfolios in this browser."
+                  : "Sign in with your registered email and password."}
+              </p>
+            </div>
 
-                  <h2>
-                    {isRegister
-                      ? "Create your account"
-                      : "Welcome back"}
-                  </h2>
-
-                  <p>
-                    {isRegister
-                      ? "Enter your basic details to become a CareerSphere member."
-                      : "Enter your registered details to continue to your profile."}
-                  </p>
-                </div>
-
-                {isRegister && (
-                  <div className="auth-message" role="status">
-                    Demo registration: no SMS or email is sent. On the next step, enter <strong>123456</strong> in both OTP fields. This account is saved only in this browser.
-                  </div>
-                )}
-
-                <form
-                  className="auth-form"
-                  onSubmit={handleContinue}
-                >
-                  {isRegister && (
-                    <div className="auth-field">
-                      <label htmlFor="name">Full name</label>
-                      <input
-                        id="name"
-                        name="name"
-                        type="text"
-                        placeholder="Enter your full name"
-                        value={form.name}
-                        onChange={updateField}
-                        autoComplete="name"
-                        maxLength={100}
-                      />
-                    </div>
-                  )}
-
-                  <div className="auth-field">
-                    <label htmlFor="email">Email address</label>
+            <form className="auth-form" onSubmit={handleSubmit}>
+              {isRegister && (
+                <div className="auth-field">
+                  <label htmlFor="auth-name">Full Name</label>
+                  <div className="auth-input-wrap">
+                    <UserRound size={16} />
                     <input
-                      id="email"
-                      name="email"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={form.email}
-                      onChange={updateField}
-                      autoComplete="email"
-                      maxLength={150}
-                    />
-                  </div>
-
-                  <div className="auth-field">
-                    <label htmlFor="mobile">Mobile number</label>
-                    <input
-                      id="mobile"
-                      name="mobile"
-                      type="tel"
-                      placeholder="Enter your mobile number"
-                      value={form.mobile}
-                      onChange={updateField}
-                      autoComplete="tel"
-                      inputMode="tel"
-                      maxLength={18}
-                    />
-                    <span className="auth-field-hint">
-                      7 to 15 digits (Indian or international).
-                    </span>
-                  </div>
-
-                  {error && (
-                    <div className="auth-message" role="alert">
-                      {error}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="auth-submit"
-                  >
-                    {isRegister
-                      ? "Continue to Verification →"
-                      : "Continue to Sign In →"}
-                  </button>
-                </form>
-
-                <div className="auth-switch">
-                  {isRegister ? (
-                    <>
-                      Already have an account?{" "}
-                      <Link href={`/signin${nextQuery}`}>Sign in</Link>
-                    </>
-                  ) : (
-                    <>
-                      New to CareerSphere?{" "}
-                      <Link href={`/register${nextQuery}`}>Create an account</Link>
-                      {" · "}
-                      <Link href="/forgot-password">Forgot access details?</Link>
-                    </>
-                  )}
-                </div>
-
-                <div className="auth-back-home">
-                  <Link href="/">← Back to homepage</Link>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="auth-heading">
-                  <span className="auth-eyebrow">
-                    ACCOUNT VERIFICATION
-                  </span>
-
-                  <h2>Verify your account</h2>
-
-                  <p>
-                    Complete mobile and email verification to
-                    continue to your CareerSphere profile.
-                  </p>
-                </div>
-
-                <div className="auth-message">
-                  <strong>Verification details</strong>
-                  <p>Email: {pendingMember?.email}</p>
-                  <p>Mobile: {pendingMember?.mobile}</p>
-                </div>
-
-                <form
-                  className="auth-form"
-                  onSubmit={handleVerify}
-                >
-                  <div className="auth-field">
-                    <label htmlFor="mobileOtp">Mobile OTP</label>
-                    <input
-                      id="mobileOtp"
-                      name="mobileOtp"
+                      id="auth-name"
                       type="text"
-                      placeholder="Enter 6-digit mobile OTP"
-                      value={form.mobileOtp}
+                      name="name"
+                      value={form.name}
                       onChange={updateField}
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
+                      placeholder="Alex Morgan"
+                      autoComplete="name"
+                      required
                     />
                   </div>
+                </div>
+              )}
 
-                  <div className="auth-field">
-                    <label htmlFor="emailOtp">Email OTP</label>
-                    <input
-                      id="emailOtp"
-                      name="emailOtp"
-                      type="text"
-                      placeholder="Enter 6-digit email OTP"
-                      value={form.emailOtp}
-                      onChange={updateField}
-                      inputMode="numeric"
-                      maxLength={6}
-                    />
-                  </div>
+              <div className="auth-field">
+                <label htmlFor="auth-email">Email Address</label>
+                <div className="auth-input-wrap">
+                  <Mail size={16} />
+                  <input
+                    id="auth-email"
+                    type="email"
+                    name="email"
+                    value={form.email}
+                    onChange={updateField}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+              </div>
 
-                  <div className="auth-message">
-                    <strong>Frontend demonstration OTP</strong>
-                    <p>
-                      Enter <strong>123456</strong> in both fields.
-                      Actual SMS and email OTP delivery will be
-                      connected during backend development.
-                    </p>
-                  </div>
-
-                  {error && (
-                    <div className="auth-message" role="alert">
-                      {error}
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="auth-submit"
-                    disabled={loading}
-                  >
-                    {loading ? "Verifying..." : "Verify & Continue →"}
-                  </button>
-
+              <div className="auth-field">
+                <label htmlFor="auth-password">Password</label>
+                <div className="auth-input-wrap">
+                  <Lock size={16} />
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    name="password"
+                    value={form.password}
+                    onChange={updateField}
+                    placeholder={isRegister ? "At least 8 characters" : "Enter your password"}
+                    autoComplete={isRegister ? "new-password" : "current-password"}
+                    minLength={isRegister ? 8 : undefined}
+                    required
+                  />
                   <button
                     type="button"
-                    className="auth-submit"
-                    onClick={handleBack}
-                    disabled={loading}
-                    style={{
-                      background: "#64748b",
-                      marginTop: "-8px",
-                    }}
+                    className="auth-eye-btn"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                   >
-                    ← Go Back
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
-                </form>
-
-                <div className="auth-switch">
-                  Need help?{" "}
-                  <Link href="/contact">Contact us</Link>
                 </div>
-              </>
-            )}
+              </div>
+
+              {isRegister && (
+                <div className="auth-field">
+                  <label htmlFor="auth-confirm-password">Confirm Password</label>
+                  <div className="auth-input-wrap">
+                    <Lock size={16} />
+                    <input
+                      id="auth-confirm-password"
+                      type={showConfirmPassword ? "text" : "password"}
+                      name="confirmPassword"
+                      value={form.confirmPassword}
+                      onChange={updateField}
+                      placeholder="Re-enter your password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-eye-btn"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide confirm password"
+                          : "Show confirm password"
+                      }
+                    >
+                      {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <div className="auth-message is-error" role="alert">
+                  {error}
+                </div>
+              )}
+
+              <button type="submit" className="auth-submit" disabled={loading}>
+                {loading
+                  ? isRegister
+                    ? "Creating account..."
+                    : "Signing in..."
+                  : isRegister
+                    ? "Create Account"
+                    : "Sign In"}
+              </button>
+            </form>
+
+            <div className="auth-switch">
+              {isRegister ? (
+                <>
+                  Already have an account?{" "}
+                  <Link href={`/login${nextQuery}`}>Sign In</Link>
+                </>
+              ) : (
+                <>
+                  New to CareerSphere?{" "}
+                  <Link href={`/register${nextQuery}`}>Create Account</Link>
+                  {" · "}
+                  <Link href="/forgot-password">Forgot Password?</Link>
+                </>
+              )}
+            </div>
+
+            <div className="auth-back-home">
+              <Link href="/">← Back to home</Link>
+              {" · "}
+              <Link href="/admin/login">Admin Panel</Link>
+            </div>
           </div>
         </section>
       </div>
@@ -513,8 +340,10 @@ export default function MembershipForm({ mode = "register" }) {
   return (
     <Suspense
       fallback={
-        <main className="auth-page">
-          <div style={{ padding: "2rem" }}>Loading...</div>
+        <main className="auth-page cs-auth-page">
+          <div style={{ padding: "48px 24px", textAlign: "center" }}>
+            Loading CareerSphere...
+          </div>
         </main>
       }
     >

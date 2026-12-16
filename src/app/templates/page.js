@@ -145,7 +145,6 @@ export default function PublicTemplatesPage() {
                   <div className="resume-template-title-row">
                     <div>
                       <h3>{template.name}</h3>
-                      <p>{template.description}</p>
                     </div>
                   </div>
                   <div className="resume-template-actions">

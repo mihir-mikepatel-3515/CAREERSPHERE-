@@ -195,11 +195,17 @@
   border: 1px solid #e2e8f0;
   border-radius: 15px;
   background: white;
-  transition: transform .2s, box-shadow .2s;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  animation: jobCardReveal 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .jobCard:hover {
   transform: translateY(-3px);
-  box-shadow: 0 12px 30px #102a4310;
+  border-color: #93c5fd;
+  box-shadow: 0 12px 30px rgba(37, 99, 235, 0.1);
+}
+@keyframes jobCardReveal {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 .jobCardTop, .jobTitleRow, .jobCardFooter {
   display: flex;
@@ -509,7 +515,21 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.quickChip:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobCard {
+    animation: none;
+    transition: none;
+  }
+  .quickChip {
+    transition: none;
+  }
 }
 
 .quickChip:hover {
@@ -1260,4 +1280,46 @@
   background: #2563eb;
   margin-top: 5px;
   flex-shrink: 0;
+}
+
+/* Dark Mode support across Job Finder, Saved Jobs & Applications Tracker */
+:global(html[data-theme="dark"]) .page {
+  background: #0b1120;
+  color: #f1f5f9;
+}
+
+:global(html[data-theme="dark"]) .searchBar,
+:global(html[data-theme="dark"]) .filterPanel,
+:global(html[data-theme="dark"]) .jobCard,
+:global(html[data-theme="dark"]) .emptyState,
+:global(html[data-theme="dark"]) .livePortalBox,
+:global(html[data-theme="dark"]) .applicationCard,
+:global(html[data-theme="dark"]) .applicationCoverLetter,
+:global(html[data-theme="dark"]) .modalCard {
+  background: #111827;
+  border-color: #1e293b;
+  color: #f1f5f9;
+}
+
+:global(html[data-theme="dark"]) .quickChip,
+:global(html[data-theme="dark"]) .cityChip,
+:global(html[data-theme="dark"]) .tag,
+:global(html[data-theme="dark"]) .saveButton,
+:global(html[data-theme="dark"]) .secondaryButton {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+:global(html[data-theme="dark"]) .jobTitleRow h3,
+:global(html[data-theme="dark"]) .resultsHeader h2,
+:global(html[data-theme="dark"]) .filterHeading > div {
+  color: #f8fafc;
+}
+
+:global(html[data-theme="dark"]) .companyName,
+:global(html[data-theme="dark"]) .resultsHeader p,
+:global(html[data-theme="dark"]) .jobMeta span,
+:global(html[data-theme="dark"]) .timelineItem {
+  color: #94a3b8;
 }

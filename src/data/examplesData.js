@@ -4,7 +4,7 @@ export const RESUME_EXAMPLES = [
     title: "Software Developer",
     industry: "IT & Software",
     experienceLevel: "Mid-Level (2–5 years)",
-    templateId: "technical",
+    templateId: "enhancv-google-tech-bar",
     headline: "Full-Stack Software Engineer · React, Node.js & Cloud Systems",
     summary:
       "Full-stack software developer with 4 years of experience building accessible React/Next.js web applications and RESTful APIs. Improved checkout reliability by 34% and reduced page load times by 45% across high-traffic customer workflows.",
@@ -31,7 +31,7 @@ export const RESUME_EXAMPLES = [
     title: "Operations Manager",
     industry: "Hospitality & Operations",
     experienceLevel: "Senior (4–8 years)",
-    templateId: "hospitality",
+    templateId: "enhancv-frame-box",
     headline: "Operations & Guest Experience Leader · Service Excellence",
     summary:
       "Results-driven Operations Manager with 6+ years coordinating multi-shift teams, vendor SLA compliance, and service workflows. Raised customer satisfaction scores from 4.1 to 4.8 while reducing monthly scheduling bottlenecks by 30%.",
@@ -51,7 +51,7 @@ export const RESUME_EXAMPLES = [
     title: "Data & Business Analyst",
     industry: "Data & Analytics",
     experienceLevel: "Early–Mid Career (1–4 years)",
-    templateId: "data",
+    templateId: "enhancv-sky-sidebar-left",
     headline: "Data & Analytics Specialist · SQL, Python & Executive BI",
     summary:
       "Analytical specialist turning operational datasets into actionable executive dashboards. Built automated KPI reporting pipelines in SQL and Power BI, saving 14 analyst hours weekly across finance and product teams.",
@@ -71,7 +71,7 @@ export const RESUME_EXAMPLES = [
     title: "Sales & Account Executive",
     industry: "Sales & Marketing",
     experienceLevel: "Mid-Level (3–6 years)",
-    templateId: "sales",
+    templateId: "enhancv-modern-cyan-banner",
     headline: "B2B Account Executive · Pipeline Growth & Enterprise Retention",
     summary:
       "Quota-exceeding B2B Account Executive achieving 124% annual target attainment over 3 consecutive years. Skilled in consultative discovery, multi-stakeholder demos, and long-term account expansion.",
@@ -91,7 +91,7 @@ export const RESUME_EXAMPLES = [
     title: "Healthcare Coordinator",
     industry: "Healthcare",
     experienceLevel: "Mid-Level (2–5 years)",
-    templateId: "healthcare",
+    templateId: "enhancv-navy-top-banner",
     headline: "Clinical Operations & Patient Care Coordinator",
     summary:
       "Compassionate healthcare coordinator experienced in outpatient scheduling, electronic health record compliance, and cross-departmental care navigation for 120+ patients weekly.",
@@ -111,7 +111,7 @@ export const RESUME_EXAMPLES = [
     title: "Graduate / Entry-Level",
     industry: "Career Starter",
     experienceLevel: "Fresher (0–1 years)",
-    templateId: "entry",
+    templateId: "enhancv-google-college-stripe",
     headline: "Computer Engineering Graduate · Web Development & Problem Solving",
     summary:
       "Motivated engineering graduate with internship experience in frontend web development, strong fundamentals in data structures, and two deployed academic team projects.",

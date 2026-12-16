@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import Footer from "@/app/components/layout/Footer";
+import { useToast } from "@/context/ToastContext";
 
 export default function ContactPage() {
+  const toast = useToast();
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -60,6 +62,7 @@ export default function ContactPage() {
     } catch {}
 
     setSubmitted(true);
+    toast.success("Message saved! Thanks for contacting CareerSphere.");
     setForm({
       name: "",
       email: "",

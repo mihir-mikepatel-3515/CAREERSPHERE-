@@ -1308,9 +1308,45 @@
 
 /* Strict A4 Print Rules: zero 2nd blank page on 1-page resumes, clean flow on multi-page CVs */
 @media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   @page {
     size: A4 portrait;
     margin: 0;
+  }
+
+  .navbar,
+  .footer,
+  .cs-sidebar,
+  .cs-sidebar-overlay,
+  .cs-topbar,
+  .resume-studio-topbar,
+  .resume-studio-steps,
+  .resume-export-toolbar,
+  .resume-editor-panel,
+  .resume-preview-modal,
+  .cs-doc-fullscreen-overlay,
+  .resume-sync-banner {
+    display: none !important;
+  }
+
+  body:has(.resume-print-sheet) .cs-dashboard,
+  body:has(.resume-print-sheet) .cs-dashboard-main,
+  body:has(.resume-print-sheet) .cs-dashboard-content,
+  body:has(.resume-print-sheet) .resume-builder-page,
+  body:has(.resume-print-sheet) .resume-builder-container {
+    width: 210mm !important;
+    min-width: 210mm !important;
+    max-width: 210mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
 
   .resume-paper.ecv-paper,
@@ -1344,8 +1380,13 @@
   .resume-sheet > *:last-child,
   .ecv-doc > *:last-child,
   .ecv-main-col > *:last-child,
-  .ecv-side-col > *:last-child {
+  .ecv-side-col > *:last-child,
+  .resume-sheet section:last-child,
+  .resume-sheet article:last-child,
+  .resume-sheet .ecv-sec:last-child,
+  .resume-sheet .ecv-entry:last-child {
     margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
   }
 
   .ecv-doc,

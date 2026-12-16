@@ -136,7 +136,7 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
   const personal = profile?.personalInfo || {};
   const hiddenIds = new Set(getList(customization.hiddenRecordIds));
 
-  const fullName = getText(customization.contactName, personal.fullName) || "Your Name";
+  const fullName = getText(customization.contactName, personal.fullName);
   const nameParts = fullName.split(/\s+/).filter(Boolean);
   const firstName = nameParts[0] || fullName;
   const lastName = nameParts.slice(1).join(" ") || "";

@@ -1839,6 +1839,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: nowrap;
   position: sticky;
   top: 0;
   z-index: 30;
@@ -18758,7 +18759,11 @@ body {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transform: translate3d(0, 0, 0);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .cs-profile-tab-btn:hover {
@@ -18769,6 +18774,7 @@ body {
 .cs-profile-tab-btn.is-active {
   background: #2563eb;
   color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
 }
 
 .cs-profile-tab-btn.is-alert {
@@ -23102,7 +23108,7 @@ section.cs-modal-fullscreen {
   cursor: pointer;
   flex-shrink: 0;
   vertical-align: middle;
-  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
 }
 
 .cs-theme-toggle-btn.cs-theme-switch:hover {
@@ -23137,8 +23143,13 @@ section.cs-modal-fullscreen {
   align-items: center;
   justify-content: center;
   transform: translateX(0);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease, color 180ms ease;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease, color 200ms ease;
   z-index: 2;
+}
+
+.cs-topbar-theme-toggle {
+  flex: 0 0 54px;
+  white-space: nowrap;
 }
 
 .cs-theme-toggle-btn.cs-theme-switch.is-dark {
@@ -23172,6 +23183,59 @@ section.cs-modal-fullscreen {
   background: linear-gradient(90deg, var(--border-subtle) 25%, var(--bg-surface-muted) 50%, var(--border-subtle) 75%);
   background-size: 200% 100%;
   animation: csSkeletonShimmer 1.3s ease-in-out infinite;
+}
+
+[data-theme="dark"] .cs-dashboard,
+[data-theme="dark"] .cs-dashboard-main {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .cs-topbar,
+[data-theme="dark"] .cs-wizard-modal,
+[data-theme="dark"] .cs-profile-app-card,
+[data-theme="dark"] .cs-profile-hero-strip,
+[data-theme="dark"] .cs-profile-apps-panel,
+[data-theme="dark"] .cs-profile-apps-empty,
+[data-theme="dark"] .cs-profile-apps-list {
+  background-color: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .cs-topbar-right,
+[data-theme="dark"] .cs-header-search,
+[data-theme="dark"] .cs-breadcrumb,
+[data-theme="dark"] .cs-header-profile,
+[data-theme="dark"] .cs-profile-identity-info span,
+[data-theme="dark"] .cs-profile-app-card p,
+[data-theme="dark"] .cs-profile-app-card small,
+[data-theme="dark"] .cs-all-profile-accordion-trigger {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .cs-header-search {
+  background-color: var(--input-bg);
+  border-color: var(--border-subtle);
+}
+
+[data-theme="dark"] .cs-profile-workspace-tabs {
+  background-color: var(--bg-surface-muted);
+  border-color: var(--border-subtle);
+}
+
+[data-theme="dark"] .cs-profile-tab-btn {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .cs-profile-tab-btn:hover {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .cs-profile-tab-btn.is-active {
+  background-color: var(--accent-primary);
+  color: #ffffff;
 }
 
 @keyframes csSkeletonShimmer {
@@ -23305,7 +23369,7 @@ section.cs-modal-fullscreen {
 [data-theme="dark"] .cs-profile-tab-btn.is-active,
 [data-theme="dark"] .resume-filter.active,
 [data-theme="dark"] .wx-tpl-picker-btn.is-selected {
-  background: #1d4ed8 !important;
+  background: var(--accent-primary) !important;
   border-color: var(--accent-primary) !important;
   color: #ffffff !important;
 }

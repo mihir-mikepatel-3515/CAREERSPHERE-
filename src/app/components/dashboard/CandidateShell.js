@@ -581,7 +581,7 @@ const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshol
               </button>
             </form>
 
-            <ThemeToggle />
+            <ThemeToggle className="cs-topbar-theme-toggle" />
 
             <Link
               href="/candidate/notifications"

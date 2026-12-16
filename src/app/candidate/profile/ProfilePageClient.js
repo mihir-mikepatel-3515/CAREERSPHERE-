@@ -262,6 +262,7 @@ export default function CandidateProfilePage() {
   const { updateProfile: syncAuthProfile, currentUser } = useAuth();
 
   const [profile, setProfile] = useState(null);
+  const profileLoaded = profile !== null;
   const [proposals, setProposals] = useState([]);
   const [reviewing, setReviewing] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -353,7 +354,7 @@ export default function CandidateProfilePage() {
   }, []);
 
   useEffect(() => {
-  if (!showManualForm) return;
+    if (!showManualForm || !profileLoaded) return;
 
   function handleKeyDown(event) {
     if (event.key === "Escape") {
@@ -364,16 +365,16 @@ export default function CandidateProfilePage() {
 
   window.addEventListener("keydown", handleKeyDown);
   return () => window.removeEventListener("keydown", handleKeyDown);
-}, [showManualForm]);
+}, [showManualForm, profileLoaded]);
 
 useEffect(() => {
-  if (!showManualForm) return undefined;
+  if (!showManualForm || !profileLoaded) return undefined;
   const previousOverflow = document.body.style.overflow;
   document.body.style.overflow = "hidden";
   return () => {
     document.body.style.overflow = previousOverflow;
   };
-}, [showManualForm]);
+}, [showManualForm, profileLoaded]);
 
 // HANDLE DASHBOARD PROFILE ACTIONS
 
@@ -1474,7 +1475,7 @@ setPageMessage(
       )}
 
       {/* POPUP MODAL CARD FOR PRE-POPULATED MANUAL PROFILE EDITING */}
-      {showManualForm && pendingProposals.length === 0 && typeof document !== "undefined" && createPortal(
+      {showManualForm && profileLoaded && pendingProposals.length === 0 && typeof document !== "undefined" && createPortal(
         <div
           className="cs-wizard-modal-overlay"
           onMouseDown={(event) => {

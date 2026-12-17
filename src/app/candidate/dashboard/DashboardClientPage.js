@@ -386,7 +386,7 @@ export default function CandidateDashboardPage() {
             </div>
 
             <div className="cs-quick-access-grid">
-              <article className="cs-quick-access-card">
+              <Link href="/candidate/dashboard" className="cs-quick-access-card">
                 <div className="cs-quick-access-icon is-blue">
                   <LayoutDashboard size={20} aria-hidden="true" />
                 </div>
@@ -394,10 +394,8 @@ export default function CandidateDashboardPage() {
                   <h3>Workspace</h3>
                   <p>Your candidate dashboard and career activity.</p>
                 </div>
-                <Link href="/candidate/dashboard" className="cs-quick-access-link">
-                  Open Workspace <ArrowUpRight size={16} aria-hidden="true" />
-                </Link>
-              </article>
+                <ArrowUpRight className="cs-quick-access-arrow" size={18} aria-hidden="true" />
+              </Link>
 
               {[
                 {
@@ -417,14 +415,15 @@ export default function CandidateDashboardPage() {
               ].map((item) => {
                 const Icon = item.icon;
                 const unlocked = dashboard.resumeAccess;
+                const href = unlocked ? item.href : "/candidate/profile";
 
                 return (
-                  <div
-                    role="group"
+                  <Link
+                    href={href}
                     className={`cs-quick-access-card ${unlocked ? "" : "is-locked"}`}
                     key={item.key}
-                    aria-label={`${item.title}${unlocked ? "" : ", locked"}`}
-                    aria-disabled={!unlocked}
+                    aria-label={`${item.title}${unlocked ? "" : `, locked. Complete ${dashboard.completion}% of 60% required to unlock.`}`}
+                    onClick={unlocked ? (event) => handleBuilderNavigation(event, item.key) : undefined}
                   >
                     <div className="cs-quick-access-icon is-purple">
                       {unlocked ? (
@@ -435,18 +434,8 @@ export default function CandidateDashboardPage() {
                     </div>
                     <div className="cs-quick-access-copy">
                       <h3>{item.title}</h3>
-                      <p>{item.description}</p>
-                    </div>
-                    {unlocked ? (
-                      <Link
-                        href={item.href}
-                        className="cs-quick-access-link"
-                        onClick={(event) => handleBuilderNavigation(event, item.key)}
-                      >
-                        Open {item.title} <ArrowUpRight size={16} aria-hidden="true" />
-                      </Link>
-                    ) : (
-                      <>
+                      <p>{unlocked ? item.description : `Complete ${dashboard.completion}% of 60% required to unlock.`}</p>
+                      {!unlocked && (
                         <div
                           className="cs-quick-access-progress"
                           role="progressbar"
@@ -455,31 +444,29 @@ export default function CandidateDashboardPage() {
                           aria-valuemax={60}
                           aria-label={`${dashboard.completion}% of 60% profile completion required`}
                         >
-                          <span>{dashboard.completion}% / 60% Profile Complete</span>
-                          <div className="cs-quick-access-progress-track">
+                          <span>{dashboard.completion}% / 60%</span>
+                          <span className="cs-quick-access-progress-track">
                             <span
                               style={{
                                 width: `${Math.min(100, (dashboard.completion / 60) * 100)}%`,
                               }}
                             />
-                          </div>
+                          </span>
                         </div>
-                        <p className="cs-quick-access-helper">
-                          Complete at least 60% of your profile to unlock {item.title}.
-                        </p>
-                        <Link
-                          href="/candidate/profile"
-                          className="cs-quick-access-link"
-                        >
-                          Complete Profile <ArrowUpRight size={16} aria-hidden="true" />
-                        </Link>
-                      </>
+                      )}
+                    </div>
+                    {!unlocked && (
+                      <span className="cs-quick-access-lock-badge">
+                        <LockKeyhole size={13} aria-hidden="true" />
+                        Locked
+                      </span>
                     )}
-                  </div>
+                    <ArrowUpRight className="cs-quick-access-arrow" size={18} aria-hidden="true" />
+                  </Link>
                 );
               })}
 
-              <article className="cs-quick-access-card">
+              <Link href="/candidate/portfolio" className="cs-quick-access-card">
                 <div className="cs-quick-access-icon is-green">
                   <Globe size={20} aria-hidden="true" />
                 </div>
@@ -487,38 +474,34 @@ export default function CandidateDashboardPage() {
                   <h3>Online Portfolio</h3>
                   <p>Design your portfolio and showcase your work.</p>
                 </div>
-                <Link href="/candidate/portfolio" className="cs-quick-access-link">
-                  Open Portfolio <ArrowUpRight size={16} aria-hidden="true" />
-                </Link>
-              </article>
+                <ArrowUpRight className="cs-quick-access-arrow" size={18} aria-hidden="true" />
+              </Link>
 
-              <article className="cs-quick-access-card">
+              <Link href="/candidate/profile" className="cs-quick-access-card">
                 <div className="cs-quick-access-icon is-blue">
                   <CircleUserRound size={20} aria-hidden="true" />
                 </div>
                 <div className="cs-quick-access-copy">
                   <h3>My Profile</h3>
                   <p>Review and strengthen your Master Profile.</p>
-                </div>
-                <div
-                  className="cs-quick-access-profile-progress"
-                  role="progressbar"
-                  aria-valuenow={dashboard.completion}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`Profile ${dashboard.completion}% complete`}
-                >
-                  <span>{dashboard.completion}% Complete</span>
-                  <div className="cs-quick-access-progress-track">
-                    <span style={{ width: `${dashboard.completion}%` }} />
+                  <div
+                    className="cs-quick-access-profile-progress"
+                    role="progressbar"
+                    aria-valuenow={dashboard.completion}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`Profile ${dashboard.completion}% complete`}
+                  >
+                    <span>{dashboard.completion}% complete</span>
+                    <span className="cs-quick-access-progress-track">
+                      <span style={{ width: `${dashboard.completion}%` }} />
+                    </span>
                   </div>
                 </div>
-                <Link href="/candidate/profile" className="cs-quick-access-link">
-                  Update Profile <ArrowUpRight size={16} aria-hidden="true" />
-                </Link>
-              </article>
+                <ArrowUpRight className="cs-quick-access-arrow" size={18} aria-hidden="true" />
+              </Link>
 
-              <article className="cs-quick-access-card">
+              <Link href="/candidate/settings" className="cs-quick-access-card">
                 <div className="cs-quick-access-icon is-slate">
                   <Settings size={20} aria-hidden="true" />
                 </div>
@@ -526,10 +509,8 @@ export default function CandidateDashboardPage() {
                   <h3>Account Settings</h3>
                   <p>Manage your account preferences and security.</p>
                 </div>
-                <Link href="/candidate/settings" className="cs-quick-access-link">
-                  Open Settings <ArrowUpRight size={16} aria-hidden="true" />
-                </Link>
-              </article>
+                <ArrowUpRight className="cs-quick-access-arrow" size={18} aria-hidden="true" />
+              </Link>
             </div>
           </section>
 

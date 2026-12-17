@@ -2,19 +2,28 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
+  PanelTop,
   LayoutDashboard,
+  UserCircle,
   UserRound,
   UserPen,
+  FolderKanban,
   FileText,
+  BookOpenText,
+  PanelsTopLeft,
   BriefcaseBusiness,
   Bookmark,
+  BellRing,
   ClipboardList,
   Globe,
   Mail,
+  MailOpen,
   Settings,
+  Settings2,
   LogOut,
   Menu,
   X,
@@ -22,17 +31,20 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CircleHelp,
   Home,
+  GalleryVerticalEnd,
+  LifeBuoy,
+  Headset,
   LockKeyhole,
   ArrowRight,
   CheckCircle2,
   Orbit,
   Bell,
-  Compass,
-  MessageSquare,
+  MessagesSquare,
   ScanSearch,
   Bot,
+  Route,
+  Wrench,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
@@ -50,7 +62,7 @@ import {
 const navigation = [
   {
     title: "Overview",
-    icon: LayoutDashboard,
+    icon: PanelTop,
     items: [
       { label: "Dashboard", href: "/candidate/dashboard", icon: LayoutDashboard },
       { label: "Notifications", href: "/candidate/notifications", icon: Bell },
@@ -58,7 +70,7 @@ const navigation = [
   },
   {
     title: "My Profile",
-    icon: UserRound,
+    icon: UserCircle,
     items: [
       { label: "Master Profile", href: "/candidate/profile", icon: UserRound },
       { label: "Edit Profile", href: "/candidate/profile?mode=manual", icon: UserPen },
@@ -66,18 +78,18 @@ const navigation = [
   },
   {
     title: "Resume & Documents",
-    icon: FileText,
+    icon: FolderKanban,
     items: [
       { label: "Resume Builder", href: "/candidate/resume", icon: FileText },
-      { label: "CV Builder", href: "/candidate/cv", icon: FileText },
-      { label: "Resume Templates", href: "/templates", icon: FileText },
+      { label: "CV Builder", href: "/candidate/cv", icon: BookOpenText },
+      { label: "Resume Templates", href: "/templates", icon: PanelsTopLeft },
       { label: "Cover Letter Builder", href: "/candidate/cover-letters", icon: Mail },
-      { label: "Cover Letter Examples", href: "/cover-letter-examples", icon: Mail },
+      { label: "Cover Letter Examples", href: "/cover-letter-examples", icon: MailOpen },
     ],
   },
   {
     title: "Portfolio",
-    icon: Globe,
+    icon: GalleryVerticalEnd,
     items: [
       { label: "Online Portfolio", href: "/candidate/portfolio", icon: Globe },
     ],
@@ -86,34 +98,34 @@ const navigation = [
     title: "Career & Jobs",
     icon: BriefcaseBusiness,
     items: [
-      { label: "Find Jobs", href: "/candidate/jobs", icon: BriefcaseBusiness },
+      { label: "Find Jobs", href: "/candidate/jobs", icon: Search },
       { label: "Saved Jobs", href: "/candidate/saved-jobs", icon: Bookmark },
-      { label: "Saved Searches & Alerts", href: "/candidate/saved-searches", icon: Bell },
+      { label: "Saved Searches & Alerts", href: "/candidate/saved-searches", icon: BellRing },
       { label: "Applications", href: "/candidate/applications", icon: ClipboardList },
     ],
   },
   {
     title: "Career Tools",
-    icon: ScanSearch,
+    icon: Wrench,
     items: [
       { label: "AI Agent Studio", href: "/candidate/ai-chat", icon: Bot },
       { label: "ATS Analyzer", href: "/candidate/ats", icon: ScanSearch },
-      { label: "Interview Studio", href: "/candidate/interview", icon: MessageSquare },
-      { label: "Career Path", href: "/candidate/career-development", icon: Compass },
+      { label: "Interview Studio", href: "/candidate/interview", icon: MessagesSquare },
+      { label: "Career Path", href: "/candidate/career-development", icon: Route },
     ],
   },
   {
     title: "Account",
-    icon: Settings,
+    icon: Settings2,
     items: [
       { label: "Account Settings", href: "/candidate/settings", icon: Settings },
     ],
   },
   {
     title: "Support",
-    icon: CircleHelp,
+    icon: LifeBuoy,
     items: [
-      { label: "Contact Support", href: "/contact", icon: Mail },
+      { label: "Contact Support", href: "/contact", icon: Headset },
     ],
   },
 ];
@@ -155,6 +167,21 @@ function CandidateSidebarNav({
   onExpandSidebar,
 }) {
   const searchParams = useSearchParams();
+  const [activeTooltip, setActiveTooltip] = useState(null);
+
+  function showTooltip(event, label) {
+    if (!collapsed) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    setActiveTooltip({
+      label,
+      top: bounds.top + bounds.height / 2,
+      left: bounds.right + 10,
+    });
+  }
+
+  function hideTooltip() {
+    setActiveTooltip(null);
+  }
 
   function isNavigationActive(href) {
     if (href === "/candidate/dashboard") {
@@ -193,6 +220,7 @@ function CandidateSidebarNav({
 
   function toggleGroup(title) {
     if (collapsed) {
+      hideTooltip();
       setExpandedGroups((current) => new Set([...current, title]));
       onExpandSidebar();
       return;
@@ -207,7 +235,8 @@ function CandidateSidebarNav({
   }
 
   return (
-    <nav className="cs-sidebar-nav" aria-label="Candidate workspace">
+    <>
+    <nav className="cs-sidebar-nav" aria-label="Candidate workspace" onScroll={hideTooltip}>
       {navigation.map((group) => {
         const GroupIcon = group.icon;
         const isExpanded = expandedGroups.has(group.title);
@@ -223,7 +252,10 @@ function CandidateSidebarNav({
               aria-expanded={isExpanded}
               aria-controls={groupId}
               aria-label={`${group.title} navigation group${isExpanded ? ", expanded" : ", collapsed"}`}
-              title={collapsed ? group.title : undefined}
+              onMouseEnter={(event) => showTooltip(event, group.title)}
+              onMouseLeave={hideTooltip}
+              onFocus={(event) => showTooltip(event, group.title)}
+              onBlur={hideTooltip}
             >
               <GroupIcon size={17} strokeWidth={1.9} aria-hidden="true" />
               <span>{group.title}</span>
@@ -247,10 +279,16 @@ function CandidateSidebarNav({
                     <Link
                       key={item.href}
                       href={item.href}
-                      onClick={closeSidebar}
+                      onClick={() => {
+                        hideTooltip();
+                        closeSidebar();
+                      }}
                       aria-current={isActive ? "page" : undefined}
                       aria-label={collapsed ? item.label : undefined}
-                      title={item.label}
+                      onMouseEnter={(event) => showTooltip(event, item.label)}
+                      onMouseLeave={hideTooltip}
+                      onFocus={(event) => showTooltip(event, item.label)}
+                      onBlur={hideTooltip}
                       tabIndex={isExpanded ? 0 : -1}
                       className={`cs-nav-link ${isActive ? "cs-nav-active" : ""}`}
                     >
@@ -265,6 +303,18 @@ function CandidateSidebarNav({
         );
       })}
     </nav>
+    {collapsed && activeTooltip && typeof document !== "undefined" && createPortal(
+      <span
+        id="cs-sidebar-tooltip"
+        className="cs-sidebar-tooltip"
+        role="tooltip"
+        style={{ top: activeTooltip.top, left: activeTooltip.left }}
+      >
+        {activeTooltip.label}
+      </span>,
+      document.body
+    )}
+    </>
   );
 }
 

@@ -221,6 +221,7 @@ export default function ProfileAllSectionsView({
   onEditSection,
 }) {
   const [openStepByCategory, setOpenStepByCategory] = useState({});
+  const [openCategories, setOpenCategories] = useState({});
 
   const sectionItems = useMemo(
     () =>
@@ -259,6 +260,13 @@ export default function ProfileAllSectionsView({
     setOpenStepByCategory((current) => ({
       ...current,
       [categoryId]: current[categoryId] === stepId ? null : stepId,
+    }));
+  }
+
+  function toggleCategory(categoryId) {
+    setOpenCategories((current) => ({
+      ...current,
+      [categoryId]: !current[categoryId],
     }));
   }
 
@@ -315,124 +323,167 @@ export default function ProfileAllSectionsView({
           const groupCompleted = group.sections.filter(
             (item) => item.filled
           ).length;
+          const isCategoryOpen = Boolean(openCategories[group.id]);
+          const categoryTitleId = "master-profile-category-" + group.id;
+          const categoryTriggerId = "master-profile-category-trigger-" + group.id;
+          const categoryPanelId = "master-profile-category-panel-" + group.id;
 
           return (
             <section
-              className="cs-master-profile-category"
+              className={
+                "cs-master-profile-category" +
+                (isCategoryOpen ? " is-open" : "")
+              }
               key={group.id}
-              aria-labelledby={"master-profile-category-" + group.id}
+              aria-labelledby={categoryTitleId}
             >
-              <header className="cs-master-profile-category-heading">
+              <button
+                type="button"
+                id={categoryTriggerId}
+                className="cs-master-profile-category-trigger"
+                aria-expanded={isCategoryOpen}
+                aria-controls={categoryPanelId}
+                onClick={() => toggleCategory(group.id)}
+              >
                 <span className="cs-master-profile-category-icon">
                   <CategoryIcon size={17} aria-hidden="true" />
                 </span>
-                <div className="cs-master-profile-category-copy">
-                  <h2 id={"master-profile-category-" + group.id}>
+                <span className="cs-master-profile-category-copy">
+                  <span
+                    id={categoryTitleId}
+                    className="cs-master-profile-category-title"
+                    role="heading"
+                    aria-level="2"
+                  >
                     {group.title}
-                  </h2>
-                  <p>{group.description}</p>
-                </div>
+                  </span>
+                  <span className="cs-master-profile-category-description">
+                    {group.description}
+                  </span>
+                </span>
                 <span className="cs-master-profile-category-count">
                   {groupCompleted}/{group.sections.length} saved
                 </span>
-              </header>
+                <ChevronDown
+                  size={18}
+                  className={
+                    "cs-master-profile-category-chevron" +
+                    (isCategoryOpen ? " is-open" : "")
+                  }
+                  aria-hidden="true"
+                />
+              </button>
 
-              <div className="cs-master-profile-accordion-list">
-                {group.sections.map(({ step, value, filled }) => {
-                  const isOpen = openStepByCategory[group.id] === step.id;
-                  const panelId = "master-profile-panel-" + step.id;
-                  const triggerId = "master-profile-trigger-" + step.id;
+              <div
+                id={categoryPanelId}
+                className={
+                  "cs-master-profile-category-collapse" +
+                  (isCategoryOpen ? " is-open" : "")
+                }
+                role="region"
+                aria-labelledby={categoryTriggerId}
+                aria-hidden={!isCategoryOpen}
+                inert={!isCategoryOpen}
+              >
+                <div className="cs-master-profile-category-body">
+                  <div className="cs-master-profile-accordion-list">
+                    {group.sections.map(({ step, value, filled }) => {
+                      const isOpen = openStepByCategory[group.id] === step.id;
+                      const panelId = "master-profile-panel-" + step.id;
+                      const triggerId = "master-profile-trigger-" + step.id;
 
-                  return (
-                    <article
-                      className={
-                        "cs-master-profile-accordion" +
-                        (isOpen ? " is-open" : "") +
-                        (filled ? " is-saved" : " is-empty")
-                      }
-                      key={step.id}
-                    >
-                      <div className="cs-master-profile-accordion-bar">
-                        <button
-                          type="button"
-                          id={triggerId}
-                          className="cs-master-profile-accordion-trigger"
-                          aria-expanded={isOpen}
-                          aria-controls={panelId}
-                          onClick={() => toggleSection(group.id, step.id)}
+                      return (
+                        <article
+                          className={
+                            "cs-master-profile-accordion" +
+                            (isOpen ? " is-open" : "") +
+                            (filled ? " is-saved" : " is-empty")
+                          }
+                          key={step.id}
                         >
-                          <span className="cs-master-profile-section-title">
-                            {step.title}
-                          </span>
-                          <span
+                          <div className="cs-master-profile-accordion-bar">
+                            <button
+                              type="button"
+                              id={triggerId}
+                              className="cs-master-profile-accordion-trigger"
+                              aria-expanded={isOpen}
+                              aria-controls={panelId}
+                              onClick={() => toggleSection(group.id, step.id)}
+                            >
+                              <span className="cs-master-profile-section-title">
+                                {step.title}
+                              </span>
+                              <span
+                                className={
+                                  "cs-master-profile-status" +
+                                  (filled ? " is-saved" : "")
+                                }
+                              >
+                                {filled ? (
+                                  <CheckCircle2 size={14} aria-hidden="true" />
+                                ) : null}
+                                {filled ? "Saved" : "Not Added"}
+                              </span>
+                              <ChevronDown
+                                size={17}
+                                className={
+                                  "cs-master-profile-chevron" +
+                                  (isOpen ? " is-open" : "")
+                                }
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </div>
+
+                          <div
+                            id={panelId}
                             className={
-                              "cs-master-profile-status" +
-                              (filled ? " is-saved" : "")
-                            }
-                          >
-                            {filled ? (
-                              <CheckCircle2 size={14} aria-hidden="true" />
-                            ) : null}
-                            {filled ? "Saved" : "Not Added"}
-                          </span>
-                          <ChevronDown
-                            size={17}
-                            className={
-                              "cs-master-profile-chevron" +
+                              "cs-master-profile-accordion-collapse" +
                               (isOpen ? " is-open" : "")
                             }
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </div>
-
-                      <div
-                        id={panelId}
-                        className={
-                          "cs-master-profile-accordion-collapse" +
-                          (isOpen ? " is-open" : "")
-                        }
-                        role="region"
-                        aria-labelledby={triggerId}
-                        aria-hidden={!isOpen}
-                        inert={!isOpen}
-                      >
-                        <div className="cs-master-profile-accordion-body">
-                          {filled ? (
-                            <>
-                              <SavedFieldList
-                                value={value}
-                                sectionTitle={step.title}
-                              />
-                              <button
-                                type="button"
-                                className="cs-master-profile-action is-edit"
-                                onClick={() => onEditSection?.(step.id)}
-                              >
-                                <Pencil size={14} aria-hidden="true" />
-                                Edit
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <p className="cs-master-profile-guidance">
-                                {step.description}
-                              </p>
-                              <button
-                                type="button"
-                                className="cs-master-profile-action is-add"
-                                onClick={() => onEditSection?.(step.id)}
-                              >
-                                <Plus size={15} aria-hidden="true" />
-                                Add {step.title}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                            role="region"
+                            aria-labelledby={triggerId}
+                            aria-hidden={!isOpen}
+                            inert={!isOpen}
+                          >
+                            <div className="cs-master-profile-accordion-body">
+                              {filled ? (
+                                <>
+                                  <SavedFieldList
+                                    value={value}
+                                    sectionTitle={step.title}
+                                  />
+                                  <button
+                                    type="button"
+                                    className="cs-master-profile-action is-edit"
+                                    onClick={() => onEditSection?.(step.id)}
+                                  >
+                                    <Pencil size={14} aria-hidden="true" />
+                                    Edit
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <p className="cs-master-profile-guidance">
+                                    {step.description}
+                                  </p>
+                                  <button
+                                    type="button"
+                                    className="cs-master-profile-action is-add"
+                                    onClick={() => onEditSection?.(step.id)}
+                                  >
+                                    <Plus size={15} aria-hidden="true" />
+                                    Add {step.title}
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </section>
           );

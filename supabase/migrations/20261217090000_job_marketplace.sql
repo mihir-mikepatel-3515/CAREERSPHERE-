@@ -31,17 +31,54 @@ create table if not exists public.jobs (
   featured boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  search tsvector generated always as (
-    setweight(to_tsvector('english'::regconfig, coalesce(title, '')), 'A') ||
-    setweight(to_tsvector('english'::regconfig, coalesce(company, '')), 'B') ||
-    setweight(to_tsvector('english'::regconfig, array_to_string(coalesce(skills, '{}'::text[]), ' ')), 'B') ||
-    setweight(to_tsvector('english'::regconfig, coalesce(category, '')), 'C')
-  ) stored,
+  search tsvector not null default ''::tsvector,
   constraint jobs_source_external_id_key unique (source, external_id),
   constraint jobs_salary_range_check check (
     salary_min is null or salary_max is null or salary_max >= salary_min
   )
 );
+
+alter table public.jobs add column if not exists search tsvector not null default ''::tsvector;
+
+-- Replace older generated columns: array_to_string is not immutable on PostgreSQL.
+do $$
+begin
+  if exists (
+    select 1
+    from pg_catalog.pg_attribute
+    where attrelid = 'public.jobs'::regclass
+      and attname = 'search'
+      and attgenerated <> ''
+      and not attisdropped
+  ) then
+    alter table public.jobs drop column search;
+    alter table public.jobs add column search tsvector not null default ''::tsvector;
+  end if;
+end;
+$$;
+
+create or replace function public.refresh_job_search_vector()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.search :=
+    setweight(to_tsvector('english'::regconfig, coalesce(new.title, '')), 'A') ||
+    setweight(to_tsvector('english'::regconfig, coalesce(new.company, '')), 'B') ||
+    setweight(to_tsvector('english'::regconfig, array_to_string(coalesce(new.skills, '{}'::text[]), ' ')), 'B') ||
+    setweight(to_tsvector('english'::regconfig, coalesce(new.category, '')), 'C');
+  return new;
+end;
+$$;
+
+drop trigger if exists jobs_refresh_search_vector on public.jobs;
+create trigger jobs_refresh_search_vector
+  before insert or update of title, company, skills, category on public.jobs
+  for each row execute function public.refresh_job_search_vector();
+
+-- Rebuild vectors after converting an older generated column.
+update public.jobs set title = title;
 
 create index if not exists jobs_search_gin_idx on public.jobs using gin (search);
 create index if not exists jobs_skills_gin_idx on public.jobs using gin (skills);

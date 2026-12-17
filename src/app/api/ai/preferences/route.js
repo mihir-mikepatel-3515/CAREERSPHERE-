@@ -3,27 +3,27 @@ import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { getProviderModels } from "@/lib/server/ai/modelRegistry";
 import { getProviderConfig, getProviderApiKey } from "@/lib/server/ai/providerConfig";
 import {
-  findServerUserById,
   getRequestSessionUser,
-  readServerUsers,
-  writeServerUsers,
+  readSupabaseProfileRow,
 } from "@/lib/server/authStore";
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { enforceAIReadRateLimit } from "@/lib/server/ai/requestValidator";
 
 export async function GET(request) {
-  const sessionUser = await getRequestSessionUser(request);
+  const sessionUser = await getRequestSessionUser();
   if (!sessionUser) {
     return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   }
 
-  const user = findServerUserById(sessionUser.id);
+  const supabase = await createSupabaseServerClient();
+  const profile = await readSupabaseProfileRow(supabase, sessionUser.id);
   return NextResponse.json({
-    preferences: user?.aiPreferences || { provider: "", model: "" },
+    preferences: profile?.ai_preferences || { provider: "", model: "" },
   });
 }
 
 export async function PUT(request) {
-  const sessionUser = await getRequestSessionUser(request);
+  const sessionUser = await getRequestSessionUser();
   if (!sessionUser) {
     return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   }
@@ -90,24 +90,14 @@ export async function PUT(request) {
     }
   }
 
-  const users = readServerUsers();
-  const userIndex = users.findIndex((user) => user.id === sessionUser.id);
-  if (userIndex < 0) {
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ ai_preferences: { provider: providerId, model: modelId } })
+    .eq("id", sessionUser.id);
+  if (error) {
     return NextResponse.json(
-      { error: "Account preferences cannot be saved by the current server storage." },
-      { status: 503 }
-    );
-  }
-
-  users[userIndex] = {
-    ...users[userIndex],
-    aiPreferences: { provider: providerId, model: modelId },
-  };
-  try {
-    writeServerUsers(users, { requirePersistence: true });
-  } catch {
-    return NextResponse.json(
-      { error: "Account preferences could not be saved to server storage." },
+      { error: "Account preferences could not be saved to Supabase." },
       { status: 503 }
     );
   }

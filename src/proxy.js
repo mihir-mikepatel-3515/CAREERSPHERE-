@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/authToken";
 import { refreshSupabaseSession } from "@/lib/supabase/proxy";
 import { resolveSupabaseRole } from "@/lib/supabase/userMapper";
 
@@ -16,17 +15,8 @@ export async function proxy(request) {
   const { supabaseResponse, user: supabaseUser } = await refreshSupabaseSession(request);
 
   const { pathname, search } = request.nextUrl;
-  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
-  const legacySession = token ? await verifySessionToken(token) : null;
-
-  const activeUserId = supabaseUser?.id || legacySession?.userId || "";
-  const activeRole = supabaseUser
-    ? resolveSupabaseRole(supabaseUser)
-    : legacySession?.role === "admin"
-      ? "admin"
-      : legacySession
-        ? "member"
-        : "";
+  const activeUserId = supabaseUser?.id || "";
+  const activeRole = supabaseUser ? resolveSupabaseRole(supabaseUser) : "";
   const isAuthenticated = Boolean(activeUserId);
 
   // 1. Protect Candidate Workspace (authenticated Supabase member or admin)

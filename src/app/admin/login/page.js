@@ -3,9 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  createAdminSession,
-} from "@/lib/adminAuth";
 import { useToast } from "@/context/ToastContext";
 
 export default function AdminLoginPage() {
@@ -42,7 +39,6 @@ export default function AdminLoginPage() {
         return;
       }
 
-      createAdminSession(email.trim().toLowerCase());
       toast.success("Signed in to Admin Panel.");
       router.push("/admin/dashboard");
     } catch {

@@ -1,69 +1,43 @@
 import { NextResponse } from "next/server";
-import { signActionToken } from "@/lib/authToken";
 import { formatZodError, registerSchema } from "@/lib/authValidation";
-import {
-  attachAuthCookie,
-  findServerUserByEmail,
-  hashPassword,
-  jsonError,
-  readServerUsers,
-  sanitizeServerUser,
-  writeServerUsers,
-} from "@/lib/server/authStore";
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { mapSupabaseUser } from "@/lib/supabase/userMapper";
+import { jsonError } from "@/lib/server/authStore";
 
 export async function POST(request) {
   try {
-    const body = await request.json().catch(() => null);
-    const parsed = registerSchema.safeParse(body);
+    const parsed = registerSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return jsonError(formatZodError(parsed.error), 400);
     }
 
     const { name, email, password } = parsed.data;
-    const duplicate = findServerUserByEmail(email, "member");
-    if (duplicate) {
-      return jsonError(
-        "An account with this email already exists. Please sign in.",
-        409
-      );
-    }
-
-    const now = new Date().toISOString();
-    const newUser = {
-      id: `USR-${Date.now()}`,
-      name,
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.auth.signUp({
       email,
-      mobile: "",
-      role: "member",
-      emailVerified: false,
-      passwordHash: hashPassword(password),
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    const users = readServerUsers();
-    writeServerUsers([...users, newUser]);
-
-    const verifyToken = await signActionToken({
-      purpose: "verify_email",
-      userId: newUser.id,
-      email: newUser.email,
-      ttlSeconds: 60 * 60 * 24,
+      password,
+      options: {
+        data: { full_name: name },
+        emailRedirectTo: `${new URL(request.url).origin}/auth/confirm?next=/candidate/dashboard`,
+      },
     });
 
-    const response = NextResponse.json(
-      {
-        success: true,
-        user: sanitizeServerUser(newUser),
-        verificationToken: verifyToken,
-        verificationPath: `/verify-email?token=${encodeURIComponent(verifyToken)}`,
-      },
-      { status: 201 }
+    if (error) {
+      return jsonError(error.message || "Unable to register account.", 400);
+    }
+
+    const user = mapSupabaseUser(data?.user);
+    if (!user) {
+      return jsonError("Unable to create user account.", 500);
+    }
+
+    const needsEmailConfirmation = !data?.session;
+    return NextResponse.json(
+      { success: true, user, needsEmailConfirmation },
+      { status: needsEmailConfirmation ? 202 : 201 }
     );
-    await attachAuthCookie(response, newUser);
-    return response;
   } catch (err) {
-    console.error("Auth register error:", err);
+    console.error("Supabase registration error:", err);
     return jsonError("Unable to complete registration.", 500);
   }
 }

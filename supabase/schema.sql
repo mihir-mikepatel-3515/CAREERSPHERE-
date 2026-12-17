@@ -8,9 +8,13 @@ create table if not exists public.profiles (
   mobile text not null default '',
   role text not null default 'member' check (role in ('member', 'admin')),
   email_verified boolean not null default false,
+  ai_preferences jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now())
 );
+
+alter table public.profiles
+  add column if not exists ai_preferences jsonb not null default '{}'::jsonb;
 
 alter table public.profiles enable row level security;
 
@@ -22,7 +26,9 @@ security definer
 set search_path = ''
 as $$
 begin
-  if auth.role() is distinct from 'service_role' and new.role is distinct from old.role then
+  if coalesce(current_setting('request.jwt.claims', true)::jsonb ->> 'role', '')
+      is distinct from 'service_role'
+      and new.role is distinct from old.role then
     raise exception 'Role changes require server administrator privileges.';
   end if;
   new.updated_at := timezone('utc', now());
@@ -92,7 +98,7 @@ create policy "Users can update their own profile"
   using (auth.uid() = id)
   with check (
     auth.uid() = id
-    and role = (select p.role from public.profiles p where p.id = auth.uid())
+    and role = coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'member')
   );
 
 drop policy if exists "Admins can view all profiles" on public.profiles;
@@ -103,3 +109,34 @@ create policy "Admins can view all profiles"
   using (
     coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'member') = 'admin'
   );
+
+-- Flexible per-user feature data while the app's domain tables are migrated.
+-- Each row is still isolated by its authenticated owner through RLS.
+create table if not exists public.user_data (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  data_key text not null check (char_length(data_key) between 1 and 200),
+  data jsonb not null default 'null'::jsonb,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  primary key (user_id, data_key)
+);
+
+alter table public.user_data enable row level security;
+
+drop policy if exists "Users can manage their own feature data" on public.user_data;
+create policy "Users can manage their own feature data"
+  on public.user_data
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Admins can view feature data" on public.user_data;
+create policy "Admins can view feature data"
+  on public.user_data
+  for select
+  to authenticated
+  using (coalesce(auth.jwt() -> 'app_metadata' ->> 'role', 'member') = 'admin');
+
+grant select, insert, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.user_data to authenticated;

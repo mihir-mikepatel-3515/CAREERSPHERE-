@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Plus, BriefcaseBusiness, Users, FolderOpen } from "lucide-react";
 
 import { getAllJobs, getManagedCategories } from "@/services/jobService";
-import { getMembers } from "@/lib/memberAuth";
 
 export default function AdminDashboardPage() {
   const [jobs, setJobs] = useState([]);
@@ -15,9 +14,12 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     queueMicrotask(() => {
       setJobs(getAllJobs());
-      setMembers(getMembers());
       setCategories(getManagedCategories());
     });
+    fetch("/api/admin/users", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => setMembers(Array.isArray(payload?.users) ? payload.users : []))
+      .catch(() => setMembers([]));
   }, []);
 
   return (
@@ -43,7 +45,7 @@ export default function AdminDashboardPage() {
         <div className="cs-admin-stat-card">
           <span>Registered Members</span>
           <strong>{members.length}</strong>
-          <small>Local browser accounts</small>
+            <small>Supabase Auth accounts</small>
         </div>
 
         <div className="cs-admin-stat-card">

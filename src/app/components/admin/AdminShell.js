@@ -16,7 +16,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { createAdminSession, logoutAdmin } from "@/lib/adminAuth";
 import { createClient } from "@/lib/supabase/client";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 
@@ -54,18 +53,15 @@ function AdminShellContent({ children }) {
         if (cancelled) return;
         const user = data?.user;
         if (!user || user.role !== "admin") {
-          logoutAdmin();
           setSession(null);
           router.replace("/admin/login");
           return;
         }
-        createAdminSession(user.email);
         setSession({ email: user.email, role: "Administrator", id: user.id });
         setChecked(true);
       })
       .catch(() => {
         if (cancelled) return;
-        logoutAdmin();
         setSession(null);
         router.replace("/admin/login");
       });
@@ -83,7 +79,6 @@ function AdminShellContent({ children }) {
       // Ignore client signOut errors
     }
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-    logoutAdmin();
     setAccountOpen(false);
     setSession(null);
     router.replace("/admin/login");

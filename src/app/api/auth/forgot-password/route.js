@@ -1,39 +1,29 @@
 import { NextResponse } from "next/server";
-import { signActionToken } from "@/lib/authToken";
 import { formatZodError, forgotPasswordSchema } from "@/lib/authValidation";
-import { findServerUserByEmail, jsonError } from "@/lib/server/authStore";
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { jsonError } from "@/lib/server/authStore";
 
 export async function POST(request) {
   try {
-    const body = await request.json().catch(() => null);
-    const parsed = forgotPasswordSchema.safeParse(body);
+    const parsed = forgotPasswordSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return jsonError(formatZodError(parsed.error), 400);
     }
 
-    const { email } = parsed.data;
-    const user = findServerUserByEmail(email, "member");
-
-    if (!user) {
-      return jsonError("No account was found with that email address.", 404);
-    }
-
-    const resetToken = await signActionToken({
-      purpose: "reset_password",
-      userId: user.id,
-      email: user.email,
-      ttlSeconds: 1800, // 30 minutes
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+      redirectTo: `${new URL(request.url).origin}/auth/confirm?type=recovery&next=/reset-password`,
     });
+    if (error) {
+      return jsonError(error.message || "Unable to send password reset email.", 400);
+    }
 
     return NextResponse.json({
       success: true,
-      message: "Password reset link issued (valid for 30 minutes).",
-      resetToken,
-      resetPath: `/reset-password?token=${encodeURIComponent(resetToken)}`,
-      email: user.email,
+      message: "If an account exists for this email, a password recovery link has been sent.",
     });
   } catch (err) {
-    console.error("Forgot password error:", err);
-    return jsonError("Unable to create reset token.", 500);
+    console.error("Supabase password reset request error:", err);
+    return jsonError("Unable to request a password reset.", 500);
   }
 }

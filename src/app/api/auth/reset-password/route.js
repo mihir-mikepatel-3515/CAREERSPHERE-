@@ -1,51 +1,43 @@
-import { NextResponse } from "next/server";
-import { verifyActionToken } from "@/lib/authToken";
-import { formatZodError, resetPasswordSchema } from "@/lib/authValidation";
-import {
-  hashPassword,
-  jsonError,
-  readServerUsers,
-  sanitizeServerUser,
-  writeServerUsers,
-} from "@/lib/server/authStore";
+import { z } from "zod";
+import { formatZodError, passwordSchema } from "@/lib/authValidation";
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { getRequestSessionUser, jsonError, sanitizeServerUser } from "@/lib/server/authStore";
+
+const resetSchema = z.object({
+  newPassword: passwordSchema,
+  confirmPassword: z.string().min(1, "Please confirm your new password."),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+  path: ["confirmPassword"],
+  message: "New password and confirm password do not match.",
+});
 
 export async function POST(request) {
   try {
-    const body = await request.json().catch(() => null);
-    const parsed = resetPasswordSchema.safeParse(body);
+    const sessionUser = await getRequestSessionUser();
+    if (!sessionUser) {
+      return jsonError("The password recovery session is missing or expired.", 401);
+    }
+
+    const parsed = resetSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return jsonError(formatZodError(parsed.error), 400);
     }
 
-    const payload = await verifyActionToken(parsed.data.token, "reset_password");
-    if (!payload) {
-      return jsonError("Password reset link is invalid or has expired.", 400);
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.auth.updateUser({
+      password: parsed.data.newPassword,
+    });
+    if (error) {
+      return jsonError(error.message || "Unable to reset password.", 400);
     }
 
-    const users = readServerUsers();
-    const idx = users.findIndex(
-      (u) => u.email === String(payload.email).toLowerCase() && u.role !== "admin"
-    );
-    if (idx === -1) {
-      return jsonError("Registered account was not found.", 404);
-    }
-
-    const updated = {
-      ...users[idx],
-      passwordHash: hashPassword(parsed.data.newPassword),
-      updatedAt: new Date().toISOString(),
-    };
-    const next = [...users];
-    next[idx] = updated;
-    writeServerUsers(next);
-
-    return NextResponse.json({
+    return Response.json({
       success: true,
-      message: "Password reset successful. Please sign in with your new password.",
-      user: sanitizeServerUser(updated),
+      message: "Password reset successfully.",
+      user: sanitizeServerUser({ ...sessionUser, ...data?.user }),
     });
   } catch (err) {
-    console.error("Reset password error:", err);
+    console.error("Supabase password reset error:", err);
     return jsonError("Unable to reset password.", 500);
   }
 }

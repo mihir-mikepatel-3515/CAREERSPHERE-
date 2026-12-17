@@ -3,12 +3,8 @@ import { formatZodError, loginSchema } from "@/lib/authValidation";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 import {
-  attachAuthCookie,
-  findServerUserByEmail,
   jsonError,
   readSupabaseProfileRow,
-  sanitizeServerUser,
-  verifyPasswordHash,
 } from "@/lib/server/authStore";
 
 export async function POST(request) {
@@ -21,20 +17,6 @@ export async function POST(request) {
 
     const { email, password, role } = parsed.data;
 
-    // 1. Server-configured administrator credentials (ADM-DEFAULT via env vars)
-    if (role === "admin") {
-      const localAdmin = findServerUserByEmail(email, "admin");
-      if (localAdmin && verifyPasswordHash(password, localAdmin.passwordHash)) {
-        const response = NextResponse.json({
-          success: true,
-          user: sanitizeServerUser(localAdmin),
-        });
-        await attachAuthCookie(response, localAdmin);
-        return response;
-      }
-    }
-
-    // 2. Supabase Authentication (members and Supabase-backed admins)
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
@@ -55,7 +37,7 @@ export async function POST(request) {
     const profileRow = await readSupabaseProfileRow(supabase, data.user.id);
     const mapped = mapSupabaseUser(data.user, profileRow);
 
-    if (role === "admin" && mapped?.role !== "admin") {
+    if (role === "admin" && data.user.app_metadata?.role !== "admin") {
       await supabase.auth.signOut().catch(() => null);
       return jsonError("Administrator privileges are required.", 403);
     }

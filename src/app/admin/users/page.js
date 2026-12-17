@@ -2,14 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getMembers } from "@/lib/memberAuth";
 
 export default function AdminUsersPage() {
   const [members, setMembers] = useState([]);
   const [query, setQuery] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    queueMicrotask(() => setMembers(getMembers()));
+    fetch("/api/admin/users", { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message || "Unable to load users.");
+        setMembers(Array.isArray(payload.users) ? payload.users : []);
+      })
+      .catch((error) => setLoadError(error.message || "Unable to load users."));
   }, []);
 
   const filtered = members.filter((member) => {
@@ -27,7 +33,7 @@ export default function AdminUsersPage() {
       <div className="cs-admin-page-head">
         <div>
           <h1>Registered Members</h1>
-          <p>{members.length} candidate accounts registered in this browser.</p>
+          <p>{members.length} candidate accounts registered in Supabase.</p>
         </div>
       </div>
 
@@ -44,6 +50,7 @@ export default function AdminUsersPage() {
         </div>
 
         <div className="cs-admin-table-wrap">
+          {loadError && <p role="alert">{loadError}</p>}
           <table className="cs-admin-table">
             <thead>
               <tr>
@@ -78,7 +85,7 @@ export default function AdminUsersPage() {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={5} style={{ textAlign: "center", color: "#64748b", padding: 24 }}>
-                    No registered members found in this browser yet.
+                    No registered members found in Supabase yet.
                   </td>
                 </tr>
               )}

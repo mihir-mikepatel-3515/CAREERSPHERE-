@@ -9,7 +9,8 @@ import { getProviderModels, resolveProviderModel } from "./modelRegistry";
 import { generateWithProvider } from "./providerRegistry";
 import { enforceAIRateLimit, validateAIRequest } from "./requestValidator";
 import { recordAIUsage } from "./usageTracker";
-import { findServerUserById } from "../authStore";
+import { readSupabaseProfileRow } from "../authStore";
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 
 const MAX_OUTPUT_TOKENS = 8192;
 
@@ -70,7 +71,9 @@ export async function generateAI(request) {
   enforceAIRateLimit(request.userId);
   validateAIRequest(request);
 
-  const savedPreference = findServerUserById(request.userId)?.aiPreferences;
+  const supabase = await createSupabaseServerClient();
+  const profile = await readSupabaseProfileRow(supabase, request.userId);
+  const savedPreference = profile?.ai_preferences;
   const provider = String(
     request.provider ||
       savedPreference?.provider ||

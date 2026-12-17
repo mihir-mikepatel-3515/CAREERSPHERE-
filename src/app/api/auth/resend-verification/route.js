@@ -1,29 +1,34 @@
 import { NextResponse } from "next/server";
-import { signActionToken } from "@/lib/authToken";
-import { getRequestSessionUser, jsonError } from "@/lib/server/authStore";
+import { emailSchema, formatZodError } from "@/lib/authValidation";
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { jsonError } from "@/lib/server/authStore";
 
 export async function POST(request) {
   try {
-    const user = await getRequestSessionUser(request);
-    if (!user) {
-      return jsonError("Please sign in first.", 401);
+    const body = await request.json().catch(() => null);
+    const parsedEmail = emailSchema.safeParse(body?.email);
+    if (!parsedEmail.success) {
+      return jsonError(formatZodError(parsedEmail.error), 400);
     }
 
-    const token = await signActionToken({
-      purpose: "verify_email",
-      userId: user.id,
-      email: user.email,
-      ttlSeconds: 60 * 60 * 24,
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: parsedEmail.data,
+      options: {
+        emailRedirectTo: `${new URL(request.url).origin}/auth/confirm?next=/candidate/dashboard`,
+      },
     });
+    if (error) {
+      return jsonError(error.message || "Unable to resend confirmation email.", 400);
+    }
 
     return NextResponse.json({
       success: true,
-      message: "Verification token generated.",
-      verificationToken: token,
-      verificationPath: `/verify-email?token=${encodeURIComponent(token)}`,
+      message: "If the account needs confirmation, a new email has been sent.",
     });
   } catch (err) {
-    console.error("Resend verification error:", err);
-    return jsonError("Unable to issue verification link.", 500);
+    console.error("Supabase verification resend error:", err);
+    return jsonError("Unable to resend confirmation email.", 500);
   }
 }

@@ -12,6 +12,10 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 import {
+  deactivateSupabaseUserData,
+  hydrateSupabaseUserData,
+} from "@/lib/supabase/userDataSync";
+import {
   changePassword as changePasswordWithSupabase,
   clearSession,
   deleteUserLocally,
@@ -44,6 +48,7 @@ async function apiJson(url, options = {}) {
 export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [serverAuthenticated, setServerAuthenticated] = useState(false);
+  const [dataStoreReady, setDataStoreReady] = useState(false);
   const [users, setUsers] = useState([]);
   const [session, setSessionState] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
@@ -87,19 +92,30 @@ export function AuthProvider({ children }) {
         if (cancelled) return;
 
         if (me?.ok && me.data?.user) {
+          const userId = supaData?.user?.id || me.data.user.id;
+          const dataStore = await hydrateSupabaseUserData(userId);
+          if (cancelled) return;
+          setDataStoreReady(dataStore.success);
           if (me.data.user.role !== "admin" || supaData?.user) {
             upsertSyncedUser(me.data.user);
           }
           setServerAuthenticated(true);
         } else if (supaData?.user) {
+          const dataStore = await hydrateSupabaseUserData(supaData.user.id);
+          if (cancelled) return;
+          setDataStoreReady(dataStore.success);
           const mapped = mapSupabaseUser(supaData.user);
           if (mapped) upsertSyncedUser(mapped);
           setServerAuthenticated(true);
         } else {
+          deactivateSupabaseUserData();
+          setDataStoreReady(false);
           clearSession();
           setServerAuthenticated(false);
         }
       } catch {
+        deactivateSupabaseUserData();
+        setDataStoreReady(false);
         clearSession();
         setServerAuthenticated(false);
       } finally {
@@ -114,17 +130,22 @@ export function AuthProvider({ children }) {
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSupaSession) => {
       if (cancelled) return;
       if (nextSupaSession?.user) {
-        const mapped = mapSupabaseUser(nextSupaSession.user);
-        if (mapped) {
-          upsertSyncedUser(mapped);
-        }
-        setServerAuthenticated(true);
-        syncFromStorage();
+        void (async () => {
+          const dataStore = await hydrateSupabaseUserData(nextSupaSession.user.id);
+          if (cancelled) return;
+          setDataStoreReady(dataStore.success);
+          const mapped = mapSupabaseUser(nextSupaSession.user);
+          if (mapped) upsertSyncedUser(mapped);
+          setServerAuthenticated(true);
+          syncFromStorage();
+        })();
       } else {
         apiJson("/api/auth/me", { method: "GET" })
           .then((me) => {
             if (cancelled) return;
             if (!me?.ok || !me.data?.user) {
+              deactivateSupabaseUserData();
+              setDataStoreReady(false);
               clearSession();
               setServerAuthenticated(false);
               syncFromStorage();
@@ -132,6 +153,8 @@ export function AuthProvider({ children }) {
           })
           .catch(() => {
             if (cancelled) return;
+            deactivateSupabaseUserData();
+            setDataStoreReady(false);
             clearSession();
             setServerAuthenticated(false);
             syncFromStorage();
@@ -166,6 +189,8 @@ export function AuthProvider({ children }) {
       }
 
       if (!res.needsEmailConfirmation && res.user) {
+        const dataStore = await hydrateSupabaseUserData(res.user.id);
+        setDataStoreReady(dataStore.success);
         saveProfileData(res.user.profile || {});
         setServerAuthenticated(true);
       }
@@ -188,6 +213,8 @@ export function AuthProvider({ children }) {
         upsertSyncedUser(me.data.user);
       }
 
+      const dataStore = await hydrateSupabaseUserData(res.user.id);
+      setDataStoreReady(dataStore.success);
       setServerAuthenticated(true);
       syncFromStorage();
       return {
@@ -206,6 +233,8 @@ export function AuthProvider({ children }) {
       // Ignore client signOut errors
     }
     await apiJson("/api/auth/logout", { method: "POST" }).catch(() => null);
+    deactivateSupabaseUserData();
+    setDataStoreReady(false);
     clearSession();
     setServerAuthenticated(false);
     syncFromStorage();
@@ -259,6 +288,8 @@ export function AuthProvider({ children }) {
         const mapped = mapSupabaseUser(data?.user);
         if (mapped) {
           upsertSyncedUser({ ...mapped, emailVerified: true });
+          const dataStore = await hydrateSupabaseUserData(mapped.id);
+          setDataStoreReady(dataStore.success);
           setServerAuthenticated(true);
         }
         syncFromStorage();
@@ -487,6 +518,7 @@ export function AuthProvider({ children }) {
     () => ({
       ready,
       serverAuthenticated,
+      dataStoreReady,
       users,
       session,
       currentUser,
@@ -510,6 +542,7 @@ export function AuthProvider({ children }) {
     [
       ready,
       serverAuthenticated,
+      dataStoreReady,
       users,
       session,
       currentUser,

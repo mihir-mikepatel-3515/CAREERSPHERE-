@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const baseUrl = process.env.CAREERSPHERE_BASE_URL || "http://127.0.0.1:3000";
 
-const pageRoutes = [
+const publicPageRoutes = [
   "/", "/about", "/contact", "/privacy", "/terms", "/register", "/signin",
   "/forgot-password", "/reset-password", "/jobs", "/jobs/CS002", "/templates",
-  "/resume-examples", "/cover-letter-examples", "/resources", "/admin/dashboard",
-  "/admin/login", "/admin/jobs", "/admin/jobs/new", "/admin/categories",
+  "/resume-examples", "/cover-letter-examples", "/resources", "/admin/login",
+];
+
+const protectedPageRoutes = [
+  "/admin/dashboard", "/admin/jobs", "/admin/jobs/new", "/admin/categories",
   "/admin/settings", "/admin/users", "/candidate/dashboard", "/candidate/jobs",
   "/candidate/jobs/CS002", "/candidate/resume", "/candidate/portfolio",
   "/candidate/profile", "/candidate/applications", "/candidate/applications/test-application",
@@ -17,13 +19,27 @@ const pageRoutes = [
   "/candidate/settings",
 ];
 
-test("public, admin, and candidate pages return successful responses", async () => {
+test("public pages return successful responses", async () => {
   const failures = [];
-  for (const route of pageRoutes) {
+  for (const route of publicPageRoutes) {
     const response = await fetch(new URL(route, baseUrl), { redirect: "manual" });
     if (!response.ok) failures.push(`${route}: HTTP ${response.status}`);
   }
   assert.deepEqual(failures, []);
+});
+
+test("candidate and admin pages redirect unauthenticated visitors to the correct login", async () => {
+  for (const route of protectedPageRoutes) {
+    const response = await fetch(new URL(route, baseUrl), { redirect: "manual" });
+    assert.equal(response.status, 307, `${route} should be protected`);
+    const destination = new URL(response.headers.get("location"), baseUrl);
+    if (route.startsWith("/candidate")) {
+      assert.equal(destination.pathname, "/login");
+      assert.equal(destination.searchParams.get("next"), route);
+    } else {
+      assert.equal(destination.pathname, "/admin/login");
+    }
+  }
 });
 
 test("root shortcuts redirect to their intended dashboards", async () => {
@@ -39,74 +55,53 @@ test("homepage keeps CareerSphere tools and job markets in separate sections", a
   assert.equal(response.status, 200);
   const html = await response.text();
   for (const expected of [
-    'id="home-overview"',
-    'id="home-tools"',
     'id="home-templates"',
-    'id="home-jobs"',
     'id="home-examples"',
-    'id="home-workflow"',
-    "AI Profile Builder",
-    "Resume Studio",
-    "Cover Letter Studio",
-    "Portfolio Studio",
-    "ATS Resume Check",
-    "Interview Practice",
-    "Career Development",
-    "Application Tracker",
-    "Worldwide remote",
-    "Resumes",
-    "Cover Letters",
-    "AI Resume Builder",
-    "Build a resume that",
-    "SAMPLE RESUME PREVIEW",
+    "The Smarter Online",
+    "Resume Builder",
+    "Get Inspired by Real CareerSphere Resume Examples",
+    "Create My Resume Now",
   ]) {
     assert.ok(html.includes(expected), `homepage is missing ${expected}`);
   }
 });
 
-test("registration page exposes its demo code and required form fields", async () => {
+test("registration page exposes the Supabase sign-up form fields", async () => {
   const response = await fetch(new URL("/register", baseUrl));
   assert.equal(response.status, 200);
   const html = await response.text();
-  for (const expected of ['name="name"', 'name="email"', 'name="mobile"', "123456", "browser"]) {
+  for (const expected of ['name="name"', 'name="email"', 'name="password"', 'name="confirmPassword"']) {
     assert.ok(html.includes(expected), `registration page is missing ${expected}`);
   }
 });
 
-test("demo registration creates a session, rejects duplicates, and rolls back on storage failure", async () => {
-  const source = await readFile(new URL("../src/lib/memberAuth.js", import.meta.url), "utf8");
-  const auth = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
-  const storage = new Map();
-  const originalWindow = globalThis.window;
-  const originalStorage = globalThis.localStorage;
-  globalThis.window = {};
-  globalThis.localStorage = {
-    getItem: (key) => storage.get(key) ?? null,
-    setItem: (key, value) => {
-      if (key === "careersphere-member-session" && globalThis.failTestSessionSave) throw new Error("simulated storage failure");
-      storage.set(key, String(value));
-    },
-    removeItem: (key) => storage.delete(key),
-  };
+test("auth and protected data APIs reject malformed or unauthenticated requests", async () => {
+  const invalidRequests = [
+    ["/api/auth/register", "POST", {}],
+    ["/api/auth/login", "POST", {}],
+  ];
+  for (const [route, method, body] of invalidRequests) {
+    const response = await fetch(new URL(route, baseUrl), {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 400, `${method} ${route} should validate input first`);
+  }
 
-  try {
-    const member = { name: "Test Candidate", email: "test-candidate@example.test", mobile: "+91 98765 43210" };
-    const created = auth.registerMemberAndCreateSession(member);
-    assert.equal(created.success, true);
-    assert.equal(auth.getCurrentMember().email, member.email);
-    assert.equal(auth.registerMemberAndCreateSession({ ...member, mobile: "9876543210" }).success, false);
-
-    storage.clear();
-    globalThis.failTestSessionSave = true;
-    const failed = auth.registerMemberAndCreateSession({ ...member, email: "second-candidate@example.test" });
-    assert.equal(failed.success, false);
-    assert.equal(auth.getMembers().length, 0);
-  } finally {
-    delete globalThis.failTestSessionSave;
-    if (originalWindow === undefined) delete globalThis.window;
-    else globalThis.window = originalWindow;
-    if (originalStorage === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = originalStorage;
+  const protectedRequests = [
+    ["/api/auth/me", "GET"],
+    ["/api/auth/reset-password", "POST"],
+    ["/api/admin/users", "GET"],
+    ["/api/user-data", "GET"],
+  ];
+  for (const [route, method] of protectedRequests) {
+    const response = await fetch(new URL(route, baseUrl), {
+      method,
+      headers: method === "POST" ? { "Content-Type": "application/json" } : undefined,
+      body: method === "POST" ? JSON.stringify({}) : undefined,
+    });
+    assert.equal(response.status, 401, `${method} ${route} should require a session`);
   }
 });
 

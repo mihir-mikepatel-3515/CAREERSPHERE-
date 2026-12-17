@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-import { getMembers, updateMember } from "@/lib/memberAuth";
 import { useToast } from "@/context/ToastContext";
 
 function AdminUserDetailsContent() {
@@ -17,12 +16,23 @@ function AdminUserDetailsContent() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    queueMicrotask(() => {
-      const found = getMembers().find((item) => item.id === userId) || null;
-      setMember(found);
-      setLoaded(true);
-    });
-  }, [userId]);
+    let cancelled = false;
+    fetch(`/api/admin/users?id=${encodeURIComponent(userId || "")}`, { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message || "Unable to load member details.");
+        if (!cancelled) setMember(payload.user || null);
+      })
+      .catch((error) => {
+        if (!cancelled) toast.error(error.message || "Unable to load member details.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, toast]);
 
   if (!loaded) return <div>Loading member details...</div>;
 
@@ -37,16 +47,19 @@ function AdminUserDetailsContent() {
     );
   }
 
-  function toggleVerification() {
-    const next = !member.emailVerified;
-    const res = updateMember(member.id, {
-      emailVerified: next,
-      mobileVerified: next,
+  async function confirmEmail() {
+    const response = await fetch(`/api/admin/users/${encodeURIComponent(member.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emailVerified: true }),
     });
-    if (res.success) {
-      setMember(res.member);
-      toast.success(next ? "Member marked verified." : "Member marked unverified.");
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      toast.error(payload.message || "Unable to confirm the member's email.");
+      return;
     }
+    setMember((current) => ({ ...current, ...payload.user }));
+    toast.success("Member email confirmed in Supabase.");
   }
 
   return (
@@ -89,9 +102,10 @@ function AdminUserDetailsContent() {
           <button
             type="button"
             className="cs-admin-btn"
-            onClick={toggleVerification}
+            onClick={confirmEmail}
+            disabled={member.emailVerified}
           >
-            {member.emailVerified ? "Mark Unverified" : "Mark Verified"}
+            {member.emailVerified ? "Email Confirmed" : "Confirm Email"}
           </button>
         </div>
       </div>

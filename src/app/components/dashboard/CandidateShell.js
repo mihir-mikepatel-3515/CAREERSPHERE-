@@ -20,6 +20,8 @@ import {
   X,
   Search,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleHelp,
   Home,
   LockKeyhole,
@@ -30,8 +32,10 @@ import {
   Compass,
   MessageSquare,
   ScanSearch,
+  Bot,
 } from "lucide-react";
 
+import { useAuth } from "@/context/AuthContext";
 import { getCurrentMember, logoutMember } from "@/lib/memberAuth";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 import { scrollAndFocusTarget } from "@/lib/scrollToField";
@@ -39,100 +43,76 @@ import {
   getProfileData,
   calculateProfileCompletion,
   canAccessResume,
-  canAccessPortfolio,
   getPendingProposals,
   getUnlockThresholds,
 } from "@/lib/profileManager";
 
 const navigation = [
   {
-    title: "WORKSPACE",
+    title: "Overview",
+    icon: LayoutDashboard,
     items: [
-      {
-        label: "Dashboard",
-        href: "/candidate/dashboard",
-        icon: LayoutDashboard,
-      },
-      {
-        label: "Notifications",
-        href: "/candidate/notifications",
-        icon: Bell,
-      },
+      { label: "Dashboard", href: "/candidate/dashboard", icon: LayoutDashboard },
+      { label: "Notifications", href: "/candidate/notifications", icon: Bell },
     ],
   },
   {
-    title: "YOUR PROFILE",
+    title: "My Profile",
+    icon: UserRound,
     items: [
-      {
-        label: "My Profile",
-        href: "/candidate/profile",
-        icon: UserRound,
-      },
-      {
-        label: "Edit Profile",
-        href: "/candidate/profile?mode=manual",
-        icon: UserPen,
-      },
+      { label: "Master Profile", href: "/candidate/profile", icon: UserRound },
+      { label: "Edit Profile", href: "/candidate/profile?mode=manual", icon: UserPen },
     ],
   },
   {
-    title: "BUILD & SHARE",
+    title: "Resume & Documents",
+    icon: FileText,
     items: [
-      {
-        label: "Resume Studio",
-        href: "/candidate/resume",
-        icon: FileText,
-      },
-      {
-        label: "Cover Letter Studio",
-        href: "/candidate/cover-letters",
-        icon: Mail,
-      },
-      {
-        label: "Portfolio Studio",
-        href: "/candidate/portfolio",
-        icon: Globe,
-      },
+      { label: "Resume Builder", href: "/candidate/resume", icon: FileText },
+      { label: "CV Builder", href: "/candidate/cv", icon: FileText },
+      { label: "Resume Templates", href: "/templates", icon: FileText },
+      { label: "Cover Letter Builder", href: "/candidate/cover-letters", icon: Mail },
+      { label: "Cover Letter Examples", href: "/cover-letter-examples", icon: Mail },
     ],
   },
   {
-    title: "FIND & TRACK WORK",
+    title: "Portfolio",
+    icon: Globe,
     items: [
-      {
-        label: "Find Jobs",
-        href: "/candidate/jobs",
-        icon: BriefcaseBusiness,
-      },
-      {
-        label: "Saved Jobs",
-        href: "/candidate/saved-jobs",
-        icon: Bookmark,
-      },
-      {
-        label: "Applications",
-        href: "/candidate/applications",
-        icon: ClipboardList,
-      },
+      { label: "Online Portfolio", href: "/candidate/portfolio", icon: Globe },
     ],
   },
   {
-    title: "CAREER GROWTH",
+    title: "Career & Jobs",
+    icon: BriefcaseBusiness,
     items: [
-      {
-        label: "ATS Analyzer",
-        href: "/candidate/ats",
-        icon: ScanSearch,
-      },
-      {
-        label: "Interview Studio",
-        href: "/candidate/interview",
-        icon: MessageSquare,
-      },
-      {
-        label: "Career Path",
-        href: "/candidate/career-development",
-        icon: Compass,
-      },
+      { label: "Find Jobs", href: "/candidate/jobs", icon: BriefcaseBusiness },
+      { label: "Saved Jobs", href: "/candidate/saved-jobs", icon: Bookmark },
+      { label: "Applications", href: "/candidate/applications", icon: ClipboardList },
+    ],
+  },
+  {
+    title: "Career Tools",
+    icon: ScanSearch,
+    items: [
+      { label: "AI Agent Studio", href: "/candidate/ai-chat", icon: Bot },
+      { label: "ATS Analyzer", href: "/candidate/ats", icon: ScanSearch },
+      { label: "Interview Studio", href: "/candidate/interview", icon: MessageSquare },
+      { label: "Career Path", href: "/candidate/career-development", icon: Compass },
+    ],
+  },
+  {
+    title: "Account",
+    icon: Settings,
+    items: [
+      { label: "Account Settings", href: "/candidate/settings", icon: Settings },
+    ],
+  },
+  {
+    title: "Support",
+    icon: CircleHelp,
+    items: [
+      { label: "Contact Support", href: "/contact", icon: Mail },
     ],
   },
 ];
@@ -140,6 +120,7 @@ const navigation = [
 const PAGE_NAMES = {
   candidate: "Workspace",
   dashboard: "Dashboard",
+  cv: "CV Builder",
   profile: "My Profile",
   resume: "Resume Studio",
   "cover-letters": "Cover Letter Studio",
@@ -148,6 +129,7 @@ const PAGE_NAMES = {
   applications: "Job Tracker",
   portfolio: "Portfolio Studio",
   ats: "ATS Analyzer",
+  "ai-chat": "AI Agent Studio",
   interview: "Interview Studio",
   "career-development": "Career Development",
   notifications: "Notifications",
@@ -164,66 +146,123 @@ function getInitials(name) {
     .join("");
 }
 
-function CandidateSidebarNav({ pathname, navigation, closeSidebar }) {
+function CandidateSidebarNav({
+  pathname,
+  navigation,
+  closeSidebar,
+  collapsed,
+  onExpandSidebar,
+}) {
   const searchParams = useSearchParams();
 
   function isNavigationActive(href) {
     if (href === "/candidate/dashboard") {
-      return (
-        pathname === "/candidate/dashboard" ||
-        pathname === "/candidate"
-      );
+      return pathname === "/candidate/dashboard" || pathname === "/candidate";
     }
 
     if (href === "/candidate/profile?mode=manual") {
-      return (
-        pathname === "/candidate/profile" &&
-        searchParams?.get("mode") === "manual"
-      );
+      return pathname === "/candidate/profile" && searchParams?.get("mode") === "manual";
     }
 
     if (href === "/candidate/profile") {
-      return (
-        pathname === "/candidate/profile" &&
-        searchParams?.get("mode") !== "manual"
-      );
+      return pathname === "/candidate/profile" && searchParams?.get("mode") !== "manual";
     }
 
-    return (
-      pathname === href ||
-      pathname?.startsWith(`${href}/`)
-    );
+    return pathname === href || pathname?.startsWith(`${href}/`);
+  }
+
+  const activeGroup = navigation.find((group) =>
+    group.items.some((item) => isNavigationActive(item.href))
+  );
+  const routeKey = `${pathname || ""}?${searchParams?.toString() || ""}`;
+  const [expandedGroups, setExpandedGroups] = useState(
+    () => new Set(["Overview", activeGroup?.title].filter(Boolean))
+  );
+  const [previousRouteKey, setPreviousRouteKey] = useState(routeKey);
+
+  if (previousRouteKey !== routeKey) {
+    setPreviousRouteKey(routeKey);
+    if (activeGroup) {
+      setExpandedGroups((current) => {
+        if (current.has(activeGroup.title)) return current;
+        return new Set([...current, activeGroup.title]);
+      });
+    }
+  }
+
+  function toggleGroup(title) {
+    if (collapsed) {
+      setExpandedGroups((current) => new Set([...current, title]));
+      onExpandSidebar();
+      return;
+    }
+
+    setExpandedGroups((current) => {
+      const next = new Set(current);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
   }
 
   return (
-    <nav className="cs-sidebar-nav">
-      {navigation.map((group) => (
-        <div className="cs-nav-group" key={group.title}>
-          <p className="cs-nav-heading">
-            {group.title}
-          </p>
+    <nav className="cs-sidebar-nav" aria-label="Candidate workspace">
+      {navigation.map((group) => {
+        const GroupIcon = group.icon;
+        const isExpanded = expandedGroups.has(group.title);
+        const isGroupActive = activeGroup === group;
+        const groupId = `cs-nav-group-${group.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
-          {group.items.map((item) => {
-            const Icon = item.icon;
-            const isActive = isNavigationActive(item.href);
+        return (
+          <div className="cs-nav-group" key={group.title}>
+            <button
+              type="button"
+              className={`cs-nav-group-toggle ${isGroupActive ? "is-active" : ""}`}
+              onClick={() => toggleGroup(group.title)}
+              aria-expanded={isExpanded}
+              aria-controls={groupId}
+              aria-label={`${group.title} navigation group${isExpanded ? ", expanded" : ", collapsed"}`}
+              title={collapsed ? group.title : undefined}
+            >
+              <GroupIcon size={17} strokeWidth={1.9} aria-hidden="true" />
+              <span>{group.title}</span>
+              <ChevronDown
+                size={15}
+                className={`cs-nav-group-chevron ${isExpanded ? "is-expanded" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={closeSidebar}
-                aria-current={isActive ? "page" : undefined}
-                className={`cs-nav-link ${
-                  isActive ? "cs-nav-active" : ""
-                }`}
-              >
-                <Icon size={19} strokeWidth={1.8} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+            <div
+              id={groupId}
+              className={`cs-nav-group-panel ${isExpanded ? "is-expanded" : ""}`}
+              aria-hidden={!isExpanded}
+            >
+              <div className="cs-nav-group-items">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = isNavigationActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={closeSidebar}
+                      aria-current={isActive ? "page" : undefined}
+                      aria-label={collapsed ? item.label : undefined}
+                      title={item.label}
+                      tabIndex={isExpanded ? 0 : -1}
+                      className={`cs-nav-link ${isActive ? "cs-nav-active" : ""}`}
+                    >
+                      <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -231,11 +270,17 @@ function CandidateSidebarNav({ pathname, navigation, closeSidebar }) {
 function CandidateShellContent({ children }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { currentUser: authUser, logoutUser } = useAuth();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const menuWrapRef = useRef(null);
+  const sidebarRef = useRef(null);
+  const mobileMenuButtonRef = useRef(null);
+  const sidebarOpenRef = useRef(false);
+  const previousSidebarOpen = useRef(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
 
   useEffect(() => {
@@ -243,19 +288,60 @@ function CandidateShellContent({ children }) {
       if (menuWrapRef.current && !menuWrapRef.current.contains(event.target)) {
         setProfileMenuOpen(false);
       }
-    }
-    function handleEscape(event) {
-      if (event.key === "Escape") {
-        setProfileMenuOpen(false);
-        setSidebarOpen(false);
+      if (sidebarOpenRef.current && sidebarRef.current && !sidebarRef.current.contains(event.target)) {
+        closeSidebar();
       }
     }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setProfileMenuOpen(false);
+        if (sidebarOpenRef.current) closeSidebar();
+        return;
+      }
+
+      if (event.key !== "Tab" || !sidebarOpenRef.current || !sidebarRef.current) return;
+      const focusable = [...sidebarRef.current.querySelectorAll(
+        'a[href]:not([tabindex="-1"]), button:not([disabled])'
+      )].filter((element) => element.offsetParent !== null);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
     document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEscape);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("keydown", handleKeyDown);
     };
+  }, []);
+
+  useEffect(() => {
+    sidebarOpenRef.current = sidebarOpen;
+    if (sidebarOpen) {
+      sidebarRef.current?.querySelector(".cs-mobile-close")?.focus();
+    } else if (previousSidebarOpen.current) {
+      mobileMenuButtonRef.current?.focus();
+    }
+    previousSidebarOpen.current = sidebarOpen;
+  }, [sidebarOpen]);
+
+  useEffect(() => {
+    const mobileBreakpoint = window.matchMedia("(max-width: 760px)");
+    const resetCollapsedState = () => {
+      if (mobileBreakpoint.matches) setSidebarCollapsed(false);
+    };
+    resetCollapsedState();
+    mobileBreakpoint.addEventListener("change", resetCollapsedState);
+    return () => mobileBreakpoint.removeEventListener("change", resetCollapsedState);
   }, []);
 
   if (prevPathname !== pathname) {
@@ -273,7 +359,7 @@ function CandidateShellContent({ children }) {
   // Load member and approved profile information.
   useEffect(() => {
     function loadMemberDetails() {
-      const currentMember = getCurrentMember();
+      const currentMember = authUser || getCurrentMember();
       const currentProfile = getProfileData();
 
       setMember(currentMember);
@@ -294,7 +380,7 @@ function CandidateShellContent({ children }) {
       window.removeEventListener("storage", loadMemberDetails);
       window.removeEventListener("focus", loadMemberDetails);
     };
-  }, [pathname, profileRefreshKey]);
+  }, [pathname, profileRefreshKey, authUser]);
 
   // Refresh profile and access status after profile changes.
   useEffect(() => {
@@ -345,11 +431,17 @@ function CandidateShellContent({ children }) {
   }, []);
 
   function closeSidebar() {
+    sidebarOpenRef.current = false;
     setSidebarOpen(false);
   }
 
+  function openSidebar() {
+    sidebarOpenRef.current = true;
+    setSidebarOpen(true);
+  }
+
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    await logoutUser().catch(() => null);
     logoutMember();
     setMember(null);
     setProfile(null);
@@ -401,13 +493,13 @@ function CandidateShellContent({ children }) {
         : currentPage?.replaceAll("-", " ")) ||
     "Dashboard";
 
-  function isPathActive(href) {
-    return pathname === href || pathname?.startsWith(`${href}/`);
-  }
-
   const isResumePage =
     pathname === "/candidate/resume" ||
     pathname.startsWith("/candidate/resume/");
+
+  const isCvPage =
+    pathname === "/candidate/cv" ||
+    pathname.startsWith("/candidate/cv/");
 
   const isPortfolioPage =
     pathname === "/candidate/portfolio" ||
@@ -416,30 +508,26 @@ function CandidateShellContent({ children }) {
   const resumeUnlocked =
     profileLoaded && canAccessResume(profile);
 
-  const portfolioUnlocked =
-    profileLoaded && canAccessPortfolio(profile);
-
   const isLocked =
-    (isResumePage && (!profileLoaded || !resumeUnlocked)) ||
-    (isPortfolioPage && (!profileLoaded || !portfolioUnlocked));
+    (isResumePage || isCvPage) && (!profileLoaded || !resumeUnlocked);
 
 
 
-const { resume: resumeThreshold, portfolio: portfolioThreshold } = getUnlockThresholds();
-const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshold;
+const { resume: resumeThreshold } = getUnlockThresholds();
+const requiredCompletion = resumeThreshold;
 
-  const lockedTitle = isPortfolioPage
-    ? "Unlock Your Professional Portfolio"
+  const lockedTitle = isCvPage
+      ? "Unlock Your CV Builder"
     : "Unlock Your AI Resume Builder";
 
- const lockedDescription = isPortfolioPage
-  ? `Complete and approve at least ${portfolioThreshold}% of your Master Profile to unlock your professional portfolio.`
+ const lockedDescription = isCvPage
+    ? `Complete and approve at least ${resumeThreshold}% of your Master Profile to unlock your CV Builder.`
   : `Complete and approve at least ${resumeThreshold}% of your Master Profile to start building your professional resume.`;
 
   const remaining = Math.max(0, requiredCompletion - completion);
 
   return (
-    <div className="cs-dashboard">
+    <div className={`cs-dashboard ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
       {sidebarOpen && (
         <button
           type="button"
@@ -450,19 +538,35 @@ const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshol
       )}
 
       <aside
-        className={`cs-sidebar ${
-          sidebarOpen ? "cs-sidebar-open" : ""
-        }`}
+        id="cs-candidate-sidebar"
+        ref={sidebarRef}
+        role={sidebarOpen ? "dialog" : "complementary"}
+        aria-label="Candidate workspace navigation"
+        aria-modal={sidebarOpen ? "true" : undefined}
+        className={`cs-sidebar ${sidebarOpen ? "cs-sidebar-open" : ""} ${sidebarCollapsed ? "cs-sidebar-collapsed" : ""}`}
       >
         <div className="cs-sidebar-brand">
           <Link
             href="/candidate/dashboard"
             className="cs-brand-logo"
             onClick={closeSidebar}
+            aria-label="CareerSphere dashboard"
           >
             <span className="cs-brand-icon"><Orbit size={19} strokeWidth={2.2} /></span>
-            <span>Career<span>Sphere</span></span>
+            <span className="cs-brand-wordmark">Career<span>Sphere</span></span>
           </Link>
+
+          <button
+            type="button"
+            className="cs-sidebar-collapse-toggle"
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!sidebarCollapsed}
+            aria-controls="cs-candidate-sidebar"
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {sidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+          </button>
 
           <button
             type="button"
@@ -483,27 +587,18 @@ const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshol
             pathname={pathname}
             navigation={navigation}
             closeSidebar={closeSidebar}
+            collapsed={sidebarCollapsed}
+            onExpandSidebar={() => setSidebarCollapsed(false)}
           />
         </Suspense>
 
         <div className="cs-sidebar-bottom">
           <Link
-            href="/candidate/settings"
-            className={`cs-nav-link ${
-              isPathActive("/candidate/settings")
-                ? "cs-nav-active"
-                : ""
-            }`}
-            onClick={closeSidebar}
-          >
-            <Settings size={19} />
-            <span>Settings</span>
-          </Link>
-
-          <Link
             href="/jobs"
             className="cs-nav-link"
             onClick={closeSidebar}
+            aria-label={sidebarCollapsed ? "Explore Public Site" : undefined}
+            title="Explore Public Site"
           >
             <Home size={19} />
             <span>Explore Public Site</span>
@@ -513,23 +608,13 @@ const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshol
             type="button"
             className="cs-nav-link cs-logout-link cs-sidebar-logout"
             onClick={handleLogout}
+            aria-label={sidebarCollapsed ? "Sign Out" : undefined}
+            title="Sign Out"
           >
             <LogOut size={19} />
             <span>Sign Out</span>
           </button>
 
-          <div className="cs-sidebar-help">
-            <div className="cs-help-icon">
-              <CircleHelp size={20} />
-            </div>
-
-            <strong>Need help?</strong>
-            <p>Our support team is here for you.</p>
-
-            <Link href="/contact" onClick={closeSidebar}>
-              Contact Support
-            </Link>
-          </div>
         </div>
       </aside>
 
@@ -539,8 +624,11 @@ const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshol
             <button
               type="button"
               className="cs-mobile-menu"
-              onClick={() => setSidebarOpen(true)}
+              ref={mobileMenuButtonRef}
+              onClick={openSidebar}
               aria-label="Open menu"
+              aria-expanded={sidebarOpen}
+              aria-controls="cs-candidate-sidebar"
             >
               <Menu size={23} />
             </button>
@@ -603,6 +691,8 @@ const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshol
                   setProfileMenuOpen((open) => !open)
                 }
                 aria-expanded={profileMenuOpen}
+                aria-haspopup="true"
+                aria-controls="cs-profile-dropdown"
               >
                 <div className="cs-avatar">
                   {initials}
@@ -616,44 +706,116 @@ const requiredCompletion = isPortfolioPage ? portfolioThreshold : resumeThreshol
                 <ChevronDown size={16} />
               </button>
 
-              {profileMenuOpen && (
-                <div className="cs-profile-dropdown">
-                  <div className="cs-dropdown-member">
-                    <strong>{memberName}</strong>
-                    <span>{memberEmail}</span>
-                  </div>
+                  {profileMenuOpen && (
+                    <div
+                      id="cs-profile-dropdown"
+                      className="cs-profile-dropdown"
+                      aria-label="User menu"
+                    >
+                      <div className="cs-dropdown-member">
+                        <strong>{memberName}</strong>
+                        <span>{memberEmail}</span>
+                      </div>
 
-                  <Link
-                    href="/candidate/profile"
-                    onClick={() => setProfileMenuOpen(false)}
-                  >
-                    <UserRound size={17} />
-                    My Profile
-                  </Link>
+                      <Link
+                        href="/candidate/dashboard"
+                        onClick={() => setProfileMenuOpen(false)}
+                      >
+                        <LayoutDashboard size={17} />
+                        Workspace
+                      </Link>
 
-                  <Link
-                    href="/candidate/settings"
-                    onClick={() => setProfileMenuOpen(false)}
-                  >
-                    <Settings size={17} />
-                    Account Settings
-                  </Link>
+                      {resumeUnlocked ? (
+                        <Link
+                          href="/candidate/resume"
+                          onClick={() => setProfileMenuOpen(false)}
+                        >
+                          <FileText size={17} />
+                          Resume Builder
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cs-dropdown-locked"
+                          disabled
+                          title={`Complete ${resumeThreshold}% of your profile to unlock. Current: ${completion}%.`}
+                        >
+                          <LockKeyhole size={17} />
+                          <span className="cs-dropdown-lock-copy">
+                            <strong>Resume Builder</strong>
+                            <small>
+                              Complete {resumeThreshold}% of profile to unlock
+                              {profileLoaded ? ` · ${completion}% complete` : " · Checking progress"}
+                            </small>
+                          </span>
+                        </button>
+                      )}
 
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                  >
-                    <LogOut size={17} />
-                    Sign Out
-                  </button>
-                </div>
-              )}
+                      {resumeUnlocked ? (
+                        <Link
+                          href="/candidate/cv"
+                          onClick={() => setProfileMenuOpen(false)}
+                        >
+                          <FileText size={17} />
+                          CV Builder
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cs-dropdown-locked"
+                          disabled
+                          title={`Complete ${resumeThreshold}% of your profile to unlock. Current: ${completion}%.`}
+                        >
+                          <LockKeyhole size={17} />
+                          <span className="cs-dropdown-lock-copy">
+                            <strong>CV Builder</strong>
+                            <small>
+                              Complete {resumeThreshold}% of profile to unlock
+                              {profileLoaded ? ` · ${completion}% complete` : " · Checking progress"}
+                            </small>
+                          </span>
+                        </button>
+                      )}
+
+                      <Link
+                        href="/candidate/portfolio"
+                        onClick={() => setProfileMenuOpen(false)}
+                      >
+                        <Globe size={17} />
+                        Online Portfolio
+                      </Link>
+
+                      <Link
+                        href="/candidate/profile"
+                        onClick={() => setProfileMenuOpen(false)}
+                      >
+                        <UserRound size={17} />
+                        My Profile
+                      </Link>
+
+                      <Link
+                        href="/candidate/settings"
+                        onClick={() => setProfileMenuOpen(false)}
+                      >
+                        <Settings size={17} />
+                        Account Settings
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                      >
+                        <LogOut size={17} />
+                        Sign Out
+                      </button>
+                    </div>
+                  )}
             </div>
           </div>
         </header>
 
         <main className="cs-dashboard-content">
-          {!profileLoaded && (isResumePage || isPortfolioPage) && (
+          {!profileLoaded && (isResumePage || isCvPage || isPortfolioPage) && (
             <section className="cs-access-gate">
               <div className="cs-access-icon">
                 <LockKeyhole size={34} />

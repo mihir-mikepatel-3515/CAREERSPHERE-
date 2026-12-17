@@ -21,7 +21,7 @@ const EXTRACTION_API = "/api/profile/extract";
  * }
  */
 
-export async function extractProfileFromText(description) {
+export async function extractProfileFromText(description, aiSelection = {}) {
   if (!description || !description.trim()) {
     throw new Error("Please enter your career information.");
   }
@@ -34,6 +34,8 @@ export async function extractProfileFromText(description) {
     body: JSON.stringify({
       source: "AI_TEXT",
       description: description.trim(),
+      provider: aiSelection.provider || "",
+      model: aiSelection.model || "",
     }),
   });
 
@@ -49,7 +51,12 @@ export async function extractProfileFromText(description) {
     throw new Error("The extraction service returned an invalid response.");
   }
 
-  return result.proposals;
+  return {
+    proposals: result.proposals,
+    provider: result.provider || "",
+    model: result.model || "",
+    fallbackUsed: Boolean(result.fallbackUsed),
+  };
 }
 
 /**
@@ -59,7 +66,7 @@ export async function extractProfileFromText(description) {
  * and return structured profile proposals.
  */
 
-export async function extractProfileFromDocument(file) {
+export async function extractProfileFromDocument(file, aiSelection = {}) {
   if (!file) {
     throw new Error("Please select a document first.");
   }
@@ -68,6 +75,8 @@ export async function extractProfileFromDocument(file) {
 
   formData.append("document", file);
   formData.append("source", "DOCUMENT_UPLOAD");
+  if (aiSelection.provider) formData.append("provider", aiSelection.provider);
+  if (aiSelection.model) formData.append("model", aiSelection.model);
 
   const response = await fetch(EXTRACTION_API, {
     method: "POST",
@@ -86,5 +95,10 @@ export async function extractProfileFromDocument(file) {
     throw new Error("The extraction service returned an invalid response.");
   }
 
-  return result.proposals;
+  return {
+    proposals: result.proposals,
+    provider: result.provider || "",
+    model: result.model || "",
+    fallbackUsed: Boolean(result.fallbackUsed),
+  };
 }

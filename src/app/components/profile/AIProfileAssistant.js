@@ -13,7 +13,7 @@ import {
 
 import { extractProfileFromText } from "@/lib/profileExtraction";
 
-export default function AIProfileAssistant({ onAnalyze }) {
+export default function AIProfileAssistant({ onAnalyze, aiSelection }) {
   const [description, setDescription] = useState(() => {
     if (typeof window === "undefined") return "";
     try {
@@ -37,7 +37,8 @@ export default function AIProfileAssistant({ onAnalyze }) {
     try {
       setLoading(true);
 
-      const proposals = await extractProfileFromText(description);
+      const extraction = await extractProfileFromText(description, aiSelection);
+      const proposals = extraction.proposals;
 
       if (!proposals.length) {
         setError("No profile suggestions were found.");
@@ -51,7 +52,11 @@ export default function AIProfileAssistant({ onAnalyze }) {
       await onAnalyze(proposals, "AI_TEXT");
 
       setSuccess(
-        `${proposals.length} suggestions are ready for your review.`
+        `${proposals.length} suggestions are ready for your review.${
+          extraction.fallbackUsed
+            ? ` Generated with ${extraction.provider} fallback.`
+            : ""
+        }`
       );
       setDescription("");
       try {

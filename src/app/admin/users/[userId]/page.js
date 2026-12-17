@@ -49,15 +49,6 @@ function AdminUserDetailsContent() {
     }
   }
 
-  function togglePlan() {
-    const nextPlan = member.plan === "pro" ? "free" : "pro";
-    const res = updateMember(member.id, { plan: nextPlan });
-    if (res.success) {
-      setMember(res.member);
-      toast.success(`Switched member to ${nextPlan === "pro" ? "Pro" : "Free"} plan.`);
-    }
-  }
-
   return (
     <div>
       <div className="cs-admin-page-head">
@@ -81,14 +72,6 @@ function AdminUserDetailsContent() {
             <p>{member.mobile || "Not provided"}</p>
           </div>
           <div>
-            <strong>Plan Tier</strong>
-            <p>
-              <span className={`cs-admin-badge ${member.plan === "pro" ? "is-green" : ""}`}>
-                {member.plan === "pro" ? "Pro Plan" : "Free Plan"}
-              </span>
-            </p>
-          </div>
-          <div>
             <strong>Joined</strong>
             <p>{member.createdAt ? new Date(member.createdAt).toLocaleString() : "N/A"}</p>
           </div>
@@ -109,13 +92,6 @@ function AdminUserDetailsContent() {
             onClick={toggleVerification}
           >
             {member.emailVerified ? "Mark Unverified" : "Mark Verified"}
-          </button>
-          <button
-            type="button"
-            className="cs-admin-btn-secondary"
-            onClick={togglePlan}
-          >
-            {member.plan === "pro" ? "Switch to Free Plan" : "Grant Pro Plan"}
           </button>
         </div>
       </div>

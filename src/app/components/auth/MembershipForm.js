@@ -22,7 +22,14 @@ function getSafeNextPath(nextParam) {
 function MembershipFormContent({ mode = "register" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { ready, currentUser, serverAuthenticated, registerUser, loginUser } = useAuth();
+  const {
+    ready,
+    currentUser,
+    serverAuthenticated,
+    registerUser,
+    loginUser,
+    resendVerification,
+  } = useAuth();
   const toast = useToast();
 
   const isRegister = mode === "register";
@@ -39,6 +46,8 @@ function MembershipFormContent({ mode = "register" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
+  const [confirmationEmail, setConfirmationEmail] = useState("");
+  const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Route Guard: redirect logged-in users once server cookie session is active (prevents proxy loops)
@@ -95,7 +104,14 @@ function MembershipFormContent({ mode = "register" }) {
         return;
       }
 
-      toast.success("Account created! Verify your email anytime from Settings.");
+      if (res.needsEmailConfirmation) {
+        setConfirmationEmail(res.email || email);
+        setLoading(false);
+        toast.success("Account created! Please check your email inbox to confirm your address.");
+        return;
+      }
+
+      toast.success("Account created! Welcome to CareerSphere.");
       router.replace(redirectTarget);
       return;
     }
@@ -110,6 +126,9 @@ function MembershipFormContent({ mode = "register" }) {
 
     if (!res?.success) {
       const msg = res?.message || "Invalid email or password.";
+      if (res?.needsEmailConfirmation) {
+        setConfirmationEmail(res.email || email);
+      }
       setError(msg);
       toast.error(msg);
       setLoading(false);
@@ -288,6 +307,31 @@ function MembershipFormContent({ mode = "register" }) {
                       {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
                   </div>
+                </div>
+              )}
+
+              {confirmationEmail && (
+                <div className="auth-message is-success" role="status" style={{ flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
+                  <span>
+                    Confirmation link sent to <strong>{confirmationEmail}</strong>. Please open your inbox and click the confirmation link before signing in.
+                  </span>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    disabled={resending}
+                    onClick={async () => {
+                      setResending(true);
+                      const resendRes = await resendVerification(confirmationEmail);
+                      setResending(false);
+                      if (resendRes?.success) {
+                        toast.success(resendRes.message);
+                      } else {
+                        toast.error(resendRes?.message || "Unable to resend confirmation email.");
+                      }
+                    }}
+                  >
+                    {resending ? "Sending..." : "Resend Confirmation Email"}
+                  </button>
                 </div>
               )}
 

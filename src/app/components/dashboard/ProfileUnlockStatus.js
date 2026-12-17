@@ -16,6 +16,7 @@ import {
   getProfileCompletionDetails,
   canAccessResume,
   canAccessPortfolio,
+  getUnlockThresholds,
 } from "@/lib/profileManager";
 
 export default function ProfileUnlockStatus() {
@@ -131,8 +132,8 @@ export default function ProfileUnlockStatus() {
           className="cs-unlock-accordion-content"
         >
           <p className="cs-unlock-description">
-            Build your approved Master Career Profile to unlock
-            resume and portfolio features.
+            Resume and CV Builders unlock at 60%. Portfolio Studio is always available;
+            public portfolio publishing requires {portfolioThreshold}% profile completion.
           </p>
 
           {/* PROGRESS BAR */}
@@ -169,32 +170,22 @@ export default function ProfileUnlockStatus() {
               <div className="cs-unlock-milestone-content">
                 <strong>AI Resume Builder</strong>
 
-                <span>
-                  Unlock at 60% profile completion
-                </span>
+                <span>Included with your account</span>
 
                 <small>
-                  {resumeUnlocked
-                    ? "Available — you can build your resume"
-                    : `${Math.max(0, 60 - percentage)}% more completion required`}
+                  Available — create as many resume versions as you need
                 </small>
               </div>
 
               <Link
-                href={
-                  resumeUnlocked
-                    ? "/candidate/resume"
-                    : "/candidate/profile"
-                }
+                href="/candidate/resume"
                 className="cs-unlock-action"
               >
-                {resumeUnlocked
-                  ? "Open Resume"
-                  : "Complete Profile"}
+                Open Resume
               </Link>
             </div>
 
-            {/* ONLINE PORTFOLIO */}
+            {/* PUBLIC PORTFOLIO PUBLISHING */}
             <div
               className={`cs-unlock-milestone ${
                 portfolioUnlocked ? "is-unlocked" : ""
@@ -209,30 +200,17 @@ export default function ProfileUnlockStatus() {
               </div>
 
               <div className="cs-unlock-milestone-content">
-                <strong>Online Portfolio</strong>
+                <strong>Public Portfolio Publishing</strong>
 
-                <span>
-                  Unlock at 80% profile completion
-                </span>
+                <span>Available with no profile completion threshold</span>
 
                 <small>
-                  {portfolioUnlocked
-                    ? "Available — you can create your portfolio"
-                    : `${Math.max(0, 80 - percentage)}% more completion required`}
+                  Available — create and publish your portfolio
                 </small>
               </div>
 
-              <Link
-                href={
-                  portfolioUnlocked
-                    ? "/candidate/portfolio"
-                    : "/candidate/profile"
-                }
-                className="cs-unlock-action"
-              >
-                {portfolioUnlocked
-                  ? "Open Portfolio"
-                  : "Complete Profile"}
+              <Link href="/candidate/portfolio" className="cs-unlock-action">
+                Open Portfolio Studio
               </Link>
             </div>
           </div>
@@ -240,20 +218,10 @@ export default function ProfileUnlockStatus() {
           {/* PROFILE UPDATE ACTION */}
           <div className="cs-unlock-next-step">
             <div>
-              <strong>
-                {percentage >= 80
-                  ? "Your profile is ready for both features"
-                  : percentage >= 60
-                  ? "Your resume builder is unlocked"
-                  : "Improve your profile strength"}
-              </strong>
+              <strong>Your CareerSphere tools are available</strong>
 
               <span>
-                {percentage >= 80
-                  ? "You have unlocked the AI Resume Builder and Online Portfolio."
-                  : percentage >= 60
-                  ? "Continue adding approved information to unlock your Online Portfolio at 80%."
-                  : `Reach 60% to unlock the AI Resume Builder. You need ${60 - percentage}% more completion.`}
+                All features are included. Add profile information when it helps strengthen your applications.
               </span>
             </div>
 

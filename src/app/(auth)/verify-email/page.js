@@ -10,20 +10,36 @@ import { useToast } from "@/context/ToastContext";
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
-  const { verifyEmailWithToken } = useAuth();
+  const { currentUser, verifyEmailWithToken, resendVerification } = useAuth();
   const toast = useToast();
 
-  const token = searchParams.get("token") || "";
-  const [status, setStatus] = useState(token ? "verifying" : "missing");
-  const [message, setMessage] = useState(
-    token ? "Verifying your email address..." : "Missing verification token."
-  );
+  const tokenHash = searchParams.get("token_hash") || searchParams.get("token") || "";
+  const tokenType = searchParams.get("type") || "signup";
+  const verifiedParam = searchParams.get("verified") === "1";
+  const errorParam = searchParams.get("error") || "";
+
+  const [status, setStatus] = useState(() => {
+    if (errorParam) return "error";
+    if (verifiedParam || currentUser?.emailVerified) return "verified";
+    if (tokenHash) return "verifying";
+    return "missing";
+  });
+  const [message, setMessage] = useState(() => {
+    if (errorParam) return errorParam;
+    if (verifiedParam || currentUser?.emailVerified) {
+      return "Your email address is verified and active!";
+    }
+    if (tokenHash) return "Verifying your email address...";
+    return "Open the confirmation link from your email inbox to verify your account.";
+  });
+  const [resendEmail, setResendEmail] = useState("");
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (!token) return undefined;
+    if (!tokenHash || verifiedParam || errorParam) return undefined;
     let cancelled = false;
 
-    verifyEmailWithToken(token).then((res) => {
+    verifyEmailWithToken(tokenHash, tokenType).then((res) => {
       if (cancelled) return;
       if (res?.success) {
         setStatus("verified");
@@ -40,7 +56,22 @@ function VerifyEmailContent() {
     return () => {
       cancelled = true;
     };
-  }, [token, verifyEmailWithToken, toast]);
+  }, [tokenHash, tokenType, verifiedParam, errorParam, verifyEmailWithToken, toast]);
+
+  async function handleResend(event) {
+    event.preventDefault();
+    setSending(true);
+    const res = await resendVerification(resendEmail || currentUser?.email);
+    setSending(false);
+    if (res?.success) {
+      toast.success(res.message);
+      setMessage(res.message);
+    } else {
+      toast.error(res?.message || "Unable to resend confirmation email.");
+    }
+  }
+
+  const isAlreadyVerified = status === "verified" || (Boolean(currentUser?.emailVerified) && !errorParam);
 
   return (
     <main className="auth-page cs-auth-page">
@@ -70,34 +101,53 @@ function VerifyEmailContent() {
               <h2>Email Verification</h2>
             </div>
 
-            {status === "verifying" && (
+            {!isAlreadyVerified && status === "verifying" && (
               <div className="auth-message" role="status">
                 <MailCheck size={18} />
                 <span>{message}</span>
               </div>
             )}
 
-            {status === "verified" && (
+            {isAlreadyVerified && (
               <div className="auth-message is-success" role="status">
                 <CheckCircle2 size={18} />
-                <span>{message}</span>
+                <span>{status === "verified" ? message : "Your email address is verified and active!"}</span>
               </div>
             )}
 
-            {(status === "error" || status === "missing") && (
-              <div className="auth-message is-error" role="alert">
-                <AlertCircle size={18} />
-                <span>{message}</span>
+            {!isAlreadyVerified && (status === "error" || status === "missing") && (
+              <div className="auth-form">
+                <div className="auth-message is-error" role="alert">
+                  <AlertCircle size={18} />
+                  <span>{message}</span>
+                </div>
+
+                <form onSubmit={handleResend} style={{ display: "grid", gap: 10, marginTop: 10 }}>
+                  {!currentUser?.email && (
+                    <input
+                      type="email"
+                      value={resendEmail}
+                      onChange={(e) => setResendEmail(e.target.value)}
+                      placeholder="Enter your account email"
+                      required
+                    />
+                  )}
+                  <button type="submit" className="secondary-btn" disabled={sending}>
+                    {sending ? "Sending..." : "Resend Confirmation Email"}
+                  </button>
+                </form>
               </div>
             )}
 
             <div style={{ display: "flex", gap: 10, marginTop: 18, flexWrap: "wrap" }}>
-              <Link href="/candidate/settings" className="auth-submit" style={{ textAlign: "center", textDecoration: "none", flex: 1 }}>
-                Go to Account Settings
+              <Link href="/candidate/dashboard" className="auth-submit" style={{ textAlign: "center", textDecoration: "none", flex: 1 }}>
+                {currentUser ? "Open Dashboard" : "Sign In"}
               </Link>
-              <Link href="/candidate/dashboard" className="secondary-btn" style={{ textAlign: "center", textDecoration: "none" }}>
-                Dashboard
-              </Link>
+              {currentUser && (
+                <Link href="/candidate/settings" className="secondary-btn" style={{ textAlign: "center", textDecoration: "none" }}>
+                  Settings
+                </Link>
+              )}
             </div>
           </div>
         </section>

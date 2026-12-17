@@ -2,7 +2,7 @@ import CandidateSettingsClientPage from "./SettingsClientPage";
 
 export const metadata = {
   title: "Account Settings",
-  description: "Edit account credentials, manage Free/Pro plans, export JSON data, or delete account.",
+  description: "Edit account details, export selected data, or delete your account.",
 };
 
 export const instant = false;

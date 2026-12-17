@@ -98,7 +98,7 @@ export default function JobCard({ job: rawJob, basePath = "/candidate/jobs" }) {
             className={styles.tailorLink}
             onClick={() => cacheJobForSession(job)}
           >
-            <FileText size={14} /> Make CV
+            <FileText size={14} /> Make CV as per this job
           </Link>
           <Link
             href={`${basePath}/${job.id}?apply=1`}

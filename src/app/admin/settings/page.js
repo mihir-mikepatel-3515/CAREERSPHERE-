@@ -9,6 +9,7 @@ import {
   saveAdminSettings,
 } from "@/lib/adminAuth";
 import { useToast } from "@/context/ToastContext";
+import AIHubPanel from "@/app/components/admin/AIHubPanel";
 
 export default function AdminSettingsPage() {
   const toast = useToast();
@@ -16,7 +17,9 @@ export default function AdminSettingsPage() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    queueMicrotask(() => setSettings(getAdminSettings()));
+    queueMicrotask(() =>
+      setSettings(getAdminSettings())
+    );
   }, []);
 
   function handleSave(event) {
@@ -58,29 +61,6 @@ export default function AdminSettingsPage() {
             />
           </div>
 
-          <div className="cs-admin-field">
-            <label htmlFor="set-resume-gate">Resume Builder Unlock (%)</label>
-            <input
-              id="set-resume-gate"
-              type="number"
-              min={0}
-              max={100}
-              value={settings.resumeUnlockThreshold}
-              onChange={(e) => setSettings({ ...settings, resumeUnlockThreshold: Number(e.target.value) })}
-            />
-          </div>
-
-          <div className="cs-admin-field">
-            <label htmlFor="set-portfolio-gate">Portfolio Studio Unlock (%)</label>
-            <input
-              id="set-portfolio-gate"
-              type="number"
-              min={0}
-              max={100}
-              value={settings.portfolioUnlockThreshold}
-              onChange={(e) => setSettings({ ...settings, portfolioUnlockThreshold: Number(e.target.value) })}
-            />
-          </div>
 
           {message && (
             <p className="cs-admin-field is-full" style={{ color: "#047857", fontWeight: 600 }} role="status">
@@ -95,6 +75,8 @@ export default function AdminSettingsPage() {
           </div>
         </form>
       </div>
+
+      <AIHubPanel />
     </div>
   );
 }

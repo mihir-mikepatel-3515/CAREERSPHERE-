@@ -16,16 +16,19 @@ import {
   Save,
   ArrowLeft,
   Lock,
-  Crown,
   Download,
+  Upload,
   Trash2,
   MailCheck,
-  CheckCircle2,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { PLANS, getPlanConfig, getUserPlan } from "@/lib/planFeatures";
+import { getProfileData, saveProfileData } from "@/lib/profileManager";
+import { getResumeCollection, saveResumeCollection } from "@/services/resumeService";
+import { listCoverLetters, saveCoverLetters } from "@/services/coverLetterService";
+import { getPortfolioCollection } from "@/services/portfolioService";
+import { getApplications, getSavedJobs } from "@/lib/storage";
 
 const DEFAULT_PREFERENCES = {
   emailUpdates: true,
@@ -46,7 +49,6 @@ export default function CandidateSettingsPage() {
     changePassword,
     updateAccount,
     resendVerification,
-    exportMyData,
     deleteAccount,
     logoutUser,
   } = useAuth();
@@ -61,11 +63,18 @@ export default function CandidateSettingsPage() {
   const [savingAccount, setSavingAccount] = useState(false);
   const [verificationLink, setVerificationLink] = useState("");
   const [sendingVerify, setSendingVerify] = useState(false);
-  const [switchingPlan, setSwitchingPlan] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState("");
+  const [exportDialog, setExportDialog] = useState(false);
+  const [exportSections, setExportSections] = useState({ account: true, masterProfile: true, resumes: true, coverLetters: true, portfolios: true, jobTracker: true, savedJobs: true });
+  const [importDialog, setImportDialog] = useState(false);
+  const [importBundle, setImportBundle] = useState(null);
+  const [importSections, setImportSections] = useState({});
+  const [importModes, setImportModes] = useState({});
+  const [importSummary, setImportSummary] = useState(null);
+  const [exportEmailInput, setExportEmailInput] = useState("");
 
   const [pwForm, setPwForm] = useState({
     currentPassword: "",
@@ -136,30 +145,12 @@ export default function CandidateSettingsPage() {
     setSendingVerify(false);
 
     if (!res?.success) {
-      toast.error(res?.message || "Unable to generate verification link.");
+      toast.error(res?.message || "Unable to send confirmation email.");
       return;
     }
 
-    setVerificationLink(res.verificationPath || "");
-    toast.success("Verification link issued! Click below to confirm your email.");
-  }
-
-  async function handleSwitchPlan(targetPlan) {
-    if (switchingPlan) return;
-    setSwitchingPlan(true);
-    const res = await updateAccount({ plan: targetPlan });
-    setSwitchingPlan(false);
-
-    if (!res?.success) {
-      toast.error(res?.message || "Unable to switch plan.");
-      return;
-    }
-
-    toast.success(
-      targetPlan === "pro"
-        ? "Upgraded to CareerSphere Pro Plan!"
-        : "Switched to CareerSphere Free Plan."
-    );
+    setVerificationLink("sent");
+    toast.success(res.message || "Confirmation email sent! Check your inbox.");
   }
 
   async function handleChangePassword(event) {
@@ -210,15 +201,94 @@ export default function CandidateSettingsPage() {
     }
   }
 
-  async function handleExportJson() {
-    if (exporting) return;
+  function buildExportBundle(selected = exportSections) {
+    const all = {
+      account: { id: member.id, name: member.name, email: member.email, mobile: member.mobile || "" },
+      masterProfile: getProfileData(), resumes: getResumeCollection(), coverLetters: listCoverLetters(),
+      portfolios: getPortfolioCollection(), jobTracker: getApplications(), savedJobs: getSavedJobs(),
+    };
+    return { version: 1, exportedAt: new Date().toISOString(), sections: Object.fromEntries(Object.entries(all).filter(([key]) => selected[key])) };
+  }
+
+  function handleExportJson() {
+    setExportEmailInput(member?.email || "");
+    setExportDialog(true);
+  }
+
+  function downloadSelectedExport() {
+    try {
+      const blob = new Blob([JSON.stringify(buildExportBundle(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = `careersphere-export-${new Date().toISOString().slice(0, 10)}.json`; anchor.click();
+      URL.revokeObjectURL(url); setExportDialog(false); toast.success("Selected data exported.");
+    } catch { toast.error("Unable to export selected data."); }
+  }
+
+  async function sendExportToEmail(event) {
+    event.preventDefault();
+    const email = String(exportEmailInput || "").trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) { toast.error("Enter a valid email address."); return; }
     setExporting(true);
-    const res = await exportMyData();
-    setExporting(false);
-    if (res?.success) {
-      toast.success("Exported your CareerSphere data (JSON).");
-    } else {
-      toast.error(res?.message || "Unable to export data.");
+    try {
+      const response = await fetch("/api/auth/export-email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, bundle: buildExportBundle() }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Email delivery is unavailable.");
+      setExportDialog(false); toast.success("Your export was sent by email.");
+    } catch (error) { toast.error(error.message || "Unable to email this export."); }
+    finally { setExporting(false); }
+  }
+
+  function readImportFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const bundle = JSON.parse(String(reader.result || ""));
+        if (bundle?.version !== 1 || !bundle.sections || typeof bundle.sections !== "object") throw new Error("Unsupported export format or version.");
+        const response = await fetch("/api/auth/import-data", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bundle) });
+        const validated = await response.json();
+        if (!response.ok) throw new Error(validated.message || "Import validation failed.");
+        const safeBundle = validated.bundle;
+        const sectionKeys = Object.keys(safeBundle.sections);
+        if (!sectionKeys.length) throw new Error("The file contains no recognized data sections.");
+        setImportSummary(null);
+        setImportBundle(safeBundle); setImportSections(Object.fromEntries(sectionKeys.map((key) => [key, true]))); setImportModes(Object.fromEntries(sectionKeys.map((key) => [key, "merge"])));
+      } catch (error) { toast.error(error.message || "Invalid import file."); }
+    };
+    reader.readAsText(file);
+  }
+
+  async function applyImport() {
+    if (!importBundle) return;
+    const incoming = importBundle.sections; const summary = { added: 0, skipped: 0, failed: 0 }; const idMap = new Map();
+    const copyRows = (key, current, rows) => {
+      if (!Array.isArray(rows)) throw new Error(`Invalid ${key} section.`);
+      const signature = (row) => String(row.title || row.jobTitle || row.email || row.jobId || row.skillName || row.url || row.id || JSON.stringify(row)).toLowerCase();
+      const makeRow = (row) => { const id = crypto.randomUUID(); if (row.id) idMap.set(String(row.id), id); return { ...row, id }; };
+      if (importModes[key] === "replace") { summary.added += rows.length; return rows.map(makeRow); }
+      const next = [...current]; const seen = new Set(current.map(signature));
+      rows.forEach((row) => { const keyValue = signature(row); if (seen.has(keyValue)) summary.skipped += 1; else { next.push(makeRow(row)); seen.add(keyValue); summary.added += 1; } });
+      return next;
+    };
+    try {
+      for (const key of Object.keys(importSections).filter((name) => importSections[name])) {
+        const data = incoming[key];
+        if (key === "account") { const result = await updateAccount({ name: String(data?.name || member.name).slice(0, 80), mobile: String(data?.mobile || "").slice(0, 24) }); if (!result?.success) throw new Error(result?.message || "Unable to import account information."); summary.added += 1; continue; }
+        if (key === "masterProfile") { if (!data || typeof data !== "object") throw new Error("Invalid Master Profile section."); saveProfileData(data); summary.added += 1; }
+        else if (key === "resumes") { const current = getResumeCollection(); const imported = Array.isArray(data) ? data : data.resumes; const rows = copyRows(key, current.resumes || [], imported || []); saveResumeCollection({ ...current, resumes: rows, activeResumeId: rows[0]?.id || null }); }
+        else if (key === "coverLetters") saveCoverLetters(copyRows(key, listCoverLetters(), Array.isArray(data) ? data : []));
+        else if (key === "portfolios") { const current = getPortfolioCollection(); const rows = copyRows(key, current.portfolios || [], Array.isArray(data) ? data : data.portfolios || []); localStorage.setItem(`careersphere-portfolios-${member.id}`, JSON.stringify({ ...current, portfolios: rows, activePortfolioId: rows[0]?.id || null })); }
+        else if (key === "jobTracker") { const rows = copyRows(key, getApplications(), Array.isArray(data) ? data : []).map((row) => ({ ...row, resume: row.resume ? { ...row.resume, resumeId: idMap.get(String(row.resume.resumeId)) || row.resume.resumeId } : row.resume, coverLetterId: row.coverLetterId ? idMap.get(String(row.coverLetterId)) || row.coverLetterId : row.coverLetterId })); localStorage.setItem(`careersphere-applications-${member.id}`, JSON.stringify(rows)); }
+        else if (key === "savedJobs") { const rows = copyRows(key, getSavedJobs(), Array.isArray(data) ? data : []); localStorage.setItem(`careersphere-saved-jobs-${member.id}`, JSON.stringify(rows)); }
+      }
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("storage"));
+      setImportSummary({ ...summary });
+      setImportBundle(null);
+      toast.success(`Import complete: ${summary.added} added, ${summary.skipped} skipped, ${summary.failed} failed.`);
+    } catch (error) {
+      summary.failed += 1;
+      setImportSummary({ ...summary });
+      toast.error(`Import stopped: ${error.message}. ${summary.added} added, ${summary.skipped} skipped, ${summary.failed} failed.`);
     }
   }
 
@@ -267,9 +337,6 @@ export default function CandidateSettingsPage() {
     .map((part) => part[0]?.toUpperCase())
     .join("");
 
-  const activePlanId = getUserPlan(member);
-  const activePlan = getPlanConfig(activePlanId);
-
   const notificationItems = [
     {
       key: "emailUpdates",
@@ -301,10 +368,10 @@ export default function CandidateSettingsPage() {
     <div className="cs-page cs-settings-page">
       <section className="cs-welcome-section">
         <div>
-          <p className="cs-eyebrow">ACCOUNT &amp; PLAN MANAGEMENT</p>
+          <p className="cs-eyebrow">ACCOUNT SETTINGS</p>
           <h1>Settings</h1>
           <p>
-            Edit account credentials, verify your email, manage your plan, and export or delete your data.
+            Edit your account, update security preferences, and manage your data.
           </p>
         </div>
 
@@ -332,10 +399,7 @@ export default function CandidateSettingsPage() {
 
           <div>
             <h3>{member.name || "Candidate"}</h3>
-            <p>
-              {member.role === "admin" ? "Administrator" : "Member"} ·{" "}
-              <strong>{activePlan.label}</strong>
-            </p>
+            <p>{member.role === "admin" ? "Administrator" : "Member Account"}</p>
             <span>
               Member since{" "}
               {member.createdAt
@@ -404,14 +468,14 @@ export default function CandidateSettingsPage() {
                   disabled={sendingVerify}
                 >
                   <MailCheck size={16} />
-                  {sendingVerify ? "Generating Link..." : "Verify Email Address"}
+                  {sendingVerify ? "Sending Email..." : "Resend Confirmation Email"}
                 </button>
               )}
 
-              {verificationLink && (
-                <Link href={verificationLink} className="cs-primary-button">
-                  Confirm Verification Now
-                </Link>
+              {verificationLink === "sent" && !member.emailVerified && (
+                <span className="cs-verification-inline">
+                  Check your inbox to confirm your email.
+                </span>
               )}
             </div>
 
@@ -423,65 +487,7 @@ export default function CandidateSettingsPage() {
         </form>
       </section>
 
-      {/* 2. SUBSCRIPTION PLAN (FREE vs PRO) */}
-      <section className="cs-panel cs-settings-panel">
-        <div className="cs-settings-heading">
-          <div className="cs-settings-heading-icon">
-            <Crown size={21} />
-          </div>
-
-          <div>
-            <h2>Plan &amp; Feature Access</h2>
-            <p>Manage your Free vs Pro tier limits across CareerSphere studios.</p>
-          </div>
-        </div>
-
-        <div className="cs-plan-grid">
-          {["free", "pro"].map((planKey) => {
-            const plan = PLANS[planKey];
-            const isCurrent = activePlanId === planKey;
-            return (
-              <div
-                key={planKey}
-                className={`cs-plan-card ${isCurrent ? "is-current" : ""}`}
-              >
-                <div className="cs-plan-card-head">
-                  <div>
-                    <span className="cs-eyebrow">{isCurrent ? "ACTIVE PLAN" : "AVAILABLE TIER"}</span>
-                    <h3>{plan.label}</h3>
-                  </div>
-                  <strong>{plan.priceLabel}</strong>
-                </div>
-
-                <ul className="cs-plan-list">
-                  {plan.highlights.map((item) => (
-                    <li key={item}>
-                      <CheckCircle2 size={14} /> {item}
-                    </li>
-                  ))}
-                </ul>
-
-                <button
-                  type="button"
-                  className={isCurrent ? "cs-secondary-button" : "cs-primary-button"}
-                  disabled={isCurrent || switchingPlan}
-                  onClick={() => handleSwitchPlan(planKey)}
-                >
-                  {isCurrent
-                    ? "Current Plan"
-                    : switchingPlan
-                      ? "Updating Plan..."
-                      : planKey === "pro"
-                        ? "Upgrade to Pro"
-                        : "Switch to Free"}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 3. CHANGE PASSWORD & SIGN OUT */}
+      {/* CHANGE PASSWORD & SIGN OUT */}
       <section className="cs-panel cs-settings-panel">
         <div className="cs-settings-heading">
           <div className="cs-settings-heading-icon">
@@ -656,14 +662,14 @@ export default function CandidateSettingsPage() {
 
           <div>
             <h2>Data Export &amp; Account Removal</h2>
-            <p>Download all of your Master Profile, resumes, and account data as JSON, or permanently delete your account.</p>
+            <p>Choose the data sections to export or import. Account deletion is managed separately below.</p>
           </div>
         </div>
 
         <div className="cs-data-export-row">
           <div>
-            <strong>Export My Data (JSON)</strong>
-            <p>Includes your account info, Master Profile, resumes, cover letters, portfolios, and job tracker records.</p>
+            <strong>Export or Import My Data</strong>
+            <p>Select individual sections for a portable JSON backup.</p>
           </div>
 
           <button
@@ -673,7 +679,10 @@ export default function CandidateSettingsPage() {
             disabled={exporting}
           >
             <Download size={16} />
-            {exporting ? "Preparing JSON..." : "Export My Data (JSON)"}
+            Export My Data
+          </button>
+          <button type="button" className="cs-secondary-button" onClick={() => { setImportSummary(null); setImportBundle(null); setImportDialog(true); }}>
+            <Upload size={16} /> Import Data
           </button>
         </div>
 
@@ -704,6 +713,75 @@ export default function CandidateSettingsPage() {
           </div>
         </form>
       </section>
+
+      {exportDialog && (
+        <div className="cs-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setExportDialog(false); }}>
+          <section className="cs-modal" role="dialog" aria-modal="true" aria-labelledby="cs-export-title">
+            <h2 id="cs-export-title">Export selected data</h2>
+            <label><input type="checkbox" checked={Object.values(exportSections).every(Boolean)} onChange={(event) => setExportSections(Object.fromEntries(Object.keys(exportSections).map((key) => [key, event.target.checked])))} /> Select All</label>
+            <div className="cs-settings-export-options">{Object.entries({ account: "Account info", masterProfile: "Master Profile", resumes: "Resumes", coverLetters: "Cover Letters", portfolios: "Portfolios", jobTracker: "Job Tracker records", savedJobs: "Saved jobs" }).map(([key, label]) => <label key={key}><input type="checkbox" checked={Boolean(exportSections[key])} onChange={(event) => setExportSections((current) => ({ ...current, [key]: event.target.checked }))} /> {label}</label>)}</div>
+            <div className="cs-settings-save-row"><button type="button" className="cs-secondary-button" onClick={() => setExportDialog(false)}>Cancel</button><button type="button" className="cs-primary-button" disabled={exporting || !Object.values(exportSections).some(Boolean)} onClick={downloadSelectedExport}>Download file</button></div>
+            <form className="cs-settings-save-row" onSubmit={sendExportToEmail}>
+              <input
+                name="email"
+                type="email"
+                required
+                value={exportEmailInput}
+                onChange={(event) => setExportEmailInput(event.target.value)}
+                placeholder={member.email ? "Email address" : "Enter email address to receive JSON export"}
+                aria-label="Email address for export"
+              />
+              <button type="submit" className="cs-secondary-button" disabled={exporting || !Object.values(exportSections).some(Boolean)}>
+                {exporting ? "Sending..." : "Send to my email"}
+              </button>
+            </form>
+            {!member.email && <p className="cs-inline-muted-note">No email is saved on your account. Enter one above to receive your JSON backup by email.</p>}
+          </section>
+        </div>
+      )}
+
+      {importDialog && (
+        <div className="cs-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setImportDialog(false); setImportBundle(null); setImportSummary(null); } }}>
+          <section className="cs-modal" role="dialog" aria-modal="true" aria-labelledby="cs-import-title">
+            <h2 id="cs-import-title">Import CareerSphere data</h2>
+            {importSummary && (
+              <div className="cs-inline-info" role="status">
+                <strong>Import summary:</strong> {importSummary.added} added · {importSummary.skipped} skipped · {importSummary.failed} failed
+              </div>
+            )}
+            {!importBundle ? (
+              <>
+                <label>Choose a JSON export file<input type="file" accept="application/json,.json" onChange={(event) => readImportFile(event.target.files?.[0])} /></label>
+                <div className="cs-settings-save-row">
+                  <button type="button" className="cs-secondary-button" onClick={() => { setImportSummary(null); setImportDialog(false); }}>Close</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>File version {importBundle.version}; choose sections and how to handle existing records.</p>
+                {Object.keys(importSections).map((key) => (
+                  <div className="cs-settings-import-option" key={key}>
+                    <label>
+                      <input type="checkbox" checked={Boolean(importSections[key])} onChange={(event) => setImportSections((current) => ({ ...current, [key]: event.target.checked }))} />{" "}
+                      {key}
+                    </label>
+                    {key !== "account" && (
+                      <select aria-label={`${key} import mode`} value={importModes[key] || "merge"} onChange={(event) => setImportModes((current) => ({ ...current, [key]: event.target.value }))}>
+                        <option value="merge">Merge (skip duplicates)</option>
+                        <option value="replace">Replace</option>
+                      </select>
+                    )}
+                  </div>
+                ))}
+                <div className="cs-settings-save-row">
+                  <button type="button" className="cs-secondary-button" onClick={() => { setImportBundle(null); setImportSummary(null); setImportDialog(false); }}>Cancel</button>
+                  <button type="button" className="cs-primary-button" onClick={applyImport}>Import selected data</button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

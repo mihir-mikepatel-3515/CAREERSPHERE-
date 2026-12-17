@@ -10,6 +10,7 @@ import {
 
 import AIProfileAssistant from "./AIProfileAssistant";
 import DocumentUpload from "./DocumentUpload";
+import AIProviderSelector from "../ai/AIProviderSelector";
 
 export default function ProfileInputMethods({
   onAnalyzeText,
@@ -22,6 +23,7 @@ export default function ProfileInputMethods({
 }) {
   const [internalShowManualForm, setInternalShowManualForm] =
     useState(false);
+  const [aiSelection, setAISelection] = useState({ provider: "", model: "" });
 
   const isControlled = controlledShowManualForm !== undefined;
 
@@ -74,7 +76,10 @@ export default function ProfileInputMethods({
     >
       <AIProfileAssistant
         onAnalyze={handleAIAnalysis}
+        aiSelection={aiSelection}
       />
+
+      <AIProviderSelector onChange={setAISelection} />
 
       <div className="cs-input-method-divider">
         <span>OR USE ANOTHER METHOD</span>
@@ -84,6 +89,7 @@ export default function ProfileInputMethods({
         <DocumentUpload
           onFileSelected={onDocumentSelected}
           onAnalyze={handleDocumentAnalysis}
+          aiSelection={aiSelection}
         />
 
         <section className="cs-manual-panel">

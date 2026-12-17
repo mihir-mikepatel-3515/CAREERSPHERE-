@@ -1,8 +1,9 @@
-
 "use client";
 
+import { useState } from "react";
 import { Globe, Eye, EyeOff, Palette, RotateCcw, Sun, Moon } from "lucide-react";
 import { PORTFOLIO_ACCENT_PRESETS } from "@/data/portfolioTemplates";
+import AIProviderSelector from "@/app/components/ai/AIProviderSelector";
 
 const SECTIONS = [
   ["about", "About Me"],
@@ -15,10 +16,31 @@ const SECTIONS = [
   ["contact", "Contact Information"],
 ];
 
-export default function PortfolioEditor({ value = {}, onChange }) {
+export default function PortfolioEditor({
+  value = {},
+  onChange,
+  projects = [],
+  onAISelectionChange,
+  onAIImprove,
+  aiLoading = false,
+  aiError = "",
+  aiSuggestion,
+  onAcceptAISuggestion,
+  onDiscardAISuggestion,
+}) {
+  const [selectedProjectKey, setSelectedProjectKey] = useState("");
+
   function update(field, nextValue) {
     onChange({ ...value, [field]: nextValue });
   }
+
+  const projectOptions = projects
+    .map((project, index) => ({
+      project,
+      key: String(project?.id || project?.projectName || project?.name || project?.title || project?.description || project?.projectDescription || index),
+      label: project?.projectName || project?.name || project?.title || `Project ${index + 1}`,
+    }))
+    .filter(({ project }) => project && typeof project === "object");
 
   const visibleSections = value.visibleSections || SECTIONS.map(([key]) => key);
 
@@ -42,6 +64,36 @@ export default function PortfolioEditor({ value = {}, onChange }) {
         </div>
       </div>
 
+      <div className="cs-studio-section-toggles">
+        <div className="cs-studio-subheading">
+          <strong>AI copy assistant</strong>
+        </div>
+        <p>Draft profile-grounded portfolio copy. Review and accept suggestions before they change your preview.</p>
+        <AIProviderSelector
+          onChange={onAISelectionChange}
+          disabled={aiLoading}
+        />
+        {aiError && <p className="resume-ai-error" role="alert">{aiError}</p>}
+        {aiSuggestion && (
+          <div className="cs-studio-ai-suggestion" aria-live="polite">
+            <strong>Draft: {aiSuggestion.label}</strong>
+            <p>{aiSuggestion.text}</p>
+            <small>
+              Generated with {aiSuggestion.provider}
+              {aiSuggestion.fallbackUsed ? " (fallback provider)" : ""}. Review before accepting.
+            </small>
+            <div>
+              <button type="button" className="resume-view-button" onClick={onAcceptAISuggestion}>
+                Use suggestion
+              </button>
+              <button type="button" className="resume-view-button" onClick={onDiscardAISuggestion}>
+                Discard
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       <label className="cs-studio-field">
         <span>Portfolio title</span>
         <input
@@ -51,24 +103,69 @@ export default function PortfolioEditor({ value = {}, onChange }) {
         />
       </label>
 
-      <label className="cs-studio-field">
-        <span>Personal tagline</span>
+      <div className="cs-studio-field">
+        <label htmlFor="portfolio-tagline">Personal tagline</label>
         <input
+          id="portfolio-tagline"
           value={value.tagline || ""}
           onChange={(event) => update("tagline", event.target.value)}
           placeholder="A short introduction about your work"
         />
-      </label>
+        <button
+          type="button"
+          className="resume-view-button"
+          onClick={() => onAIImprove?.("tagline")}
+          disabled={aiLoading}
+        >
+          Suggest tagline
+        </button>
+      </div>
 
-      <label className="cs-studio-field">
-        <span>About me override</span>
+      <div className="cs-studio-field">
+        <label htmlFor="portfolio-about">About me override</label>
         <textarea
+          id="portfolio-about"
           rows={5}
           value={value.about || ""}
           onChange={(event) => update("about", event.target.value)}
           placeholder="Leave blank to use your approved professional summary"
         />
-      </label>
+        <button
+          type="button"
+          className="resume-view-button"
+          onClick={() => onAIImprove?.("about")}
+          disabled={aiLoading}
+        >
+          Draft About copy
+        </button>
+      </div>
+
+      {projectOptions.length > 0 && (
+        <div className="cs-studio-field">
+          <span>Project case study copy</span>
+          <select
+            value={selectedProjectKey}
+            onChange={(event) => setSelectedProjectKey(event.target.value)}
+            aria-label="Select a project for AI case study copy"
+          >
+            <option value="">Select a project</option>
+            {projectOptions.map(({ key, label }) => (
+              <option key={key} value={key}>{label}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="resume-view-button"
+            disabled={aiLoading || !selectedProjectKey}
+            onClick={() => {
+              const selected = projectOptions.find((item) => item.key === selectedProjectKey);
+              if (selected) onAIImprove?.("project", selected.project, selected.key);
+            }}
+          >
+            Draft case study description
+          </button>
+        </div>
+      )}
 
       <label className="cs-studio-field">
         <span>Featured project IDs or names</span>
@@ -171,6 +268,7 @@ export default function PortfolioEditor({ value = {}, onChange }) {
             tagline: "",
             about: "",
             featuredProjects: "",
+            projectCopy: {},
             visualMode: "studio-bento",
             themeMode: "default",
             accentColor: "",

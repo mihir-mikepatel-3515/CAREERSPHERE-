@@ -3,26 +3,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import {
-  CheckCircle2,
-  LockKeyhole,
-  UserRound,
-  MapPin,
-  ClipboardPenLine,
   X,
   Maximize2,
   Minimize2,
-  BriefcaseBusiness,
-  ArrowUpRight,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
 
-import ProfileInputMethods from "@/app/components/profile/ProfileInputMethods";
 import ProfileReviewPanel from "@/app/components/profile/ProfileReviewPanel";
 import MasterProfileWizard from "@/app/components/profile/MasterProfileWizard";
 
@@ -62,7 +52,6 @@ import {
   calculateProfileCompletion,
   canAccessResume,
   getProfileProposals,
-  createProfileProposals,
   approveProfileProposal,
   clarifyAndApproveProfileProposal,
   rejectProfileProposal,
@@ -73,183 +62,13 @@ import {
 } from "@/lib/profileManager";
 
 import { MASTER_PROFILE_STEPS } from "@/lib/profileSteps";
-import { getProfilePhoto } from "@/lib/profilePhotoStorage";
 import { getProfileDraft, saveProfileDraft, clearProfileDraft } from "@/lib/profileDraft";
-import { getApplications } from "@/lib/storage";
 
 // --------------------------------------------------
 // PROFILE SECTION FIELD MAPPING
 // --------------------------------------------------
 
 
-
-const PROFILE_SECTION_MAP = {
-  "personal-information": "personalInfo",
-  "professional-headline": "professionalHeadline",
-  "professional-summary": "professionalSummary",
-  "work-experience": "workExperience",
-  education: "education",
-  "internships-training": "internshipsTraining",
-  "career-gaps-transitions": "careerGapsTransitions",
-  "technical-skills": "technicalSkills",
-  "soft-skills": "softSkills",
-  "industry-experience": "industryExperience",
-  "management-leadership": "managementLeadership",
-  projects: "projects",
-  certifications: "certifications",
-  achievements: "achievements",
-  "measurable-achievements": "measurableAchievements",
-  "publications-research": "publicationsResearch",
-  "volunteer-experience": "volunteerExperience",
-  languages: "languages",
-  "professional-memberships": "professionalMemberships",
-  "career-preferences": "careerPreferences",
-  "portfolio-links": "portfolioLinks",
-  "additional-information": "additionalInformation",
-  references: "references",
-  "custom-resume-sections": "customResumeSections",
-  "supporting-documents": "supportingDocuments",
-};
-
-const REPEATABLE_SECTION_MAP = {
-  "work-experience": "workExperience",
-  education: "education",
-  "internships-training": "internshipsTraining",
-  "career-gaps-transitions": "careerGapsTransitions",
-  "technical-skills": "technicalSkills",
-  "soft-skills": "softSkills",
-  "industry-experience": "industryExperience",
-  "management-leadership": "managementLeadership",
-  projects: "projects",
-  certifications: "certifications",
-  achievements: "achievements",
-  "measurable-achievements": "measurableAchievements",
-  "publications-research": "publicationsResearch",
-  "volunteer-experience": "volunteerExperience",
-  languages: "languages",
-  "professional-memberships": "professionalMemberships",
-  "portfolio-links": "portfolioLinks",
-  "additional-information": "additionalInformation",
-  references: "references",
-  "custom-resume-sections": "customResumeSections",
-  "supporting-documents": "supportingDocuments",
-};
-
-// --------------------------------------------------
-// PROFILE SECTION STATUS
-// --------------------------------------------------
-
-function hasAnyProfileValue(value) {
-  if (typeof value === "string") {
-    return value.trim().length > 0;
-  }
-
-  if (typeof value === "number") {
-    return Number.isFinite(value) && value !== 0;
-  }
-
-  if (typeof value === "boolean") {
-    return value;
-  }
-
-  if (Array.isArray(value)) {
-    return value.some((item) => hasAnyProfileValue(item));
-  }
-
-  if (value && typeof value === "object") {
-    return Object.entries(value).some(([key, item]) => {
-      if (
-        [
-          "id",
-          "createdAt",
-          "updatedAt",
-          "deletedAt",
-        ].includes(key)
-      ) {
-        return false;
-      }
-
-      return hasAnyProfileValue(item);
-    });
-  }
-
-  return false;
-}
-
-function isProfileSectionAdded(profile, step) {
-  const section =
-    PROFILE_SECTION_MAP[step.id] || step.section;
-
-  if (!section) return false;
-
-  return hasAnyProfileValue(profile?.[section]);
-}
-
-function isProfileSectionComplete(profile, step) {
-  if (step.id === "personal-information") {
-    const info = profile?.personalInfo || {};
-    return (
-      typeof info.fullName === "string" &&
-      info.fullName.trim().length > 0 &&
-      typeof info.email === "string" &&
-      info.email.trim().length > 0 &&
-      typeof info.mobile === "string" &&
-      info.mobile.trim().length > 0 &&
-      typeof info.location === "string" &&
-      info.location.trim().length > 0
-    );
-  }
-
-  if (step.id === "professional-headline") {
-    const headline =
-      profile?.professionalHeadline ||
-      profile?.personalInfo?.headline ||
-      "";
-    return typeof headline === "string" && headline.trim().length > 0;
-  }
-
-  if (step.id === "technical-skills") {
-    const list = Array.isArray(profile?.technicalSkills)
-      ? profile.technicalSkills
-      : [];
-    return (
-      list.filter((item) =>
-        typeof item === "string"
-          ? item.trim().length > 0
-          : Boolean(String(item?.skillName || item?.name || "").trim())
-      ).length >= 3
-    );
-  }
-
-  if (step.id === "work-experience") {
-    const list = Array.isArray(profile?.workExperience) ? profile.workExperience : [];
-    return list.some(
-      (item) =>
-        String(item?.company || "").trim().length > 0 &&
-        String(item?.jobTitle || "").trim().length > 0
-    );
-  }
-
-  if (step.id === "education") {
-    const list = Array.isArray(profile?.education) ? profile.education : [];
-    return list.some(
-      (item) =>
-        String(item?.degree || "").trim().length > 0 &&
-        String(item?.institution || "").trim().length > 0
-    );
-  }
-
-  if (step.id === "projects") {
-    const list = Array.isArray(profile?.projects) ? profile.projects : [];
-    return list.some(
-      (item) =>
-        String(item?.projectName || "").trim().length > 0 &&
-        String(item?.description || "").trim().length > 0
-    );
-  }
-
-  return isProfileSectionAdded(profile, step);
-}
 
 // --------------------------------------------------
 // MAIN PROFILE PAGE
@@ -259,7 +78,7 @@ export default function CandidateProfilePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const profileMode = searchParams.get("mode") || "";
-  const { updateProfile: syncAuthProfile, currentUser } = useAuth();
+  const { updateProfile: syncAuthProfile } = useAuth();
 
   const [profile, setProfile] = useState(null);
   const profileLoaded = profile !== null;
@@ -268,17 +87,12 @@ export default function CandidateProfilePage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [pageMessage, setPageMessage] = useState("");
 
-
   const [requestedStepId, setRequestedStepId] = useState("");
   const [requestedStepData, setRequestedStepData] = useState(null);
   const [remainingQueueIds, setRemainingQueueIds] = useState(null);
   const [wizardOpenKey, setWizardOpenKey] = useState(0);
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState(() =>
-    profileMode === "upload" ? "input" : "all"
-  );
-  const [resolvedPhotoUrl, setResolvedPhotoUrl] = useState("");
-  const [applications, setApplications] = useState([]);
   const [wizardFullscreen, setWizardFullscreen] = useState(false);
+  const [reviewModalFullscreen, setReviewModalFullscreen] = useState(false);
   const [showManualForm, setShowManualForm] = useState(
     () => profileMode === "manual"
   );
@@ -290,10 +104,6 @@ export default function CandidateProfilePage() {
       setRemainingQueueIds(null);
       setWizardOpenKey((k) => k + 1);
       setShowManualForm(true);
-    } else if (profileMode === "upload") {
-      setRemainingQueueIds(null);
-      setActiveWorkspaceTab("input");
-      setShowManualForm(false);
     }
   }
 
@@ -301,16 +111,6 @@ export default function CandidateProfilePage() {
     () => MASTER_PROFILE_STEPS.filter((step) => step.implemented),
     []
   );
-
-  const remainingSteps = useMemo(() => {
-    if (!profile) return availableSteps;
-    return availableSteps.filter((step) => {
-      if (step.id === "personal-information") {
-        return !isProfileSectionComplete(profile, step);
-      }
-      return !isProfileSectionAdded(profile, step);
-    });
-  }, [availableSteps, profile]);
 
   const activeWizardSteps = useMemo(() => {
     if (!remainingQueueIds) return availableSteps;
@@ -327,112 +127,50 @@ export default function CandidateProfilePage() {
   useEffect(() => {
     let cancelled = false;
 
-    function syncAppsAndProfile() {
+    function syncProfileFromStorage() {
       if (cancelled) return;
-      setApplications(getApplications());
+      setProfile(getProfileData());
+      setProposals(getProfileProposals());
     }
 
     queueMicrotask(() => {
       if (cancelled) return;
       setProfile(getProfileData());
-      setApplications(getApplications());
-      const loadedProposals = getProfileProposals();
-      setProposals(loadedProposals);
-      if (loadedProposals.some((p) => p.status === "PENDING")) {
-        setActiveWorkspaceTab("review");
-      }
+      setProposals(getProfileProposals());
     });
 
-    window.addEventListener("storage", syncAppsAndProfile);
-    window.addEventListener("focus", syncAppsAndProfile);
+    window.addEventListener("storage", syncProfileFromStorage);
+    window.addEventListener("focus", syncProfileFromStorage);
 
     return () => {
       cancelled = true;
-      window.removeEventListener("storage", syncAppsAndProfile);
-      window.removeEventListener("focus", syncAppsAndProfile);
+      window.removeEventListener("storage", syncProfileFromStorage);
+      window.removeEventListener("focus", syncProfileFromStorage);
     };
   }, []);
 
   useEffect(() => {
     if (!showManualForm || !profileLoaded) return;
 
-  function handleKeyDown(event) {
-    if (event.key === "Escape") {
-      setShowManualForm(false);
-      setRemainingQueueIds(null);
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setShowManualForm(false);
+        setRemainingQueueIds(null);
+      }
     }
-  }
 
-  window.addEventListener("keydown", handleKeyDown);
-  return () => window.removeEventListener("keydown", handleKeyDown);
-}, [showManualForm, profileLoaded]);
-
-useEffect(() => {
-  if (!showManualForm || !profileLoaded) return undefined;
-  const previousOverflow = document.body.style.overflow;
-  document.body.style.overflow = "hidden";
-  return () => {
-    document.body.style.overflow = previousOverflow;
-  };
-}, [showManualForm, profileLoaded]);
-
-// HANDLE DASHBOARD PROFILE ACTIONS
-
-useEffect(() => {
-  if (profileMode === "upload") {
-    const frame = requestAnimationFrame(() => {
-      document
-        .getElementById("cs-profile-input-methods")
-        ?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }
-}, [profileMode]);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showManualForm, profileLoaded]);
 
   useEffect(() => {
-    let cancelled = false;
-    let objectUrl = "";
-
-    async function loadAvatar() {
-      const ref = profile?.personalInfo?.profilePhoto || "";
-      if (!ref) {
-        if (!cancelled) setResolvedPhotoUrl("");
-        return;
-      }
-
-      if (ref.startsWith("http") || ref.startsWith("data:image")) {
-        if (!cancelled) setResolvedPhotoUrl(ref);
-        return;
-      }
-
-      if (ref.startsWith("idb:")) {
-        try {
-          const url = await getProfilePhoto(ref);
-          if (cancelled) {
-            if (url) URL.revokeObjectURL(url);
-            return;
-          }
-          objectUrl = url || "";
-          setResolvedPhotoUrl(objectUrl);
-        } catch {
-          if (!cancelled) setResolvedPhotoUrl("");
-        }
-      }
-    }
-
-    loadAvatar();
-
+    if (!showManualForm || !profileLoaded) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      cancelled = true;
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
+      document.body.style.overflow = previousOverflow;
     };
-  }, [profile?.personalInfo?.profilePhoto]);
+  }, [showManualForm, profileLoaded]);
 
   if (!profile) {
     return (
@@ -441,8 +179,6 @@ useEffect(() => {
       </div>
     );
   }
-
-  const completion = calculateProfileCompletion(profile);
 
   const pendingProposals = proposals.filter(
     (proposal) => proposal.status === "PENDING"
@@ -649,52 +385,8 @@ useEffect(() => {
   }
 
   // --------------------------------------------------
-  // AI / DOCUMENT PROPOSALS
+  // CLARIFY & APPROVE / REJECT PROPOSALS
   // --------------------------------------------------
-
-  function handleExtractedProposals(extractedData, source) {
-    if (!Array.isArray(extractedData) || extractedData.length === 0) {
-      setPageMessage(
-        "No profile changes were found. Please provide more details."
-      );
-      return;
-    }
-
-    try {
-      const result = createProfileProposals(extractedData, source);
-
-      if (result?.success === false) {
-        setPageMessage(
-          result.message || "Unable to prepare profile suggestions."
-        );
-        return;
-      }
-
-      refreshProposals();
-      setActiveWorkspaceTab("review");
-
-      setPageMessage(
-        "Information extracted. Review the suggested changes below. Nothing has been saved yet."
-      );
-    } catch (error) {
-      console.error("Proposal creation error:", error);
-
-      setPageMessage(
-        "We could not prepare the suggested changes. Please try again."
-      );
-    }
-  }
-
-  function handleAIAnalysis(extractedData, source) {
-    handleExtractedProposals(extractedData, source || "AI_TEXT");
-  }
-
-  function handleDocumentAnalysis(extractedData, source) {
-    handleExtractedProposals(
-      extractedData,
-      source || "DOCUMENT_UPLOAD"
-    );
-  }
 
   function handleClarifyAndApprove(proposalId, proposedValue) {
     const result = clarifyAndApproveProfileProposal(proposalId, proposedValue);
@@ -881,31 +573,6 @@ setPageMessage(
       setSavingProfile(false);
     }
   }
-
-  // --------------------------------------------------
-  // PROFILE HEADER DATA
-  // --------------------------------------------------
-
-  const fullName =
-    profile.personalInfo?.fullName || currentUser?.name || "Your Name";
-
-  const headline =
-    profile.professionalHeadline ||
-    profile.personalInfo?.headline ||
-    "Add your professional headline";
-
-  const location =
-    profile.personalInfo?.location || "Add your location";
-
-  const profilePhoto =
-    profile.personalInfo?.profilePhoto || "";
-
-  const initials = fullName
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join("");
 
   // --------------------------------------------------
   // WIZARD SECTION RENDERER
@@ -1139,343 +806,84 @@ setPageMessage(
   // --------------------------------------------------
 
 
-  function handleOpenRemainingManual() {
-    if (pendingProposals.length > 0) {
-      setPageMessage(
-        "Please approve or reject all fetched suggestions before entering remaining details."
-      );
-      return;
-    }
-
-    if (remainingSteps.length === 0) {
-      setPageMessage("All profile sections already have information added.");
-      return;
-    }
-
-    setRemainingQueueIds(remainingSteps.map((step) => step.id));
-    setRequestedStepData(null);
-    setRequestedStepId("");
-    setWizardOpenKey((k) => k + 1);
-    setShowManualForm(true);
-    setPageMessage(
-      `Opened ${remainingSteps.length} remaining profile ${
-        remainingSteps.length === 1 ? "section" : "sections"
-      } one by one.`
-    );
-  }
-
   function closeManualModal() {
     setShowManualForm(false);
     setRemainingQueueIds(null);
   }
 
-  function handleShowManualFormChange(nextOpen) {
-    if (!nextOpen) {
-      setRemainingQueueIds(null);
-    } else {
-      setRemainingQueueIds(null);
-      setProfile(getProfileData());
-      setWizardOpenKey((k) => k + 1);
-    }
-    setShowManualForm(nextOpen);
-  }
-
   return (
-    <div className="cs-page cs-profile-compact-page">
-      {/* COMPACT PROFILE IDENTITY + COMPLETION HEADER */}
-      <section className="cs-panel cs-profile-hero-strip">
-        <div className="cs-profile-hero-left">
-          <div className="cs-profile-avatar-large">
-            {resolvedPhotoUrl ? (
-              <Image
-                src={resolvedPhotoUrl}
-                alt="Profile"
-                width={64}
-                height={64}
-                unoptimized
-              />
-            ) : (
-              initials || <UserRound size={24} />
-            )}
-          </div>
-
-          <div className="cs-profile-identity-info">
-            <h2>{fullName}</h2>
-            <p>{headline}</p>
-            <span>
-              <MapPin size={14} />
-              {location}
-            </span>
-          </div>
-        </div>
-
-        <div className="cs-profile-hero-progress">
-          <div className="cs-completion-heading">
-            <div>
-              <strong>Master Profile Completion</strong>
-              <p>
-                Resume Studio unlocks at 60% · Portfolio unlocks at 80%
-              </p>
-            </div>
-            <strong>{completion}%</strong>
-          </div>
-
-          <div
-            className="cs-progress-track"
-            role="progressbar"
-            aria-valuenow={completion}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Profile completion"
-          >
-            <div
-              className="cs-progress-fill"
-              style={{ width: `${completion}%` }}
-            />
-          </div>
-
-          <div className="cs-unlock-status">
-            <span className={completion >= 60 ? "is-unlocked" : ""}>
-              {completion >= 60 ? <CheckCircle2 size={14} /> : <LockKeyhole size={14} />}
-              Resume: {completion >= 60 ? "Unlocked" : `${60 - completion}% left`}
-            </span>
-            <span className={completion >= 80 ? "is-unlocked" : ""}>
-              {completion >= 80 ? <CheckCircle2 size={14} /> : <LockKeyhole size={14} />}
-              Portfolio: {completion >= 80 ? "Unlocked" : `${80 - completion}% left`}
-            </span>
-            <span className="is-unlocked">
-              <BriefcaseBusiness size={14} />
-              Jobs Applied: {applications.length}
-            </span>
-          </div>
-        </div>
-
-        <div className="cs-profile-hero-actions">
-          {pendingProposals.length === 0 && remainingSteps.length > 0 && (
-            <button
-              type="button"
-              className="cs-secondary-button"
-              onClick={handleOpenRemainingManual}
-            >
-              <ClipboardPenLine size={16} />
-              Fill Remaining ({remainingSteps.length})
-            </button>
-          )}
-          <button
-            type="button"
-            className="cs-primary-button"
-            onClick={handleSaveProfileAndContinue}
-            disabled={savingProfile}
-          >
-            <CheckCircle2 size={16} />
-            {savingProfile
-              ? "Saving..."
-              : completion >= 60
-                ? "Save & Open Resume"
-                : "Save Profile"}
-          </button>
-        </div>
-      </section>
-
-      {/* PAGE MESSAGE */}
+    <div className="cs-page cs-profile-compact-page cs-profile-directory-only">
       {pageMessage && (
         <div className="cs-profile-page-message" role="status">
           {pageMessage}
         </div>
       )}
 
-      {/* SEGMENTED WORKSPACE TABS */}
-      <div className="cs-profile-workspace-tabs" role="tablist" aria-label="Master Profile sections">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeWorkspaceTab === "all"}
-          className={`cs-profile-tab-btn ${activeWorkspaceTab === "all" ? "is-active" : ""}`}
-          onClick={() => setActiveWorkspaceTab("all")}
-        >
-          All Information ({availableSteps.length})
-        </button>
+      <ProfileAllSectionsView
+        profile={profile}
+        steps={availableSteps}
+        initialFilterMode="all"
+        onEditAll={() => {
+          setProfile(getProfileData());
+          setRemainingQueueIds(null);
+          setRequestedStepData(null);
+          setRequestedStepId("personal-information");
+          setWizardOpenKey((k) => k + 1);
+          setShowManualForm(true);
+        }}
+        onEditSection={(stepId) => {
+          setProfile(getProfileData());
+          setRemainingQueueIds(null);
+          setRequestedStepData(null);
+          setRequestedStepId(stepId);
+          setWizardOpenKey((k) => k + 1);
+          setShowManualForm(true);
+        }}
+      />
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeWorkspaceTab === "remaining"}
-          className={`cs-profile-tab-btn ${activeWorkspaceTab === "remaining" ? "is-active" : ""}`}
-          onClick={() => setActiveWorkspaceTab("remaining")}
-        >
-          Remaining Information ({remainingSteps.length})
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeWorkspaceTab === "input"}
-          className={`cs-profile-tab-btn ${activeWorkspaceTab === "input" ? "is-active" : ""}`}
-          onClick={() => setActiveWorkspaceTab("input")}
-        >
-          Add via AI Text / Upload CV / Manual
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeWorkspaceTab === "applications"}
-          className={`cs-profile-tab-btn ${activeWorkspaceTab === "applications" ? "is-active" : ""}`}
-          onClick={() => setActiveWorkspaceTab("applications")}
-        >
-          Applied Jobs ({applications.length})
-        </button>
-
-        {pendingProposals.length > 0 && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeWorkspaceTab === "review"}
-            className={`cs-profile-tab-btn is-alert ${activeWorkspaceTab === "review" ? "is-active" : ""}`}
-            onClick={() => setActiveWorkspaceTab("review")}
+      {pendingProposals.length > 0 && typeof document !== "undefined" && createPortal(
+        <div className="cs-wizard-modal-overlay">
+          <section
+            className={`cs-wizard-modal ${reviewModalFullscreen ? "cs-modal-fullscreen" : ""}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Review Extracted Career Suggestions"
           >
-            Pending Review ({pendingProposals.length})
-          </button>
-        )}
-      </div>
-
-      {/* TAB 1 & 2: ALL / REMAINING PROFILE INFORMATION ACCORDIONS */}
-      {(activeWorkspaceTab === "all" || activeWorkspaceTab === "remaining") && (
-        <ProfileAllSectionsView
-          key={activeWorkspaceTab}
-          profile={profile}
-          steps={availableSteps}
-          initialFilterMode={activeWorkspaceTab === "remaining" ? "empty" : "all"}
-          onEditAll={() => {
-            if (pendingProposals.length > 0) {
-              setPageMessage("Please review pending AI/document suggestions before editing manually.");
-              setActiveWorkspaceTab("review");
-              return;
-            }
-            setProfile(getProfileData());
-            setRemainingQueueIds(null);
-            setRequestedStepData(null);
-            setRequestedStepId("personal-information");
-            setWizardOpenKey((k) => k + 1);
-            setShowManualForm(true);
-          }}
-          onEditSection={(stepId) => {
-            if (pendingProposals.length > 0) {
-              setPageMessage("Please review pending AI/document suggestions before editing manually.");
-              setActiveWorkspaceTab("review");
-              return;
-            }
-            setProfile(getProfileData());
-            setRemainingQueueIds(null);
-            setRequestedStepData(null);
-            setRequestedStepId(stepId);
-            setWizardOpenKey((k) => k + 1);
-            setShowManualForm(true);
-          }}
-        />
-      )}
-
-      {/* TAB 3: AI INPUT / UPLOAD CV / MANUAL */}
-      {activeWorkspaceTab === "input" && (
-        pendingProposals.length > 0 ? (
-          <section className="cs-panel cs-review-locked-notice" role="status">
-            <strong>Reviewing Fetched Career Information</strong>
-            <p>
-              AI Text Assistant, CV Upload, and Manual Entry are paused until you
-              approve or reject all {pendingProposals.length} pending{" "}
-              {pendingProposals.length === 1 ? "suggestion" : "suggestions"}.
-            </p>
-            <button
-              type="button"
-              className="cs-primary-button"
-              style={{ marginTop: 12 }}
-              onClick={() => setActiveWorkspaceTab("review")}
-            >
-              Open Pending Review ({pendingProposals.length})
-            </button>
+            <header className="cs-wizard-modal-header">
+              <div>
+                <p className="cs-eyebrow">PENDING AI / DOCUMENT REVIEW</p>
+                <h2>Review Suggested Profile Updates ({pendingProposals.length})</h2>
+              </div>
+              <div className="cs-modal-header-actions">
+                <button
+                  type="button"
+                  className="cs-wizard-modal-close"
+                  onClick={() => setReviewModalFullscreen((v) => !v)}
+                  aria-label={reviewModalFullscreen ? "Exit fullscreen" : "Maximize fullscreen"}
+                >
+                  {reviewModalFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+              </div>
+            </header>
+            <div className="cs-wizard-modal-body">
+              <ProfileReviewPanel
+                proposals={proposals}
+                onApprove={handleApproveProposal}
+                onReject={handleRejectProposal}
+                onApproveAll={handleApproveAll}
+                onClarifyAndApprove={handleClarifyAndApprove}
+                onRefresh={refreshProposals}
+                reviewing={reviewing}
+                statusMessage={pageMessage}
+              />
+            </div>
           </section>
-        ) : (
-          <ProfileInputMethods
-            variant="dashboard-compact"
-            onAnalyzeText={handleAIAnalysis}
-            onAnalyzeDocument={handleDocumentAnalysis}
-            showManualForm={showManualForm}
-            onShowManualFormChange={handleShowManualFormChange}
-          />
-        )
-      )}
-
-      {/* TAB 4: PENDING AI PROPOSAL REVIEW */}
-      {activeWorkspaceTab === "review" && pendingProposals.length > 0 && (
-        <section className="cs-profile-review-section">
-          <ProfileReviewPanel
-            proposals={proposals}
-            onApprove={handleApproveProposal}
-            onReject={handleRejectProposal}
-            onApproveAll={handleApproveAll}
-            onClarifyAndApprove={handleClarifyAndApprove}
-            onRefresh={refreshProposals}
-            reviewing={reviewing}
-            statusMessage={pageMessage}
-          />
-
-          {reviewing && (
-            <p className="cs-review-processing">
-              Applying approved changes...
-            </p>
-          )}
-        </section>
-      )}
-
-      {/* TAB 5: COMPLETED JOB APPLICATIONS COUNT & HISTORY */}
-      {activeWorkspaceTab === "applications" && (
-        <section className="cs-panel cs-profile-apps-panel">
-          <div className="cs-profile-apps-head">
-            <div>
-              <h3>Submitted Job Applications ({applications.length})</h3>
-              <p>Applications are counted here only after your full apply workflow is completed.</p>
-            </div>
-            <div className="cs-profile-apps-links">
-              <Link href="/candidate/jobs" className="cs-secondary-button">
-                Find Jobs
-              </Link>
-              <Link href="/candidate/applications" className="cs-primary-button">
-                Open Job Tracker <ArrowUpRight size={15} />
-              </Link>
-            </div>
-          </div>
-
-          {applications.length === 0 ? (
-            <div className="cs-profile-apps-empty">
-              <p>No completed job applications yet. Open Find Jobs or Saved Jobs and complete an application to track it here.</p>
-            </div>
-          ) : (
-            <div className="cs-profile-apps-list">
-              {applications.map((app) => (
-                <article key={app.id} className="cs-profile-app-card">
-                  <div>
-                    <strong>{app.jobTitle}</strong>
-                    <p>{app.company} · {app.location || app.workMode || "Remote"}</p>
-                    <small>
-                      Resume: {app.resume?.title || app.resume?.fileName || "Attached CV"} ·{" "}
-                      {app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : "Submitted"}
-                    </small>
-                  </div>
-                  <div className="cs-profile-app-right">
-                    <span className="cs-profile-app-badge">{app.status || "Applied"}</span>
-                    <Link href={`/candidate/applications/${app.id}`} className="cs-secondary-button">
-                      View <ArrowUpRight size={14} />
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+        </div>,
+        document.body
       )}
 
       {/* POPUP MODAL CARD FOR PRE-POPULATED MANUAL PROFILE EDITING */}
-      {showManualForm && profileLoaded && pendingProposals.length === 0 && typeof document !== "undefined" && createPortal(
+      {showManualForm && profileLoaded && typeof document !== "undefined" && createPortal(
         <div
           className="cs-wizard-modal-overlay"
           onMouseDown={(event) => {

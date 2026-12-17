@@ -73,11 +73,12 @@ import {
 } from "@/lib/profileManager";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { canUseFeature } from "@/lib/planFeatures";
 import ResumeDocumentView, {
   DEFAULT_SECTION_ORDER,
   FONT_PRESETS,
 } from "@/app/components/resume/ResumeDocumentView";
+import AIProviderSelector from "@/app/components/ai/AIProviderSelector";
+import { generateCareerSphereAI } from "@/lib/aiClient";
 
 const ACCENT_PRESETS = [
   { id: "default", label: "Template Default", value: "" },
@@ -106,6 +107,118 @@ const SECTION_LABELS = {
   languages: "Languages",
   custom: "Custom Section",
 };
+
+const EDITABLE_RECORD_GROUPS = [
+  {
+    key: "workExperience",
+    title: "Work experience",
+    fields: [
+      ["jobTitle", "Role"],
+      ["organization", "Company"],
+      ["location", "Location"],
+      ["startDate", "Start date"],
+      ["endDate", "End date"],
+      ["description", "Bullets and details", true],
+    ],
+  },
+  {
+    key: "education",
+    title: "Education",
+    fields: [
+      ["degree", "Degree"],
+      ["fieldOfStudy", "Field of study"],
+      ["institution", "Institution"],
+      ["location", "Location"],
+      ["startDate", "Start date"],
+      ["endDate", "End date"],
+      ["description", "Details", true],
+    ],
+  },
+  {
+    key: "projects",
+    title: "Projects",
+    fields: [
+      ["projectName", "Project"],
+      ["role", "Role"],
+      ["technologies", "Technologies"],
+      ["duration", "Dates"],
+      ["url", "URL"],
+      ["description", "Bullets and details", true],
+    ],
+  },
+  {
+    key: "certifications",
+    title: "Certifications",
+    fields: [
+      ["certificateName", "Certification"],
+      ["issuingOrganization", "Issuer"],
+      ["issueDate", "Date"],
+    ],
+  },
+  {
+    key: "achievements",
+    title: "Achievements",
+    fields: [
+      ["title", "Achievement"],
+      ["description", "Details", true],
+    ],
+  },
+  {
+    key: "measurableAchievements",
+    title: "Measurable achievements",
+    fields: [
+      ["title", "Achievement"],
+      ["description", "Details", true],
+    ],
+  },
+  {
+    key: "volunteerExperience",
+    title: "Volunteering",
+    fields: [
+      ["role", "Role"],
+      ["organization", "Organization"],
+      ["startDate", "Start date"],
+      ["endDate", "End date"],
+      ["description", "Details", true],
+    ],
+  },
+  {
+    key: "publicationsResearch",
+    title: "Publications",
+    fields: [
+      ["title", "Publication"],
+      ["journal", "Publisher or venue"],
+      ["publicationDate", "Date"],
+    ],
+  },
+  {
+    key: "languages",
+    title: "Languages",
+    fields: [
+      ["language", "Language"],
+      ["overallProficiency", "Proficiency"],
+    ],
+  },
+  {
+    key: "references",
+    title: "References",
+    fields: [
+      ["name", "Name"],
+      ["title", "Role"],
+      ["company", "Organization"],
+      ["email", "Email"],
+      ["phone", "Phone"],
+    ],
+  },
+  {
+    key: "customResumeSections",
+    title: "Additional sections",
+    fields: [
+      ["sectionTitle", "Heading"],
+      ["content", "Content", true],
+    ],
+  },
+];
 
 function getList(value) {
   return Array.isArray(value) ? value : [];
@@ -166,6 +279,7 @@ function ResumeStudioContent() {
   const requestedTemplateId = searchParams.get("template");
   const requestedExampleSlug = searchParams.get("example");
   const requestedMode = searchParams.get("mode");
+  const handoffToken = searchParams.get("handoff");
   const isApplyFlow = searchParams.get("apply") === "1";
 
   const [fetchedTailoredJob, setFetchedTailoredJob] = useState(null);
@@ -244,6 +358,10 @@ function ResumeStudioContent() {
   const [aiSummaryLoading, setAiSummaryLoading] = useState(false);
   const [aiSummarySuggestion, setAiSummarySuggestion] = useState("");
   const [aiSummaryError, setAiSummaryError] = useState("");
+  const [aiSummaryProviderInfo, setAiSummaryProviderInfo] = useState("");
+  const [aiSelection, setAISelection] = useState({ provider: "", model: "" });
+  const [aiTailorLoading, setAiTailorLoading] = useState(false);
+  const [aiTailorError, setAiTailorError] = useState("");
 
   const completion = profile ? calculateProfileCompletion(profile) : 0;
   const hasAccess = profile ? canAccessResume(profile) : false;
@@ -253,6 +371,7 @@ function ResumeStudioContent() {
     skipHistoryRef.current = true;
     setActiveResumeId(resumeObj.id);
     setResumeTitle(resumeObj.title || "My Professional Resume");
+    setProfile(resumeObj.profileContent || loadedProfile);
     setSelectedTemplate(resolveEnhancvTemplateId(resumeObj.selectedTemplate));
     setResumeFormat(resumeObj.resumeFormat || "reverse-chronological");
     setCountryFormat(resumeObj.countryFormat || "india");
@@ -292,6 +411,20 @@ function ResumeStudioContent() {
       setProfile(loadedProfile);
       const defaults = createDefaultCustomization(loadedProfile);
       let collection = getResumeCollection();
+
+      if (handoffToken) {
+        const storageKey = `careersphere-resume-handoff:${handoffToken}`;
+        const rawHandoff = window.sessionStorage.getItem(storageKey);
+        window.sessionStorage.removeItem(storageKey);
+        if (rawHandoff) {
+          const handoff = JSON.parse(rawHandoff);
+          if (handoff?.id && collection.resumes.some((item) => item.id === handoff.id)) {
+            collection = updateResumeVersion(handoff.id, handoff);
+            setStudioStep("editor");
+            setEditorTab("content");
+          }
+        }
+      }
 
       if (!collection.resumes || collection.resumes.length === 0) {
         const created = createResumeVersion({
@@ -334,6 +467,7 @@ function ResumeStudioContent() {
             selectedTemplate: analysis.recommendedTemplateId || "enhancv-classic-slate",
             resumeFormat: "targeted",
             jobTarget: jobInput,
+            profileContent: loadedProfile,
             customization: {
               ...defaults,
               targetRole: tailoredJob.title,
@@ -411,7 +545,7 @@ function ResumeStudioContent() {
     return () => {
       cancelled = true;
     };
-  }, [tailoredJob, requestedTemplateId, requestedExampleSlug, requestedMode]);
+  }, [tailoredJob, requestedTemplateId, requestedExampleSlug, requestedMode, handoffToken]);
 
   useEffect(() => {
     if (tailoredJob?.id) {
@@ -450,6 +584,7 @@ function ResumeStudioContent() {
       resumeFormat,
       countryFormat,
       jobTarget,
+      profileContent: profile,
       customization,
       syncedProfileAt: syncedProfileAt || profile?.updatedAt || null,
     });
@@ -462,6 +597,7 @@ function ResumeStudioContent() {
     resumeFormat,
     countryFormat,
     jobTarget,
+    profile,
     customization,
     syncedProfileAt,
     profile?.updatedAt,
@@ -500,10 +636,190 @@ function ResumeStudioContent() {
     });
   }
 
+  function updateProfileRecord(collectionKey, recordIndex, field, value) {
+    setProfile((current) => {
+      if (!current) return current;
+      const records = getList(current[collectionKey]);
+      return {
+        ...current,
+        [collectionKey]: records.map((record, index) =>
+          index === recordIndex
+            ? typeof record === "string"
+              ? { language: record, [field]: value }
+              : { ...record, [field]: value }
+            : record
+        ),
+      };
+    });
+  }
+
+  function addProfileRecord(collectionKey) {
+    setProfile((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        [collectionKey]: [...getList(current[collectionKey]), { id: `${collectionKey}-${Date.now()}` }],
+      };
+    });
+  }
+
+  function getEditableRecordText(record, field) {
+    if (field !== "description") {
+      const aliases = {
+        jobTitle: ["jobTitle", "position", "title"],
+        degree: ["degree", "qualification", "course", "title"],
+        institution: ["institution", "school", "university"],
+        company: ["organization", "company", "companyName", "employer"],
+        organization: ["organization", "company", "companyName", "employer"],
+        projectName: ["projectName", "name", "title"],
+        certificateName: ["certificateName", "name", "certificationName", "title"],
+        issuingOrganization: ["issuingOrganization", "issuer", "organization"],
+        startDate: ["startDate", "fromDate", "startYear", "from"],
+        endDate: ["endDate", "toDate", "endYear", "to"],
+        language: ["language", "name"],
+        journal: ["journal", "publisher", "venue"],
+        publicationDate: ["publicationDate", "year"],
+        role: ["role", "jobTitle", "position", "title"],
+        organization: ["organization", "company", "cause"],
+        overallProficiency: ["overallProficiency", "proficiency", "level"],
+      };
+      if (typeof record === "string" && field === "language") return record;
+      const value = (aliases[field] || [field])
+        .map((key) => record?.[key])
+        .find((item) => typeof item === "string" || typeof item === "number");
+      return typeof value === "string" || typeof value === "number" ? String(value) : "";
+    }
+
+    const description =
+      record?.description ||
+      record?.summary ||
+      record?.details ||
+      record?.projectDescription;
+    if (description) {
+      return Array.isArray(description)
+        ? description
+            .map((item) =>
+              typeof item === "string"
+                ? item
+                : item?.description || item?.responsibility || item?.achievement || item?.title || ""
+            )
+            .filter(Boolean)
+            .join("\n")
+        : String(description);
+    }
+    const bulletFields = [record?.responsibilities, record?.achievements];
+    return bulletFields
+      .flatMap((items) => Array.isArray(items) ? items : items ? [items] : [])
+      .map((item) => typeof item === "string" ? item : item?.description || item?.title || "")
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  function handleEditAndChangeLayout() {
+    if (!activeResumeId) return;
+    const token = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const handoff = {
+      id: activeResumeId,
+      title: resumeTitle,
+      selectedTemplate,
+      resumeFormat,
+      countryFormat,
+      jobTarget,
+      profileContent: profile,
+      customization,
+      syncedProfileAt,
+    };
+    window.sessionStorage.setItem(`careersphere-resume-handoff:${token}`, JSON.stringify(handoff));
+    router.push(`/candidate/resume?handoff=${encodeURIComponent(token)}`);
+  }
+
+  async function handleAiTailorForJob() {
+    if (!jobTarget.title?.trim() && !jobTarget.description?.trim()) {
+      setAiTailorError("Enter a target job title or description before running AI tailoring.");
+      return;
+    }
+    setAiTailorLoading(true);
+    setAiTailorError("");
+    try {
+      const workItems = getList(profile?.workExperience).slice(0, 6);
+      const response = await generateCareerSphereAI({
+        provider: aiSelection.provider || "gemini",
+        model: aiSelection.model,
+        task: "resume-job-tailor",
+        systemPrompt:
+          "You are CareerSphere's factual resume tailoring assistant. Return strictly valid JSON with keys: summary (string), skills (string[]), and experienceBullets (array of { index: number, bullets: string[] }). Rewrite wording to align with the job description using ONLY verified facts from the candidate's Master Profile. Never invent employers, degrees, dates, or metrics.",
+        messages: [
+          {
+            role: "user",
+            content: JSON.stringify({
+              job: {
+                title: jobTarget.title,
+                company: jobTarget.company,
+                description: String(jobTarget.description || "").slice(0, 2200),
+                requiredSkills: jobTarget.skillsList || [],
+              },
+              candidate: {
+                summary: customization.summary,
+                skills: String(customization.skills || "").split(",").map((s) => s.trim()).filter(Boolean),
+                workExperience: workItems.map((item, idx) => ({
+                  index: idx,
+                  role: item?.jobTitle || item?.role || "",
+                  company: item?.company || item?.organization || "",
+                  details: [item?.description, item?.responsibilities, item?.achievements].flat().filter(Boolean).join(" ").slice(0, 600),
+                })),
+              },
+            }),
+          },
+        ],
+      });
+      const parsed = JSON.parse(
+        String(response?.text || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim()
+      );
+      const nextCustomization = {
+        ...customization,
+        summary: typeof parsed?.summary === "string" && parsed.summary.trim() ? parsed.summary.trim() : customization.summary,
+        skills: Array.isArray(parsed?.skills) && parsed.skills.length > 0
+          ? parsed.skills.map((s) => String(s).trim()).filter(Boolean).join(", ")
+          : customization.skills,
+      };
+      let nextProfile = profile;
+      if (Array.isArray(parsed?.experienceBullets) && workItems.length > 0 && profile) {
+        const updatedWork = [...getList(profile.workExperience)];
+        for (const item of parsed.experienceBullets) {
+          const idx = Number(item?.index);
+          if (Number.isInteger(idx) && idx >= 0 && idx < updatedWork.length && Array.isArray(item?.bullets) && item.bullets.length > 0) {
+            const bulletLines = item.bullets.map((b) => String(b).trim()).filter(Boolean).join("\n");
+            updatedWork[idx] = { ...updatedWork[idx], description: bulletLines };
+          }
+        }
+        nextProfile = { ...profile, workExperience: updatedWork };
+        setProfile(nextProfile);
+      }
+      pushSnapshot(nextCustomization);
+      if (activeResumeId) {
+        updateResumeVersion(activeResumeId, {
+          title: resumeTitle,
+          selectedTemplate,
+          resumeFormat,
+          countryFormat,
+          jobTarget,
+          profileContent: nextProfile,
+          customization: nextCustomization,
+        });
+      }
+      setMessage("AI tailored your summary, skills, and experience bullets for this job and saved this resume version.");
+    } catch (error) {
+      setAiTailorError(error.message || "Unable to tailor resume with AI right now.");
+    } finally {
+      setAiTailorLoading(false);
+    }
+  }
+
   async function handleAiSummarySuggestion() {
     setAiSummaryLoading(true);
     setAiSummaryError("");
     setAiSummarySuggestion("");
+    setAiSummaryProviderInfo("");
     try {
       const experiences = getList(profile?.workExperience).slice(0, 8).map((item) => ({
         title: item?.jobTitle || "",
@@ -521,6 +837,8 @@ function ResumeStudioContent() {
           summary: customization.summary,
           headline: customization.headline,
           targetRole: customization.targetRole || jobTarget.title,
+          provider: aiSelection.provider,
+          model: aiSelection.model,
           skills: String(customization.skills || "").split(",").map((skill) => skill.trim()).filter(Boolean).slice(0, 40),
           experience: experiences,
         }),
@@ -528,6 +846,9 @@ function ResumeStudioContent() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "AI suggestions are unavailable right now.");
       setAiSummarySuggestion(result.suggestion || "");
+      setAiSummaryProviderInfo(
+        `${result.fallbackUsed ? "Fallback provider" : "Provider"}: ${result.provider} · ${result.model}`
+      );
     } catch (error) {
       setAiSummaryError(error.message || "AI suggestions are unavailable right now.");
     } finally {
@@ -544,18 +865,13 @@ function ResumeStudioContent() {
   }
 
   function handleCreateVersion() {
-    const gate = canUseFeature(currentUser, "resumes", resumes.length);
-    if (!gate.allowed) {
-      setMessage(`${gate.reason} Go to Settings → Plan & Feature Access to upgrade.`);
-      toast.info(gate.reason);
-      return;
-    }
     const { resume, collection } = createResumeVersion({
       title: `Resume Version ${resumes.length + 1}`,
       selectedTemplate,
       resumeFormat,
       countryFormat,
       customization: createDefaultCustomization(profile),
+      profileContent: profile,
       syncedProfileAt: profile?.updatedAt || null,
     });
     setResumes(collection.resumes);
@@ -566,12 +882,6 @@ function ResumeStudioContent() {
 
   function handleDuplicateVersion() {
     if (!activeResumeId) return;
-    const gate = canUseFeature(currentUser, "resumes", resumes.length);
-    if (!gate.allowed) {
-      setMessage(`${gate.reason} Go to Settings → Plan & Feature Access to upgrade.`);
-      toast.info(gate.reason);
-      return;
-    }
     const res = duplicateResumeVersion(activeResumeId);
     if (!res) return;
     setResumes(res.collection.resumes);
@@ -713,6 +1023,7 @@ function ResumeStudioContent() {
       resumeFormat,
       countryFormat,
       jobTarget,
+      profileContent: profile,
       customization,
       syncedProfileAt: syncedProfileAt || profile?.updatedAt || null,
     });
@@ -843,6 +1154,7 @@ function ResumeStudioContent() {
         resumeFormat: "targeted",
         countryFormat,
         jobTarget,
+        profileContent: profile,
         customization: tailoredCustomization,
         syncedProfileAt: profile?.updatedAt || null,
       });
@@ -952,6 +1264,17 @@ function ResumeStudioContent() {
             </button>
           </div>
         </header>
+
+        {hasTargetJob && (
+          <div className="resume-tailored-banner">
+            <span>
+              <strong>Job-tailored CV</strong>
+              {jobTarget.title ? ` · Tailored for ${jobTarget.title}${jobTarget.company ? ` at ${jobTarget.company}` : ""}` : ""}
+              {" "}Your Master Profile remains unchanged.
+            </span>
+            <Link href="/candidate/profile">Return to Master Profile</Link>
+          </div>
+        )}
 
         {/* Multi-version management bar */}
         <section className="resume-version-bar" aria-label="Resume versions">
@@ -1468,6 +1791,10 @@ function ResumeStudioContent() {
                         </button>
                       </div>
                     </div>
+                    <AIProviderSelector
+                      onChange={setAISelection}
+                      disabled={aiSummaryLoading}
+                    />
                     <textarea
                       id="resume-summary"
                       rows={5}
@@ -1476,6 +1803,7 @@ function ResumeStudioContent() {
                       placeholder="Write a concise summary highlighting your impact and strengths..."
                     />
                     {aiSummaryError && <p className="resume-ai-error" role="alert">{aiSummaryError}</p>}
+                    {aiSummaryProviderInfo && <p className="resume-ai-provider-info" role="status">{aiSummaryProviderInfo}</p>}
                     {aiSummarySuggestion && (
                       <div className="resume-ai-suggestion" aria-live="polite">
                         <div className="resume-ai-suggestion-heading"><Sparkles size={14} /> Suggested summary <span>Review before applying</span></div>
@@ -1651,6 +1979,51 @@ function ResumeStudioContent() {
                     )}
                   </div>
 
+                  {EDITABLE_RECORD_GROUPS.map((group) => (
+                    <div className="resume-sections-control" key={group.key}>
+                      <div className="resume-field-label-row">
+                        <strong>Edit {group.title}</strong>
+                        <button
+                          type="button"
+                          className="resume-inline-reset"
+                          onClick={() => addProfileRecord(group.key)}
+                        >
+                          <Plus size={13} /> Add
+                        </button>
+                      </div>
+                      {getList(profile?.[group.key]).map((record, recordIndex) => (
+                        <div
+                          className="resume-editor-field"
+                          key={record?.id || `${group.key}-${recordIndex}`}
+                        >
+                          <strong>{record?.jobTitle || record?.projectName || record?.degree || record?.certificateName || `${group.title} ${recordIndex + 1}`}</strong>
+                          {group.fields.map(([field, label, multiline]) => (
+                            <label key={field}>
+                              {label}
+                              {multiline ? (
+                                <textarea
+                                  rows={3}
+                                  value={getEditableRecordText(record, field)}
+                                  onChange={(event) =>
+                                    updateProfileRecord(group.key, recordIndex, field, event.target.value)
+                                  }
+                                />
+                              ) : (
+                                <input
+                                  type="text"
+                                  value={getEditableRecordText(record, field)}
+                                  onChange={(event) =>
+                                    updateProfileRecord(group.key, recordIndex, field, event.target.value)
+                                  }
+                                />
+                              )}
+                            </label>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+
                   <div className="resume-sections-control">
                     <strong>Contact Header Overrides (This CV Only)</strong>
                     <div className="resume-editor-field">
@@ -1678,6 +2051,54 @@ function ResumeStudioContent() {
                         onChange={(e) => updateCustomization("contactLocation", e.target.value)}
                         placeholder={profile?.personalInfo?.location || "Override location"}
                       />
+                      <label>
+                        LinkedIn
+                        <input
+                          type="url"
+                          value={profile?.personalInfo?.linkedin || ""}
+                          onChange={(event) =>
+                            setProfile((current) => ({
+                              ...current,
+                              personalInfo: {
+                                ...(current?.personalInfo || {}),
+                                linkedin: event.target.value,
+                              },
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        GitHub
+                        <input
+                          type="url"
+                          value={profile?.personalInfo?.github || ""}
+                          onChange={(event) =>
+                            setProfile((current) => ({
+                              ...current,
+                              personalInfo: {
+                                ...(current?.personalInfo || {}),
+                                github: event.target.value,
+                              },
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        Website
+                        <input
+                          type="url"
+                          value={profile?.personalInfo?.portfolio || ""}
+                          onChange={(event) =>
+                            setProfile((current) => ({
+                              ...current,
+                              personalInfo: {
+                                ...(current?.personalInfo || {}),
+                                portfolio: event.target.value,
+                              },
+                            }))
+                          }
+                        />
+                      </label>
                     </div>
                   </div>
 
@@ -1751,6 +2172,15 @@ function ResumeStudioContent() {
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button
                         type="button"
+                        className="resume-ai-action"
+                        onClick={handleAiTailorForJob}
+                        disabled={aiTailorLoading}
+                      >
+                        <Sparkles size={14} /> {aiTailorLoading ? "Tailoring with AI…" : "Tailor Summary, Skills & Bullets (AI)"}
+                      </button>
+
+                      <button
+                        type="button"
                         className="resume-view-button"
                         onClick={() => {
                           if (jobAnalysis.prioritizedSkills.length > 0) {
@@ -1773,6 +2203,11 @@ function ResumeStudioContent() {
                         Use Recommended Template ({RESUME_TEMPLATES.find((t) => t.id === jobAnalysis.recommendedTemplateId)?.name})
                       </button>
                     </div>
+                    {aiTailorError && (
+                      <p className="resume-ai-error" role="alert" style={{ marginTop: 8 }}>
+                        {aiTailorError}
+                      </p>
+                    )}
                   </div>
 
                   {liveJobStats.matched.length > 0 && (
@@ -2070,6 +2505,15 @@ function ResumeStudioContent() {
                   >
                     <Download size={15} />
                     Word (.doc)
+                  </button>
+
+                  <button
+                    type="button"
+                    className="resume-primary-button"
+                    onClick={handleEditAndChangeLayout}
+                  >
+                    <FileText size={15} />
+                    Edit &amp; Change Layout
                   </button>
 
                   <button

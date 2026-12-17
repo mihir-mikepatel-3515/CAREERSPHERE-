@@ -1,18 +1,17 @@
 
 import { NextResponse } from "next/server";
 import { inflateRawSync } from "node:zlib";
-
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+import { generateAI } from "@/lib/server/ai/aiRouter";
+import { getDefaultProviderId } from "@/lib/server/ai/providerConfig";
+import { AIServiceError } from "@/lib/server/ai/aiErrors";
+import { getRequestSessionUser } from "@/lib/server/authStore";
 
 const MAX_TEXT_LENGTH = 15000;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_JSON_BODY_LENGTH = 100_000;
 const MAX_PROPOSALS = 100;
 
 
-
-const MAX_GEMINI_ATTEMPTS = 3;
-const GEMINI_TIMEOUT_MS = 45000;
 
 class CareerSphereError extends Error {
   constructor(message, status = 500) {
@@ -20,30 +19,6 @@ class CareerSphereError extends Error {
     this.name = "CareerSphereError";
     this.status = status;
   }
-}
-
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function getRetryDelay(response, attempt) {
-  const retryAfter = response?.headers?.get("retry-after");
-
-  if (retryAfter) {
-    const seconds = Number(retryAfter);
-
-    if (Number.isFinite(seconds) && seconds >= 0) {
-      return Math.min(seconds * 1000, 10000);
-    }
-
-    const retryDate = Date.parse(retryAfter);
-
-    if (Number.isFinite(retryDate)) {
-      return Math.min(Math.max(retryDate - Date.now(), 0), 10000);
-    }
-  }
-
-  return Math.min(1000 * 2 ** attempt, 4000);
 }
 
 
@@ -336,216 +311,84 @@ function cleanProposal(proposal) {
 
 
 
-async function analyzeCareerParts(userParts) {
-  const apiKey = process.env.GEMINI_API_KEY;
+async function analyzeCareerParts(userParts, options) {
+  const text = userParts
+    .map((part) => (typeof part.text === "string" ? part.text : ""))
+    .filter(Boolean)
+    .join("\n\n");
+  const provider = String(options.provider || getDefaultProviderId()).toLowerCase();
+  const hasInlineData = userParts.some((part) => part.inlineData);
+  const response = await generateAI({
+    userId: options.userId,
+    feature: "profile-extract",
+    provider,
+    model: options.model,
+    system: SYSTEM_PROMPT,
+    messages: [
+      {
+        role: "user",
+        content: text || "Extract factual career profile suggestions from the attached CV.",
+      },
+    ],
+    ...(hasInlineData ? { parts: userParts } : {}),
+    maxOutputTokens: 8192,
+    responseFormat: "json",
+  });
+  const content = response.text
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
 
-  if (!apiKey) {
+  let parsed;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
     throw new CareerSphereError(
-      "Gemini API is not configured. Please add GEMINI_API_KEY to your .env.local file.",
-      500
+      `${response.provider} returned an unreadable response. Please try again.`,
+      502
     );
   }
 
-  let lastError = null;
-
-  for (let attempt = 0; attempt < MAX_GEMINI_ATTEMPTS; attempt++) {
-    let response;
-
-    try {
-      response = await fetch(
-        `${GEMINI_API_URL}/${MODEL}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "x-goog-api-key": apiKey,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: SYSTEM_PROMPT }],
-            },
-            contents: [
-              {
-                role: "user",
-                parts: userParts,
-              },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json",
-              maxOutputTokens: 8192,
-            },
-          }),
-          signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-        }
-      );
-    } catch (error) {
-      lastError = error;
-
-      console.error(
-        `CareerSphere Gemini request failed (attempt ${attempt + 1}/${MAX_GEMINI_ATTEMPTS}):`,
-        error.message
-      );
-
-      if (attempt < MAX_GEMINI_ATTEMPTS - 1) {
-        await wait(1000 * 2 ** attempt);
-        continue;
-      }
-
-      throw new CareerSphereError(
-        "Gemini could not be reached after multiple attempts. Please try again shortly.",
-        503
-      );
-    }
-
-    const result = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      const providerMessage =
-        result?.error?.message ||
-        "The Gemini API could not process your request.";
-
-      console.error(
-        `CareerSphere Gemini provider error (attempt ${attempt + 1}/${MAX_GEMINI_ATTEMPTS}):`,
-        response.status,
-        providerMessage
-      );
-
-      const retryable =
-        response.status === 429 ||
-        response.status === 500 ||
-        response.status === 502 ||
-        response.status === 503 ||
-        response.status === 504;
-
-      if (retryable && attempt < MAX_GEMINI_ATTEMPTS - 1) {
-        await wait(getRetryDelay(response, attempt));
-        continue;
-      }
-
-      if (response.status === 400) {
-        throw new CareerSphereError(
-          "Gemini could not process this request. Check the model and request configuration.",
-          502
-        );
-      }
-
-      if (response.status === 401 || response.status === 403) {
-        throw new CareerSphereError(
-          "Gemini API authentication failed. Check your GEMINI_API_KEY and Google AI Studio project.",
-          502
-        );
-      }
-
-      if (response.status === 429) {
-        throw new CareerSphereError(
-          "Gemini usage limit reached. Please wait and try again later.",
-          429
-        );
-      }
-
-      if (response.status >= 500) {
-        throw new CareerSphereError(
-          "Gemini is temporarily unavailable after multiple attempts. Please try again shortly.",
-          503
-        );
-      }
-
-      throw new CareerSphereError(
-        "Gemini could not analyze your information. Please try again.",
-        502
-      );
-    }
-
-    const candidate = result?.candidates?.[0];
-
-    if (candidate?.finishReason === "SAFETY" || candidate?.finishReason === "RECITATION") {
-      throw new CareerSphereError(
-        "Gemini could not process this text because it triggered a content restriction.",
-        400
-      );
-    }
-
-    if (candidate?.finishReason === "MAX_TOKENS") {
-      throw new CareerSphereError(
-        "The uploaded CV was too detailed for one pass. Try uploading a shorter excerpt or text.",
-        413
-      );
-    }
-
-    const rawContent = candidate?.content?.parts
-      ?.map((part) => part.text || "")
-      .join("")
-      .trim();
-
-    const content = rawContent
-      ?.replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/i, "")
-      .trim();
-
-    if (!content) {
-      throw new CareerSphereError(
-        "Gemini returned an empty response. Please try again.",
-        502
-      );
-    }
-
-    let parsed;
-
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      console.error("Gemini returned invalid JSON:", content);
-
-      throw new CareerSphereError(
-        "Gemini returned an unreadable response. Please try again.",
-        502
-      );
-    }
-
-    if (!Array.isArray(parsed.proposals)) {
-      throw new CareerSphereError(
-        "The Gemini response did not contain a valid suggestions list.",
-        502
-      );
-    }
-
-    return parsed.proposals
-      .map(cleanProposal)
-      .filter(Boolean)
-      .slice(0, MAX_PROPOSALS);
+  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.proposals)) {
+    throw new CareerSphereError(
+      "The AI response did not contain a valid suggestions list.",
+      502
+    );
   }
 
-  throw new CareerSphereError(
-    lastError?.message ||
-      "Gemini is temporarily unavailable. Please try again.",
-    503
+  return {
+    proposals: parsed.proposals
+      .map(cleanProposal)
+      .filter(Boolean)
+      .slice(0, MAX_PROPOSALS),
+    provider: response.provider,
+    model: response.model,
+    fallbackUsed: response.fallbackUsed,
+  };
+}
+
+async function analyzeCareerText(description, options) {
+  return analyzeCareerParts(
+    [{ text: `Extract career profile suggestions from this text:\n\n${description}` }],
+    options
   );
 }
 
-
-
-
-async function analyzeCareerText(description) {
-  return analyzeCareerParts([
-    {
-      text: `Extract career profile suggestions from this text:\n\n${description}`,
-    },
-  ]);
-}
-
-async function analyzeCareerPdf(buffer) {
-  return analyzeCareerParts([
-    {
-      text: "Read the attached CV PDF and extract factual career profile suggestions. Follow the system rules exactly.",
-    },
-    {
-      inlineData: {
-        mimeType: "application/pdf",
-        data: buffer.toString("base64"),
+async function analyzeCareerPdf(buffer, options) {
+  return analyzeCareerParts(
+    [
+      {
+        text: "Read the attached CV PDF and extract factual career profile suggestions. Follow the system rules exactly.",
       },
-    },
-  ]);
+      {
+        inlineData: {
+          mimeType: "application/pdf",
+          data: buffer.toString("base64"),
+        },
+      },
+    ],
+    options
+  );
 }
 
 function extractDocxText(buffer) {
@@ -689,9 +532,28 @@ function extractDocxText(buffer) {
 
 export async function POST(request) {
   try {
+    const user = await getRequestSessionUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Please sign in to use profile extraction." },
+        { status: 401 }
+      );
+    }
+
     const contentType = request.headers.get("content-type") || "";
 
     if (contentType.includes("multipart/form-data")) {
+      const contentLength = Number(request.headers.get("content-length"));
+      if (
+        Number.isFinite(contentLength) &&
+        contentLength > MAX_FILE_SIZE + 1024 * 1024
+      ) {
+        return NextResponse.json(
+          { success: false, message: "CV files must be 10 MB or smaller." },
+          { status: 413 }
+        );
+      }
+
       let formData;
       try {
         formData = await request.formData();
@@ -741,7 +603,18 @@ export async function POST(request) {
       }
 
       const fileBuffer = Buffer.from(await file.arrayBuffer());
-      let proposals;
+      const aiOptions = {
+        userId: user.id,
+        provider:
+          typeof formData.get("provider") === "string"
+            ? formData.get("provider")
+            : "",
+        model:
+          typeof formData.get("model") === "string"
+            ? formData.get("model")
+            : "",
+      };
+      let aiResult;
 
       if (extension === ".pdf") {
         if (fileBuffer.subarray(0, 5).toString("ascii") !== "%PDF-") {
@@ -751,7 +624,7 @@ export async function POST(request) {
           );
         }
 
-        proposals = await analyzeCareerPdf(fileBuffer);
+        aiResult = await analyzeCareerPdf(fileBuffer, aiOptions);
       } else {
         const extractedText = extractDocxText(fileBuffer);
 
@@ -765,20 +638,27 @@ export async function POST(request) {
           );
         }
 
-        proposals = await analyzeCareerText(extractedText);
+        aiResult = await analyzeCareerText(extractedText, aiOptions);
       }
 
       return NextResponse.json({
         success: true,
-        count: proposals.length,
-        proposals,
+        count: aiResult.proposals.length,
+        ...aiResult,
       });
     }
 
     let body;
 
     try {
-      body = await request.json();
+      const raw = await request.text();
+      if (raw.length > MAX_JSON_BODY_LENGTH) {
+        return NextResponse.json(
+          { success: false, message: "Career information request is too large." },
+          { status: 413 }
+        );
+      }
+      body = JSON.parse(raw);
     } catch {
       return NextResponse.json(
         {
@@ -824,26 +704,34 @@ export async function POST(request) {
       );
     }
 
-    const proposals = await analyzeCareerText(description);
+    const aiResult = await analyzeCareerText(description, {
+      userId: user.id,
+      provider: typeof body.provider === "string" ? body.provider : "",
+      model: typeof body.model === "string" ? body.model : "",
+    });
 
     return NextResponse.json({
       success: true,
-      count: proposals.length,
-      proposals,
+      count: aiResult.proposals.length,
+      ...aiResult,
     });
 
 } catch (error) {
-  console.error("CareerSphere profile extraction error:", error);
+  console.error("CareerSphere profile extraction request failed.", {
+    code: error?.code || "unexpected",
+  });
 
   return NextResponse.json(
     {
       success: false,
       message:
-        error.message || "Unable to analyze your career information.",
+        error instanceof CareerSphereError || error instanceof AIServiceError
+          ? error.message
+          : "Unable to analyze your career information.",
     },
     {
       status:
-        error instanceof CareerSphereError
+        error instanceof CareerSphereError || error instanceof AIServiceError
           ? error.status
           : 500,
     }

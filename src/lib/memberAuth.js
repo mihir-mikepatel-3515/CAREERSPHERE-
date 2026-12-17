@@ -1,16 +1,45 @@
 "use client";
 
+import { createClient } from "@/lib/supabase/client";
+import { mapSupabaseUser } from "@/lib/supabase/userMapper";
+
 export const CS_USERS_KEY = "cs_users";
 export const CS_SESSION_KEY = "cs_session";
 
-// Legacy keys retained only for automatic one-time migration so existing browser accounts carry over.
 const LEGACY_MEMBERS_KEY = "careersphere-members";
 const LEGACY_SESSION_KEY = "careersphere-member-session";
+
+const WORKSPACE_STORAGE_PREFIXES = [
+  "careersphere-profile-",
+  "careersphere-proposals-",
+  "careersphere-resumes-",
+  "careersphere-portfolios-",
+  "careersphere-cover-letters-",
+  "careersphere-applications-",
+  "careersphere-saved-jobs-",
+  "careersphere-notification-preferences-",
+  "careersphere-profile-draft-",
+];
 
 function notifyAuthUpdated() {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event("careersphere-auth-updated"));
   window.dispatchEvent(new Event("storage"));
+}
+
+function sanitizeLocalUserRecord(record) {
+  if (!record || typeof record !== "object") return null;
+  const cleaned = { ...record };
+  delete cleaned.password;
+  delete cleaned.passwordHash;
+  delete cleaned.accessToken;
+  delete cleaned.refreshToken;
+  delete cleaned.token;
+  return {
+    ...cleaned,
+    email: String(cleaned.email || "").trim().toLowerCase(),
+    role: cleaned.role === "admin" ? "admin" : "member",
+  };
 }
 
 function migrateLegacyStorageIfNeeded() {
@@ -23,36 +52,68 @@ function migrateLegacyStorageIfNeeded() {
       if (legacyMembersRaw) {
         const parsed = JSON.parse(legacyMembersRaw);
         if (Array.isArray(parsed)) {
-          localStorage.setItem(CS_USERS_KEY, JSON.stringify(parsed));
-        }
-      }
-    }
-
-    const existingSessionRaw = localStorage.getItem(CS_SESSION_KEY);
-    if (!existingSessionRaw) {
-      const legacySessionRaw = localStorage.getItem(LEGACY_SESSION_KEY);
-      if (legacySessionRaw) {
-        const parsedSession = JSON.parse(legacySessionRaw);
-        const userId = parsedSession?.userId || parsedSession?.memberId;
-        if (userId) {
-          const users = JSON.parse(localStorage.getItem(CS_USERS_KEY) || "[]");
-          const matched = Array.isArray(users)
-            ? users.find((u) => u.id === userId)
-            : null;
           localStorage.setItem(
-            CS_SESSION_KEY,
-            JSON.stringify({
-              userId,
-              email: matched?.email || "",
-              loggedInAt: parsedSession.loggedInAt || new Date().toISOString(),
-            })
+            CS_USERS_KEY,
+            JSON.stringify(parsed.map(sanitizeLocalUserRecord).filter(Boolean))
           );
         }
       }
+    } else {
+      const parsed = JSON.parse(existingUsersRaw);
+      if (
+        Array.isArray(parsed) &&
+        parsed.some((u) => u && ("password" in u || "passwordHash" in u || "token" in u))
+      ) {
+        localStorage.setItem(
+          CS_USERS_KEY,
+          JSON.stringify(parsed.map(sanitizeLocalUserRecord).filter(Boolean))
+        );
+      }
+    }
+
+    if (localStorage.getItem(LEGACY_SESSION_KEY)) {
+      localStorage.removeItem(LEGACY_SESSION_KEY);
     }
   } catch {
     // Ignore storage migration errors cleanly
   }
+}
+
+export function migrateLegacyWorkspaceData(oldUserId, newUserId) {
+  if (
+    typeof window === "undefined" ||
+    !oldUserId ||
+    !newUserId ||
+    String(oldUserId) === String(newUserId)
+  ) {
+    return false;
+  }
+
+  let migrated = false;
+  try {
+    for (const prefix of WORKSPACE_STORAGE_PREFIXES) {
+      const oldKey = `${prefix}${oldUserId}`;
+      const newKey = `${prefix}${newUserId}`;
+      const oldValue = localStorage.getItem(oldKey);
+      const existingNewValue = localStorage.getItem(newKey);
+      if (oldValue && !existingNewValue) {
+        localStorage.setItem(newKey, oldValue);
+        migrated = true;
+      }
+    }
+    if (migrated) {
+      localStorage.setItem(
+        `careersphere-migrated-from-${newUserId}`,
+        JSON.stringify({
+          previousUserId: String(oldUserId),
+          migratedAt: new Date().toISOString(),
+        })
+      );
+    }
+  } catch {
+    // Preserve existing keys without failing sign-in
+  }
+  return migrated;
 }
 
 export function getUsers() {
@@ -61,7 +122,7 @@ export function getUsers() {
 
   try {
     const raw = JSON.parse(localStorage.getItem(CS_USERS_KEY) || "[]");
-    return Array.isArray(raw) ? raw : [];
+    return Array.isArray(raw) ? raw.map(sanitizeLocalUserRecord).filter(Boolean) : [];
   } catch {
     return [];
   }
@@ -70,7 +131,10 @@ export function getUsers() {
 export function saveUsers(users) {
   if (typeof window === "undefined") return false;
   try {
-    localStorage.setItem(CS_USERS_KEY, JSON.stringify(users));
+    const sanitized = Array.isArray(users)
+      ? users.map(sanitizeLocalUserRecord).filter(Boolean)
+      : [];
+    localStorage.setItem(CS_USERS_KEY, JSON.stringify(sanitized));
     notifyAuthUpdated();
     return true;
   } catch {
@@ -126,7 +190,53 @@ export function getCurrentUser() {
   return getUsers().find((u) => u.id === session.userId) || null;
 }
 
-export function registerUser({ name, email, password, confirmPassword }) {
+export function upsertSyncedUser(serverUser) {
+  if (typeof window === "undefined" || !serverUser?.id) return null;
+  const users = getUsers();
+  const normalizedEmail = String(serverUser.email || "").trim().toLowerCase();
+
+  const byIdIdx = users.findIndex((u) => u.id === serverUser.id);
+  const byEmailIdx =
+    byIdIdx >= 0
+      ? byIdIdx
+      : users.findIndex(
+          (u) => normalizedEmail && String(u.email || "").toLowerCase() === normalizedEmail
+        );
+
+  const previousRecord = byEmailIdx >= 0 ? users[byEmailIdx] : null;
+  if (previousRecord?.id && previousRecord.id !== serverUser.id) {
+    migrateLegacyWorkspaceData(previousRecord.id, serverUser.id);
+  }
+
+  const mergedUser = sanitizeLocalUserRecord(
+    previousRecord
+      ? {
+          ...previousRecord,
+          ...serverUser,
+          id: serverUser.id,
+          email: normalizedEmail,
+          role: serverUser.role === "admin" ? "admin" : "member",
+          profile: previousRecord.profile || {},
+        }
+      : {
+          ...serverUser,
+          email: normalizedEmail,
+          role: serverUser.role === "admin" ? "admin" : "member",
+          profile: {},
+        }
+  );
+
+  const nextUsers =
+    byEmailIdx >= 0
+      ? users.map((u, i) => (i === byEmailIdx ? mergedUser : u))
+      : [...users, mergedUser];
+
+  saveUsers(nextUsers);
+  setSession(mergedUser);
+  return mergedUser;
+}
+
+export async function registerUser({ name, email, password, confirmPassword }) {
   if (typeof window === "undefined") {
     return { success: false, message: "Registration is available in the browser only." };
   }
@@ -149,45 +259,64 @@ export function registerUser({ name, email, password, confirmPassword }) {
     return { success: false, message: "Passwords do not match." };
   }
 
-  const users = getUsers();
-  const duplicate = users.find(
-    (item) => String(item.email || "").toLowerCase() === normalizedEmail
-  );
-  if (duplicate) {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizedEmail,
+      password: rawPassword,
+      options: {
+        data: {
+          full_name: trimmedName,
+        },
+        emailRedirectTo: `${window.location.origin}/auth/confirm?next=/candidate/dashboard`,
+      },
+    });
+
+    if (error) {
+      return {
+        success: false,
+        message: error.message || "Unable to register account.",
+      };
+    }
+
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return {
+        success: false,
+        message: "An account with this email already exists. Please sign in.",
+      };
+    }
+
+    const mapped = mapSupabaseUser(data?.user);
+    if (!mapped) {
+      return { success: false, message: "Unable to create user account." };
+    }
+
+    if (data?.session) {
+      const synced = upsertSyncedUser(mapped);
+      return {
+        success: true,
+        user: synced,
+        member: synced,
+        needsEmailConfirmation: false,
+      };
+    }
+
+    return {
+      success: true,
+      user: mapped,
+      member: mapped,
+      needsEmailConfirmation: true,
+      email: normalizedEmail,
+    };
+  } catch (err) {
     return {
       success: false,
-      message: "An account with this email already exists. Please sign in.",
+      message: err?.message || "Unable to connect to authentication service.",
     };
   }
-
-  const newUser = {
-    id: `USR-${Date.now()}`,
-    name: trimmedName,
-    email: normalizedEmail,
-    password: rawPassword,
-    mobile: "",
-    role: "member",
-    plan: "free",
-    emailVerified: false,
-    mobileVerified: false,
-    profile: {},
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-
-  if (!saveUsers([...users, newUser])) {
-    return { success: false, message: "Unable to save account in browser storage." };
-  }
-
-  if (!setSession(newUser)) {
-    saveUsers(users);
-    return { success: false, message: "Unable to create user session." };
-  }
-
-  return { success: true, user: newUser, member: newUser };
 }
 
-export function loginUser({ email, password }) {
+export async function loginUser({ email, password }) {
   if (typeof window === "undefined") {
     return { success: false, message: "Sign in is available in the browser only." };
   }
@@ -199,49 +328,75 @@ export function loginUser({ email, password }) {
     return { success: false, message: "Please enter your email and password." };
   }
 
-  const users = getUsers();
-  const matched = users.find(
-    (u) =>
-      String(u.email || "").toLowerCase() === normalizedEmail &&
-      String(u.password || "") === rawPassword
-  );
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password: rawPassword,
+    });
 
-  if (!matched) {
-    return { success: false, message: "Invalid email or password." };
+    if (error) {
+      const needsEmailConfirmation = /email not confirmed/i.test(error.message || "");
+      return {
+        success: false,
+        needsEmailConfirmation,
+        email: normalizedEmail,
+        message: needsEmailConfirmation
+          ? "Please confirm your email address before signing in."
+          : "Invalid email or password.",
+      };
+    }
+
+    const mapped = mapSupabaseUser(data?.user);
+    if (!mapped) {
+      return { success: false, message: "Unable to load user profile." };
+    }
+
+    const synced = upsertSyncedUser(mapped);
+    return { success: true, user: synced, member: synced };
+  } catch (err) {
+    return {
+      success: false,
+      message: err?.message || "Unable to sign in right now.",
+    };
   }
-
-  if (!setSession(matched)) {
-    return { success: false, message: "Unable to start sign-in session." };
-  }
-
-  return { success: true, user: matched, member: matched };
 }
 
-export function verifyResetEmail(email) {
+export async function verifyResetEmail(email) {
+  if (typeof window === "undefined") {
+    return { success: false, message: "Password recovery is available in the browser only." };
+  }
+
   const normalizedEmail = String(email || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     return { success: false, message: "Please enter a valid email address." };
   }
 
-  const matched = getUsers().find(
-    (u) => String(u.email || "").toLowerCase() === normalizedEmail
-  );
-
-  if (!matched) {
+  try {
+    const supabase = createClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+      redirectTo: `${window.location.origin}/auth/confirm?type=recovery&next=/reset-password`,
+    });
+    if (error) {
+      return {
+        success: false,
+        message: error.message || "Unable to send password reset email.",
+      };
+    }
+    return {
+      success: true,
+      email: normalizedEmail,
+      message: "If an account exists for this email, a password reset link has been sent.",
+    };
+  } catch (err) {
     return {
       success: false,
-      message: "No account was found with that email address.",
+      message: err?.message || "Unable to send password reset email.",
     };
   }
-
-  return {
-    success: true,
-    user: { id: matched.id, name: matched.name, email: matched.email },
-  };
 }
 
-export function resetPassword({ email, newPassword, confirmPassword }) {
-  const normalizedEmail = String(email || "").trim().toLowerCase();
+export async function resetPassword({ newPassword, confirmPassword }) {
   const nextPass = String(newPassword || "");
   const confirmPass = String(confirmPassword || "");
 
@@ -252,34 +407,37 @@ export function resetPassword({ email, newPassword, confirmPassword }) {
     return { success: false, message: "New password and confirm password do not match." };
   }
 
-  const users = getUsers();
-  const index = users.findIndex(
-    (u) => String(u.email || "").toLowerCase() === normalizedEmail
-  );
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.updateUser({ password: nextPass });
+    if (error) {
+      return {
+        success: false,
+        message: error.message || "Password reset session is invalid or expired.",
+      };
+    }
 
-  if (index === -1) {
-    return { success: false, message: "Registered email could not be found." };
+    const mapped = mapSupabaseUser(data?.user);
+    if (mapped) {
+      upsertSyncedUser(mapped);
+    }
+
+    return {
+      success: true,
+      user: mapped,
+      message: "Your password has been updated.",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: err?.message || "Unable to reset password.",
+    };
   }
-
-  const updated = {
-    ...users[index],
-    password: nextPass,
-    updatedAt: new Date().toISOString(),
-  };
-
-  const nextUsers = [...users];
-  nextUsers[index] = updated;
-
-  if (!saveUsers(nextUsers)) {
-    return { success: false, message: "Unable to save new password." };
-  }
-
-  return { success: true, user: updated };
 }
 
-export function changePassword({ currentPassword, newPassword, confirmPassword }) {
+export async function changePassword({ currentPassword, newPassword, confirmPassword }) {
   const active = getCurrentUser();
-  if (!active) {
+  if (!active?.email) {
     return { success: false, message: "Please sign in first." };
   }
 
@@ -287,8 +445,8 @@ export function changePassword({ currentPassword, newPassword, confirmPassword }
   const nextInput = String(newPassword || "");
   const confirmInput = String(confirmPassword || "");
 
-  if (currentInput !== String(active.password || "")) {
-    return { success: false, message: "Current password is incorrect." };
+  if (!currentInput) {
+    return { success: false, message: "Please enter your current password." };
   }
   if (nextInput.length < 8) {
     return { success: false, message: "New password must be at least 8 characters." };
@@ -306,26 +464,38 @@ export function changePassword({ currentPassword, newPassword, confirmPassword }
     };
   }
 
-  const users = getUsers();
-  const index = users.findIndex((u) => u.id === active.id);
-  if (index === -1) {
-    return { success: false, message: "Account record could not be found." };
+  try {
+    const supabase = createClient();
+    const { error: verifyErr } = await supabase.auth.signInWithPassword({
+      email: active.email,
+      password: currentInput,
+    });
+    if (verifyErr) {
+      return { success: false, message: "Current password is incorrect." };
+    }
+
+    const { data, error: updateErr } = await supabase.auth.updateUser({
+      password: nextInput,
+    });
+    if (updateErr) {
+      return {
+        success: false,
+        message: updateErr.message || "Unable to update password.",
+      };
+    }
+
+    const mapped = mapSupabaseUser(data?.user);
+    return {
+      success: true,
+      user: mapped || active,
+      message: "Password updated successfully.",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: err?.message || "Unable to update password.",
+    };
   }
-
-  const updated = {
-    ...users[index],
-    password: nextInput,
-    updatedAt: new Date().toISOString(),
-  };
-
-  const nextUsers = [...users];
-  nextUsers[index] = updated;
-
-  if (!saveUsers(nextUsers)) {
-    return { success: false, message: "Unable to save updated password." };
-  }
-
-  return { success: true, user: updated };
 }
 
 export function updateProfileForCurrentUser(nextProfile) {
@@ -340,12 +510,12 @@ export function updateProfileForCurrentUser(nextProfile) {
     return { success: false, message: "Account record could not be found." };
   }
 
-  const updated = {
+  const updated = sanitizeLocalUserRecord({
     ...users[index],
     name: nextProfile?.personalInfo?.fullName || users[index].name,
     profile: nextProfile,
     updatedAt: new Date().toISOString(),
-  };
+  });
 
   const nextUsers = [...users];
   nextUsers[index] = updated;
@@ -371,6 +541,15 @@ export function getCurrentMember() {
 
 export function logoutMember() {
   clearSession();
+  if (typeof window !== "undefined") {
+    try {
+      const supabase = createClient();
+      supabase.auth.signOut().catch(() => null);
+    } catch {
+      // Ignore offline errors
+    }
+    fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+  }
 }
 
 export function createMemberSession(member) {
@@ -391,8 +570,8 @@ export function registerMember(member) {
   return registerUser({
     name: member?.name,
     email: member?.email,
-    password: member?.password || "CareerSphere2026",
-    confirmPassword: member?.password || "CareerSphere2026",
+    password: member?.password,
+    confirmPassword: member?.confirmPassword ?? member?.password,
   });
 }
 
@@ -434,13 +613,13 @@ export function updateMember(memberId, changes = {}) {
     return { success: false, message: "Another account already uses this email." };
   }
 
-  const updatedMember = {
+  // Never allow client-side elevation to admin
+  const updatedMember = sanitizeLocalUserRecord({
     ...currentMember,
     name: updatedName,
     email: updatedEmail,
     mobile: updatedMobile,
-    role: changes.role || currentMember.role || "member",
-    plan: changes.plan === "pro" ? "pro" : changes.plan === "free" ? "free" : currentMember.plan || "free",
+    role: currentMember.role === "admin" ? "admin" : "member",
     profile: changes.profile !== undefined ? changes.profile : currentMember.profile,
     emailVerified:
       changes.emailVerified !== undefined
@@ -451,7 +630,7 @@ export function updateMember(memberId, changes = {}) {
         ? Boolean(changes.mobileVerified)
         : currentMember.mobileVerified,
     updatedAt: new Date().toISOString(),
-  };
+  });
 
   const nextUsers = [...users];
   nextUsers[memberIndex] = updatedMember;
@@ -461,44 +640,6 @@ export function updateMember(memberId, changes = {}) {
   }
 
   return { success: true, member: updatedMember, user: updatedMember };
-}
-
-export function upsertSyncedUser(serverUser, passwordForLocalMirror = "") {
-  if (typeof window === "undefined" || !serverUser?.id) return null;
-  const users = getUsers();
-  const normalizedEmail = String(serverUser.email || "").trim().toLowerCase();
-  const existingIdx = users.findIndex(
-    (u) => u.id === serverUser.id || String(u.email || "").toLowerCase() === normalizedEmail
-  );
-
-  const mergedUser =
-    existingIdx >= 0
-      ? {
-          ...users[existingIdx],
-          ...serverUser,
-          email: normalizedEmail,
-          password: passwordForLocalMirror || users[existingIdx].password || "",
-          role: serverUser.role || users[existingIdx].role || "member",
-          plan: serverUser.plan || users[existingIdx].plan || "free",
-          profile: users[existingIdx].profile || {},
-        }
-      : {
-          ...serverUser,
-          email: normalizedEmail,
-          password: passwordForLocalMirror,
-          role: serverUser.role || "member",
-          plan: serverUser.plan || "free",
-          profile: {},
-        };
-
-  const nextUsers =
-    existingIdx >= 0
-      ? users.map((u, i) => (i === existingIdx ? mergedUser : u))
-      : [...users, mergedUser];
-
-  saveUsers(nextUsers);
-  setSession(mergedUser);
-  return mergedUser;
 }
 
 export function deleteUserLocally(userId) {

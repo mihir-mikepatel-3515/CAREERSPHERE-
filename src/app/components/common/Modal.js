@@ -41,7 +41,7 @@ export default function Modal({ open = false, title, children, onClose, size = "
         role="dialog"
         aria-modal="true"
         aria-label={title || "Dialog"}
-        className={`flex flex-col overflow-hidden bg-white shadow-2xl ${
+        className={`cs-themed-dialog flex flex-col overflow-hidden shadow-2xl ${
           fullscreen
             ? "h-[96vh] w-[96vw] max-w-none rounded-xl"
             : `max-h-[90vh] w-full ${widths[size] || widths.lg} rounded-2xl`

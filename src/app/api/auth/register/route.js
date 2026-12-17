@@ -35,7 +35,6 @@ export async function POST(request) {
       email,
       mobile: "",
       role: "member",
-      plan: "free",
       emailVerified: false,
       passwordHash: hashPassword(password),
       createdAt: now,

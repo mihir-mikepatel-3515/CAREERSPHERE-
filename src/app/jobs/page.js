@@ -1,4 +1,5 @@
-import JobFinder from "@/app/components/jobs/JobFinder";
+import { Suspense } from "react";
+import AggregatedJobBoard from "@/app/components/jobs/AggregatedJobBoard";
 import Footer from "@/app/components/layout/Footer";
 
 export const metadata = {
@@ -10,7 +11,9 @@ export const metadata = {
 export default function JobsPage() {
   return (
     <main>
-      <JobFinder basePath="/jobs" />
+      <Suspense fallback={<div style={{ padding: 32 }}>Loading job search…</div>}>
+        <AggregatedJobBoard />
+      </Suspense>
       <Footer />
     </main>
   );

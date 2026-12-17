@@ -179,7 +179,11 @@ export default function ProfileAllSectionsView({
   const sectionItems = useMemo(() => {
     return steps.map((step) => {
       const sectionKey = step.section;
-      const value = sectionKey ? profile?.[sectionKey] : null;
+      const rawValue = sectionKey ? profile?.[sectionKey] : null;
+      const value =
+        sectionKey === "professionalHeadline" && !hasSectionData(rawValue)
+          ? profile?.personalInfo?.headline || ""
+          : rawValue;
       const filled = hasSectionData(value);
       return { step, sectionKey, value, filled };
     });
@@ -202,7 +206,7 @@ export default function ProfileAllSectionsView({
         ? emptyItems
         : sectionItems;
 
-  const effectiveOpenId = openStepId ?? (visibleItems[0]?.step?.id || null);
+  const effectiveOpenId = openStepId || null;
 
   function toggleAccordion(stepId) {
     setOpenStepId((prev) => {
@@ -305,6 +309,7 @@ export default function ProfileAllSectionsView({
                     type="button"
                     className="cs-all-profile-accordion-trigger"
                     aria-expanded={isOpen}
+                    aria-controls={`profile-section-${step.id}`}
                     onClick={() => toggleAccordion(step.id)}
                   >
                     <div className="cs-all-profile-accordion-title">
@@ -334,7 +339,11 @@ export default function ProfileAllSectionsView({
                   </button>
                 </div>
 
-                {isOpen && (
+                <div
+                  id={`profile-section-${step.id}`}
+                  className={`cs-all-profile-accordion-collapse ${isOpen ? "is-open" : ""}`}
+                  aria-hidden={!isOpen}
+                >
                   <div className="cs-all-profile-accordion-body">
                     {!filled && (
                       <p className="cs-all-profile-empty-note">{step.description}</p>
@@ -376,7 +385,7 @@ export default function ProfileAllSectionsView({
                       </div>
                     )}
                   </div>
-                )}
+                </div>
               </article>
             );
           })}

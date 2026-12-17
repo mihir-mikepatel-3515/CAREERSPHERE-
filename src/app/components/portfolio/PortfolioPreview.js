@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -67,6 +67,18 @@ function formatTechTags(raw) {
     .split(/[,|/]/)
     .map((t) => t.trim())
     .filter(Boolean);
+}
+
+function portfolioProjectKey(project) {
+  return String(
+    project?.id ||
+      project?.projectName ||
+      project?.name ||
+      project?.title ||
+      project?.description ||
+      project?.projectDescription ||
+      ""
+  );
 }
 
 export default function PortfolioPreview({
@@ -204,6 +216,14 @@ export default function PortfolioPreview({
     return filtered.length ? filtered : projects;
   }, [projects, featured]);
 
+  const getProjectDescription = useCallback((project) => {
+    const key = portfolioProjectKey(project);
+    return (
+      text(customizations.projectCopy?.[key]) ||
+      text(project?.description || project?.projectDescription)
+    );
+  }, [customizations.projectCopy]);
+
   const projectFilters = useMemo(() => {
     const tags = new Set(["All"]);
     baseProjects.forEach((p) => {
@@ -265,12 +285,12 @@ export default function PortfolioPreview({
         activeTech === "All" || techTags.includes(activeTech.toLowerCase());
       if (!matchesTech) return false;
       if (!selectedSkill) return true;
-      const corpus = `${proj?.projectName || ""} ${proj?.description || ""} ${
+      const corpus = `${proj?.projectName || ""} ${getProjectDescription(proj)} ${
         proj?.technologies || ""
       }`.toLowerCase();
       return corpus.includes(selectedSkill.toLowerCase());
     });
-  }, [activeTech, baseProjects, selectedSkill]);
+  }, [activeTech, baseProjects, selectedSkill, getProjectDescription]);
 
   function handleContactSubmit(event) {
     event.preventDefault();
@@ -335,7 +355,7 @@ export default function PortfolioPreview({
             {filteredProjects.map((item, index) => {
               const title = text(item?.projectName || item?.name || item?.title);
               const role = text(item?.role);
-              const description = text(item?.description || item?.projectDescription);
+              const description = getProjectDescription(item);
               const techTags = formatTechTags(item?.technologies);
               if (!title && !description) return null;
 
@@ -402,7 +422,7 @@ export default function PortfolioPreview({
           {filteredProjects.map((item, index) => {
             const title = text(item?.projectName || item?.name || item?.title);
             const role = text(item?.role);
-            const description = text(item?.description || item?.projectDescription);
+            const description = getProjectDescription(item);
             const techTags = formatTechTags(item?.technologies);
             const projectHref = safeExternalHref(item?.projectUrl);
             if (!title && !description) return null;
@@ -1307,8 +1327,7 @@ export default function PortfolioPreview({
                   <span className="wx-pf-drawer-label">Problem &amp; Project Brief</span>
                   <p>
                     {text(
-                      selectedCaseStudy.item?.description ||
-                        selectedCaseStudy.item?.projectDescription
+                      getProjectDescription(selectedCaseStudy.item)
                     ) || "Project details summarized from approved Master Profile."}
                   </p>
                 </div>

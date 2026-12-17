@@ -6,11 +6,12 @@
 export const AUTH_COOKIE_NAME = "cs_auth_token";
 
 function getSecret() {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.GEMINI_API_KEY ||
-    "careersphere-dev-auth-secret-change-in-production"
-  );
+  const secret = String(process.env.AUTH_SECRET || "").trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET must be configured in production.");
+  }
+  return "careersphere-dev-auth-secret-change-in-production";
 }
 
 function bytesToBase64Url(bytes) {
@@ -97,7 +98,6 @@ export async function signSessionToken(user) {
       email: user.email,
       name: user.name,
       role: user.role === "admin" ? "admin" : "member",
-      plan: user.plan === "pro" ? "pro" : "free",
       emailVerified: Boolean(user.emailVerified),
     },
     60 * 60 * 24 * 7

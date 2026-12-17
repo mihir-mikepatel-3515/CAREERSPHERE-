@@ -133,22 +133,6 @@ export default function Navbar() {
                   <small>{member.email}</small>
                 </span>
               </Link>
-              <Link
-                href="/"
-                className="login-link"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Open CareerSphere home workspace"
-              >
-                Workspace
-              </Link>
-              <Link
-                href="/candidate/dashboard"
-                className="register-btn"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Open CareerSphere user dashboard"
-              >
-                Dashboard
-              </Link>
             </>
           ) : (
             <>

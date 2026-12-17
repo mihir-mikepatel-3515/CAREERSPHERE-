@@ -15,10 +15,11 @@ import {
   ArrowRight,
   ChevronDown,
   CircleUserRound,
+  Globe,
   LayoutDashboard,
-  Target,
   LockKeyhole,
   Mail,
+  Settings,
 } from "lucide-react";
 
 import { getCurrentMember } from "@/lib/memberAuth";
@@ -29,8 +30,8 @@ import { AnimatedNumber } from "@/app/components/common/MotionPrimitives";
 import {
   getProfileData,
   getProfileCompletionDetails,
+  calculateProfileCompletion,
   canAccessResume,
-  canAccessPortfolio,
   createProfileProposals,
 } from "@/lib/profileManager";
 
@@ -72,7 +73,7 @@ function getStatusClass(status) {
 export default function CandidateDashboardPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("overview");
-  const [resumeActionsOpen, setResumeActionsOpen] = useState(true);
+  const [resumeActionsOpen, setResumeActionsOpen] = useState(false);
 
   const [dashboard, setDashboard] = useState({
     loaded: false,
@@ -84,7 +85,6 @@ export default function CandidateDashboardPage() {
     resumes: [],
     coverLetters: [],
     resumeAccess: false,
-    portfolioAccess: false,
   });
 
   const loadDashboard = useCallback(() => {
@@ -104,7 +104,7 @@ export default function CandidateDashboardPage() {
 
       const completion = Math.min(
         100,
-        Math.max(0, Number(completionDetails?.percentage) || 0)
+        Math.max(0, Number(calculateProfileCompletion(profile)) || 0)
       );
 
       setDashboard({
@@ -124,7 +124,6 @@ export default function CandidateDashboardPage() {
         resumes: Array.isArray(resumes) ? resumes : [],
         coverLetters: Array.isArray(coverLetters) ? coverLetters : [],
         resumeAccess: canAccessResume(profile),
-        portfolioAccess: canAccessPortfolio(profile),
       });
     } catch (error) {
       console.error("Unable to load dashboard data:", error);
@@ -248,6 +247,10 @@ export default function CandidateDashboardPage() {
     },
   ];
 
+  function handleBuilderNavigation(event, builder) {
+    return;
+  }
+
   if (!dashboard.loaded) {
     return (
       <div className="cs-page">
@@ -353,8 +356,13 @@ export default function CandidateDashboardPage() {
               <span>Build your resume</span>
               <ChevronDown size={16} aria-hidden="true" />
             </button>
-            {resumeActionsOpen && (
-              <div id="cs-resume-action-list">
+            <div
+              id="cs-resume-action-list"
+              className={`cs-resume-action-content ${resumeActionsOpen ? "is-expanded" : ""}`}
+              aria-hidden={!resumeActionsOpen}
+              inert={!resumeActionsOpen}
+            >
+              <div className="cs-resume-action-content-inner">
                 <ProfileInputMethods
                   variant="dashboard-compact"
                   onAnalyzeText={handleDashboardAnalysis}
@@ -363,77 +371,165 @@ export default function CandidateDashboardPage() {
                   onShowManualFormChange={handleManualProfileRedirect}
                 />
               </div>
-            )}
+            </div>
           </section>
 
           <ProfileUnlockStatus />
 
-          {/* QUICK ACTIONS */}
-          <section className="cs-panel cs-quick-actions">
+          {/* QUICK ACCESS */}
+          <section className="cs-panel cs-quick-access">
             <div className="cs-panel-heading">
               <div>
-                <h2>Quick actions</h2>
-                <p>Continue building your career.</p>
+                <h2>Quick Access</h2>
+                <p>Continue building your professional profile and career.</p>
               </div>
-              <button
-                type="button"
-                className="cs-text-link"
-                onClick={() => setActiveTab("ai-builder")}
-              >
-                Open AI Builder <ArrowRight size={16} />
-              </button>
             </div>
 
-            <div className="cs-quick-actions-grid">
-              <Link href="/candidate/profile" className="cs-action-card">
-                <div className="cs-action-icon blue">
-                  <CircleUserRound size={18} />
+            <div className="cs-quick-access-grid">
+              <article className="cs-quick-access-card">
+                <div className="cs-quick-access-icon is-blue">
+                  <LayoutDashboard size={20} aria-hidden="true" />
                 </div>
-                <div>
-                  <strong>Master Profile</strong>
-                  <span>Add &amp; review info</span>
+                <div className="cs-quick-access-copy">
+                  <h3>Workspace</h3>
+                  <p>Your candidate dashboard and career activity.</p>
                 </div>
-                <ArrowUpRight size={16} />
-              </Link>
+                <Link href="/candidate/dashboard" className="cs-quick-access-link">
+                  Open Workspace <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              </article>
 
-              <Link
-                href={dashboard.resumeAccess ? "/candidate/resume" : "/candidate/profile"}
-                className="cs-action-card"
-              >
-                <div className="cs-action-icon purple">
-                  {dashboard.resumeAccess ? <Sparkles size={18} /> : <LockKeyhole size={18} />}
-                </div>
-                <div>
-                  <strong>{dashboard.resumeAccess ? "Build Resume" : "Resume Studio"}</strong>
-                  <span>{dashboard.resumeAccess ? "Ready to create" : "Unlocks at 60%"}</span>
-                </div>
-                <ArrowUpRight size={16} />
-              </Link>
+              {[
+                {
+                  title: "Resume Builder",
+                  description: "Create a polished, tailored resume.",
+                  href: "/candidate/resume",
+                  key: "resume",
+                  icon: FileText,
+                },
+                {
+                  title: "CV Builder",
+                  description: "Build and customize your CV layout.",
+                  href: "/candidate/cv",
+                  key: "cv",
+                  icon: FileText,
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                const unlocked = dashboard.resumeAccess;
 
-              <Link
-                href={dashboard.portfolioAccess ? "/candidate/portfolio" : "/candidate/profile"}
-                className="cs-action-card"
-              >
-                <div className="cs-action-icon orange">
-                  {dashboard.portfolioAccess ? <Target size={18} /> : <LockKeyhole size={18} />}
-                </div>
-                <div>
-                  <strong>{dashboard.portfolioAccess ? "My Portfolio" : "Portfolio"}</strong>
-                  <span>{dashboard.portfolioAccess ? "Showcase projects" : "Unlocks at 80%"}</span>
-                </div>
-                <ArrowUpRight size={16} />
-              </Link>
+                return (
+                  <div
+                    role="group"
+                    className={`cs-quick-access-card ${unlocked ? "" : "is-locked"}`}
+                    key={item.key}
+                    aria-label={`${item.title}${unlocked ? "" : ", locked"}`}
+                    aria-disabled={!unlocked}
+                  >
+                    <div className="cs-quick-access-icon is-purple">
+                      {unlocked ? (
+                        <Icon size={20} aria-hidden="true" />
+                      ) : (
+                        <LockKeyhole size={19} aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="cs-quick-access-copy">
+                      <h3>{item.title}</h3>
+                      <p>{item.description}</p>
+                    </div>
+                    {unlocked ? (
+                      <Link
+                        href={item.href}
+                        className="cs-quick-access-link"
+                        onClick={(event) => handleBuilderNavigation(event, item.key)}
+                      >
+                        Open {item.title} <ArrowUpRight size={16} aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <>
+                        <div
+                          className="cs-quick-access-progress"
+                          role="progressbar"
+                          aria-valuenow={dashboard.completion}
+                          aria-valuemin={0}
+                          aria-valuemax={60}
+                          aria-label={`${dashboard.completion}% of 60% profile completion required`}
+                        >
+                          <span>{dashboard.completion}% / 60% Profile Complete</span>
+                          <div className="cs-quick-access-progress-track">
+                            <span
+                              style={{
+                                width: `${Math.min(100, (dashboard.completion / 60) * 100)}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <p className="cs-quick-access-helper">
+                          Complete at least 60% of your profile to unlock {item.title}.
+                        </p>
+                        <Link
+                          href="/candidate/profile"
+                          className="cs-quick-access-link"
+                        >
+                          Complete Profile <ArrowUpRight size={16} aria-hidden="true" />
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
 
-              <Link href="/candidate/jobs" className="cs-action-card">
-                <div className="cs-action-icon green">
-                  <BriefcaseBusiness size={18} />
+              <article className="cs-quick-access-card">
+                <div className="cs-quick-access-icon is-green">
+                  <Globe size={20} aria-hidden="true" />
                 </div>
-                <div>
-                  <strong>Find Jobs</strong>
-                  <span>Explore listings</span>
+                <div className="cs-quick-access-copy">
+                  <h3>Online Portfolio</h3>
+                  <p>Design your portfolio and showcase your work.</p>
                 </div>
-                <ArrowUpRight size={16} />
-              </Link>
+                <Link href="/candidate/portfolio" className="cs-quick-access-link">
+                  Open Portfolio <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              </article>
+
+              <article className="cs-quick-access-card">
+                <div className="cs-quick-access-icon is-blue">
+                  <CircleUserRound size={20} aria-hidden="true" />
+                </div>
+                <div className="cs-quick-access-copy">
+                  <h3>My Profile</h3>
+                  <p>Review and strengthen your Master Profile.</p>
+                </div>
+                <div
+                  className="cs-quick-access-profile-progress"
+                  role="progressbar"
+                  aria-valuenow={dashboard.completion}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={`Profile ${dashboard.completion}% complete`}
+                >
+                  <span>{dashboard.completion}% Complete</span>
+                  <div className="cs-quick-access-progress-track">
+                    <span style={{ width: `${dashboard.completion}%` }} />
+                  </div>
+                </div>
+                <Link href="/candidate/profile" className="cs-quick-access-link">
+                  Update Profile <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              </article>
+
+              <article className="cs-quick-access-card">
+                <div className="cs-quick-access-icon is-slate">
+                  <Settings size={20} aria-hidden="true" />
+                </div>
+                <div className="cs-quick-access-copy">
+                  <h3>Account Settings</h3>
+                  <p>Manage your account preferences and security.</p>
+                </div>
+                <Link href="/candidate/settings" className="cs-quick-access-link">
+                  Open Settings <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              </article>
             </div>
           </section>
 
@@ -490,7 +586,7 @@ export default function CandidateDashboardPage() {
           <div className="cs-ai-builder-note">
             <LockKeyhole size={16} />
             <span>
-              Resume Studio unlocks at 60% completion and Portfolio Studio unlocks at 80%.
+              Resume and CV Builders unlock at 60% completion. Portfolio Studio is always available; public publishing requires 80%.
             </span>
           </div>
         </section>

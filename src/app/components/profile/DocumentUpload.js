@@ -18,6 +18,7 @@ import { extractProfileFromDocument } from "@/lib/profileExtraction";
 export default function DocumentUpload({
   onFileSelected,
   onAnalyze,
+  aiSelection,
 }) {
   const inputRef = useRef(null);
 
@@ -69,7 +70,8 @@ export default function DocumentUpload({
     try {
       setLoading(true);
 
-      const proposals = await extractProfileFromDocument(file);
+      const extraction = await extractProfileFromDocument(file, aiSelection);
+      const proposals = extraction.proposals;
 
       if (!Array.isArray(proposals) || proposals.length === 0) {
         setError("No profile information was found in this document.");
@@ -90,7 +92,11 @@ export default function DocumentUpload({
       }
 
       setSuccess(
-        `${proposals.length} suggestions are ready for your review.`
+        `${proposals.length} suggestions are ready for your review.${
+          extraction.fallbackUsed
+            ? ` Generated with ${extraction.provider} fallback.`
+            : ""
+        }`
       );
     } catch (error) {
       setError(

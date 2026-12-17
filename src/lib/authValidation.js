@@ -83,7 +83,6 @@ export const updateAccountSchema = z.object({
     .trim()
     .max(24, "Mobile number is too long.")
     .optional(),
-  plan: z.enum(["free", "pro"]).optional(),
 });
 
 export const deleteAccountSchema = z.object({

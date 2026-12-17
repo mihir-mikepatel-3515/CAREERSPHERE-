@@ -2,16 +2,15 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { createClient as createSupabaseServiceClient } from "@supabase/supabase-js";
 import { AUTH_COOKIE_NAME, signSessionToken, verifySessionToken } from "@/lib/authToken";
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 
 const STORE_FILE = path.join("/tmp", "careersphere-phase1-accounts.json");
 
-const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || "admin@careersphere.local")
-  .trim()
-  .toLowerCase();
-const ADMIN_PASSCODE = String(
-  process.env.ADMIN_PASSCODE || "CareerSphereAdmin2026"
-).trim();
+const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+const ADMIN_PASSCODE = String(process.env.ADMIN_PASSCODE || "").trim();
 
 function getMemoryStore() {
   if (!globalThis.__csAuthAccountsStore) {
@@ -46,10 +45,12 @@ export function verifyPasswordHash(password, storedHash) {
 }
 
 function ensureSeedAdmin(users) {
-  const hasAdmin = users.some(
+  const nonSeedUsers = users.filter((user) => user.id !== "ADM-DEFAULT");
+  if (!ADMIN_EMAIL || !ADMIN_PASSCODE) return nonSeedUsers;
+  const hasAdmin = nonSeedUsers.some(
     (u) => u.email === ADMIN_EMAIL && u.role === "admin"
   );
-  if (hasAdmin) return users;
+  if (hasAdmin) return nonSeedUsers;
   const now = new Date().toISOString();
   return [
     {
@@ -58,13 +59,12 @@ function ensureSeedAdmin(users) {
       email: ADMIN_EMAIL,
       mobile: "",
       role: "admin",
-      plan: "pro",
       emailVerified: true,
       passwordHash: hashPassword(ADMIN_PASSCODE),
       createdAt: now,
       updatedAt: now,
     },
-    ...users,
+    ...nonSeedUsers,
   ];
 }
 
@@ -90,8 +90,18 @@ export function readServerUsers() {
   return seeded;
 }
 
-export function writeServerUsers(users) {
+export function writeServerUsers(users, { requirePersistence = false } = {}) {
   const seeded = ensureSeedAdmin(users);
+  if (requirePersistence) {
+    try {
+      fs.writeFileSync(STORE_FILE, JSON.stringify(seeded, null, 2), "utf8");
+    } catch {
+      throw new Error("Server account storage is unavailable.");
+    }
+    setMemoryStore(seeded);
+    return seeded;
+  }
+
   setMemoryStore(seeded);
   try {
     fs.writeFileSync(STORE_FILE, JSON.stringify(seeded, null, 2), "utf8");
@@ -122,7 +132,6 @@ export function sanitizeServerUser(user) {
     email: user.email,
     mobile: user.mobile || "",
     role: user.role === "admin" ? "admin" : "member",
-    plan: user.plan === "pro" ? "pro" : "free",
     emailVerified: Boolean(user.emailVerified),
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
@@ -151,26 +160,68 @@ export function clearAuthCookie(response) {
   return response;
 }
 
+export function getSupabaseAdminClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!url || !serviceKey) return null;
+  return createSupabaseServiceClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export async function readSupabaseProfileRow(supabase, userId) {
+  if (!supabase || !userId) return null;
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, email, full_name, mobile, role, email_verified, created_at, updated_at")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) return null;
+    return data || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getRequestSessionUser(request) {
-  const cookieToken = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && data?.user) {
+      const profileRow = await readSupabaseProfileRow(supabase, data.user.id);
+      return mapSupabaseUser(data.user, profileRow);
+    }
+  } catch {
+    // Fall through cleanly to signed cookie check (used for configured admin login)
+  }
+
+  const cookieToken = request?.cookies?.get(AUTH_COOKIE_NAME)?.value;
   if (!cookieToken) return null;
   const payload = await verifySessionToken(cookieToken);
   if (!payload) return null;
 
   const existing = findServerUserById(payload.userId);
-  if (existing) return existing;
+  if (existing) {
+    return existing.email === payload.email ? existing : null;
+  }
+  if (
+    payload.userId === "ADM-DEFAULT" &&
+    (!ADMIN_EMAIL || !ADMIN_PASSCODE)
+  ) {
+    return null;
+  }
 
-  // Stateless session hydration across warm/cold serverless instances
   return {
     id: payload.userId,
     name: payload.name || "CareerSphere Member",
     email: payload.email,
     mobile: "",
     role: payload.role === "admin" ? "admin" : "member",
-    plan: payload.plan === "pro" ? "pro" : "free",
     emailVerified: Boolean(payload.emailVerified),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    authProvider: "server-cookie",
   };
 }
 

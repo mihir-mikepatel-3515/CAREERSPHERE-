@@ -33,7 +33,7 @@ export default function ForgotPasswordPage() {
     }
 
     setResetResult(res);
-    toast.success("Password reset token generated.");
+    toast.success("Reset email requested. Check your inbox.");
   }
 
   return (
@@ -68,12 +68,12 @@ export default function ForgotPasswordPage() {
 
             <div className="auth-heading">
               <span className="auth-eyebrow">
-                {resetResult ? "TOKEN ISSUED · CHECK INBOX" : "PASSWORD RECOVERY"}
+                {resetResult ? "EMAIL SENT · CHECK INBOX" : "PASSWORD RECOVERY"}
               </span>
-              <h2>{resetResult ? "Reset link ready" : "Forgot your password?"}</h2>
+              <h2>{resetResult ? "Check your email inbox" : "Forgot your password?"}</h2>
               <p>
                 {resetResult
-                  ? `A signed password reset link for ${resetResult.email} is valid for 30 minutes.`
+                  ? `If an account exists for ${resetResult.email}, we sent a password recovery link to your inbox.`
                   : "Enter the email address associated with your CareerSphere account."}
               </p>
             </div>

@@ -2,7 +2,6 @@ import {
   getCurrentMember,
   updateProfileForCurrentUser,
 } from "@/lib/memberAuth";
-import { getAdminSettings } from "@/lib/adminAuth";
 
 import {
   createEmptyMasterProfile,
@@ -1951,20 +1950,13 @@ export function getProfileCompletionDetails(profile = getProfileData()) {
     incompleteSections,
     sections,
 
-    // Resume Builder unlocks at configured threshold (default 60%).
-    resumeUnlocked: percentage >= thresholds.resume,
-
-    // Portfolio unlocks at configured threshold (default 80%).
-    portfolioUnlocked: percentage >= thresholds.portfolio,
+    resumeUnlocked: true,
+    portfolioUnlocked: true,
   };
 }
 
 export function getUnlockThresholds() {
-  const settings = getAdminSettings();
-  return {
-    resume: Number(settings?.resumeUnlockThreshold) || 60,
-    portfolio: Number(settings?.portfolioUnlockThreshold) || 80,
-  };
+  return { resume: 0, portfolio: 0 };
 }
 
 export function calculateProfileCompletion(profile = getProfileData()) {
@@ -1972,11 +1964,9 @@ export function calculateProfileCompletion(profile = getProfileData()) {
 }
 
 export function canAccessResume(profile = getProfileData()) {
-  const { resume } = getUnlockThresholds();
-  return calculateProfileCompletion(profile) >= resume;
+  return true;
 }
 
 export function canAccessPortfolio(profile = getProfileData()) {
-  const { portfolio } = getUnlockThresholds();
-  return calculateProfileCompletion(profile) >= portfolio;
+  return true;
 }

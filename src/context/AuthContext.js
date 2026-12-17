@@ -9,19 +9,21 @@ import {
   useState,
 } from "react";
 
+import { createClient } from "@/lib/supabase/client";
+import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 import {
-  changePassword as changePasswordStore,
+  changePassword as changePasswordWithSupabase,
   clearSession,
   deleteUserLocally,
   getCurrentUser,
   getSession,
   getUsers,
-  loginUser as loginUserStore,
-  registerUser as registerUserStore,
-  resetPassword as resetPasswordStore,
+  loginUser as loginUserWithSupabase,
+  registerUser as registerUserWithSupabase,
+  resetPassword as resetPasswordWithSupabase,
   updateMember as updateMemberStore,
   upsertSyncedUser,
-  verifyResetEmail as verifyResetEmailStore,
+  verifyResetEmail as requestSupabaseResetEmail,
 } from "@/lib/memberAuth";
 import { getProfileData, saveProfileData } from "@/lib/profileManager";
 
@@ -59,8 +61,7 @@ export function AuthProvider({ children }) {
           : activeUser.profile || {};
       setCurrentUser({
         ...activeUser,
-        role: activeUser.role || "member",
-        plan: activeUser.plan || "free",
+        role: activeUser.role === "admin" ? "admin" : "member",
         profile: mergedProfile,
       });
     } else {
@@ -74,50 +75,69 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let cancelled = false;
+    const supabase = createClient();
 
     async function hydrateAuth() {
-      syncFromStorage();
-
       try {
-        const me = await apiJson("/api/auth/me", { method: "GET" });
+        const [{ data: supaData }, me] = await Promise.all([
+          supabase.auth.getUser().catch(() => ({ data: { user: null } })),
+          apiJson("/api/auth/me", { method: "GET" }).catch(() => null),
+        ]);
+
         if (cancelled) return;
 
-        if (me.ok && me.data?.user) {
-          if (me.data.user.role === "member") {
+        if (me?.ok && me.data?.user) {
+          if (me.data.user.role !== "admin" || supaData?.user) {
             upsertSyncedUser(me.data.user);
-            syncFromStorage();
           }
           setServerAuthenticated(true);
+        } else if (supaData?.user) {
+          const mapped = mapSupabaseUser(supaData.user);
+          if (mapped) upsertSyncedUser(mapped);
+          setServerAuthenticated(true);
         } else {
-          const localActive = getCurrentUser();
-          if (localActive) {
-            const bridged = await apiJson("/api/auth/sync", {
-              method: "POST",
-              body: JSON.stringify({
-                id: localActive.id,
-                name: localActive.name || "CareerSphere Member",
-                email: localActive.email,
-                password: localActive.password || "",
-                mobile: localActive.mobile || "",
-                plan: localActive.plan === "pro" ? "pro" : "free",
-                emailVerified: Boolean(localActive.emailVerified),
-              }),
-            });
-            if (!cancelled && bridged.ok && bridged.data?.user) {
-              upsertSyncedUser(bridged.data.user, localActive.password || "");
-              syncFromStorage();
-              setServerAuthenticated(true);
-            }
-          } else {
-            setServerAuthenticated(false);
-          }
+          clearSession();
+          setServerAuthenticated(false);
         }
       } catch {
-        // Maintain local browser state if network is offline
+        clearSession();
+        setServerAuthenticated(false);
+      } finally {
+        if (!cancelled) {
+          syncFromStorage();
+        }
       }
     }
 
     hydrateAuth();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSupaSession) => {
+      if (cancelled) return;
+      if (nextSupaSession?.user) {
+        const mapped = mapSupabaseUser(nextSupaSession.user);
+        if (mapped) {
+          upsertSyncedUser(mapped);
+        }
+        setServerAuthenticated(true);
+        syncFromStorage();
+      } else {
+        apiJson("/api/auth/me", { method: "GET" })
+          .then((me) => {
+            if (cancelled) return;
+            if (!me?.ok || !me.data?.user) {
+              clearSession();
+              setServerAuthenticated(false);
+              syncFromStorage();
+            }
+          })
+          .catch(() => {
+            if (cancelled) return;
+            clearSession();
+            setServerAuthenticated(false);
+            syncFromStorage();
+          });
+      }
+    });
 
     function handleSync() {
       syncFromStorage();
@@ -130,6 +150,7 @@ export function AuthProvider({ children }) {
 
     return () => {
       cancelled = true;
+      authListener?.subscription?.unsubscribe();
       window.removeEventListener("storage", handleSync);
       window.removeEventListener("focus", handleSync);
       window.removeEventListener("careersphere-auth-updated", handleSync);
@@ -139,90 +160,51 @@ export function AuthProvider({ children }) {
 
   const registerUser = useCallback(
     async (payload) => {
-      const apiRes = await apiJson("/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }).catch(() => null);
-
-      if (apiRes && !apiRes.ok) {
-        return {
-          success: false,
-          message: apiRes.data?.message || "Unable to register account.",
-        };
+      const res = await registerUserWithSupabase(payload);
+      if (!res.success) {
+        return res;
       }
 
-      if (apiRes?.ok && apiRes.data?.user) {
-        const synced = upsertSyncedUser(apiRes.data.user, payload.password);
-        saveProfileData(synced?.profile || {});
+      if (!res.needsEmailConfirmation && res.user) {
+        saveProfileData(res.user.profile || {});
         setServerAuthenticated(true);
-        syncFromStorage();
-        return {
-          success: true,
-          user: synced,
-          member: synced,
-          verificationPath: apiRes.data.verificationPath || "",
-          verificationToken: apiRes.data.verificationToken || "",
-        };
-      }
-
-      // Offline fallback
-      const localRes = registerUserStore(payload);
-      if (localRes.success && localRes.user) {
-        saveProfileData(localRes.user.profile || {});
       }
       syncFromStorage();
-      return localRes;
+      return res;
     },
     [syncFromStorage]
   );
 
   const loginUser = useCallback(
     async (payload) => {
-      const apiRes = await apiJson("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ ...payload, role: "member" }),
-      }).catch(() => null);
-
-      if (apiRes?.ok && apiRes.data?.user) {
-        const synced = upsertSyncedUser(apiRes.data.user, payload.password);
-        setServerAuthenticated(true);
-        syncFromStorage();
-        return { success: true, user: synced, member: synced };
+      const res = await loginUserWithSupabase(payload);
+      if (!res.success) {
+        return res;
       }
 
-      // If browser has legacy local user not yet on server, bridge cleanly if password matches locally
-      const localAttempt = loginUserStore(payload);
-      if (localAttempt.success && localAttempt.user) {
-        const bridged = await apiJson("/api/auth/sync", {
-          method: "POST",
-          body: JSON.stringify({
-            id: localAttempt.user.id,
-            name: localAttempt.user.name,
-            email: localAttempt.user.email,
-            password: payload.password,
-            mobile: localAttempt.user.mobile || "",
-            plan: localAttempt.user.plan === "pro" ? "pro" : "free",
-            emailVerified: Boolean(localAttempt.user.emailVerified),
-          }),
-        }).catch(() => null);
-
-        if (bridged?.ok && bridged.data?.user) {
-          upsertSyncedUser(bridged.data.user, payload.password);
-          setServerAuthenticated(true);
-        }
-        syncFromStorage();
-        return localAttempt;
+      // Refresh server profile metadata (e.g., profiles table role) cleanly
+      const me = await apiJson("/api/auth/me", { method: "GET" }).catch(() => null);
+      if (me?.ok && me.data?.user) {
+        upsertSyncedUser(me.data.user);
       }
 
+      setServerAuthenticated(true);
+      syncFromStorage();
       return {
-        success: false,
-        message: apiRes?.data?.message || localAttempt.message || "Invalid email or password.",
+        ...res,
+        user: getCurrentUser() || res.user,
       };
     },
     [syncFromStorage]
   );
 
   const logoutUser = useCallback(async () => {
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore client signOut errors
+    }
     await apiJson("/api/auth/logout", { method: "POST" }).catch(() => null);
     clearSession();
     setServerAuthenticated(false);
@@ -230,151 +212,112 @@ export function AuthProvider({ children }) {
   }, [syncFromStorage]);
 
   const requestPasswordReset = useCallback(async (email) => {
-    const apiRes = await apiJson("/api/auth/forgot-password", {
-      method: "POST",
-      body: JSON.stringify({ email }),
-    }).catch(() => null);
-
-    if (apiRes?.ok) {
-      return {
-        success: true,
-        message: apiRes.data.message,
-        resetPath: apiRes.data.resetPath,
-        resetToken: apiRes.data.resetToken,
-        email: apiRes.data.email,
-      };
-    }
-
-    const fallback = verifyResetEmailStore(email);
-    if (!fallback.success) {
-      return {
-        success: false,
-        message: apiRes?.data?.message || fallback.message,
-      };
-    }
-
-    // Bridge user to server store then retry issuing signed reset token
-    await apiJson("/api/auth/sync", {
-      method: "POST",
-      body: JSON.stringify({
-        id: fallback.user.id,
-        name: fallback.user.name,
-        email: fallback.user.email,
-      }),
-    }).catch(() => null);
-
-    const retry = await apiJson("/api/auth/forgot-password", {
-      method: "POST",
-      body: JSON.stringify({ email }),
-    }).catch(() => null);
-
-    if (retry?.ok) {
-      return {
-        success: true,
-        message: retry.data.message,
-        resetPath: retry.data.resetPath,
-        resetToken: retry.data.resetToken,
-        email: retry.data.email,
-      };
-    }
-
-    return {
-      success: false,
-      message: apiRes?.data?.message || "No account found for that email address.",
-    };
+    return requestSupabaseResetEmail(email);
   }, []);
 
   const resetPasswordWithToken = useCallback(
-    async ({ token, newPassword, confirmPassword }) => {
-      const apiRes = await apiJson("/api/auth/reset-password", {
-        method: "POST",
-        body: JSON.stringify({ token, newPassword, confirmPassword }),
-      }).catch(() => null);
-
-      if (!apiRes?.ok) {
-        return {
-          success: false,
-          message: apiRes?.data?.message || "Unable to reset password.",
-        };
+    async ({ token, tokenHash, newPassword, confirmPassword }) => {
+      if (tokenHash || token) {
+        try {
+          const supabase = createClient();
+          if (tokenHash) {
+            await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+          }
+        } catch {
+          // Session may already be active from /auth/confirm
+        }
       }
 
-      if (apiRes.data?.user?.email) {
-        resetPasswordStore({
-          email: apiRes.data.user.email,
-          newPassword,
-          confirmPassword,
-        });
+      const res = await resetPasswordWithSupabase({ newPassword, confirmPassword });
+      if (res.success) {
+        syncFromStorage();
       }
-      syncFromStorage();
-      return { success: true, message: apiRes.data.message, user: apiRes.data.user };
+      return res;
     },
     [syncFromStorage]
   );
 
   const verifyEmailWithToken = useCallback(
-    async (token) => {
-      const apiRes = await apiJson("/api/auth/verify-email", {
-        method: "POST",
-        body: JSON.stringify({ token }),
-      }).catch(() => null);
-
-      if (!apiRes?.ok) {
-        return {
-          success: false,
-          message: apiRes?.data?.message || "Invalid or expired verification link.",
-        };
+    async (tokenHash, type = "signup") => {
+      if (!tokenHash) {
+        return { success: false, message: "Missing verification token." };
       }
 
-      if (apiRes.data?.user) {
-        const localActive = getCurrentUser();
-        if (localActive && localActive.email === apiRes.data.user.email) {
-          updateMemberStore(localActive.id, { emailVerified: true });
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type,
+        });
+        if (error) {
+          return {
+            success: false,
+            message: error.message || "Invalid or expired verification link.",
+          };
+        }
+
+        const mapped = mapSupabaseUser(data?.user);
+        if (mapped) {
+          upsertSyncedUser({ ...mapped, emailVerified: true });
+          setServerAuthenticated(true);
         }
         syncFromStorage();
+        return {
+          success: true,
+          message: "Your email address has been verified!",
+          user: mapped,
+        };
+      } catch (err) {
+        return {
+          success: false,
+          message: err?.message || "Invalid or expired verification link.",
+        };
       }
-
-      return { success: true, message: apiRes.data.message, user: apiRes.data.user };
     },
     [syncFromStorage]
   );
 
-  const resendVerification = useCallback(async () => {
-    const apiRes = await apiJson("/api/auth/resend-verification", {
-      method: "POST",
-    }).catch(() => null);
-
-    if (!apiRes?.ok) {
-      return {
-        success: false,
-        message: apiRes?.data?.message || "Unable to generate verification link.",
-      };
+  const resendVerification = useCallback(async (explicitEmail) => {
+    const active = getCurrentUser();
+    const targetEmail = String(explicitEmail || active?.email || "").trim().toLowerCase();
+    if (!targetEmail) {
+      return { success: false, message: "Please provide an email address first." };
     }
 
-    return {
-      success: true,
-      message: apiRes.data.message,
-      verificationPath: apiRes.data.verificationPath,
-      verificationToken: apiRes.data.verificationToken,
-    };
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: targetEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/confirm?next=/candidate/dashboard`,
+        },
+      });
+      if (error) {
+        return {
+          success: false,
+          message: error.message || "Unable to send verification email.",
+        };
+      }
+      return {
+        success: true,
+        message: `Confirmation email sent to ${targetEmail}. Please check your inbox.`,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        message: err?.message || "Unable to send verification email.",
+      };
+    }
   }, []);
 
   const changePassword = useCallback(
     async (payload) => {
-      const apiRes = await apiJson("/api/auth/change-password", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }).catch(() => null);
-
-      if (apiRes && !apiRes.ok) {
-        return {
-          success: false,
-          message: apiRes.data?.message || "Unable to update password.",
-        };
+      const res = await changePasswordWithSupabase(payload);
+      if (res.success) {
+        syncFromStorage();
       }
-
-      const localRes = changePasswordStore(payload);
-      syncFromStorage();
-      return apiRes?.ok ? { success: true, message: apiRes.data.message } : localRes;
+      return res;
     },
     [syncFromStorage]
   );
@@ -403,7 +346,6 @@ export function AuthProvider({ children }) {
             name: apiRes.data.user.name,
             email: apiRes.data.user.email,
             mobile: apiRes.data.user.mobile,
-            plan: apiRes.data.user.plan,
             emailVerified: apiRes.data.user.emailVerified,
           }
         : changes;
@@ -411,7 +353,11 @@ export function AuthProvider({ children }) {
       const localRes = updateMemberStore(active.id, nextChanges);
       syncFromStorage();
       return localRes.success
-        ? { success: true, user: localRes.user, message: "Account updated." }
+        ? {
+            success: true,
+            user: localRes.user,
+            message: apiRes?.data?.message || "Account updated.",
+          }
         : localRes;
     },
     [syncFromStorage]
@@ -432,6 +378,13 @@ export function AuthProvider({ children }) {
         };
       }
 
+      try {
+        const supabase = createClient();
+        await supabase.auth.signOut();
+      } catch {
+        // Ignore client signOut errors
+      }
+
       if (active?.id) {
         deleteUserLocally(active.id);
       } else {
@@ -439,7 +392,10 @@ export function AuthProvider({ children }) {
       }
       setServerAuthenticated(false);
       syncFromStorage();
-      return { success: true, message: "Account deleted permanently." };
+      return {
+        success: true,
+        message: apiRes?.data?.message || "Account deleted permanently.",
+      };
     },
     [syncFromStorage]
   );
@@ -460,27 +416,28 @@ export function AuthProvider({ children }) {
     let savedJobs = null;
     let applications = null;
     try {
-      savedResumes = JSON.parse(localStorage.getItem("careersphere-resumes") || "null");
-      savedPortfolios = JSON.parse(localStorage.getItem("careersphere-portfolios") || "null");
-      savedLetters = JSON.parse(localStorage.getItem("careersphere-cover-letters") || "null");
-      savedJobs = JSON.parse(localStorage.getItem("careersphere-saved-jobs") || "null");
-      applications = JSON.parse(localStorage.getItem("careersphere-applications") || "null");
+      savedResumes = JSON.parse(localStorage.getItem(`careersphere-resumes-${active.id}`) || "null");
+      savedPortfolios = JSON.parse(localStorage.getItem(`careersphere-portfolios-${active.id}`) || "null");
+      savedLetters = JSON.parse(localStorage.getItem(`careersphere-cover-letters-${active.id}`) || "null");
+      savedJobs = JSON.parse(localStorage.getItem(`careersphere-saved-jobs-${active.id}`) || "null");
+      applications = JSON.parse(localStorage.getItem(`careersphere-applications-${active.id}`) || "null");
     } catch {
       // Ignore parse failures cleanly
     }
 
     const bundle = {
       exportedAt: new Date().toISOString(),
-      account: serverExport?.ok ? serverExport.data?.account : {
-        id: active.id,
-        name: active.name,
-        email: active.email,
-        mobile: active.mobile || "",
-        role: active.role || "member",
-        plan: active.plan || "free",
-        emailVerified: Boolean(active.emailVerified),
-        createdAt: active.createdAt,
-      },
+      account: serverExport?.ok
+        ? serverExport.data?.account
+        : {
+            id: active.id,
+            name: active.name,
+            email: active.email,
+            mobile: active.mobile || "",
+            role: active.role || "member",
+            emailVerified: Boolean(active.emailVerified),
+            createdAt: active.createdAt,
+          },
       masterProfile: getProfileData(),
       resumes: savedResumes,
       coverLetters: savedLetters,
@@ -504,12 +461,14 @@ export function AuthProvider({ children }) {
     return { success: true };
   }, []);
 
-  const verifyResetEmail = useCallback((email) => verifyResetEmailStore(email), []);
+  const verifyResetEmail = useCallback((email) => requestSupabaseResetEmail(email), []);
 
   const resetPassword = useCallback(
-    (payload) => {
-      const res = resetPasswordStore(payload);
-      syncFromStorage();
+    async (payload) => {
+      const res = await resetPasswordWithSupabase(payload);
+      if (res.success) {
+        syncFromStorage();
+      }
       return res;
     },
     [syncFromStorage]
@@ -531,7 +490,7 @@ export function AuthProvider({ children }) {
       users,
       session,
       currentUser,
-      isAuthenticated: Boolean(currentUser),
+      isAuthenticated: Boolean(currentUser && serverAuthenticated),
       registerUser,
       loginUser,
       logoutUser,

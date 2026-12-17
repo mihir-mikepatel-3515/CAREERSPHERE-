@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { changePasswordSchema, formatZodError } from "@/lib/authValidation";
+import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   getRequestSessionUser,
   hashPassword,
@@ -21,6 +22,30 @@ export async function POST(request) {
     const parsed = changePasswordSchema.safeParse(body);
     if (!parsed.success) {
       return jsonError(formatZodError(parsed.error), 400);
+    }
+
+    if (sessionUser.authProvider === "supabase") {
+      const supabase = await createSupabaseServerClient();
+      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+        email: sessionUser.email,
+        password: parsed.data.currentPassword,
+      });
+      if (verifyErr) {
+        return jsonError("Current password is incorrect.", 400);
+      }
+
+      const { error: updateErr } = await supabase.auth.updateUser({
+        password: parsed.data.newPassword,
+      });
+      if (updateErr) {
+        return jsonError(updateErr.message || "Unable to update password.", 400);
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: "Password updated successfully.",
+        user: sanitizeServerUser(sessionUser),
+      });
     }
 
     const users = readServerUsers();

@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, KeyRound, Lock } from "lucide-react";
+import { CheckCircle2, Lock } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
+import { createClient } from "@/lib/supabase/client";
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -14,23 +15,48 @@ function ResetPasswordContent() {
   const { resetPasswordWithToken } = useAuth();
   const toast = useToast();
 
-  const urlToken = searchParams.get("token") || "";
-  const [token, setToken] = useState(urlToken);
+  const tokenHash = searchParams.get("token_hash") || searchParams.get("token") || "";
+  const [recoveryReady, setRecoveryReady] = useState(Boolean(tokenHash));
+  const [checkingSession, setCheckingSession] = useState(!tokenHash);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
 
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled) return;
+      if (data?.user) {
+        setRecoveryReady(true);
+      }
+      setCheckingSession(false);
+    }).catch(() => {
+      if (!cancelled) setCheckingSession(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (cancelled) return;
+      if (event === "PASSWORD_RECOVERY" || session?.user) {
+        setRecoveryReady(true);
+        setCheckingSession(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (loading) return;
     setError("");
 
-    if (!token.trim()) {
-      setError("A valid password reset token is required.");
-      return;
-    }
     if (newPassword.length < 8) {
       setError("Password must be at least 8 characters long.");
       return;
@@ -42,14 +68,14 @@ function ResetPasswordContent() {
 
     setLoading(true);
     const res = await resetPasswordWithToken({
-      token: token.trim(),
+      tokenHash: tokenHash.trim(),
       newPassword,
       confirmPassword,
     });
     setLoading(false);
 
     if (!res?.success) {
-      const msg = res?.message || "Unable to reset password.";
+      const msg = res?.message || "Unable to reset password. Request a fresh recovery link.";
       setError(msg);
       toast.error(msg);
       return;
@@ -72,7 +98,7 @@ function ResetPasswordContent() {
           </Link>
 
           <div className="auth-intro-content">
-            <span className="auth-eyebrow">TOKEN PASSWORD RESET</span>
+            <span className="auth-eyebrow">SECURE PASSWORD RESET</span>
             <h1>Choose a new CareerSphere password.</h1>
             <p>
               Set a strong password with at least 8 characters. Once updated, you
@@ -107,28 +133,21 @@ function ResetPasswordContent() {
                 <CheckCircle2 size={18} />
                 <span>Password reset successful! Redirecting to Sign In...</span>
               </div>
+            ) : checkingSession ? (
+              <div className="auth-message" role="status">
+                <span>Verifying recovery session...</span>
+              </div>
+            ) : !recoveryReady ? (
+              <div className="auth-form">
+                <div className="auth-message is-error" role="alert">
+                  Your password recovery link is missing or expired. Request a fresh link from Forgot Password.
+                </div>
+                <Link href="/forgot-password" className="auth-submit" style={{ textAlign: "center", textDecoration: "none" }}>
+                  Request New Reset Link
+                </Link>
+              </div>
             ) : (
               <form className="auth-form" onSubmit={handleSubmit}>
-                {!urlToken && (
-                  <div className="auth-field">
-                    <label htmlFor="reset-token-input">Reset Token</label>
-                    <div className="auth-input-wrap">
-                      <KeyRound size={16} />
-                      <input
-                        id="reset-token-input"
-                        type="text"
-                        value={token}
-                        onChange={(e) => {
-                          setToken(e.target.value);
-                          setError("");
-                        }}
-                        placeholder="Paste email reset token"
-                        required
-                      />
-                    </div>
-                  </div>
-                )}
-
                 <div className="auth-field">
                   <label htmlFor="reset-pw-new">New Password</label>
                   <div className="auth-input-wrap">
@@ -180,7 +199,7 @@ function ResetPasswordContent() {
             )}
 
             <div className="auth-switch">
-              Need a new reset token? <Link href="/forgot-password">Request reset link</Link>
+              Need a new reset link? <Link href="/forgot-password">Forgot Password</Link>
             </div>
           </div>
         </section>

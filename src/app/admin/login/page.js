@@ -5,15 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   createAdminSession,
-  DEMO_ADMIN_EMAIL,
-  DEMO_ADMIN_PASSCODE,
 } from "@/lib/adminAuth";
 import { useToast } from "@/context/ToastContext";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const toast = useToast();
-  const [email, setEmail] = useState(DEMO_ADMIN_EMAIL);
+  const [email, setEmail] = useState("");
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -66,8 +64,8 @@ export default function AdminLoginPage() {
             <span className="auth-eyebrow">ADMINISTRATION PORTAL</span>
             <h1>Manage opportunities, categories, and members.</h1>
             <p>
-              Sign in to the CareerSphere Administration Panel to review demo
-              listings, manage categories, and inspect local member records.
+              Sign in to manage CareerSphere settings and inspect local member
+              records.
             </p>
           </div>
 
@@ -77,15 +75,9 @@ export default function AdminLoginPage() {
         <section className="auth-form-side">
           <div className="auth-form-card">
             <div className="auth-heading">
-              <span className="auth-eyebrow">DEMO ADMIN ACCESS</span>
+              <span className="auth-eyebrow">ADMIN ACCESS</span>
               <h2>Administrator Sign In</h2>
-              <p>Use the demo credentials below for local preview.</p>
-            </div>
-
-            <div className="auth-message">
-              <strong>Demo Credentials</strong>
-              <p>Email: <code>{DEMO_ADMIN_EMAIL}</code></p>
-              <p>Passcode: <code>{DEMO_ADMIN_PASSCODE}</code></p>
+              <p>Use the administrator credentials configured for this installation.</p>
             </div>
 
             <form className="auth-form" onSubmit={handleSubmit}>
@@ -96,6 +88,7 @@ export default function AdminLoginPage() {
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="username"
                   required
                 />
               </div>
@@ -107,7 +100,8 @@ export default function AdminLoginPage() {
                   type="password"
                   value={passcode}
                   onChange={(event) => setPasscode(event.target.value)}
-                  placeholder="Enter admin passcode"
+                  placeholder="Enter administrator passcode"
+                  autoComplete="current-password"
                   required
                 />
               </div>

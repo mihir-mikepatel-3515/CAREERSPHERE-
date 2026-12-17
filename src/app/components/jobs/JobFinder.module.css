@@ -498,6 +498,59 @@
   .applicationActions { width: 100%; display: flex; justify-content: space-between; align-items: center; }
 }
 
+.aiMatchCard {
+  display: grid;
+  gap: 13px;
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.aiMatchCard h3 { margin: 5px 0; font-size: 17px; }
+.aiMatchCard > div:first-child p,
+.aiMatchResult p,
+.aiMatchResult li {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.aiMatchEyebrow {
+  color: var(--accent-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.aiMatchButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  justify-self: start;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.aiMatchButton:disabled { opacity: .65; cursor: wait; }
+.aiMatchError { margin: 0; color: #b91c1c; font-size: 12px; }
+.aiMatchResult {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.aiMatchResult p { margin: 0; }
+.aiMatchResult ul { margin: 5px 0 0; padding-left: 20px; }
+.aiMatchResult small { color: var(--text-secondary); font-size: 10px; }
+
 .quickFilterChips {
   display: flex;
   flex-wrap: wrap;
@@ -1282,44 +1335,356 @@
   flex-shrink: 0;
 }
 
-/* Dark Mode support across Job Finder, Saved Jobs & Applications Tracker */
+/* Dark theme for Job Finder, saved jobs, applications and editor dialogs. */
 :global(html[data-theme="dark"]) .page {
-  background: #0b1120;
-  color: #f1f5f9;
+  background: var(--bg-app);
+  color: var(--text-primary);
 }
 
 :global(html[data-theme="dark"]) .searchBar,
 :global(html[data-theme="dark"]) .filterPanel,
 :global(html[data-theme="dark"]) .jobCard,
 :global(html[data-theme="dark"]) .emptyState,
+:global(html[data-theme="dark"]) .detailsCard,
 :global(html[data-theme="dark"]) .livePortalBox,
+:global(html[data-theme="dark"]) .applicationStats,
+:global(html[data-theme="dark"]) .applicationFilters,
 :global(html[data-theme="dark"]) .applicationCard,
-:global(html[data-theme="dark"]) .applicationCoverLetter,
-:global(html[data-theme="dark"]) .modalCard {
-  background: #111827;
-  border-color: #1e293b;
-  color: #f1f5f9;
-}
-
 :global(html[data-theme="dark"]) .quickChip,
 :global(html[data-theme="dark"]) .cityChip,
 :global(html[data-theme="dark"]) .tag,
 :global(html[data-theme="dark"]) .saveButton,
-:global(html[data-theme="dark"]) .secondaryButton {
-  background: #1e293b;
-  border-color: #334155;
-  color: #e2e8f0;
+:global(html[data-theme="dark"]) .secondaryButton,
+:global(html[data-theme="dark"]) .compatibilityCard,
+:global(html[data-theme="dark"]) .compatibilityScorePane,
+:global(html[data-theme="dark"]) .compatItem,
+:global(html[data-theme="dark"]) .resumeRequiredBox,
+:global(html[data-theme="dark"]) .resumeOptionBody,
+:global(html[data-theme="dark"]) .resumeTailorInline,
+:global(html[data-theme="dark"]) .resumeEmptyHint,
+:global(html[data-theme="dark"]) .resumeUploadDrop,
+:global(html[data-theme="dark"]) .resumeBuildCallout,
+:global(html[data-theme="dark"]) .filterToolbar,
+:global(html[data-theme="dark"]) .resultsControls,
+:global(html[data-theme="dark"]) .sortControl,
+:global(html[data-theme="dark"]) .applicationMessage,
+:global(html[data-theme="dark"]) .applyModal,
+:global(html[data-theme="dark"]) .applyModalHeader,
+:global(html[data-theme="dark"]) .applyForm,
+:global(html[data-theme="dark"]) .applyConsent,
+:global(html[data-theme="dark"]) .viewToggle,
+:global(html[data-theme="dark"]) .kanbanColumn,
+:global(html[data-theme="dark"]) .kanbanColHead,
+:global(html[data-theme="dark"]) .kanbanEmpty,
+:global(html[data-theme="dark"]) .kanbanCard,
+:global(html[data-theme="dark"]) .applicationCoverLetter,
+:global(html[data-theme="dark"]) .applicationTimeline,
+:global(html[data-theme="dark"]) .timelineItem,
+:global(html[data-theme="dark"]) .applicantDetails,
+:global(html[data-theme="dark"]) .notesTextarea,
+:global(html[data-theme="dark"]) .livePortalLink {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+:global(html[data-theme="dark"]) .filterItem select,
+:global(html[data-theme="dark"]) .statusSelect,
+:global(html[data-theme="dark"]) .notesTextarea,
+:global(html[data-theme="dark"]) .applyForm input,
+:global(html[data-theme="dark"]) .applyForm select,
+:global(html[data-theme="dark"]) .applyForm textarea,
+:global(html[data-theme="dark"]) .searchField input {
+  background: var(--input-bg);
+  border-color: var(--input-border);
+  color: var(--text-primary);
+}
+
+:global(html[data-theme="dark"]) .searchField + .searchField {
+  border-color: var(--border-subtle);
 }
 
 :global(html[data-theme="dark"]) .jobTitleRow h3,
 :global(html[data-theme="dark"]) .resultsHeader h2,
-:global(html[data-theme="dark"]) .filterHeading > div {
-  color: #f8fafc;
+:global(html[data-theme="dark"]) .filterHeading > div,
+:global(html[data-theme="dark"]) .applicationStats strong,
+:global(html[data-theme="dark"]) .savedJobTitle,
+:global(html[data-theme="dark"]) .detailsTitle,
+:global(html[data-theme="dark"]) .applicantDetails strong {
+  color: var(--text-primary);
 }
 
 :global(html[data-theme="dark"]) .companyName,
+:global(html[data-theme="dark"]) .detailsCompany,
+:global(html[data-theme="dark"]) .detailsMeta,
 :global(html[data-theme="dark"]) .resultsHeader p,
 :global(html[data-theme="dark"]) .jobMeta span,
-:global(html[data-theme="dark"]) .timelineItem {
-  color: #94a3b8;
+:global(html[data-theme="dark"]) .timelineItem,
+:global(html[data-theme="dark"]) .postedText,
+:global(html[data-theme="dark"]) .applicationInfo,
+:global(html[data-theme="dark"]) .applicationMeta,
+:global(html[data-theme="dark"]) .searchField,
+:global(html[data-theme="dark"]) .filterItem span,
+:global(html[data-theme="dark"]) .applicantDetails {
+  color: var(--text-secondary);
+}
+
+:global(html[data-theme="dark"]) .quickChipActive,
+:global(html[data-theme="dark"]) .viewToggleActive,
+:global(html[data-theme="dark"]) .applicationFilters button.applicationFilterActive,
+:global(html[data-theme="dark"]) .resumeModeBtnActive {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--text-inverse);
+}
+
+:global(html[data-theme="dark"]) .companyLogo,
+:global(html[data-theme="dark"]) .detailsCompanyLogo,
+:global(html[data-theme="dark"]) .skillTag,
+:global(html[data-theme="dark"]) .tailorLink,
+:global(html[data-theme="dark"]) .demoBadge {
+  background: var(--bg-active);
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+
+:global(html[data-theme="dark"]) .tailorLink {
+  color: var(--accent-hover);
+}
+
+:global(html[data-theme="dark"]) .demoBadge {
+  color: var(--warning);
+}
+
+:global(html[data-theme="dark"]) .demoNotice,
+:global(html[data-theme="dark"]) .demoWarning,
+:global(html[data-theme="dark"]) .resumeRequiredHead {
+  background: var(--bg-active);
+  border-color: var(--border-strong);
+  color: var(--warning);
+}
+
+:global(html[data-theme="dark"]) .companyLogo,
+:global(html[data-theme="dark"]) .detailsCompanyLogo,
+:global(html[data-theme="dark"]) .jobCardFooter,
+:global(html[data-theme="dark"]) .applicationTimeline,
+:global(html[data-theme="dark"]) .applicationCoverLetter {
+  border-color: var(--border-subtle);
+}
+
+:global(html[data-theme="dark"]) .jobCard:hover,
+:global(html[data-theme="dark"]) .applicationCard:hover,
+:global(html[data-theme="dark"]) .livePortalLink:hover,
+:global(html[data-theme="dark"]) .quickChip:hover,
+:global(html[data-theme="dark"]) .cityChip:hover,
+:global(html[data-theme="dark"]) .secondaryButton:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+:global(html[data-theme="dark"]) .searchField input::placeholder,
+:global(html[data-theme="dark"]) .notesTextarea::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
+:global(html[data-theme="dark"]) .applyModalOverlay {
+  background: var(--overlay);
+}
+
+:global(html[data-theme="dark"]) .statusPill,
+:global(html[data-theme="dark"]) .applicationDetailStatus,
+:global(html[data-theme="dark"]) .kanbanTag {
+  background: var(--bg-active);
+  color: var(--text-secondary);
+}
+
+.applyStepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.applyStepPill {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--bg-surface-muted, #f8fafc);
+  color: var(--text-secondary, #64748b);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.applyStepPillActive {
+  border-color: var(--accent-primary, #2563eb);
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--accent-primary, #2563eb);
+}
+
+.applyStepPillDone {
+  border-color: #16a34a;
+  color: #15803d;
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.applyReviewBox,
+.coverLetterOptionalBox,
+.applyConfirmationBox {
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--bg-surface-muted, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.applyReviewBox p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary, #475569);
+}
+
+.applyReviewResumeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+  font-size: 13px;
+}
+
+.applyReviewResumeRow span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.linkBtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent-primary, #2563eb);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.applyGridFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.applyGridFields label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.coverLetterOptionalHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.coverLetterTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.applyModalFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.applyConfirmationBox {
+  text-align: center;
+  align-items: center;
+  padding: 24px 18px;
+  gap: 12px;
+}
+
+.applyConfirmationBox h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.applyConfirmationBox p {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 13.5px;
+  color: var(--text-secondary, #475569);
+}
+
+.applyConfirmationBox .applyModalFooter {
+  justify-content: center;
+}
+
+.applySuccessIcon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(22, 163, 74, 0.12);
+  color: #16a34a;
+  display: grid;
+  place-items: center;
+}
+
+.similarJobsSection {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.similarJobsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.similarJobCard {
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--bg-surface, #ffffff);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.similarJobCard h4 {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+}
+
+.similarJobMeta {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--text-secondary, #64748b);
+}
+
+@media (max-width: 720px) {
+  .applyStepper,
+  .applyGridFields,
+  .similarJobsGrid {
+    grid-template-columns: 1fr;
+  }
 }

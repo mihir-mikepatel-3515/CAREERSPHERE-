@@ -12,14 +12,18 @@ import {
   ArrowLeft,
   Menu,
   X,
+  ChevronDown,
+  RefreshCw,
 } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
-import { getAdminSession, logoutAdmin } from "@/lib/adminAuth";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { createAdminSession, logoutAdmin } from "@/lib/adminAuth";
+import { createClient } from "@/lib/supabase/client";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 
 const links = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Manage Jobs", href: "/admin/jobs", icon: BriefcaseBusiness },
+  { label: "Job Sync", href: "/admin/jobs/sync", icon: RefreshCw },
   { label: "Users", href: "/admin/users", icon: Users },
   { label: "Categories", href: "/admin/categories", icon: FolderOpen },
   { label: "Settings", href: "/admin/settings", icon: Settings },
@@ -31,8 +35,10 @@ function AdminShellContent({ children }) {
   const isLoginPage = pathname === "/admin/login";
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [session, setSession] = useState(null);
   const [checked, setChecked] = useState(false);
+  const accountMenuRef = useRef(null);
 
   useEffect(() => {
     if (isLoginPage) {
@@ -40,24 +46,73 @@ function AdminShellContent({ children }) {
       return;
     }
 
-    const active = getAdminSession();
-    if (!active) {
-      router.replace("/admin/login");
-      return;
-    }
+    let cancelled = false;
 
-    queueMicrotask(() => {
-      setSession(active);
-      setChecked(true);
-    });
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        const user = data?.user;
+        if (!user || user.role !== "admin") {
+          logoutAdmin();
+          setSession(null);
+          router.replace("/admin/login");
+          return;
+        }
+        createAdminSession(user.email);
+        setSession({ email: user.email, role: "Administrator", id: user.id });
+        setChecked(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        logoutAdmin();
+        setSession(null);
+        router.replace("/admin/login");
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isLoginPage, pathname, router]);
 
   async function handleLogout() {
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore client signOut errors
+    }
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
     logoutAdmin();
+    setAccountOpen(false);
     setSession(null);
     router.replace("/admin/login");
   }
+
+  useEffect(() => {
+    if (!accountOpen) return undefined;
+
+    function handlePointerDown(event) {
+      if (!accountMenuRef.current?.contains(event.target)) {
+        setAccountOpen(false);
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") setAccountOpen(false);
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountOpen]);
+
+  useEffect(() => {
+    queueMicrotask(() => setAccountOpen(false));
+  }, [pathname]);
 
   if (isLoginPage) {
     return <>{children}</>;
@@ -113,7 +168,7 @@ function AdminShellContent({ children }) {
         <div className="cs-admin-sidebar-bottom">
           <Link href="/" className="cs-admin-link">
             <ArrowLeft size={19} />
-            <span>Back to Website</span>
+          <span>Continue to main website</span>
           </Link>
           <button
             type="button"
@@ -143,8 +198,39 @@ function AdminShellContent({ children }) {
           </div>
           <div className="cs-admin-user">
             <ThemeToggle />
-            <span className="cs-admin-avatar">A</span>
-            <span>{session?.email || "Admin"}</span>
+            <div className="cs-admin-account-menu" ref={accountMenuRef}>
+              <button
+                type="button"
+                className="cs-admin-account-trigger"
+                onClick={() => setAccountOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={accountOpen}
+                aria-controls="cs-admin-account-dropdown"
+                aria-label="Open administrator account menu"
+              >
+                <span className="cs-admin-avatar">
+                  {(session?.email || "Admin").charAt(0).toUpperCase()}
+                </span>
+                <span className="cs-admin-account-email">{session?.email || "Admin"}</span>
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+              {accountOpen && (
+                <div
+                  id="cs-admin-account-dropdown"
+                  className="cs-admin-account-dropdown"
+                  role="menu"
+                >
+                  <div className="cs-admin-account-identity" role="presentation">
+                    <strong>{session?.email || "Admin"}</strong>
+                    <span>Administrator</span>
+                  </div>
+                  <button type="button" role="menuitem" onClick={handleLogout}>
+                    <LogOut size={16} />
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -153,12 +239,17 @@ function AdminShellContent({ children }) {
 
       <style jsx global>{`
         .cs-admin-layout {
-          min-height: 100vh;
-          background: #f5f7fb;
-          color: #172b4d;
+          height: 100dvh;
+          min-height: 0;
+          overflow: hidden;
+          background: var(--bg-app);
+          color: var(--text-primary);
           display: flex;
         }
         .cs-admin-sidebar {
+          position: fixed;
+          inset: 0 auto 0 0;
+          z-index: 100;
           width: 255px;
           background: #102a43;
           color: white;
@@ -166,7 +257,9 @@ function AdminShellContent({ children }) {
           display: flex;
           flex-direction: column;
           flex-shrink: 0;
-          min-height: 100vh;
+          height: 100dvh;
+          min-height: 0;
+          overflow: hidden;
         }
         .cs-admin-brand {
           display: flex;
@@ -192,7 +285,15 @@ function AdminShellContent({ children }) {
           padding: 0 12px;
           margin-bottom: 13px;
         }
-        .cs-admin-nav { display: grid; gap: 7px; }
+        .cs-admin-nav {
+          display: grid;
+          align-content: start;
+          gap: 7px;
+          min-height: 0;
+          flex: 1 1 auto;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
         .cs-admin-link {
           display: flex;
           align-items: center;
@@ -224,23 +325,36 @@ function AdminShellContent({ children }) {
           display: grid;
           gap: 8px;
         }
-        .cs-admin-main { min-width: 0; flex: 1; }
+        .cs-admin-main {
+          display: flex;
+          min-width: 0;
+          min-height: 0;
+          flex: 1;
+          flex-direction: column;
+          margin-left: 255px;
+          overflow: hidden;
+        }
         .cs-admin-topbar {
           min-height: 82px;
+          flex: 0 0 auto;
+          position: sticky;
+          top: 0;
+          z-index: 40;
           padding: 15px 30px;
-          background: white;
-          border-bottom: 1px solid #e5eaf1;
+          background: var(--bg-surface);
+          border-bottom: 1px solid var(--border-subtle);
           display: flex;
           align-items: center;
           justify-content: space-between;
         }
         .cs-admin-topbar-label {
           font-size: 11px;
-          color: #627d98;
+          color: var(--text-secondary);
         }
         .cs-admin-topbar h2 {
           margin: 5px 0 0;
           font-size: 19px;
+          color: var(--text-primary);
         }
         .cs-admin-user {
           display: flex;
@@ -248,6 +362,82 @@ function AdminShellContent({ children }) {
           gap: 10px;
           font-size: 13px;
           font-weight: 600;
+        }
+        .cs-admin-account-menu { position: relative; }
+        .cs-admin-account-trigger {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 2px 4px;
+          border: 0;
+          border-radius: 10px;
+          background: transparent;
+          color: var(--text-primary);
+          font: inherit;
+          cursor: pointer;
+        }
+        .cs-admin-account-trigger:hover,
+        .cs-admin-account-trigger[aria-expanded="true"] {
+          background: var(--bg-hover);
+        }
+        .cs-admin-account-trigger:focus-visible,
+        .cs-admin-account-dropdown button:focus-visible {
+          outline: 2px solid var(--accent-primary);
+          outline-offset: 2px;
+        }
+        .cs-admin-account-email {
+          max-width: 260px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .cs-admin-account-dropdown {
+          position: absolute;
+          top: calc(100% + 10px);
+          right: 0;
+          z-index: 60;
+          width: min(260px, calc(100vw - 24px));
+          padding: 8px;
+          border: 1px solid var(--border-subtle);
+          border-radius: 12px;
+          background: var(--bg-surface);
+          box-shadow: var(--shadow-card);
+        }
+        .cs-admin-account-identity {
+          display: grid;
+          gap: 3px;
+          padding: 9px 10px 11px;
+          border-bottom: 1px solid var(--border-subtle);
+        }
+        .cs-admin-account-identity strong {
+          overflow: hidden;
+          color: var(--text-primary);
+          font-size: 12px;
+          text-overflow: ellipsis;
+        }
+        .cs-admin-account-identity span {
+          color: var(--text-secondary);
+          font-size: 11px;
+        }
+        .cs-admin-account-dropdown button {
+          display: flex;
+          width: 100%;
+          align-items: center;
+          gap: 9px;
+          margin-top: 5px;
+          padding: 9px 10px;
+          border: 0;
+          border-radius: 8px;
+          background: transparent;
+          color: var(--danger);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 700;
+          text-align: left;
+          cursor: pointer;
+        }
+        .cs-admin-account-dropdown button:hover {
+          background: var(--bg-hover);
         }
         .cs-admin-avatar {
           width: 36px;
@@ -258,7 +448,13 @@ function AdminShellContent({ children }) {
           color: #1d4ed8;
           border-radius: 50%;
         }
-        .cs-admin-content { padding: 30px; }
+        .cs-admin-content {
+          min-height: 0;
+          flex: 1 1 auto;
+          padding: 30px;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
         .cs-admin-mobile-toggle { display: none; }
         .cs-admin-overlay { display: none; }
 
@@ -428,11 +624,6 @@ function AdminShellContent({ children }) {
         }
         @media(max-width: 800px) {
           .cs-admin-sidebar {
-            position: fixed;
-            z-index: 100;
-            top: 0;
-            bottom: 0;
-            left: 0;
             transform: translateX(-100%);
             transition: transform .25s;
           }
@@ -459,8 +650,11 @@ function AdminShellContent({ children }) {
             border: 0;
             background: #0008;
           }
-          .cs-admin-topbar { padding-left: 68px; }
-          .cs-admin-user { display: none; }
+          .cs-admin-topbar { padding: 12px 15px 12px 68px; }
+          .cs-admin-main { margin-left: 0; }
+          .cs-admin-user { display: flex; gap: 7px; }
+          .cs-admin-account-email { display: none; }
+          .cs-admin-topbar h2 { font-size: 15px; }
           .cs-admin-content { padding: 20px 15px; }
         }
       `}</style>

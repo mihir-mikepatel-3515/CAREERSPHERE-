@@ -8,9 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "test:smoke": "node --test scripts/smoke-test.mjs",
-    "export:ai": "node scripts/export-ai.js"
+    "export:ai": "node scripts/export-ai.js",
+    "sync:jobs": "node scripts/sync-jobs.mjs"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "^1.88.0",
     "mongoose": "^9.13.2",
     "motion": "^15.0.1",
@@ -21,6 +24,7 @@
   },
   "devDependencies": {
     "eslint": "^9.39.5",
-    "eslint-config-next": "16.5.0"
+    "eslint-config-next": "16.5.0",
+    "typescript": "^6.0.3"
   }
 }

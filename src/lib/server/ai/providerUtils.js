@@ -1,0 +1,77 @@
+import { AIServiceError, providerHttpError } from "./aiErrors";
+
+export async function fetchProviderJson(providerName, url, options) {
+  let response;
+
+  try {
+    response = await fetch(url, {
+      ...options,
+      cache: "no-store",
+      signal: AbortSignal.timeout(45_000),
+    });
+  } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      throw error;
+    }
+
+    throw new AIServiceError(`${providerName} could not be reached.`, {
+      code: "network",
+      status: 503,
+      retryable: true,
+    });
+  }
+
+  const result = await response.json().catch(() => null);
+  if (!response.ok) throw providerHttpError(providerName, response.status);
+  if (!result || typeof result !== "object") {
+    throw new AIServiceError(
+      `${providerName} returned an unreadable response.`,
+      { code: "malformed_response", status: 502 }
+    );
+  }
+
+  return result;
+}
+
+export function normalizeModels(entries, getId, getName = getId) {
+  if (!Array.isArray(entries)) return [];
+
+  const seen = new Set();
+  return entries
+    .map((entry) => {
+      const id = getId(entry);
+      if (typeof id !== "string" || !id.trim() || seen.has(id)) return null;
+      seen.add(id);
+      const name = getName(entry);
+      return {
+        id,
+        name: typeof name === "string" && name.trim() ? name : id,
+      };
+    })
+    .filter(Boolean);
+}
+
+export function normalizeChatMessages(system, messages) {
+  return [
+    ...(system ? [{ role: "system", content: system }] : []),
+    ...messages.map(({ role, content }) => ({ role, content })),
+  ];
+}
+
+export function readChatCompletion(result) {
+  const text = result?.choices?.[0]?.message?.content;
+  if (typeof text !== "string" || !text.trim()) return null;
+
+  const usage = result?.usage;
+  return {
+    text: text.trim(),
+    usage: {
+      inputTokens: Number.isFinite(usage?.prompt_tokens)
+        ? usage.prompt_tokens
+        : null,
+      outputTokens: Number.isFinite(usage?.completion_tokens)
+        ? usage.completion_tokens
+        : null,
+    },
+  };
+}

@@ -5,17 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Save } from "lucide-react";
 
-import { createAdminJob, getManagedCategories } from "@/services/jobService";
+import { adminApi } from "@/lib/admin/apiClient";
 
 export default function AdminNewJobPage() {
   const router = useRouter();
   const [categories, setCategories] = useState(["IT & Software", "Engineering", "Sales & Marketing", "Other"]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    queueMicrotask(() => {
-      const list = getManagedCategories();
-      if (Array.isArray(list) && list.length > 0) setCategories(list);
-    });
+    adminApi("/api/admin/categories")
+      .then((payload) => {
+        const list = (payload.categories || []).map((item) => item.name);
+        if (list.length) setCategories(list);
+      })
+      .catch(() => setError("Unable to load categories from Supabase."));
   }, []);
 
   const [form, setForm] = useState({
@@ -38,41 +41,40 @@ export default function AdminNewJobPage() {
     requirements: "",
   });
 
-  const [error, setError] = useState("");
-
   function update(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
     setError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (!form.title.trim() || !form.company.trim() || !form.location.trim()) {
       setError("Please complete Title, Company, and Location.");
       return;
     }
 
-    const result = createAdminJob({
-      ...form,
-      title: form.title.trim(),
-      company: form.company.trim(),
-      location: form.location.trim(),
-      salary: form.salary.trim() || "Competitive",
-      minExperience: Number(form.minExperience) || 0,
-      maxExperience: Number(form.maxExperience) || 0,
-      salaryMin: Number(form.salaryMin) || 0,
-      salaryMax: Number(form.salaryMax) || 0,
-      skills: form.skills.split(",").map((s) => s.trim()).filter(Boolean),
-      responsibilities: form.responsibilities.split("\n").map((s) => s.trim()).filter(Boolean),
-      requirements: form.requirements.split("\n").map((s) => s.trim()).filter(Boolean),
-    });
-
-    if (!result.success) {
-      setError("Unable to save job in browser storage.");
-      return;
+    try {
+      await adminApi("/api/admin/jobs", {
+        method: "POST",
+        body: JSON.stringify({
+          title: form.title.trim(),
+          company: form.company.trim(),
+          location: form.location.trim(),
+          country: form.country.trim(),
+          category: form.category,
+          workMode: form.workMode,
+          employmentType: form.employmentType.toLowerCase(),
+          salaryMin: Number(form.salaryMin) || null,
+          salaryMax: Number(form.salaryMax) || null,
+          currency: "INR",
+          skills: form.skills.split(",").map((s) => s.trim()).filter(Boolean),
+          description: form.description.trim().slice(0, 600),
+        }),
+      });
+      router.push("/admin/jobs");
+    } catch (saveError) {
+      setError(saveError.message || "Unable to publish this job to Supabase.");
     }
-
-    router.push("/admin/jobs");
   }
 
   return (
@@ -148,8 +150,8 @@ export default function AdminNewJobPage() {
           </div>
 
           <div className="cs-admin-field is-full">
-            <label htmlFor="job-description">Role Description</label>
-            <textarea id="job-description" rows={4} value={form.description} onChange={(e) => update("description", e.target.value)} />
+            <label htmlFor="job-description">Role Description (600 characters max)</label>
+            <textarea id="job-description" rows={4} maxLength={600} value={form.description} onChange={(e) => update("description", e.target.value)} />
           </div>
 
           <div className="cs-admin-field">

@@ -1,5 +1,5 @@
-import crypto from "node:crypto";
 import { z } from "zod";
+import { buildDedupeKey } from "./sync-core.mjs";
 
 export const normalizedJobInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
@@ -52,12 +52,10 @@ export function normalizeJob(input) {
   if (!parsed.success) return null;
 
   const job = parsed.data;
-  const hashInput = [job.title, job.company, job.location]
-    .map((part) => part.trim().toLowerCase().replace(/\s+/g, " "))
-    .join("|");
+  const dedupeKey = buildDedupeKey(job.title, job.company, job.location);
   return {
     ...job,
-    hash: crypto.createHash("sha256").update(hashInput).digest("hex"),
+    dedupeKey,
     status: "active",
   };
 }

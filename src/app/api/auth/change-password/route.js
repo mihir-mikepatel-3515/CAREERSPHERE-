@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { changePasswordSchema, formatZodError } from "@/lib/authValidation";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -13,6 +14,8 @@ export async function POST(request) {
     if (!sessionUser) {
       return jsonError("Please sign in first.", 401);
     }
+    const rateLimited = await enforceRateLimit(request, "auth-change-password", { limit: 5, windowSeconds: 3600, userId: sessionUser.id });
+    if (rateLimited) return rateLimited;
 
     const body = await request.json().catch(() => null);
     const parsed = changePasswordSchema.safeParse(body);

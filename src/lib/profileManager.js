@@ -16,6 +16,8 @@ import {
   addProfileChangeHistory,
 } from "@/lib/masterProfileSchema";
 
+export { MASTER_PROFILE_ARRAY_SECTIONS };
+
 const PROFILE_STORAGE_PREFIX = "careersphere-profile-";
 const PROPOSAL_STORAGE_PREFIX = "careersphere-proposals-";
 

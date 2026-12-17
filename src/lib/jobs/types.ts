@@ -1,5 +1,5 @@
 export type JobType = "full-time" | "part-time" | "contract" | "freelance" | "internship";
-export type JobStatus = "active" | "expired";
+export type JobStatus = "active" | "expired" | "hidden";
 
 export type NormalizedJob = {
   title: string;
@@ -21,12 +21,25 @@ export type NormalizedJob = {
   sourceName: string;
   sourceUrl: string;
   externalId: string;
-  hash: string;
+  dedupeKey: string;
   status: JobStatus;
+};
+
+export type JobSyncUnit = {
+  params: Record<string, string>;
+  cursor?: Record<string, unknown>;
+};
+
+export type JobSyncPage = {
+  jobs: NormalizedJob[];
+  cursor?: Record<string, unknown>;
+  hasMore?: boolean;
 };
 
 export type JobProvider = {
   id: string;
   name: string;
-  fetchJobs: () => Promise<NormalizedJob[]>;
+  configured?: () => boolean;
+  buildUnits?: () => Array<Record<string, string>>;
+  fetchJobs: (unit?: JobSyncUnit) => Promise<NormalizedJob[] | JobSyncPage>;
 };

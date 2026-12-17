@@ -156,12 +156,14 @@ function CoverLetterStudioContent() {
   }, [previewFullscreen]);
 
   useEffect(() => {
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) return;
       setTodayStr(formatToday());
       const loadedProfile = getProfileData();
       setProfile(loadedProfile);
       setResumes(listResumes());
-      setJobs(getAllJobs());
+      getAllJobs().then((rows) => { if (!cancelled) setJobs(rows); }).catch(() => { if (!cancelled) setJobs([]); });
 
       let existing = listCoverLetters();
       if (exampleId) {
@@ -203,6 +205,7 @@ function CoverLetterStudioContent() {
       setLetters(existing);
       setHydrated(true);
     });
+    return () => { cancelled = true; };
   }, [exampleId]);
 
   const activeLetter = useMemo(

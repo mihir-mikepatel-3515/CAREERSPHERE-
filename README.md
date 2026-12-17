@@ -1,71 +1,42 @@
 # CareerSphere
 
-CareerSphere is a Next.js App Router application for building a candidate career profile, reviewing AI-extracted profile suggestions, creating resumes, and preparing an online portfolio.
+CareerSphere is a Next.js 16 App Router career workspace with Supabase as its only application backend. Supabase Auth manages accounts and sessions, Postgres stores profiles and job/application data, and a private Supabase Storage bucket stores candidate resumes.
 
-## Requirements
+## Local setup
 
-- Node.js 20.9 or newer
-- npm
-- A Google Gemini API key for AI career-text analysis and CV extraction
+Requirements: Node.js 20.9 or newer and npm.
 
-## Setup
+1. Install dependencies with `npm ci`.
+2. Copy `.env.example` to `.env.local` and enter the Supabase project URL, publishable key, and server-only secret key. Keep `.env.local` private.
+3. Apply every SQL file in `supabase/migrations/` in filename order in the Supabase SQL Editor. Configure the Auth email redirect URLs described in `docs/supabase-setup.md`.
+4. Start the app with `npm run dev` and open http://localhost:3000.
 
-1. Open this project folder in VS Code or a terminal.
-2. Install the dependencies:
+The `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) is server-only. Never add it to a `NEXT_PUBLIC_` variable or browser import. If Supabase settings are missing, database-backed features show a setup error instead of substituting sample jobs.
 
-   ```bash
-   npm ci
-   ```
+## Jobs and providers
 
-3. Create a local environment file by copying `.env.example` to `.env.local`.
-4. Add your Gemini API key to `.env.local`:
+The public job board reads active listings from Supabase. Sync uses provider APIs and partner feeds that allow reuse. Providers without credentials are skipped. Set `CRON_SECRET` before configuring the Vercel cron, GitHub Actions workflow, or optional `pg_cron` caller. Setup, provider credentials, and the first local sync command are in [`docs/job-sync.md`](docs/job-sync.md).
 
-   ```env
-   GEMINI_API_KEY=your_google_gemini_api_key
-   GEMINI_MODEL=gemini-3.8-flash
-   ```
+Candidates can save filtered searches and opt into daily or weekly email alerts through Resend. Alert delivery and one-click unsubscribe setup are in [`docs/job-alerts.md`](docs/job-alerts.md). Job pages include JobPosting structured data, and the sitemap lists active Supabase job listings.
 
-   Keep `.env.local` private. Do not commit or share your real API key.
+Sample job records are opt-in: set `SEED_SAMPLE_JOBS=true` in the environment and run `node scripts/seed-sample-jobs.mjs`. The application never loads sample listings as a fallback.
 
-   Live jobs use server-side public feeds and need no API key: JobsForce India, Workers Town, and Youth4work for India; Jobicy for remote worldwide listings. South Gujarat shortcuts search Navsari, Valsad, Surat, and Vapi. Listings link to the source's job page or application form. The feeds have different coverage and quotas; they do not provide a million guaranteed active jobs or a single combined total.
+## Data and account features
 
-5. Start the development server:
+Candidate applications, saved jobs, reports, and private resumes are account-bound Supabase data. The profile workflow keeps user drafts and display preferences in browser storage; that local storage is not used as an authentication source. Account exports and imports use the account endpoints, and account deletion removes the user's stored resume files before deleting the Auth user.
 
-   ```bash
-   npm run dev
-   ```
+The cookie banner uses necessary session cookies and asks separately before sending optional Sentry diagnostics. Configure a Sentry project and `NEXT_PUBLIC_SENTRY_DSN` to enable error reporting.
 
-6. Open http://localhost:3000.
-
-## AI profile extraction
-
-- The AI text assistant sends the candidate's supplied career text to the server-side `/api/profile/extract` route.
-- CV upload supports PDF and DOCX files up to 10 MB.
-- Legacy `.doc` files must be saved as PDF or DOCX before upload.
-- Gemini-generated results are suggestions. They remain pending until the candidate reviews and approves them.
-- Do not put the Gemini API key in browser-side code or expose it through a `NEXT_PUBLIC_` variable.
-
-## Current data storage and backend scope
-
-Candidate sign-in/session information, approved profile data, profile drafts, and profile suggestions currently use browser `localStorage`. This means that data is browser/device-specific and is not yet synchronized to a database.
-
-Mongoose is listed as a dependency, but this project snapshot does not yet contain a database connection, MongoDB models, or database-backed authentication/profile APIs. Those pieces must be implemented before treating the application as a production multi-device service.
-
-Admin-managed listings are curated/sample and locally posted records. Live provider listings are searched on demand and are not editable from the Admin panel; the provider does not expose a global job count.
-
-## Available scripts
+## Commands
 
 ```bash
-npm run dev       # Start local development
-npm run build     # Create a production build
-npm run start     # Start the production server
+npm run dev       # Start the development server
 npm run lint      # Run ESLint
-npm run test:smoke # Check routes, demo registration, and live job APIs
-npm run export:ai # Export source files for AI-assisted review
+npm run build     # Create a production build
+npm test          # Run backend and data-flow unit tests
+npm run test:e2e  # Run Playwright browser checks
+npm run sync:jobs # Run a bounded local sync batch
+npm run start     # Start the production build
 ```
 
-Run `npm run test:smoke` in a second terminal while the app is running. The smoke suite calls the public job feeds, so it needs an internet connection.
-
-## Important security note
-
-This is a development-stage project. Before production deployment, add server-side authentication and authorization, database persistence, secure session handling, request rate limiting, file scanning/validation, and appropriate privacy/data-retention controls.
+Browser tests can use `E2E_BASE_URL` to target an already running app. Authenticated flows need the E2E Supabase credentials documented in the test setup. CI runs lint, build, and unit tests.

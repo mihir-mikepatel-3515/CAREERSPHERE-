@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { generateAI } from "@/lib/server/ai/aiRouter";
 import { getRequestSessionUser } from "@/lib/server/authStore";
@@ -6,6 +7,8 @@ import { getRequestSessionUser } from "@/lib/server/authStore";
 const MAX_BODY_LENGTH = 32_000;
 
 export async function POST(request) {
+  const rateLimited = await enforceRateLimit(request, "ai-generate", { limit: 20, windowSeconds: 3600 });
+  if (rateLimited) return rateLimited;
   const user = await getRequestSessionUser(request);
   if (!user) {
     return NextResponse.json({ error: "Please sign in to use AI features." }, {

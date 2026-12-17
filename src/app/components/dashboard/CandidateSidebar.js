@@ -10,6 +10,7 @@ const links = [
   ["Portfolio", "/candidate/portfolio", "▧"],
   ["Find Jobs", "/candidate/jobs", "⌕"],
   ["Saved Jobs", "/candidate/saved-jobs", "☆"],
+  ["Saved Searches & Alerts", "/candidate/saved-searches", "✉"],
   ["Applications", "/candidate/applications", "✓"],
   ["Settings", "/candidate/settings", "⚙"],
 ];

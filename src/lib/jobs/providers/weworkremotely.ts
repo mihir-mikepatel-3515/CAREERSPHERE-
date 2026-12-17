@@ -1,42 +1,51 @@
 import { makeNormalizedJob, fetchText, sourceUrl, normalizeJobType } from "./provider-utils";
-import type { NormalizedJob } from "../types";
+import type { JobSyncUnit, NormalizedJob } from "../types";
+
+const DEFAULT_FEEDS = [
+  "https://weworkremotely.com/categories/remote-programming-jobs.rss",
+  "https://weworkremotely.com/categories/remote-design-jobs.rss",
+  "https://weworkremotely.com/categories/remote-sales-and-marketing-jobs.rss",
+];
 
 function decode(value: string) {
-  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 }
-
 function tag(block: string, name: string) {
   return decode(block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${name}>`, "i"))?.[1] || "");
 }
+function feeds() {
+  return (process.env.WWR_RSS_FEED_URLS || DEFAULT_FEEDS.join(","))
+    .split(",").map((value: string) => sourceUrl(value.trim()))
+    .filter((value: string) => value.startsWith("https://"));
+}
 
-export async function fetchJobs(): Promise<NormalizedJob[]> {
-  const feeds = (process.env.WWR_RSS_FEED_URLS || "https://weworkremotely.com/categories/remote-programming-jobs.rss,https://weworkremotely.com/categories/remote-design-jobs.rss,https://weworkremotely.com/categories/remote-sales-and-marketing-jobs.rss").split(",").map((x: string) => x.trim()).filter(Boolean);
+export function buildUnits() { return feeds().map((feed: string) => ({ feed })); }
+
+export async function fetchJobs(unit: JobSyncUnit = { params: {} }): Promise<NormalizedJob[]> {
+  const feed = sourceUrl(unit.params.feed);
+  if (!feed || !feeds().includes(feed)) return [];
+  const xml = await fetchText(feed, {}, "We Work Remotely official RSS");
   const output: NormalizedJob[] = [];
-  for (const feed of feeds) {
-    const url = sourceUrl(feed);
-    if (!url) continue;
-    const xml = await fetchText(url, {}, "We Work Remotely");
-    for (const block of xml.match(/<item\b[\s\S]*?<\/item>/gi) || []) {
-      const titleCompany = tag(block, "title");
-      const split = titleCompany.split(/:\s*/);
-      const link = sourceUrl(tag(block, "link"));
-      const job = makeNormalizedJob({
-        title: split.slice(1).join(": ") || titleCompany,
-        company: split[0],
-        location: "Remote",
-        country: "Worldwide",
-        remote: true,
-        jobType: normalizeJobType(tag(block, "category")),
-        category: tag(block, "category"),
-        description: tag(block, "description"),
-        postedAt: tag(block, "pubDate"),
-        source: "weworkremotely",
-        sourceName: "We Work Remotely",
-        sourceUrl: link,
-        externalId: link,
-      });
-      if (job) output.push(job);
-    }
+  for (const block of xml.match(/<item\b[\s\S]*?<\/item>/gi) || []) {
+    const titleCompany = tag(block, "title");
+    const split = titleCompany.split(/:\s*/);
+    const link = sourceUrl(tag(block, "link"));
+    const job = makeNormalizedJob({
+      title: split.slice(1).join(": ") || titleCompany,
+      company: split[0],
+      location: "Remote",
+      country: "Worldwide",
+      remote: true,
+      jobType: normalizeJobType(tag(block, "category")),
+      category: tag(block, "category"),
+      description: tag(block, "description"),
+      postedAt: tag(block, "pubDate"),
+      source: "weworkremotely",
+      sourceName: "We Work Remotely",
+      sourceUrl: link,
+      externalId: link || tag(block, "guid"),
+    });
+    if (job) output.push(job);
   }
   return output;
 }

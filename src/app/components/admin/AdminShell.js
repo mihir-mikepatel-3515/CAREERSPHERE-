@@ -14,6 +14,7 @@ import {
   X,
   ChevronDown,
   RefreshCw,
+  Flag,
 } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -22,6 +23,7 @@ import ThemeToggle from "@/app/components/common/ThemeToggle";
 const links = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Manage Jobs", href: "/admin/jobs", icon: BriefcaseBusiness },
+  { label: "Reported Jobs", href: "/admin/jobs/reports", icon: Flag },
   { label: "Job Sync", href: "/admin/jobs/sync", icon: RefreshCw },
   { label: "Users", href: "/admin/users", icon: Users },
   { label: "Categories", href: "/admin/categories", icon: FolderOpen },

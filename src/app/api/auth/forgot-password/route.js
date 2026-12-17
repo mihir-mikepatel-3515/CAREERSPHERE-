@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { formatZodError, forgotPasswordSchema } from "@/lib/authValidation";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { jsonError } from "@/lib/server/authStore";
 
 export async function POST(request) {
+  const rateLimited = await enforceRateLimit(request, "auth-forgot-password", { limit: 5, windowSeconds: 3600 });
+  if (rateLimited) return rateLimited;
   try {
     const parsed = forgotPasswordSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {

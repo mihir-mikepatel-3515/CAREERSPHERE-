@@ -88,6 +88,7 @@ const navigation = [
     items: [
       { label: "Find Jobs", href: "/candidate/jobs", icon: BriefcaseBusiness },
       { label: "Saved Jobs", href: "/candidate/saved-jobs", icon: Bookmark },
+      { label: "Saved Searches & Alerts", href: "/candidate/saved-searches", icon: Bell },
       { label: "Applications", href: "/candidate/applications", icon: ClipboardList },
     ],
   },

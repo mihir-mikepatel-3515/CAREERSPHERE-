@@ -25597,27 +25597,402 @@ html[data-theme="dark"] body .cs-nav-link:not(.cs-nav-active):hover {
   }
 }
 
-/* Main navigation active links use an inset underline, never a text strike. */
-.navbar .navbar-links a,
-.navbar .navbar-links a:hover,
-.navbar .navbar-links a.is-active,
-.navbar .navbar-mega-menu a,
-.navbar .navbar-mega-menu a:hover,
-.navbar .navbar-mega-menu a.is-active {
-  text-decoration: none !important;
-  text-decoration-line: none !important;
+/* =========================================================
+   MASTER PROFILE SMART ACCORDION
+   ========================================================= */
+
+.cs-master-profile-view {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  color: var(--text-primary);
 }
 
-.navbar .navbar-links > a.is-active {
-  box-shadow: inset 0 -2px 0 var(--accent-primary);
+.cs-master-profile-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px 24px;
+  padding: 20px 22px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--text-primary) 4%, transparent);
 }
 
-.navbar .navbar-links > a.is-active::after {
-  display: none !important;
+.cs-master-profile-intro {
+  min-width: 0;
 }
 
-.cs-profile-directory-only > :not(#all-profile-information) {
-  display: none !important;
+.cs-master-profile-eyebrow {
+  color: var(--accent-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cs-master-profile-intro h1 {
+  margin: 4px 0 3px;
+  color: var(--text-primary);
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.cs-master-profile-intro p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cs-master-profile-edit-all,
+.cs-master-profile-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.cs-master-profile-edit-all:hover,
+.cs-master-profile-action.is-edit:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.cs-master-profile-progress {
+  display: grid;
+  gap: 7px;
+  grid-column: 1 / -1;
+}
+
+.cs-master-profile-progress-heading,
+.cs-master-profile-progress-counts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cs-master-profile-progress-heading {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cs-master-profile-progress-heading strong {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cs-master-profile-progress-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-surface-muted);
+}
+
+.cs-master-profile-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-primary);
+  transition: width 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cs-master-profile-progress-counts {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.cs-master-profile-groups {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cs-master-profile-category {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: var(--bg-surface);
+}
+
+.cs-master-profile-category-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.cs-master-profile-category-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--bg-surface-muted);
+  color: var(--accent-primary);
+}
+
+.cs-master-profile-category-copy {
+  min-width: 0;
+}
+
+.cs-master-profile-category-copy h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 720;
+  line-height: 1.35;
+}
+
+.cs-master-profile-category-copy p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.cs-master-profile-category-count {
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.cs-master-profile-accordion-list {
+  display: grid;
+  gap: 7px;
+}
+
+.cs-master-profile-accordion {
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-app);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.cs-master-profile-accordion.is-open {
+  border-color: var(--accent-primary);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+
+.cs-master-profile-accordion-bar {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+.cs-master-profile-accordion-trigger {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.cs-master-profile-accordion-trigger:hover {
+  background: var(--bg-surface-muted);
+}
+
+.cs-master-profile-section-title {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.cs-master-profile-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cs-master-profile-status.is-saved {
+  color: var(--accent-primary);
+}
+
+.cs-master-profile-chevron {
+  color: var(--text-secondary);
+  transition: transform 190ms ease, color 190ms ease;
+}
+
+.cs-master-profile-chevron.is-open {
+  transform: rotate(180deg);
+  color: var(--accent-primary);
+}
+
+.cs-master-profile-accordion-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  opacity: 0;
+  transition: grid-template-rows 200ms ease, opacity 160ms ease, visibility 200ms;
+}
+
+.cs-master-profile-accordion-collapse.is-open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  opacity: 1;
+}
+
+.cs-master-profile-accordion-body {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 12px;
+  border-top: 0 solid var(--border-subtle);
+  background: var(--bg-surface);
+  transition: padding 200ms ease, border-width 200ms ease;
+}
+
+.cs-master-profile-accordion-collapse.is-open .cs-master-profile-accordion-body {
+  padding: 12px;
+  border-top-width: 1px;
+}
+
+.cs-master-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.cs-master-profile-field {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-app);
+}
+
+.cs-master-profile-field dt {
+  margin: 0 0 3px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.cs-master-profile-field dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.cs-master-profile-guidance {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cs-master-profile-action.is-add {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+  color: var(--bg-surface);
+}
+
+.cs-master-profile-action.is-add:hover {
+  filter: brightness(0.94);
+}
+
+.cs-master-profile-accordion-trigger:focus-visible,
+.cs-master-profile-edit-all:focus-visible,
+.cs-master-profile-action:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .cs-master-profile-header {
+    padding: 16px;
+  }
+
+  .cs-master-profile-category {
+    padding: 11px;
+  }
+
+  .cs-master-profile-category-heading {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .cs-master-profile-category-count {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .cs-master-profile-category-copy p {
+    display: none;
+  }
+
+  .cs-master-profile-accordion-trigger {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .cs-master-profile-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .cs-master-profile-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .cs-master-profile-edit-all {
+    justify-self: start;
+  }
+
+  .cs-master-profile-progress {
+    grid-column: 1;
+  }
+
+  .cs-master-profile-status {
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-master-profile-progress-track > span,
+  .cs-master-profile-accordion,
+  .cs-master-profile-chevron,
+  .cs-master-profile-accordion-collapse,
+  .cs-master-profile-accordion-body {
+    transition-duration: 1ms;
+  }
 }
 
 .cs-modal-backdrop {

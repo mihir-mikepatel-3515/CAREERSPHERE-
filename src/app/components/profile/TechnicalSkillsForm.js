@@ -372,7 +372,7 @@ export default function TechnicalSkillsForm({
                 name="skillName"
                 value={form.skillName}
                 onChange={handleFieldChange}
-                placeholder="e.g. JavaScript, React.js, MongoDB"
+                placeholder="e.g. JavaScript, React.js, PostgreSQL"
                 required
               />
             </div>

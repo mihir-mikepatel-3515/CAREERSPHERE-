@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { formatZodError, passwordSchema } from "@/lib/authValidation";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { getRequestSessionUser, jsonError, sanitizeServerUser } from "@/lib/server/authStore";
@@ -17,6 +18,8 @@ export async function POST(request) {
     if (!sessionUser) {
       return jsonError("The password recovery session is missing or expired.", 401);
     }
+    const rateLimited = await enforceRateLimit(request, "auth-reset-password", { limit: 5, windowSeconds: 3600, userId: sessionUser.id });
+    if (rateLimited) return rateLimited;
 
     const parsed = resetSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {

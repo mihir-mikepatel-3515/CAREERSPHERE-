@@ -316,23 +316,16 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: targetEmail,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/confirm?next=/candidate/dashboard`,
-        },
+      const result = await apiJson("/api/auth/resend-verification", {
+        method: "POST",
+        body: JSON.stringify({ email: targetEmail }),
       });
-      if (error) {
-        return {
-          success: false,
-          message: error.message || "Unable to send verification email.",
-        };
+      if (!result.ok || !result.data?.success) {
+        return { success: false, message: result.data?.message || "Unable to send verification email." };
       }
       return {
         success: true,
-        message: `Confirmation email sent to ${targetEmail}. Please check your inbox.`,
+        message: result.data.message || `Confirmation email sent to ${targetEmail}. Please check your inbox.`,
       };
     } catch (err) {
       return {

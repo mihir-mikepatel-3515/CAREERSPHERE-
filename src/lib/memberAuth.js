@@ -6,6 +6,16 @@ import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 let cachedUsers = [];
 let activeSession = null;
 
+async function postAuthApi(path, payload) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, data };
+}
+
 function notifyAuthUpdated() {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event("careersphere-auth-updated"));
@@ -130,38 +140,21 @@ export async function registerUser({ name, email, password, confirmPassword }) {
   }
 
   try {
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.signUp({
+    const result = await postAuthApi("/api/auth/register", {
+      name: trimmedName,
       email: normalizedEmail,
       password: rawPassword,
-      options: {
-        data: {
-          full_name: trimmedName,
-        },
-        emailRedirectTo: `${window.location.origin}/auth/confirm?next=/candidate/dashboard`,
-      },
+      confirmPassword: rawConfirm,
     });
-
-    if (error) {
-      return {
-        success: false,
-        message: error.message || "Unable to register account.",
-      };
+    if (!result.ok || !result.data?.success) {
+      return { success: false, message: result.data?.message || "Unable to register account." };
     }
-
-    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      return {
-        success: false,
-        message: "An account with this email already exists. Please sign in.",
-      };
-    }
-
-    const mapped = mapSupabaseUser(data?.user);
+    const mapped = sanitizeLocalUserRecord(result.data.user);
     if (!mapped) {
       return { success: false, message: "Unable to create user account." };
     }
 
-    if (data?.session) {
+    if (!result.data.needsEmailConfirmation) {
       const synced = upsertSyncedUser(mapped);
       return {
         success: true,
@@ -199,25 +192,22 @@ export async function loginUser({ email, password }) {
   }
 
   try {
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const result = await postAuthApi("/api/auth/login", {
       email: normalizedEmail,
       password: rawPassword,
+      role: "member",
     });
-
-    if (error) {
-      const needsEmailConfirmation = /email not confirmed/i.test(error.message || "");
+    if (!result.ok || !result.data?.success) {
+      const needsEmailConfirmation = /confirm your email/i.test(result.data?.message || "");
       return {
         success: false,
         needsEmailConfirmation,
         email: normalizedEmail,
-        message: needsEmailConfirmation
-          ? "Please confirm your email address before signing in."
-          : "Invalid email or password.",
+        message: result.data?.message || (needsEmailConfirmation ? "Please confirm your email address before signing in." : "Invalid email or password."),
       };
     }
 
-    const mapped = mapSupabaseUser(data?.user);
+    const mapped = sanitizeLocalUserRecord(result.data.user);
     if (!mapped) {
       return { success: false, message: "Unable to load user profile." };
     }
@@ -243,20 +233,14 @@ export async function verifyResetEmail(email) {
   }
 
   try {
-    const supabase = createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-      redirectTo: `${window.location.origin}/auth/confirm?type=recovery&next=/reset-password`,
-    });
-    if (error) {
-      return {
-        success: false,
-        message: error.message || "Unable to send password reset email.",
-      };
+    const result = await postAuthApi("/api/auth/forgot-password", { email: normalizedEmail });
+    if (!result.ok || !result.data?.success) {
+      return { success: false, message: result.data?.message || "Unable to send password reset email." };
     }
     return {
       success: true,
       email: normalizedEmail,
-      message: "If an account exists for this email, a password reset link has been sent.",
+      message: result.data.message || "If an account exists for this email, a password reset link has been sent.",
     };
   } catch (err) {
     return {
@@ -278,25 +262,11 @@ export async function resetPassword({ newPassword, confirmPassword }) {
   }
 
   try {
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.updateUser({ password: nextPass });
-    if (error) {
-      return {
-        success: false,
-        message: error.message || "Password reset session is invalid or expired.",
-      };
-    }
-
-    const mapped = mapSupabaseUser(data?.user);
-    if (mapped) {
-      upsertSyncedUser(mapped);
-    }
-
-    return {
-      success: true,
-      user: mapped,
-      message: "Your password has been updated.",
-    };
+    const result = await postAuthApi("/api/auth/reset-password", { newPassword: nextPass, confirmPassword: confirmPass });
+    if (!result.ok || !result.data?.success) return { success: false, message: result.data?.message || "Password reset session is invalid or expired." };
+    const mapped = sanitizeLocalUserRecord(result.data.user);
+    if (mapped) upsertSyncedUser(mapped);
+    return { success: true, user: mapped, message: result.data.message || "Your password has been updated." };
   } catch (err) {
     return {
       success: false,
@@ -335,26 +305,13 @@ export async function changePassword({ currentPassword, newPassword, confirmPass
   }
 
   try {
-    const supabase = createClient();
-    const { error: verifyErr } = await supabase.auth.signInWithPassword({
-      email: active.email,
-      password: currentInput,
+    const result = await postAuthApi("/api/auth/change-password", {
+      currentPassword: currentInput,
+      newPassword: nextInput,
+      confirmPassword: confirmInput,
     });
-    if (verifyErr) {
-      return { success: false, message: "Current password is incorrect." };
-    }
-
-    const { data, error: updateErr } = await supabase.auth.updateUser({
-      password: nextInput,
-    });
-    if (updateErr) {
-      return {
-        success: false,
-        message: updateErr.message || "Unable to update password.",
-      };
-    }
-
-    const mapped = mapSupabaseUser(data?.user);
+    if (!result.ok || !result.data?.success) return { success: false, message: result.data?.message || "Unable to update password." };
+    const mapped = sanitizeLocalUserRecord(result.data.user);
     return {
       success: true,
       user: mapped || active,

@@ -27,7 +27,6 @@ const navigationGroups = [
   {
     label: "Career Tools",
     items: [
-      { label: "Find Jobs", description: "Search India and worldwide roles", href: "/jobs" },
       { label: "Portfolio Studio", description: "Share projects and career work", href: "/candidate/portfolio" },
       { label: "Interview Practice", description: "Prepare for role-focused interviews", href: "/candidate/interview" },
       { label: "Career Resources", description: "Guides for your next step", href: "/resources" },

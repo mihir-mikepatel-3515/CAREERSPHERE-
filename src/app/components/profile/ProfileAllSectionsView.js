@@ -1,7 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Pencil, Plus, Layers, CheckCircle2, ChevronDown } from "lucide-react";
+import {
+  Award,
+  Briefcase,
+  CheckCircle2,
+  ChevronDown,
+  FolderOpen,
+  ListChecks,
+  Pencil,
+  Plus,
+  UserRound,
+  Wrench,
+} from "lucide-react";
+
+import { PROFILE_STEP_GROUPS } from "@/lib/profileSteps";
 
 const FIELD_LABEL_OVERRIDES = {
   fullName: "Full Name",
@@ -10,7 +23,6 @@ const FIELD_LABEL_OVERRIDES = {
   location: "Location",
   headline: "Headline",
   dateOfBirth: "Date of Birth",
-  gender: "Gender",
   profilePhoto: "Profile Photo",
   jobTitle: "Job Title",
   employmentType: "Employment Type",
@@ -36,9 +48,11 @@ const FIELD_LABEL_OVERRIDES = {
   preferredIndustries: "Preferred Industries",
   preferredLocations: "Preferred Locations",
   employmentTypes: "Employment Types",
+  workModes: "Work Modes",
   workMode: "Preferred Work Mode",
   careerLevel: "Career Level",
   salaryExpectation: "Expected Salary",
+  expectedSalary: "Expected Salary",
   salaryCurrency: "Salary Currency",
   noticePeriod: "Notice Period",
   additionalPreferences: "Other Preferences",
@@ -46,42 +60,21 @@ const FIELD_LABEL_OVERRIDES = {
   url: "URL",
 };
 
-const TITLE_KEYS = [
-  "jobTitle",
-  "degree",
-  "skillName",
-  "projectName",
-  "certificateName",
-  "achievementTitle",
-  "leadershipTitle",
-  "title",
-  "role",
-  "language",
-  "organization",
-  "platform",
-  "fullName",
-  "sectionTitle",
-  "documentTitle",
-  "reason",
-  "company",
-  "institution",
-];
+const IGNORED_KEYS = new Set([
+  "id",
+  "createdAt",
+  "updatedAt",
+  "deletedAt",
+]);
 
-const SUBTITLE_KEYS = [
-  "company",
-  "institution",
-  "organization",
-  "issuingOrganization",
-  "category",
-  "proficiency",
-  "location",
-  "startDate",
-  "endDate",
-  "impact",
-  "url",
-];
-
-const IGNORED_KEYS = new Set(["id", "createdAt", "updatedAt"]);
+const CATEGORY_ICONS = {
+  "basic-profile": UserRound,
+  "career-history": Briefcase,
+  "skills-expertise": Wrench,
+  "career-evidence": FolderOpen,
+  "professional-identity": Award,
+  "final-details": ListChecks,
+};
 
 function formatFieldLabel(key) {
   if (FIELD_LABEL_OVERRIDES[key]) return FIELD_LABEL_OVERRIDES[key];
@@ -91,66 +84,116 @@ function formatFieldLabel(key) {
     .trim();
 }
 
-function formatFieldValue(key, value) {
-  if (value === null || value === undefined) return "";
-  if (key === "profilePhoto") return value ? "Uploaded" : "";
-  if (typeof value === "boolean") return value ? "Yes" : "";
-  if (Array.isArray(value)) return value.filter(Boolean).join(", ");
-  return String(value).trim();
-}
-
-function hasSectionData(value) {
-  if (!value) return false;
+function hasSavedValue(value, key = "") {
+  if (value === null || value === undefined) return false;
+  if (key === "profilePhoto") return Boolean(value);
   if (typeof value === "string") return Boolean(value.trim());
-  if (Array.isArray(value)) {
-    return value.some((item) => hasSectionData(item));
-  }
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value === "boolean") return value;
+  if (Array.isArray(value)) return value.some((item) => hasSavedValue(item));
   if (typeof value === "object") {
-    return Object.entries(value).some(([key, nested]) => {
-      if (IGNORED_KEYS.has(key)) return false;
-      if (typeof nested === "boolean") return nested;
-      return hasSectionData(nested);
-    });
+    return Object.entries(value).some(
+      ([nestedKey, nestedValue]) =>
+        !IGNORED_KEYS.has(nestedKey) &&
+        hasSavedValue(nestedValue, nestedKey)
+    );
   }
   return false;
 }
 
-function getRecordHeading(record, index) {
-  for (const key of TITLE_KEYS) {
-    const val = formatFieldValue(key, record?.[key]);
-    if (val) return val;
-  }
-  return `Record ${index + 1}`;
+function displayPrimitive(value, key = "") {
+  if (!hasSavedValue(value, key)) return "";
+  if (key === "profilePhoto") return "Uploaded";
+  if (typeof value === "boolean") return value ? "Yes" : "";
+  return String(value).trim();
 }
 
-function getRecordSubheading(record, heading) {
-  const parts = [];
-  for (const key of SUBTITLE_KEYS) {
-    const val = formatFieldValue(key, record?.[key]);
-    if (val && val !== heading && !parts.includes(val)) {
-      parts.push(val);
-    }
-    if (parts.length >= 2) break;
+function collectSavedEntries(value, prefix = "") {
+  if (value === null || value === undefined) return [];
+
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => {
+      const nestedPrefix = prefix
+        ? prefix + " " + (index + 1)
+        : "Item " + (index + 1);
+
+      if (
+        item !== null &&
+        typeof item === "object" &&
+        !Array.isArray(item)
+      ) {
+        return collectSavedEntries(item, nestedPrefix);
+      }
+
+      const formattedValue = displayPrimitive(item);
+      if (!formattedValue) return [];
+
+      if (prefix) {
+        return [{
+          key: nestedPrefix,
+          label: nestedPrefix,
+          value: formattedValue,
+        }];
+      }
+
+      return [{
+        key: nestedPrefix,
+        label: "Item " + (index + 1),
+        value: formattedValue,
+      }];
+    });
   }
-  return parts.join(" • ");
+
+  if (typeof value === "object") {
+    return Object.entries(value).flatMap(([key, nestedValue]) => {
+      if (IGNORED_KEYS.has(key) || !hasSavedValue(nestedValue, key)) {
+        return [];
+      }
+
+      const label = formatFieldLabel(key);
+      const nestedPrefix = prefix ? prefix + " / " + label : label;
+
+      if (key === "profilePhoto") {
+        return [{ key: nestedPrefix, label: nestedPrefix, value: "Uploaded" }];
+      }
+
+      if (nestedValue && typeof nestedValue === "object") {
+        return collectSavedEntries(nestedValue, nestedPrefix);
+      }
+
+      const formattedValue = displayPrimitive(nestedValue, key);
+      return formattedValue
+        ? [{ key: nestedPrefix, label: nestedPrefix, value: formattedValue }]
+        : [];
+    });
+  }
+
+  const formattedValue = displayPrimitive(value);
+  return formattedValue
+    ? [{
+        key: prefix || "value",
+        label: prefix || "Value",
+        value: formattedValue,
+      }]
+    : [];
 }
 
-function renderObjectEntries(obj) {
-  const entries = Object.entries(obj || {})
-    .filter(([key]) => !IGNORED_KEYS.has(key))
-    .map(([key, val]) => ({
-      key,
-      label: formatFieldLabel(key),
-      value: formatFieldValue(key, val),
-    }))
-    .filter((entry) => entry.value);
+function SavedFieldList({ value, sectionTitle }) {
+  const entries =
+    typeof value === "string"
+      ? [{ key: sectionTitle, label: sectionTitle, value: value.trim() }]
+      : collectSavedEntries(value);
 
-  if (entries.length === 0) return null;
+  const savedEntries = entries.filter((entry) => entry.value);
+  if (savedEntries.length === 0) return null;
 
   return (
-    <dl className="cs-all-profile-fields">
-      {entries.map((entry) => (
-        <div className="cs-all-profile-field-row" key={entry.key}>
+    <dl className="cs-master-profile-fields">
+      {savedEntries.map((entry, index) => (
+        <div
+          className="cs-master-profile-field"
+          key={entry.key + "-" + index}
+        >
           <dt>{entry.label}</dt>
           <dd>{entry.value}</dd>
         </div>
@@ -159,238 +202,242 @@ function renderObjectEntries(obj) {
   );
 }
 
+function getSectionValue(profile, step) {
+  const rawValue = step.section ? profile?.[step.section] : null;
+  if (
+    step.section === "professionalHeadline" &&
+    !hasSavedValue(rawValue)
+  ) {
+    return profile?.personalInfo?.headline || "";
+  }
+  return rawValue;
+}
+
 export default function ProfileAllSectionsView({
   profile = {},
   steps = [],
-  initialFilterMode = "all",
+  completion = 0,
   onEditAll,
   onEditSection,
 }) {
-  const [filterMode, setFilterMode] = useState(initialFilterMode);
-  const [prevInitialMode, setPrevInitialMode] = useState(initialFilterMode);
-  const [openStepId, setOpenStepId] = useState(null);
+  const [openStepByCategory, setOpenStepByCategory] = useState({});
 
-  if (prevInitialMode !== initialFilterMode) {
-    setPrevInitialMode(initialFilterMode);
-    setFilterMode(initialFilterMode);
-    setOpenStepId(null);
-  }
+  const sectionItems = useMemo(
+    () =>
+      steps.map((step) => {
+        const value = getSectionValue(profile, step);
+        return {
+          step,
+          value,
+          filled: hasSavedValue(value),
+        };
+      }),
+    [steps, profile]
+  );
 
-  const sectionItems = useMemo(() => {
-    return steps.map((step) => {
-      const sectionKey = step.section;
-      const rawValue = sectionKey ? profile?.[sectionKey] : null;
-      const value =
-        sectionKey === "professionalHeadline" && !hasSectionData(rawValue)
-          ? profile?.personalInfo?.headline || ""
-          : rawValue;
-      const filled = hasSectionData(value);
-      return { step, sectionKey, value, filled };
-    });
-  }, [steps, profile]);
-
-  const filledItems = useMemo(
-    () => sectionItems.filter((item) => item.filled),
+  const sectionGroups = useMemo(
+    () =>
+      PROFILE_STEP_GROUPS.map((group) => ({
+        ...group,
+        sections: group.steps
+          .map((stepId) =>
+            sectionItems.find((item) => item.step.id === stepId)
+          )
+          .filter(Boolean),
+      })),
     [sectionItems]
   );
 
-  const emptyItems = useMemo(
-    () => sectionItems.filter((item) => !item.filled),
-    [sectionItems]
+  const completedCount = sectionItems.filter((item) => item.filled).length;
+  const remainingCount = Math.max(0, sectionItems.length - completedCount);
+  const completionPercent = Math.min(
+    100,
+    Math.max(0, Number(completion) || 0)
   );
 
-  const visibleItems =
-    filterMode === "filled"
-      ? filledItems
-      : filterMode === "empty"
-        ? emptyItems
-        : sectionItems;
-
-  const effectiveOpenId = openStepId || null;
-
-  function toggleAccordion(stepId) {
-    setOpenStepId((prev) => {
-      const current = prev === null ? effectiveOpenId : prev;
-      return current === stepId ? "" : stepId;
-    });
+  function toggleSection(categoryId, stepId) {
+    setOpenStepByCategory((current) => ({
+      ...current,
+      [categoryId]: current[categoryId] === stepId ? null : stepId,
+    }));
   }
 
   return (
     <section
       id="all-profile-information"
-      className="cs-all-profile-card"
-      aria-label="All saved profile information"
+      className="cs-master-profile-view"
+      aria-labelledby="master-profile-title"
     >
-      <div className="cs-all-profile-header">
-        <div>
-          <span className="cs-completion-eyebrow">MASTER PROFILE DIRECTORY</span>
-          <h2>
-            {filterMode === "empty"
-              ? "Remaining Profile Information"
-              : filterMode === "filled"
-                ? "Saved Profile Information"
-                : "All Profile Information"}
-          </h2>
+      <header className="cs-master-profile-header">
+        <div className="cs-master-profile-intro">
+          <span className="cs-master-profile-eyebrow">CAREER PROFILE</span>
+          <h1 id="master-profile-title">Master Profile</h1>
           <p>
-            Click any section below to inspect its details, or click Edit to update pre-populated fields.
+            Keep your experience, skills, and career goals ready for every
+            application.
           </p>
         </div>
 
         <button
           type="button"
-          className="cs-all-profile-edit-main"
+          className="cs-master-profile-edit-all"
           onClick={onEditAll}
         >
-          <Pencil size={16} />
-          Edit Information
+          <Pencil size={15} aria-hidden="true" />
+          Edit profile
         </button>
-      </div>
 
-      <div className="cs-all-profile-toolbar">
-        <div className="cs-all-profile-filters" role="tablist" aria-label="Filter sections">
-          <button
-            type="button"
-            className={filterMode === "all" ? "is-active" : ""}
-            onClick={() => {
-              setFilterMode("all");
-              setOpenStepId(null);
-            }}
+        <div className="cs-master-profile-progress">
+          <div className="cs-master-profile-progress-heading">
+            <span>Profile completion</span>
+            <strong>{completionPercent}%</strong>
+          </div>
+          <div
+            className="cs-master-profile-progress-track"
+            role="progressbar"
+            aria-label="Profile completion"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={completionPercent}
           >
-            All Information ({sectionItems.length})
-          </button>
-          <button
-            type="button"
-            className={filterMode === "filled" ? "is-active" : ""}
-            onClick={() => {
-              setFilterMode("filled");
-              setOpenStepId(null);
-            }}
-          >
-            Saved ({filledItems.length})
-          </button>
-          <button
-            type="button"
-            className={filterMode === "empty" ? "is-active" : ""}
-            onClick={() => {
-              setFilterMode("empty");
-              setOpenStepId(null);
-            }}
-          >
-            Remaining ({emptyItems.length})
-          </button>
+            <span style={{ width: completionPercent + "%" }} />
+          </div>
+          <div className="cs-master-profile-progress-counts">
+            <span>{completedCount} sections saved</span>
+            <span>{remainingCount} remaining</span>
+          </div>
         </div>
-      </div>
+      </header>
 
-      {visibleItems.length === 0 ? (
-        <div className="cs-all-profile-empty-state">
-          <Layers size={24} />
-          <p>
-            {filterMode === "empty"
-              ? "Every Master Profile section already has saved information."
-              : "No saved profile information yet."}
-          </p>
-          <span>
-            {filterMode === "empty"
-              ? "Switch to Saved or All Information to review or update any section."
-              : "Add details manually, paste career text, or upload a resume to populate your Master Profile."}
-          </span>
-        </div>
-      ) : (
-        <div className="cs-all-profile-accordion-list">
-          {visibleItems.map(({ step, value, filled }) => {
-            const isOpen = effectiveOpenId === step.id;
-            return (
-              <article
-                className={`cs-all-profile-accordion ${isOpen ? "is-open" : ""}`}
-                key={step.id}
-              >
-                <div className="cs-all-profile-accordion-bar">
-                  <button
-                    type="button"
-                    className="cs-all-profile-accordion-trigger"
-                    aria-expanded={isOpen}
-                    aria-controls={`profile-section-${step.id}`}
-                    onClick={() => toggleAccordion(step.id)}
-                  >
-                    <div className="cs-all-profile-accordion-title">
-                      <span className="cs-all-profile-category">{step.category}</span>
-                      <h3>{step.title}</h3>
-                      {filled ? (
-                        <span className="cs-all-profile-saved">
-                          <CheckCircle2 size={13} /> Saved
-                        </span>
-                      ) : (
-                        <span className="cs-all-profile-pending">Not Added</span>
-                      )}
-                    </div>
-                    <ChevronDown
-                      size={17}
-                      className={`cs-accordion-chevron ${isOpen ? "is-open" : ""}`}
-                    />
-                  </button>
+      <div className="cs-master-profile-groups">
+        {sectionGroups.map((group) => {
+          const CategoryIcon = CATEGORY_ICONS[group.id] || ListChecks;
+          const groupCompleted = group.sections.filter(
+            (item) => item.filled
+          ).length;
 
-                  <button
-                    type="button"
-                    className="cs-all-profile-edit-btn"
-                    onClick={() => onEditSection?.(step.id)}
-                  >
-                    {filled ? <Pencil size={14} /> : <Plus size={14} />}
-                    {filled ? "Edit" : "Add"}
-                  </button>
+          return (
+            <section
+              className="cs-master-profile-category"
+              key={group.id}
+              aria-labelledby={"master-profile-category-" + group.id}
+            >
+              <header className="cs-master-profile-category-heading">
+                <span className="cs-master-profile-category-icon">
+                  <CategoryIcon size={17} aria-hidden="true" />
+                </span>
+                <div className="cs-master-profile-category-copy">
+                  <h2 id={"master-profile-category-" + group.id}>
+                    {group.title}
+                  </h2>
+                  <p>{group.description}</p>
                 </div>
+                <span className="cs-master-profile-category-count">
+                  {groupCompleted}/{group.sections.length} saved
+                </span>
+              </header>
 
-                <div
-                  id={`profile-section-${step.id}`}
-                  className={`cs-all-profile-accordion-collapse ${isOpen ? "is-open" : ""}`}
-                  aria-hidden={!isOpen}
-                >
-                  <div className="cs-all-profile-accordion-body">
-                    {!filled && (
-                      <p className="cs-all-profile-empty-note">{step.description}</p>
-                    )}
+              <div className="cs-master-profile-accordion-list">
+                {group.sections.map(({ step, value, filled }) => {
+                  const isOpen = openStepByCategory[group.id] === step.id;
+                  const panelId = "master-profile-panel-" + step.id;
+                  const triggerId = "master-profile-trigger-" + step.id;
 
-                    {filled && typeof value === "string" && (
-                      <p className="cs-all-profile-text">{value}</p>
-                    )}
-
-                    {filled && !Array.isArray(value) && value && typeof value === "object" && (
-                      renderObjectEntries(value)
-                    )}
-
-                    {filled && Array.isArray(value) && (
-                      <div className="cs-all-profile-records">
-                        {value.map((record, index) => {
-                          if (!record || typeof record !== "object") {
-                            return (
-                              <div className="cs-all-profile-record" key={index}>
-                                <p>{String(record)}</p>
-                              </div>
-                            );
-                          }
-                          const heading = getRecordHeading(record, index);
-                          const subheading = getRecordSubheading(record, heading);
-                          return (
-                            <div
-                              className="cs-all-profile-record"
-                              key={record.id || index}
-                            >
-                              <div className="cs-all-profile-record-title">
-                                <strong>{heading}</strong>
-                                {subheading && <span>{subheading}</span>}
-                              </div>
-                              {renderObjectEntries(record)}
-                            </div>
-                          );
-                        })}
+                  return (
+                    <article
+                      className={
+                        "cs-master-profile-accordion" +
+                        (isOpen ? " is-open" : "") +
+                        (filled ? " is-saved" : " is-empty")
+                      }
+                      key={step.id}
+                    >
+                      <div className="cs-master-profile-accordion-bar">
+                        <button
+                          type="button"
+                          id={triggerId}
+                          className="cs-master-profile-accordion-trigger"
+                          aria-expanded={isOpen}
+                          aria-controls={panelId}
+                          onClick={() => toggleSection(group.id, step.id)}
+                        >
+                          <span className="cs-master-profile-section-title">
+                            {step.title}
+                          </span>
+                          <span
+                            className={
+                              "cs-master-profile-status" +
+                              (filled ? " is-saved" : "")
+                            }
+                          >
+                            {filled ? (
+                              <CheckCircle2 size={14} aria-hidden="true" />
+                            ) : null}
+                            {filled ? "Saved" : "Not Added"}
+                          </span>
+                          <ChevronDown
+                            size={17}
+                            className={
+                              "cs-master-profile-chevron" +
+                              (isOpen ? " is-open" : "")
+                            }
+                            aria-hidden="true"
+                          />
+                        </button>
                       </div>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+
+                      <div
+                        id={panelId}
+                        className={
+                          "cs-master-profile-accordion-collapse" +
+                          (isOpen ? " is-open" : "")
+                        }
+                        role="region"
+                        aria-labelledby={triggerId}
+                        aria-hidden={!isOpen}
+                        inert={!isOpen}
+                      >
+                        <div className="cs-master-profile-accordion-body">
+                          {filled ? (
+                            <>
+                              <SavedFieldList
+                                value={value}
+                                sectionTitle={step.title}
+                              />
+                              <button
+                                type="button"
+                                className="cs-master-profile-action is-edit"
+                                onClick={() => onEditSection?.(step.id)}
+                              >
+                                <Pencil size={14} aria-hidden="true" />
+                                Edit
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <p className="cs-master-profile-guidance">
+                                {step.description}
+                              </p>
+                              <button
+                                type="button"
+                                className="cs-master-profile-action is-add"
+                                onClick={() => onEditSection?.(step.id)}
+                              >
+                                <Plus size={15} aria-hidden="true" />
+                                Add {step.title}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </section>
   );
 }

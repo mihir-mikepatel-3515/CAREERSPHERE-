@@ -1,0 +1,45 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+
+export function normalizePublicJob(row) {
+  if (!row) return null;
+  const location = row.location_text || [row.city, row.state, row.country].filter(Boolean).join(", ") || "Location not specified";
+  return {
+    ...row,
+    id: row.id,
+    _id: row.id,
+    companyLogo: row.company_logo || "",
+    location,
+    jobType: row.job_type,
+    employmentType: row.job_type,
+    workMode: row.remote ? "Remote" : "On-site",
+    salary: row.salary_min || row.salary_max
+      ? `${row.currency || ""} ${row.salary_min ?? ""}${row.salary_max ? ` – ${row.salary_max}` : ""}`.trim()
+      : "Salary not specified",
+    description: row.snippet || "",
+    posted: row.posted_at ? new Date(row.posted_at).toLocaleDateString() : "Recently posted",
+    sourceName: row.source_name,
+    sourceUrl: row.source_url || "",
+    applyUrl: row.source_url || "",
+    isLive: row.source !== "careersphere",
+    responsibilities: [],
+    requirements: [],
+  };
+}
+
+export async function findPublicJobAndSimilar(jobId) {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    return { job: null, similarJobs: [] };
+  }
+  const supabase = await createClient();
+  const { data: row, error } = await supabase.from("jobs").select("*").eq("id", jobId).eq("status", "active").maybeSingle();
+  if (error || !row) return { job: null, similarJobs: [] };
+  const { data: similarRows } = row.category
+    ? await supabase.from("jobs").select("*").eq("status", "active").eq("category", row.category).neq("id", row.id).order("posted_at", { ascending: false }).limit(4)
+    : { data: [] };
+  return {
+    job: normalizePublicJob(row),
+    similarJobs: (similarRows || []).map(normalizePublicJob),
+  };
+}

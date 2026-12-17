@@ -1,5 +1,10 @@
 node_modules/
 .next/
 .env*
+!.env.example
+coverage/
+playwright-report/
+test-results/
+private-uploads/
 .DS_Store
 *.zip

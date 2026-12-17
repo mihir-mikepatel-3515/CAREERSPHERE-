@@ -1,3 +1,7 @@
 {
-  "crons": [{ "path": "/api/cron/sync-jobs", "schedule": "0 3 * * *" }]
+  "crons": [
+    { "path": "/api/cron/sync-jobs", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/sync-jobs?action=enqueue", "schedule": "17 2 * * *" },
+    { "path": "/api/cron/job-alerts", "schedule": "0 3 * * *" }
+  ]
 }

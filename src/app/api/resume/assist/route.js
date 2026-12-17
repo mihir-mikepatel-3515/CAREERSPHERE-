@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { generateAI } from "@/lib/server/ai/aiRouter";
 import { getRequestSessionUser } from "@/lib/server/authStore";
@@ -7,6 +8,8 @@ const MAX_BODY_LENGTH = 16_000;
 const MAX_OUTPUT_LENGTH = 4000;
 
 export async function POST(request) {
+  const rateLimited = await enforceRateLimit(request, "resume-ai-assist", { limit: 20, windowSeconds: 3600 });
+  if (rateLimited) return rateLimited;
   let input;
   try {
     const raw = await request.text();

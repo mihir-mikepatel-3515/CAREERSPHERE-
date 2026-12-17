@@ -107,12 +107,14 @@ export default function AtsAnalyzerPage() {
   const [aiInsights, setAIInsights] = useState(null);
 
   useEffect(() => {
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) return;
       const p = getProfileData();
       const list = listResumes();
       setProfile(p);
       setResumes(list);
-      setJobs(getAllJobs());
+      getAllJobs().then((rows) => { if (!cancelled) setJobs(rows); }).catch(() => { if (!cancelled) setJobs([]); });
 
       if (list.length > 0) {
         const first = list[0];
@@ -135,6 +137,7 @@ export default function AtsAnalyzerPage() {
       }
       setAnalyzedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     });
+    return () => { cancelled = true; };
   }, []);
 
   const report = useMemo(

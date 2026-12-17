@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Navbar from "./Navbar";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 import { scrollAndFocusTarget } from "@/lib/scrollToField";
+import CookieConsent from "./CookieConsent";
 
 function SiteChromeContent({ children }) {
   const pathname = usePathname();
@@ -55,6 +56,7 @@ function SiteChromeContent({ children }) {
       {!hideNavbar && <Navbar />}
       {isBareAuthOrPublicRoute && <ThemeToggle className="cs-global-theme-toggle" />}
       {children}
+      <CookieConsent />
     </>
   );
 }

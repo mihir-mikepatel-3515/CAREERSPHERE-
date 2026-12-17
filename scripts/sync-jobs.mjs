@@ -14,7 +14,34 @@ if (!secret) {
   process.exit(1);
 }
 const base = process.env.JOBS_SYNC_URL || "http://localhost:3000/api/cron/sync-jobs";
-const response = await fetch(base, { method: "POST", headers: { "x-cron-secret": secret, "content-type": "application/json" }, body: "{}" });
-const payload = await response.json().catch(() => ({}));
-console.log(JSON.stringify(payload, null, 2));
-if (!response.ok || !payload.success) process.exitCode = 1;
+const headers = { "x-cron-secret": secret, "content-type": "application/json" };
+
+async function request(action) {
+  const response = await fetch(base, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(action ? { action } : {}),
+    signal: AbortSignal.timeout(55000),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.success) {
+    throw new Error(payload.message || `Sync endpoint returned HTTP ${response.status}`);
+  }
+  return payload;
+}
+
+try {
+  const queued = await request("enqueue");
+  const maxBatchesValue = Number(process.env.JOB_SYNC_LOCAL_MAX_BATCHES || 1);
+  const maxBatches = Number.isInteger(maxBatchesValue) ? Math.max(1, Math.min(maxBatchesValue, 50)) : 1;
+  const batches = [];
+  for (let batch = 0; batch < maxBatches; batch += 1) {
+    const result = await request();
+    batches.push(result);
+    if (!result.processed) break;
+  }
+  console.log(JSON.stringify({ queued: queued.enqueued || 0, batches: batches.map(({ claimed, processed, results }) => ({ claimed, processed, results })) }, null, 2));
+} catch (error) {
+  console.error(error.message || "Unable to sync jobs.");
+  process.exitCode = 1;
+}

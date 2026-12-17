@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { formatZodError, loginSchema } from "@/lib/authValidation";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { mapSupabaseUser } from "@/lib/supabase/userMapper";
@@ -8,6 +9,8 @@ import {
 } from "@/lib/server/authStore";
 
 export async function POST(request) {
+  const rateLimited = await enforceRateLimit(request, "auth-login", { limit: 10, windowSeconds: 600 });
+  if (rateLimited) return rateLimited;
   try {
     const body = await request.json().catch(() => null);
     const parsed = loginSchema.safeParse(body);

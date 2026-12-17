@@ -39,11 +39,15 @@ export default function AdminJobSyncPage() {
     };
   }, []);
 
-  async function runSync() {
+  async function runAction(action) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/job-sync", { method: "POST" });
+      const response = await fetch("/api/admin/job-sync", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.message);
       await load();
@@ -81,10 +85,26 @@ export default function AdminJobSyncPage() {
           <h1>Job Sync</h1>
           <p>{data?.total ?? "—"} indexed jobs</p>
         </div>
-        <button className="cs-admin-btn" type="button" disabled={busy} onClick={runSync}>
-          <RefreshCw size={16} /> {busy ? "Syncing providers…" : "Run sync now"}
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="cs-admin-btn-secondary" type="button" disabled={busy} onClick={() => runAction("enqueue")}>
+            Enqueue providers
+          </button>
+          <button className="cs-admin-btn" type="button" disabled={busy} onClick={() => runAction("next-batch")}>
+            <RefreshCw size={16} /> {busy ? "Processing…" : "Run next batch"}
+          </button>
+          <button className="cs-admin-btn-secondary" type="button" disabled={busy} onClick={() => runAction("retry-failed")}>
+            Retry failed units
+          </button>
+        </div>
       </div>
+
+      <section className="cs-admin-stats">
+        {Object.entries(data?.sourceTotals || {}).map(([source, total]) => (
+          <div className="cs-admin-stat-card" key={source}>
+            <span>{source}</span><strong>{total}</strong><small>Active source jobs</small>
+          </div>
+        ))}
+      </section>
 
       {error && (
         <div className="cs-admin-card" role="alert" style={{ borderColor: "#fecaca", color: "#b91c1c" }}>
@@ -103,6 +123,7 @@ export default function AdminJobSyncPage() {
                 <th>Last sync</th>
                 <th>Fetched</th>
                 <th>Status</th>
+                <th>Queue</th>
                 <th>Errors</th>
               </tr>
             </thead>
@@ -111,7 +132,7 @@ export default function AdminJobSyncPage() {
                 const log = data.logs?.find((item) => item.provider === provider.id);
                 return (
                   <tr key={provider.id}>
-                    <td><strong>{provider.name}</strong></td>
+                  <td><strong>{provider.name}</strong>{!provider.configured && <small style={{ display: "block" }}>Credentials not configured</small>}</td>
                     <td>
                       <input
                         type="checkbox"
@@ -123,14 +144,15 @@ export default function AdminJobSyncPage() {
                     <td>{log?.createdAt ? new Date(log.createdAt).toLocaleString() : "Never"}</td>
                     <td>{log?.fetched ?? "—"}</td>
                     <td>{log?.status || "—"}</td>
+                    <td>{provider.queue?.processing || 0} processing · {provider.queue?.queued || 0} queued · {provider.queue?.failed || 0} failed</td>
                     <td>{log?.errors?.join("; ") || "—"}</td>
                   </tr>
                 );
               })}
               {!data?.providers?.length && (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: "center", padding: 20 }}>
-                    {error ? "Connect MongoDB (MONGODB_URI) to view and sync job providers." : "Loading providers…"}
+                  <td colSpan={7} style={{ textAlign: "center", padding: 20 }}>
+                    {error ? "Connect Supabase and apply the job sync migrations to view sync status." : "Loading providers…"}
                   </td>
                 </tr>
               )}

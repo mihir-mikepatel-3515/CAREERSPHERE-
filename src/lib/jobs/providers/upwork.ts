@@ -1,6 +1,8 @@
 import { fetchJson, makeNormalizedJob, sourceUrl } from "./provider-utils";
 import type { NormalizedJob } from "../types";
 
+export function configured() { return Boolean(process.env.UPWORK_API_TOKEN && process.env.UPWORK_API_ENDPOINT); }
+
 export async function fetchJobs(): Promise<NormalizedJob[]> {
   const token = process.env.UPWORK_API_TOKEN;
   const endpoint = process.env.UPWORK_API_ENDPOINT;

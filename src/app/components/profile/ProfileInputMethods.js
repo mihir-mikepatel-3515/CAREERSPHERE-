@@ -24,6 +24,7 @@ export default function ProfileInputMethods({
   const [internalShowManualForm, setInternalShowManualForm] =
     useState(false);
   const [aiSelection, setAISelection] = useState({ provider: "", model: "" });
+  const [providerStatus, setProviderStatus] = useState({ message: "", error: false });
 
   const isControlled = controlledShowManualForm !== undefined;
 
@@ -77,9 +78,15 @@ export default function ProfileInputMethods({
       <AIProfileAssistant
         onAnalyze={handleAIAnalysis}
         aiSelection={aiSelection}
+        providerStatus={providerStatus}
+        composerToolbar={(
+          <AIProviderSelector
+            onChange={setAISelection}
+            onStatusChange={setProviderStatus}
+            variant="composer"
+          />
+        )}
       />
-
-      <AIProviderSelector onChange={setAISelection} />
 
       <div className="cs-input-method-divider">
         <span>OR USE ANOTHER METHOD</span>

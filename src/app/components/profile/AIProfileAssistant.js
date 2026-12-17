@@ -12,8 +12,9 @@ import {
 } from "lucide-react";
 
 import { extractProfileFromText } from "@/lib/profileExtraction";
+import styles from "./AIProfileAssistant.module.css";
 
-export default function AIProfileAssistant({ onAnalyze, aiSelection }) {
+export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToolbar, providerStatus }) {
   const [description, setDescription] = useState(() => {
     if (typeof window === "undefined") return "";
     try {
@@ -75,7 +76,7 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection }) {
   }
 
   return (
-    <section className="cs-ai-assistant">
+    <section className={`cs-ai-assistant ${styles.assistant}`}>
       <div className="cs-ai-top">
         <div className="cs-ai-icon">
           <Sparkles size={23} />
@@ -101,49 +102,60 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection }) {
           Your career information
         </label>
 
-        <textarea
-          id="ai-career-description"
-          value={description}
-          onChange={(event) => {
-            const nextVal = event.target.value;
-            setDescription(nextVal);
-            setError("");
-            setSuccess("");
-            try {
-              sessionStorage.setItem("careersphere-ai-draft-text", nextVal);
-            } catch {
-              // Ignore
-            }
-          }}
-          placeholder="Example: I completed my Bachelor's degree in Computer Science in 2014. Later, I completed my Master's degree in Poland. I have experience working as a supervisor from 2021 to 2024. My technical skills include HTML, CSS, JavaScript and React..."
-          rows={7}
-          maxLength={15000}
-          disabled={loading}
-        />
+        <div className={styles.composer}>
+          <textarea
+            id="ai-career-description"
+            className={styles.textarea}
+            value={description}
+            onChange={(event) => {
+              const nextVal = event.target.value;
+              setDescription(nextVal);
+              setError("");
+              setSuccess("");
+              try {
+                sessionStorage.setItem("careersphere-ai-draft-text", nextVal);
+              } catch {
+                // Ignore
+              }
+            }}
+            placeholder="Example: I completed my Bachelor's degree in Computer Science in 2014. Later, I completed my Master's degree in Poland. I have experience working as a supervisor from 2021 to 2024. My technical skills include HTML, CSS, JavaScript and React..."
+            rows={7}
+            maxLength={15000}
+            disabled={loading}
+          />
 
-        <div className="cs-ai-input-footer">
-          <span>{description.length}/15,000 characters</span>
-
-          <button
-            type="submit"
-            className="cs-ai-submit"
-            disabled={!description.trim() || loading}
-          >
-            {loading ? (
-              <>
-                <LoaderCircle size={17} className="cs-spin" />
-                Analyzing...
-              </>
-            ) : (
-              <>
-                <Sparkles size={17} />
-                Analyze My Information
-                <Send size={15} />
-              </>
-            )}
-          </button>
+          <div className={styles.toolbar}>
+            <div className={styles.pickers}>{composerToolbar}</div>
+            <div className={styles.actions}>
+              <span className={styles.counter}>{description.length.toLocaleString()}/15,000</span>
+              <button
+                type="submit"
+                className={`cs-ai-submit ${styles.submit}`}
+                disabled={!description.trim() || loading}
+              >
+                {loading ? (
+                  <>
+                    <LoaderCircle size={17} className="cs-spin" />
+                    Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={17} />
+                    Analyze My Information
+                    <Send size={15} />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       </form>
+
+      {providerStatus?.message && (
+        <p className={providerStatus.error ? styles.providerError : styles.providerNote} role={providerStatus.error ? "alert" : undefined}>
+          {providerStatus.message}
+        </p>
+      )}
 
       {error && (
         <div className="cs-ai-message error">

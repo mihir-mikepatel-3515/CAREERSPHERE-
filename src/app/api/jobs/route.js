@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import { extractJobSectionsFromDescription, stripHtml } from "@/lib/sanitizeText";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 
 const INDIA_FEEDS = [
   { key: "jobsforce", name: "JobsForce India", base: "https://jobsforceindia.com" },
@@ -127,6 +128,8 @@ function decodeCursor(value) {
 }
 
 export async function GET(request) {
+  const rateLimited = await enforceRateLimit(request, "public-jobs-live", { limit: 60, windowSeconds: 60 });
+  if (rateLimited) return rateLimited;
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get("q") || "").trim().slice(0, MAX_QUERY_LENGTH);
   const location = (searchParams.get("location") || "").trim().slice(0, 100);

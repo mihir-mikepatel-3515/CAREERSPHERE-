@@ -11,15 +11,15 @@ import * as upwork from "./upwork";
 import * as naukri from "./naukri";
 
 export const JOB_PROVIDERS = [
-  { id: "adzuna", name: "Adzuna", fetchJobs: adzuna.fetchJobs },
-  { id: "jooble", name: "Jooble", fetchJobs: jooble.fetchJobs },
+  { id: "adzuna", name: "Adzuna", fetchJobs: adzuna.fetchJobs, buildUnits: adzuna.buildUnits, configured: adzuna.configured },
+  { id: "jooble", name: "Jooble", fetchJobs: jooble.fetchJobs, buildUnits: jooble.buildUnits, configured: jooble.configured },
   { id: "remoteok", name: "RemoteOK", fetchJobs: remoteok.fetchJobs },
   { id: "remotive", name: "Remotive", fetchJobs: remotive.fetchJobs },
   { id: "arbeitnow", name: "Arbeitnow", fetchJobs: arbeitnow.fetchJobs },
   { id: "themuse", name: "The Muse", fetchJobs: themuse.fetchJobs },
-  { id: "weworkremotely", name: "We Work Remotely", fetchJobs: weworkremotely.fetchJobs },
-  { id: "freelancer", name: "Freelancer", fetchJobs: freelancer.fetchJobs },
-  { id: "upwork", name: "Upwork", fetchJobs: upwork.fetchJobs },
-  { id: "naukri", name: "Naukri partner feed", fetchJobs: naukri.fetchJobs },
-  { id: "rss", name: "Configured RSS feeds", fetchJobs: rss.fetchJobs },
+  { id: "weworkremotely", name: "We Work Remotely", fetchJobs: weworkremotely.fetchJobs, buildUnits: weworkremotely.buildUnits },
+  { id: "freelancer", name: "Freelancer", fetchJobs: freelancer.fetchJobs, configured: freelancer.configured },
+  { id: "upwork", name: "Upwork", fetchJobs: upwork.fetchJobs, configured: upwork.configured },
+  { id: "naukri", name: "Naukri partner feed", fetchJobs: naukri.fetchJobs, configured: naukri.configured },
+  { id: "rss", name: "Configured RSS feeds", fetchJobs: rss.fetchJobs, buildUnits: rss.buildUnits, configured: rss.configured },
 ];

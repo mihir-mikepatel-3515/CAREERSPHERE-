@@ -43,8 +43,7 @@ import {
   resolveEnhancvTemplateId,
 } from "@/data/resumeTemplates";
 import { RESUME_EXAMPLES } from "@/data/examplesData";
-import { jobsData, getJobById } from "@/data/jobsData";
-import { getManagedJobById } from "@/services/jobService";
+import { getAllJobs, getManagedJobById } from "@/services/jobService";
 import { analyzeJobForProfile } from "@/lib/jobResumeTailor";
 import {
   COUNTRY_FORMATS,
@@ -283,10 +282,11 @@ function ResumeStudioContent() {
   const isApplyFlow = searchParams.get("apply") === "1";
 
   const [fetchedTailoredJob, setFetchedTailoredJob] = useState(null);
+  const [availableJobs, setAvailableJobs] = useState([]);
 
   const tailoredJob = useMemo(() => {
     if (!tailoredJobId) return null;
-    const direct = getJobById(tailoredJobId) || getManagedJobById(tailoredJobId);
+    const direct = availableJobs.find((job) => String(job.id) === String(tailoredJobId));
     if (direct) return sanitizeJobRecord(direct);
     if (typeof window !== "undefined") {
       const cached = readCachedJobFromSession(tailoredJobId);
@@ -295,18 +295,14 @@ function ResumeStudioContent() {
       if (fromSaved) return sanitizeJobRecord(fromSaved);
     }
     return fetchedTailoredJob;
-  }, [tailoredJobId, fetchedTailoredJob]);
+  }, [tailoredJobId, fetchedTailoredJob, availableJobs]);
 
   useEffect(() => {
     if (!tailoredJobId || tailoredJob) return undefined;
-    if (!String(tailoredJobId).startsWith("LIVE-")) return undefined;
     let cancelled = false;
-    fetch(`/api/jobs/${encodeURIComponent(tailoredJobId)}`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload) => {
-        if (!cancelled && payload?.job) {
-          setFetchedTailoredJob(sanitizeJobRecord(payload.job));
-        }
+    getManagedJobById(tailoredJobId)
+      .then((job) => {
+        if (!cancelled && job) setFetchedTailoredJob(sanitizeJobRecord(job));
       })
       .catch(() => {});
     return () => {
@@ -362,6 +358,14 @@ function ResumeStudioContent() {
   const [aiSelection, setAISelection] = useState({ provider: "", model: "" });
   const [aiTailorLoading, setAiTailorLoading] = useState(false);
   const [aiTailorError, setAiTailorError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    getAllJobs()
+      .then((rows) => { if (!cancelled) setAvailableJobs(rows); })
+      .catch(() => { if (!cancelled) setAvailableJobs([]); });
+    return () => { cancelled = true; };
+  }, []);
 
   const completion = profile ? calculateProfileCompletion(profile) : 0;
   const hasAccess = profile ? canAccessResume(profile) : false;
@@ -1104,7 +1108,7 @@ function ResumeStudioContent() {
       setJobTarget({ jobId: "", title: "", company: "", description: "", skillsList: [] });
       return;
     }
-    const found = jobsData.find((j) => j.id === jobId) || getManagedJobById(jobId);
+    const found = availableJobs.find((job) => String(job.id) === String(jobId));
     if (!found) return;
     const combinedDesc = [
       found.description,
@@ -1423,7 +1427,7 @@ function ResumeStudioContent() {
                     onChange={(e) => handleSelectBuiltInJob(e.target.value)}
                   >
                     <option value="">-- Enter custom job below or pick from CareerSphere Jobs --</option>
-                    {jobsData.slice(0, 20).map((job) => (
+                    {availableJobs.slice(0, 20).map((job) => (
                       <option key={job.id} value={job.id}>
                         {job.title} — {job.company} ({job.location})
                       </option>

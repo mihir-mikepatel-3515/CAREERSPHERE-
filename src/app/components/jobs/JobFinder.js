@@ -10,7 +10,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-import { jobsData } from "@/data/jobsData";
 import { getAllJobs } from "@/services/jobService";
 import { filterJobs, getNormalizedSalaryInr } from "@/lib/utils";
 
@@ -117,7 +116,7 @@ function JobFinderInner({ initialQueryState, basePath }) {
   const [sortBy, setSortBy] = useState("recent");
   const [showFilters, setShowFilters] = useState(true);
 
-  const [allJobs, setAllJobs] = useState(jobsData);
+  const [allJobs, setAllJobs] = useState([]);
   const [liveSearch, setLiveSearch] = useState({
     connected: false,
     loading: false,
@@ -131,10 +130,12 @@ function JobFinderInner({ initialQueryState, basePath }) {
 
   useEffect(() => {
     let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) setAllJobs(getAllJobs());
-    });
-    const refresh = () => setAllJobs(getAllJobs());
+    const refresh = () => {
+      getAllJobs()
+        .then((jobs) => { if (!cancelled) setAllJobs(jobs); })
+        .catch(() => { if (!cancelled) setAllJobs([]); });
+    };
+    queueMicrotask(refresh);
     window.addEventListener("storage", refresh);
     window.addEventListener("focus", refresh);
     return () => {

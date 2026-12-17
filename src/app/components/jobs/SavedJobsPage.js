@@ -19,7 +19,8 @@ import {
   getSavedJobs,
   removeSavedJob,
 } from "@/lib/storage";
-import { getManagedJobById } from "@/services/jobService";
+import { getCurrentMember } from "@/lib/memberAuth";
+import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import { cacheJobForSession, sanitizeJobRecord } from "@/lib/sanitizeText";
 
 import styles from "./JobFinder.module.css";
@@ -27,15 +28,28 @@ import styles from "./JobFinder.module.css";
 export default function SavedJobsPage() {
   const [jobs, setJobs] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
 
     function syncSaved() {
       const raw = getSavedJobs();
-      const hydrated = raw.map((item) => sanitizeJobRecord(getManagedJobById(item.id) || item)).filter(Boolean);
+      const hydrated = raw.map((item) => sanitizeJobRecord(item)).filter(Boolean);
       setJobs(hydrated);
       setLoaded(true);
+      const member = getCurrentMember();
+      if (member?.id) {
+        migrateLegacyCandidateData(member.id).finally(() => fetch("/api/jobs/saved", { cache: "no-store" })
+          .then((response) => response.ok ? response.json() : null)
+          .then((payload) => {
+            if (cancelled || !Array.isArray(payload?.jobs)) return;
+            const remote = payload.jobs.map((item) => sanitizeJobRecord(item)).filter(Boolean);
+            const remoteIds = new Set(remote.map((item) => String(item.id)));
+            setJobs([...remote, ...hydrated.filter((item) => !remoteIds.has(String(item.id)))]);
+          })
+          .catch(() => {}));
+      }
     }
 
     queueMicrotask(() => {
@@ -52,8 +66,20 @@ export default function SavedJobsPage() {
     };
   }, []);
 
-  function handleRemove(id) {
-    setJobs(removeSavedJob(id));
+  async function handleRemove(id) {
+    const member = getCurrentMember();
+    if (member && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id))) {
+      try {
+        const response = await fetch(`/api/jobs/saved?jobId=${encodeURIComponent(id)}`, { method: "DELETE" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || "Unable to remove saved job.");
+      } catch (removeError) {
+        setError(removeError.message || "Unable to remove saved job.");
+        return;
+      }
+    }
+    removeSavedJob(id);
+    setJobs((current) => current.filter((job) => String(job.id) !== String(id)));
   }
 
   if (!loaded) {
@@ -84,6 +110,8 @@ export default function SavedJobsPage() {
             Find more jobs <ArrowRight size={16} />
           </Link>
         </div>
+
+        {error && <p role="alert" className={styles.applicationMessage}>{error}</p>}
 
         {jobs.length === 0 ? (
           <div className={styles.emptyState}>
@@ -200,10 +228,7 @@ export default function SavedJobsPage() {
           </div>
         )}
 
-        <p className={styles.disclaimer}>
-          Saved jobs are stored in this browser for your member
-          session. They are not synced to a server yet.
-        </p>
+        <p className={styles.disclaimer}>Saved jobs are synchronized through your CareerSphere account. Previously saved browser records remain available while they are transferred.</p>
       </div>
     </div>
   );

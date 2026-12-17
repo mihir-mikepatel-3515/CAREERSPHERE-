@@ -19,6 +19,14 @@ const protectedPageRoutes = [
   "/candidate/settings",
 ];
 
+async function skipWhenRateLimitSetupMissing(response, testContext) {
+  if (response.status !== 503) return false;
+  const payload = await response.clone().json().catch(() => ({}));
+  if (!/Request protection is not configured/i.test(payload.message || "")) return false;
+  testContext.skip("Requires the Supabase server key and applied API rate-limit migration.");
+  return true;
+}
+
 test("public pages return successful responses", async () => {
   const failures = [];
   for (const route of publicPageRoutes) {
@@ -75,7 +83,7 @@ test("registration page exposes the Supabase sign-up form fields", async () => {
   }
 });
 
-test("auth and protected data APIs reject malformed or unauthenticated requests", async () => {
+test("auth and protected data APIs reject malformed or unauthenticated requests", async (t) => {
   const invalidRequests = [
     ["/api/auth/register", "POST", {}],
     ["/api/auth/login", "POST", {}],
@@ -86,6 +94,7 @@ test("auth and protected data APIs reject malformed or unauthenticated requests"
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    if (await skipWhenRateLimitSetupMissing(response, t)) return;
     assert.equal(response.status, 400, `${method} ${route} should validate input first`);
   }
 
@@ -105,8 +114,9 @@ test("auth and protected data APIs reject malformed or unauthenticated requests"
   }
 });
 
-test("live India jobs include application links and detail pages resolve", async () => {
+test("live India jobs include application links and detail pages resolve", async (t) => {
   const response = await fetch(new URL("/api/jobs?country=in&location=Surat", baseUrl));
+  if (await skipWhenRateLimitSetupMissing(response, t)) return;
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.ok(Array.isArray(payload.jobs));
@@ -120,8 +130,9 @@ test("live India jobs include application links and detail pages resolve", async
   assert.match(detail.job.applyUrl, /^https:\/\//);
 });
 
-test("worldwide search returns remote jobs and rejects invalid cursors", async () => {
+test("worldwide search returns remote jobs and rejects invalid cursors", async (t) => {
   const response = await fetch(new URL("/api/jobs?country=worldwide", baseUrl));
+  if (await skipWhenRateLimitSetupMissing(response, t)) return;
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.ok(payload.jobs.length > 0, payload.error || "Worldwide feed returned no jobs");
@@ -132,12 +143,13 @@ test("worldwide search returns remote jobs and rejects invalid cursors", async (
   assert.equal(invalidCursor.status, 400);
 });
 
-test("resume AI assistant validates empty requests without calling an AI provider", async () => {
+test("resume AI assistant validates empty requests without calling an AI provider", async (t) => {
   const response = await fetch(new URL("/api/resume/assist", baseUrl), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({}),
   });
+  if (await skipWhenRateLimitSetupMissing(response, t)) return;
   assert.equal(response.status, 400);
   const payload = await response.json();
   assert.match(payload.error, /Add a summary, skills, headline, or work experience/);

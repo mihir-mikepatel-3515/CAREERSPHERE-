@@ -3,123 +3,76 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/context/ToastContext";
-
-import {
-  getAllJobs,
-  getManagedCategories,
-  saveManagedCategories,
-} from "@/services/jobService";
+import { adminApi } from "@/lib/admin/apiClient";
+import { migrateLegacyAdminData } from "@/lib/admin/legacyJobsMigration";
 
 export default function AdminCategoriesPage() {
   const toast = useToast();
   const [categories, setCategories] = useState([]);
-  const [jobs, setJobs] = useState([]);
   const [newCategory, setNewCategory] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    queueMicrotask(() => {
-      setCategories(getManagedCategories());
-      setJobs(getAllJobs());
-    });
-  }, []);
-
-  function handleAdd(event) {
-    event.preventDefault();
-    setErrorMsg("");
-    const cleaned = newCategory.trim();
-    if (!cleaned) {
-      setErrorMsg("Enter a category name first.");
-      return;
+  async function loadCategories() {
+    setLoading(true);
+    try {
+      await migrateLegacyAdminData();
+      const payload = await adminApi("/api/admin/categories");
+      setCategories(payload.categories || []);
+      setErrorMsg("");
+    } catch (error) {
+      setErrorMsg(error.message || "Unable to load categories.");
+    } finally {
+      setLoading(false);
     }
-    const exists = categories.some(
-      (item) => item.toLowerCase() === cleaned.toLowerCase()
-    );
-    if (exists) {
-      const msg = `"${cleaned}" already exists.`;
-      setErrorMsg(msg);
-      toast.info(msg);
-      return;
-    }
-    const next = [...categories, cleaned];
-    saveManagedCategories(next);
-    setCategories(next);
-    setNewCategory("");
-    toast.success(`Added category "${cleaned}".`);
   }
 
-  function handleRemove(category) {
-    if (categories.length <= 1) {
-      toast.error("At least one category must remain.");
-      return;
+  useEffect(() => { queueMicrotask(() => { void loadCategories(); }); }, []);
+
+  async function handleAdd(event) {
+    event.preventDefault();
+    const cleaned = newCategory.trim();
+    if (!cleaned) return setErrorMsg("Enter a category name first.");
+    try {
+      const payload = await adminApi("/api/admin/categories", { method: "POST", body: JSON.stringify({ name: cleaned }) });
+      setCategories((current) => [...current, payload.category].sort((a, b) => a.name.localeCompare(b.name)));
+      setNewCategory("");
+      setErrorMsg("");
+      toast.success(`Added category “${cleaned}”.`);
+    } catch (error) {
+      setErrorMsg(error.message || "Unable to save this category.");
+      toast.error(error.message || "Unable to save this category.");
     }
-    const next = categories.filter((item) => item !== category);
-    saveManagedCategories(next);
-    setCategories(next);
-    toast.info(`Removed category "${category}".`);
+  }
+
+  async function handleRemove(category) {
+    if (!window.confirm(`Remove “${category.name}” from available categories? Existing jobs keep their current category.`)) return;
+    try {
+      await adminApi(`/api/admin/categories?name=${encodeURIComponent(category.name)}`, { method: "DELETE" });
+      setCategories((current) => current.filter((item) => item.id !== category.id));
+      toast.info(`Removed category “${category.name}”.`);
+    } catch (error) {
+      setErrorMsg(error.message || "Unable to remove this category.");
+    }
   }
 
   return (
     <div>
-      <div className="cs-admin-page-head">
-        <div>
-          <h1>Job Categories</h1>
-          <p>Manage industry categories available to new job postings.</p>
-        </div>
-      </div>
-
+      <div className="cs-admin-page-head"><div><h1>Job Categories</h1><p>Manage categories stored in Supabase and used for job postings.</p></div></div>
       <div className="cs-admin-card">
         <form onSubmit={handleAdd} style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 20 }}>
-          <input
-            type="text"
-            value={newCategory}
-            onChange={(event) => setNewCategory(event.target.value)}
-            placeholder="Add category name..."
-            style={{
-              flex: "1 1 260px",
-              padding: "10px 12px",
-              border: "1px solid #cbd5e1",
-              borderRadius: 8,
-            }}
-          />
-          <button type="submit" className="cs-admin-btn">
-            <Plus size={16} /> Add Category
-          </button>
+          <input type="text" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} placeholder="Add category name..." maxLength={100} style={{ flex: "1 1 260px", padding: "10px 12px", border: "1px solid #cbd5e1", borderRadius: 8 }} />
+          <button type="submit" className="cs-admin-btn"><Plus size={16} /> Add Category</button>
         </form>
-        {errorMsg && (
-          <p style={{ color: "#dc2626", fontSize: 12.5, marginTop: -10, marginBottom: 14 }} role="alert">
-            {errorMsg}
-          </p>
-        )}
-
-        <div className="cs-admin-table-wrap">
-          <table className="cs-admin-table">
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Active Jobs</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map((category) => (
-                <tr key={category}>
-                  <td><strong>{category}</strong></td>
-                  <td>{jobs.filter((job) => job.category === category).length}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="cs-admin-btn-danger"
-                      onClick={() => handleRemove(category)}
-                    >
-                      <Trash2 size={14} /> Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {errorMsg && <p style={{ color: "#dc2626", fontSize: 12.5, marginTop: -10, marginBottom: 14 }} role="alert">{errorMsg}</p>}
+        <div className="cs-admin-table-wrap"><table className="cs-admin-table">
+          <thead><tr><th>Category</th><th>Active Jobs</th><th>Actions</th></tr></thead>
+          <tbody>
+            {categories.map((category) => <tr key={category.id}><td><strong>{category.name}</strong></td><td>{category.activeJobs}</td><td><button type="button" className="cs-admin-btn-danger" onClick={() => handleRemove(category)}><Trash2 size={14} /> Remove</button></td></tr>)}
+            {!loading && categories.length === 0 && <tr><td colSpan={3} style={{ textAlign: "center", padding: 24 }}>No categories found.</td></tr>}
+            {loading && <tr><td colSpan={3} style={{ textAlign: "center", padding: 24 }}>Loading Supabase categories…</td></tr>}
+          </tbody>
+        </table></div>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import {
   jsonError,
   sanitizeServerUser,
 } from "@/lib/server/authStore";
+import { removeUserResumeFiles } from "@/lib/server/storage-cleanup.mjs";
 
 export async function PATCH(request) {
   try {
@@ -95,6 +96,11 @@ export async function DELETE(request) {
     const adminClient = getSupabaseAdminClient();
     if (!adminClient) {
       return jsonError("Supabase server-side secret key is not configured.", 503);
+    }
+    try {
+      await removeUserResumeFiles(adminClient.storage.from("candidate-resumes"), sessionUser.id);
+    } catch {
+      return jsonError("Unable to remove stored resumes. Account deletion was not completed.", 503);
     }
     const { error: deleteErr } = await adminClient.auth.admin.deleteUser(sessionUser.id);
     if (deleteErr) {

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { emailSchema, formatZodError } from "@/lib/authValidation";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { jsonError } from "@/lib/server/authStore";
 
 export async function POST(request) {
+  const rateLimited = await enforceRateLimit(request, "auth-resend-verification", { limit: 5, windowSeconds: 3600 });
+  if (rateLimited) return rateLimited;
   try {
     const body = await request.json().catch(() => null);
     const parsedEmail = emailSchema.safeParse(body?.email);

@@ -1,29 +1,41 @@
-import { z } from "zod";
-import { syncJobs } from "@/lib/jobs/sync";
+import { enqueueSyncQueue, processSyncQueue } from "@/lib/jobs/sync";
+
+export const maxDuration = 60;
+
+function isAuthorized(request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const supplied = request.headers.get("x-cron-secret") ||
+    request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  return supplied === secret;
+}
 
 export async function GET(request) {
-  return run(request);
-}
-export async function POST(request) {
-  return run(request);
+  if (!process.env.CRON_SECRET) return Response.json({ success: false, message: "CRON_SECRET is not configured." }, { status: 503 });
+  if (!isAuthorized(request)) return Response.json({ success: false, message: "Unauthorized." }, { status: 401 });
+  const action = new URL(request.url).searchParams.get("action");
+  try {
+    if (action === "enqueue") {
+      return Response.json({ success: true, ...(await enqueueSyncQueue()), completedAt: new Date().toISOString() });
+    }
+    return Response.json({ success: true, ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000 })) });
+  } catch (error) {
+    console.error("Job sync queue failed:", error);
+    return Response.json({ success: false, message: "Job sync queue is temporarily unavailable." }, { status: 500 });
+  }
 }
 
-async function run(request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return Response.json({ success: false, message: "CRON_SECRET is not configured." }, { status: 503 });
-  const supplied = request.headers.get("x-cron-secret") || request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (supplied !== secret) return Response.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  const bodySchema = z.object({ providers: z.array(z.string().min(1)).max(20).optional() }).default({});
-  let body = {};
-  if (request.method === "POST") {
-    try { body = bodySchema.parse(await request.json()); }
-    catch { return Response.json({ success: false, message: "Invalid sync request." }, { status: 400 }); }
-  }
+export async function POST(request) {
+  if (!process.env.CRON_SECRET) return Response.json({ success: false, message: "CRON_SECRET is not configured." }, { status: 503 });
+  if (!isAuthorized(request)) return Response.json({ success: false, message: "Unauthorized." }, { status: 401 });
+  const body = await request.json().catch(() => ({}));
   try {
-    const results = await syncJobs({ providerIds: body.providers });
-    return Response.json({ success: true, results, completedAt: new Date().toISOString() });
+    if (body?.action === "enqueue") {
+      return Response.json({ success: true, ...(await enqueueSyncQueue({ providerIds: body.providers })), completedAt: new Date().toISOString() });
+    }
+    return Response.json({ success: true, ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000 })) });
   } catch (error) {
-    console.error("Job sync failed:", error);
-    return Response.json({ success: false, message: "Job sync failed. Check database connectivity and server logs." }, { status: 500 });
+    console.error("Job sync queue failed:", error);
+    return Response.json({ success: false, message: "Job sync queue is temporarily unavailable." }, { status: 500 });
   }
 }

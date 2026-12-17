@@ -1,0 +1,67 @@
+# Job sync operations
+
+CareerSphere only imports from documented APIs, official public feeds, or feeds for which an operator has partner authorization. It does not scrape job-board pages. Missing optional credentials cause that provider to be skipped.
+
+## Provider credentials
+
+| Provider | Environment values |
+| --- | --- |
+| Adzuna | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`; optional `ADZUNA_COUNTRIES`, `ADZUNA_CATEGORIES` |
+| Jooble | `JOOBLE_API_KEY`; optional `JOOBLE_SEARCH_QUERY`, `JOOBLE_LOCATIONS` |
+| Naukri | `NAUKRI_PARTNER_API_KEY`, `NAUKRI_PARTNER_FEED_URL` from an approved partner integration |
+| Upwork | `UPWORK_API_TOKEN`, `UPWORK_API_ENDPOINT` from an authorized official API integration |
+| Freelancer | `FREELANCER_API_TOKEN`, `FREELANCER_API_ENDPOINT` from an authorized official API integration |
+| Configured RSS/XML | `JOB_RSS_FEED_URLS`, comma separated HTTPS feed URLs whose reuse is permitted |
+| We Work Remotely | Optional `WWR_RSS_FEED_URLS`; defaults to its public RSS categories |
+| Public API providers | RemoteOK, Remotive, Arbeitnow, and The Muse use their published APIs/feeds and need no key |
+
+`JOB_PROVIDER_MAX_PAGES` caps the page cursor for Adzuna and Jooble (1–30). `JOB_PROVIDER_DELAY_MS` controls the minimum spacing per provider (250–10000 ms; default 800 ms). Provider calls retry temporary errors and honor bounded `Retry-After` delays.
+
+## Local first sync
+
+1. Apply `supabase/migrations/20261217090000_job_marketplace.sql` and `supabase/migrations/20261217100000_sync_queue_claim.sql` in order.
+2. Set `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `CRON_SECRET` in `.env.local`. Set any provider credentials you want to enable.
+3. Start CareerSphere with `npm run dev`.
+4. Run `npm run sync:jobs`. It enqueues provider work and processes one batch by default. Run it again to process more. Set `JOB_SYNC_LOCAL_MAX_BATCHES=50` to bound a longer local run to at most 50 batches.
+5. Inspect **Admin → Jobs → Sync** for per-provider results and queue progress.
+
+The queue claimant uses `FOR UPDATE SKIP LOCKED`, so multiple cron invocations can work safely. The endpoint processes at most two units per request with a 50-second application budget. Units that fail are retried with exponential backoff and become terminal after six attempts. A daily enqueue refreshes the provider work list; the 15-minute worker drains due units. Jobs unseen for 30 days expire; records expired for over 90 days are hidden/archived while their application snapshots and saved references remain intact.
+
+## Scheduled sync options
+
+Vercel has two configured schedules in `vercel.json`: process due work every 15 minutes and enqueue all enabled providers daily. Add `CRON_SECRET` and the Supabase/provider values to the deployment environment. The GitHub Actions workflow `.github/workflows/job-sync.yml` calls the same endpoint; add repository secrets `CAREERSPHERE_BASE_URL` and `CRON_SECRET`.
+
+### Optional Supabase Cron (`pg_cron` + `pg_net`)
+
+Enable `pg_cron`, `pg_net`, and Vault in Supabase. Store the deployed base URL and the same `CRON_SECRET` in Vault; never put the secret literal in the SQL below. `pg_net` queues request headers until delivery, so restrict database access to trusted operators.
+
+```sql
+select vault.create_secret('https://<your-deployment-host>', 'careersphere_base_url');
+select vault.create_secret('<same-value-as-CRON_SECRET>', 'careersphere_cron_secret');
+
+select cron.schedule(
+  'careersphere-sync-enqueue-daily',
+  '17 2 * * *',
+  $$
+    select net.http_post(
+      url := (select decrypted_secret from vault.decrypted_secrets where name = 'careersphere_base_url') || '/api/cron/sync-jobs',
+      headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'careersphere_cron_secret')),
+      body := '{"action":"enqueue"}'::jsonb,
+      timeout_milliseconds := 50000
+    );
+  $$
+);
+
+select cron.schedule(
+  'careersphere-sync-process-every-15-minutes',
+  '*/15 * * * *',
+  $$
+    select net.http_post(
+      url := (select decrypted_secret from vault.decrypted_secrets where name = 'careersphere_base_url') || '/api/cron/sync-jobs',
+      headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'careersphere_cron_secret')),
+      body := '{}'::jsonb,
+      timeout_milliseconds := 50000
+    );
+  $$
+);
+```

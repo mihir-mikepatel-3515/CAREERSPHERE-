@@ -1,5 +1,6 @@
 
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { inflateRawSync } from "node:zlib";
 import { generateAI } from "@/lib/server/ai/aiRouter";
 import { getDefaultProviderId } from "@/lib/server/ai/providerConfig";
@@ -531,6 +532,8 @@ function extractDocxText(buffer) {
 }
 
 export async function POST(request) {
+  const rateLimited = await enforceRateLimit(request, "profile-extract", { limit: 10, windowSeconds: 3600 });
+  if (rateLimited) return rateLimited;
   try {
     const user = await getRequestSessionUser(request);
     if (!user) {

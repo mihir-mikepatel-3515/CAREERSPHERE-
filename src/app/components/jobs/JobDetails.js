@@ -33,13 +33,14 @@ import {
 } from "@/lib/storage";
 
 import { getCurrentMember } from "@/lib/memberAuth";
+import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import { getProfileData } from "@/lib/profileManager";
-import { getManagedJobById } from "@/services/jobService";
 import { getResumeCollection } from "@/services/resumeService";
 import { listCoverLetters } from "@/services/coverLetterService";
 import { computeJobCompatibility } from "@/lib/utils";
 import AIProviderSelector from "@/app/components/ai/AIProviderSelector";
 import { generateCareerSphereAI } from "@/lib/aiClient";
+import { createJobPostingJsonLd, serializeJsonLd } from "@/lib/jobs/seo.mjs";
 import {
   cacheJobForSession,
   readCachedJobFromSession,
@@ -98,6 +99,16 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
       setSaved(isJobSaved(cleanJob.id));
       const alreadyApplied = hasAppliedToJob(cleanJob.id);
       setApplied(alreadyApplied);
+      const member = getCurrentMember();
+      if (member?.id) {
+        migrateLegacyCandidateData(member.id).finally(() => Promise.all([
+          fetch("/api/jobs/saved", { cache: "no-store" }).then((response) => response.ok ? response.json() : null),
+          fetch("/api/jobs/applications", { cache: "no-store" }).then((response) => response.ok ? response.json() : null),
+        ]).then(([savedPayload, applicationPayload]) => {
+          if (Array.isArray(savedPayload?.jobs)) setSaved(savedPayload.jobs.some((item) => String(item.id) === String(cleanJob.id)));
+          if (Array.isArray(applicationPayload?.applications)) setApplied(applicationPayload.applications.some((item) => String(item.jobId) === String(cleanJob.id)));
+        })).catch(() => {});
+      }
 
       const loadedProfile = getProfileData();
       setProfile(loadedProfile);
@@ -153,7 +164,6 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
         ? getSavedJobs().find((item) => String(item.id) === String(jobId))
         : null;
       const currentJob =
-        (jobId ? getManagedJobById(jobId) : null) ||
         initialJob ||
         cachedLive ||
         savedMatch;
@@ -308,20 +318,53 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
     }
   }
 
-  function handleSave() {
+  async function handleSave() {
+    const member = getCurrentMember();
+    if (!member) {
+      router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}`)}`);
+      return;
+    }
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(job.id || ""));
+    if (!isUuid) {
+      const result = toggleSavedJob(job);
+      setSaved(result.saved);
+      setMessage(result.saved ? "Job saved to your list." : "Job removed from your saved list.");
+      return;
+    }
+    try {
+      const response = await fetch(saved ? `/api/jobs/saved?jobId=${encodeURIComponent(job.id)}` : "/api/jobs/saved", {
+        method: saved ? "DELETE" : "POST",
+        headers: saved ? undefined : { "content-type": "application/json" },
+        body: saved ? undefined : JSON.stringify({ jobId: job.id }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "Unable to update saved jobs.");
+      setSaved(!saved);
+      setMessage(saved ? "Job removed from your saved list." : "Job saved to your list.");
+    } catch (error) {
+      setMessage(error.message || "Unable to update saved jobs.");
+    }
+  }
+
+  async function handleReportJob() {
     if (!getCurrentMember()) {
       router.push(`/signin?next=${encodeURIComponent(`${basePath}/${job.id}`)}`);
       return;
     }
-
-    const result = toggleSavedJob(job);
-    setSaved(result.saved);
-
-    setMessage(
-      result.saved
-        ? "Job saved to your list."
-        : "Job removed from your saved list."
-    );
+    const reason = window.prompt("Briefly tell us what is wrong with this job listing:");
+    if (!reason?.trim()) return;
+    try {
+      const response = await fetch(`/api/jobs/${encodeURIComponent(job.id)}/report`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "Unable to submit report.");
+      setMessage("Thanks. Your report has been sent to CareerSphere admins.");
+    } catch (error) {
+      setMessage(error.message || "Unable to submit report.");
+    }
   }
 
   function updateForm(field, value) {
@@ -432,42 +475,43 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
 
     setSubmitting(true);
 
-    const isMongoJob = /^[a-f\d]{24}$/i.test(String(job.id || ""));
-    let resolvedSourceUrl = job.sourceUrl || job.applyUrl || "";
-    let resolvedSourceName = job.sourceName || job.source || job.company || "the employer website";
-
-    if (isMongoJob) {
-      if (attachedResume.mode === "upload" && !attachedResume.resumeFile) {
-        setSubmitting(false);
-        setModalError("Please re-upload your PDF, DOC, or DOCX file (signed-in upload failed).");
-        return;
-      }
-      try {
-        const response = await fetch("/api/jobs/applications", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            jobId: job.id,
-            resumeId: attachedResume.resumeId || "",
-            resumeFile: attachedResume.resumeFile || "",
-            coverLetter: form.coverLetter.trim(),
-          }),
-        });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || "Unable to save application.");
-        resolvedSourceUrl = payload.sourceUrl || resolvedSourceUrl;
-        resolvedSourceName = payload.sourceName || resolvedSourceName;
-      } catch (error) {
-        setSubmitting(false);
-        if (/already applied/i.test(String(error.message || ""))) {
-          setApplied(true);
-        }
-        setModalError(error.message || "Unable to save application.");
-        return;
-      }
+    if (attachedResume.mode === "upload" && !attachedResume.resumeFile) {
+      setSubmitting(false);
+      setModalError("Please re-upload your resume. It must be saved to your private CareerSphere storage first.");
+      return;
+    }
+    const resolvedSourceUrl = job.sourceUrl || job.applyUrl || "";
+    const resolvedSourceName = job.sourceName || job.source || job.company || "the employer website";
+    try {
+      const response = await fetch("/api/jobs/applications", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jobId: String(job.id || `external-${Date.now()}`),
+          jobSnapshot: {
+            title: job.title,
+            company: job.company,
+            location: job.location || "Location not specified",
+            sourceName: resolvedSourceName,
+            sourceUrl: resolvedSourceUrl,
+            employmentType: job.employmentType || job.jobType || "Not specified",
+          },
+          resumeId: attachedResume.resumeId || "",
+          resumeFile: attachedResume.resumeFile || "",
+          coverLetter: form.coverLetter.trim(),
+          coverLetterId: selectedCoverLetterId || "",
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "Unable to save application.");
+    } catch (error) {
+      setSubmitting(false);
+      if (/already applied/i.test(String(error.message || ""))) setApplied(true);
+      setModalError(error.message || "Unable to save application.");
+      return;
     }
 
-    const result = saveApplication({
+    saveApplication({
       jobId: job.id,
       jobTitle: job.title,
       company: job.company,
@@ -487,17 +531,6 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
     });
 
     setSubmitting(false);
-
-    if (!isMongoJob && !result.success) {
-      if (result.application) {
-        setApplied(true);
-        setModalError("You already have an application record for this job.");
-      } else {
-        setModalError(result.message || "Unable to save application.");
-      }
-      return;
-    }
-
     setApplied(true);
     setApplyResult({
       sourceName: resolvedSourceName,
@@ -506,13 +539,11 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
     });
     setApplyStep(3);
     setMessage(`Application saved. Complete your application on ${resolvedSourceName}.`);
-    if (resolvedSourceUrl && typeof window !== "undefined") {
-      window.open(resolvedSourceUrl, "_blank", "noopener,noreferrer");
-    }
   }
 
   return (
     <div className={styles.page}>
+      {job && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(createJobPostingJsonLd(job, process.env.NEXT_PUBLIC_APP_URL || "https://careersphere.example")) }} />}
       <div className={styles.container}>
         <Link href={basePath} className={styles.backLink}>
           <ArrowLeft size={17} />
@@ -584,6 +615,12 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
               />
               {saved ? "Saved job" : "Save this job"}
             </button>
+
+            {/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(job.id || "")) && (
+              <button type="button" className={styles.secondaryButton} onClick={handleReportJob}>
+                <AlertTriangle size={17} /> Report this job
+              </button>
+            )}
 
             <Link
               href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}&apply=1`}
@@ -949,10 +986,6 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                               .then(async (response) => {
                                 const result = await response.json();
                                 if (!response.ok) {
-                                  if (!/^[a-f\d]{24}$/i.test(String(job.id || "")) && (response.status === 401 || response.status === 503)) {
-                                    setUploadedResume({ name: file.name, size: file.size, type: file.type, resumeFile: "" });
-                                    return;
-                                  }
                                   throw new Error(result.message || "Unable to upload resume.");
                                 }
                                 setUploadedResume({
@@ -1183,7 +1216,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                       rel="noopener noreferrer"
                       className={styles.primaryButton}
                     >
-                      Open {applyResult.sourceName} →
+                      Continue on {applyResult.sourceName} →
                     </a>
                   )}
                   <Link href="/candidate/applications" className={styles.secondaryButton}>

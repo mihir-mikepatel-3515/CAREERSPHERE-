@@ -24,14 +24,14 @@ import {
   updateApplicationDetails,
   updateApplicationStatus,
 } from "@/lib/storage";
+import { getCurrentMember } from "@/lib/memberAuth";
+import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import { listResumes } from "@/services/resumeService";
 import { listCoverLetters } from "@/services/coverLetterService";
 import styles from "../jobs/JobFinder.module.css";
 
 const STAGES = [
-  "Shortlisted",
   "Applied",
-  "Under Review",
   "Interview",
   "Offer",
   "Rejected",
@@ -56,6 +56,19 @@ function formatDate(value) {
   });
 }
 
+function normalizedStatus(status) {
+  const value = String(status || "applied").toLowerCase();
+  if (value === "accepted" || value === "offer") return "Offer";
+  if (value === "interview") return "Interview";
+  if (value === "rejected") return "Rejected";
+  if (value === "withdrawn") return "Withdrawn";
+  return "Applied";
+}
+
+function isApplicationUuid(id) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(id || ""));
+}
+
 export default function ApplicationDetailsPage({
   applicationId,
 }) {
@@ -68,18 +81,44 @@ export default function ApplicationDetailsPage({
   const [savedNotice, setSavedNotice] = useState("");
   const [loaded, setLoaded] = useState(false);
 
+  async function saveRemotePatch(patch) {
+    const response = await fetch(`/api/jobs/applications/${encodeURIComponent(application.id)}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || "Unable to save application changes.");
+    setApplication(payload.application);
+    return payload.application;
+  }
+
   useEffect(() => {
     let cancelled = false;
 
     queueMicrotask(() => {
       if (cancelled) return;
-      const app = getApplicationById(applicationId);
-      setApplication(app);
-      setNoteDraft(app?.notes || "");
-      setInterviewDate(app?.interviewDate || "");
+      const local = getApplicationById(applicationId);
+      if (local) {
+        setApplication(local);
+        setNoteDraft(local.notes || "");
+        setInterviewDate(local.interviewDate || "");
+      }
       setResumes(listResumes());
       setCoverLetters(listCoverLetters());
       setLoaded(true);
+      const member = getCurrentMember();
+      if (member?.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(applicationId)) {
+        migrateLegacyCandidateData(member.id).finally(() => fetch(`/api/jobs/applications/${encodeURIComponent(applicationId)}`, { cache: "no-store" })
+          .then((response) => response.ok ? response.json() : null)
+          .then((payload) => {
+            if (cancelled || !payload?.application) return;
+            setApplication(payload.application);
+            setNoteDraft(payload.application.notes || "");
+            setInterviewDate(payload.application.interviewDate ? new Date(payload.application.interviewDate).toISOString().slice(0, 10) : "");
+          })
+          .catch(() => {}));
+      }
     });
 
     return () => {
@@ -139,9 +178,7 @@ export default function ApplicationDetailsPage({
         </Link>
 
         <article className={styles.detailsCard}>
-          <span className={styles.demoBadge}>
-            LOCAL DEMO RECORD
-          </span>
+          <span className={styles.demoBadge}>{isApplicationUuid(application.id) ? "SUPABASE APPLICATION" : "LOCAL RECORD"}</span>
 
           <h1 className={styles.detailsTitle}>
             {application.jobTitle}
@@ -171,25 +208,23 @@ export default function ApplicationDetailsPage({
           <div className={styles.applicationDetailStatus}>
             <div>
               <span>Current tracking status</span>
-              <strong>{application.status}</strong>
+              <strong>{normalizedStatus(application.status)}</strong>
             </div>
 
             <div className={styles.jobCardLinks}>
               <select
                 aria-label="Update application status"
                 className={styles.statusSelect}
-                value={
-                  application.status === "Submitted"
-                    ? "Applied"
-                    : application.status === "Accepted"
-                    ? "Offer"
-                    : application.status || "Applied"
-                }
-                onChange={(event) => {
-                  const res = updateApplicationStatus(application.id, event.target.value);
-                  if (res.success) {
-                    setApplication(res.application);
-                  }
+                value={normalizedStatus(application.status)}
+                onChange={async (event) => {
+                const status = event.target.value;
+                  try {
+                    if (isApplicationUuid(application.id)) await saveRemotePatch({ status: status.toLowerCase() });
+                    else {
+                  const res = updateApplicationStatus(application.id, status);
+                  if (res.success) setApplication(res.application);
+                    }
+                  } catch (error) { setSavedNotice(error.message || "Unable to update status."); }
                 }}
               >
                 {STAGES.map((status) => (
@@ -199,21 +234,23 @@ export default function ApplicationDetailsPage({
                 ))}
               </select>
 
-              <Link
-                href={`/candidate/resume?jobId=${encodeURIComponent(application.jobId)}`}
-                className={styles.tailorLink}
-              >
-                <FileText size={14} /> Make CV
-              </Link>
+              {application.jobId && <Link href={`/candidate/resume?jobId=${encodeURIComponent(application.jobId)}`} className={styles.tailorLink}><FileText size={14} /> Make CV</Link>}
+              {application.resumeFile && isApplicationUuid(application.id) && <a href={`/api/jobs/applications/${application.id}/resume`} target="_blank" rel="noopener noreferrer" className={styles.tailorLink}><FileText size={14} /> Download Resume</a>}
 
               <button
                 type="button"
                 className={styles.withdrawButton}
                 onClick={() => {
-                  if (window.confirm("Remove this local application tracking record?")) {
-                    deleteApplication(application.id);
-                    router.push("/candidate/applications");
-                  }
+                    if (!window.confirm("Remove this application tracking record?")) return;
+                    if (isApplicationUuid(application.id)) {
+                      fetch(`/api/jobs/applications/${application.id}`, { method: "DELETE" }).then((response) => {
+                        if (response.ok) router.push("/candidate/applications");
+                        else setSavedNotice("Unable to remove this application.");
+                      });
+                    } else {
+                      deleteApplication(application.id);
+                      router.push("/candidate/applications");
+                    }
                 }}
               >
                 <Trash2 size={14} /> Remove
@@ -266,14 +303,15 @@ export default function ApplicationDetailsPage({
                 <select
                   className={styles.statusSelect}
                   value={application.resume?.resumeId || ""}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const chosen = resumes.find((r) => r.id === e.target.value);
-                    const res = updateApplicationDetails(application.id, {
-                      resume: chosen
-                        ? { mode: "existing", resumeId: chosen.id, title: chosen.title }
-                        : application.resume,
-                    });
-                    if (res.success) setApplication(res.application);
+                    try {
+                      if (isApplicationUuid(application.id)) await saveRemotePatch({ resumeId: chosen?.id || "", resumeFile: "" });
+                      else {
+                        const res = updateApplicationDetails(application.id, { resume: chosen ? { mode: "existing", resumeId: chosen.id, title: chosen.title } : application.resume });
+                        if (res.success) setApplication(res.application);
+                      }
+                    } catch (error) { setSavedNotice(error.message || "Unable to update resume."); }
                   }}
                 >
                   <option value="">
@@ -294,13 +332,16 @@ export default function ApplicationDetailsPage({
                 <select
                   className={styles.statusSelect}
                   value={application.coverLetterId || ""}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const chosen = coverLetters.find((c) => c.id === e.target.value);
-                    const res = updateApplicationDetails(application.id, {
-                      coverLetterId: chosen?.id || "",
-                      coverLetterTitle: chosen?.title || "",
-                    });
-                    if (res.success) setApplication(res.application);
+                    const text = chosen ? [chosen.salutation, chosen.opening, chosen.body, chosen.closing, chosen.signOff].filter(Boolean).join("\n\n") : "";
+                    try {
+                      if (isApplicationUuid(application.id)) await saveRemotePatch({ coverLetterId: chosen?.id || "", coverLetter: text });
+                      else {
+                        const res = updateApplicationDetails(application.id, { coverLetterId: chosen?.id || "", coverLetterTitle: chosen?.title || "", coverLetter: text });
+                        if (res.success) setApplication(res.application);
+                      }
+                    } catch (error) { setSavedNotice(error.message || "Unable to update cover letter."); }
                   }}
                 >
                   <option value="">None connected</option>
@@ -318,14 +359,16 @@ export default function ApplicationDetailsPage({
                   type="date"
                   className={styles.statusSelect}
                   value={interviewDate}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const val = e.target.value;
                     setInterviewDate(val);
-                    const res = updateApplicationDetails(application.id, {
-                      interviewDate: val,
-                      noteEntry: val ? `Interview scheduled for ${val}.` : "",
-                    });
-                    if (res.success) setApplication(res.application);
+                    try {
+                      if (isApplicationUuid(application.id)) await saveRemotePatch({ interviewAt: val ? new Date(`${val}T12:00:00`).toISOString() : null });
+                      else {
+                        const res = updateApplicationDetails(application.id, { interviewDate: val, noteEntry: val ? `Interview scheduled for ${val}.` : "" });
+                        if (res.success) setApplication(res.application);
+                      }
+                    } catch (error) { setSavedNotice(error.message || "Unable to save interview date."); }
                   }}
                 />
               </label>
@@ -345,16 +388,17 @@ export default function ApplicationDetailsPage({
               <button
                 type="button"
                 className={styles.primaryButton}
-                onClick={() => {
-                  const res = updateApplicationDetails(application.id, {
-                    notes: noteDraft,
-                    noteEntry: noteDraft.trim() ? `Updated note: ${noteDraft.trim().slice(0, 80)}` : "",
-                  });
-                  if (res.success) {
-                    setApplication(res.application);
+                onClick={async () => {
+                  try {
+                    if (isApplicationUuid(application.id)) await saveRemotePatch({ notes: noteDraft });
+                    else {
+                      const res = updateApplicationDetails(application.id, { notes: noteDraft, noteEntry: noteDraft.trim() ? `Updated note: ${noteDraft.trim().slice(0, 80)}` : "" });
+                      if (!res.success) throw new Error(res.message || "Unable to save notes.");
+                      setApplication(res.application);
+                    }
                     setSavedNotice("Notes saved.");
                     setTimeout(() => setSavedNotice(""), 2000);
-                  }
+                  } catch (error) { setSavedNotice(error.message || "Unable to save notes."); }
                 }}
               >
                 Save Notes
@@ -380,7 +424,7 @@ export default function ApplicationDetailsPage({
             <h3>Application timeline</h3>
 
             <div className={styles.applicationTimeline}>
-              {(application.timeline || []).map((item, index) => (
+              {(application.timeline?.length ? application.timeline : [{ status: normalizedStatus(application.status), date: application.appliedAt, note: "Application saved to your CareerSphere Job Tracker." }]).map((item, index) => (
                 <div
                   className={styles.timelineItem}
                   key={`${item.status}-${index}`}
@@ -397,12 +441,7 @@ export default function ApplicationDetailsPage({
             </div>
           </div>
 
-          <div className={styles.demoWarning}>
-            This record is stored locally in your browser. It is not
-            proof that the employer received your application.
-            Employer submission, interview updates and status
-            synchronization require a backend and employer integration.
-          </div>
+          <div className={styles.demoWarning}>This tracker record is saved to your CareerSphere account. Employer submission still happens on the source website; CareerSphere does not receive employer status updates automatically.</div>
         </article>
       </div>
     </div>

@@ -359,7 +359,7 @@ export default function ProjectsForm({ formData = {}, onChange }) {
               name="technologies"
               value={project.technologies}
               onChange={handleChange}
-              placeholder="e.g. React, Next.js, Node.js, MongoDB, JavaScript"
+              placeholder="e.g. React, Next.js, Node.js, PostgreSQL, JavaScript"
             />
 
             <ProjectTextarea

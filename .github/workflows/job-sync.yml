@@ -1,0 +1,33 @@
+name: CareerSphere job sync
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enqueue provider work once per day
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 2 * * *'
+        env:
+          BASE_URL: ${{ secrets.CAREERSPHERE_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -X POST "${BASE_URL%/}/api/cron/sync-jobs" \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            -H "content-type: application/json" \
+            --data '{"action":"enqueue"}'
+      - name: Process the next queue batch
+        env:
+          BASE_URL: ${{ secrets.CAREERSPHERE_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -X POST "${BASE_URL%/}/api/cron/sync-jobs" \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            -H "content-type: application/json" \
+            --data '{}'

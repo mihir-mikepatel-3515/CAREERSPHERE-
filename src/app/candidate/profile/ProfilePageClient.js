@@ -47,6 +47,7 @@ import {
 } from "@/app/components/profile/AdditionalProfileForms";
 
 import {
+  MASTER_PROFILE_ARRAY_SECTIONS,
   getProfileData,
   saveProfileData,
   calculateProfileCompletion,
@@ -205,9 +206,16 @@ export default function CandidateProfilePage() {
       ? currentProfile[section]
       : [];
 
-    const nextRecords = Array.isArray(formData[section])
-      ? formData[section]
-      : [];
+    if (!Array.isArray(formData?.[section])) {
+      return {
+        success: false,
+        message: `Unable to save ${section}: the section data is missing.`,
+      };
+    }
+
+    const nextRecords = formData[section].filter(
+      (record) => record && typeof record === "object" && !Array.isArray(record)
+    );
 
     const nextIds = new Set(
       nextRecords.map((record) => record.id).filter(Boolean)
@@ -291,7 +299,11 @@ export default function CandidateProfilePage() {
 
     let updatedProfile = { ...currentProfile };
 
-    const repeatableSection = REPEATABLE_SECTION_MAP[step.id];
+    // Step IDs remain UI identifiers; the step's schema section is the
+    // canonical key and the schema decides whether that key is repeatable.
+    const repeatableSection = MASTER_PROFILE_ARRAY_SECTIONS.includes(step.section)
+      ? step.section
+      : null;
 
     if (repeatableSection) {
       const result = saveRepeatableSection(
@@ -812,7 +824,7 @@ setPageMessage(
   }
 
   return (
-    <div className="cs-page cs-profile-compact-page cs-profile-directory-only">
+    <div className="cs-page cs-profile-compact-page">
       {pageMessage && (
         <div className="cs-profile-page-message" role="status">
           {pageMessage}
@@ -822,7 +834,7 @@ setPageMessage(
       <ProfileAllSectionsView
         profile={profile}
         steps={availableSteps}
-        initialFilterMode="all"
+        completion={calculateProfileCompletion(profile)}
         onEditAll={() => {
           setProfile(getProfileData());
           setRemainingQueueIds(null);

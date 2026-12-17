@@ -1,6 +1,8 @@
 import { fetchJson, makeNormalizedJob, sourceUrl, salaryValue } from "./provider-utils";
 import type { NormalizedJob } from "../types";
 
+export function configured() { return Boolean(process.env.FREELANCER_API_TOKEN && process.env.FREELANCER_API_ENDPOINT); }
+
 export async function fetchJobs(): Promise<NormalizedJob[]> {
   const token = process.env.FREELANCER_API_TOKEN;
   const endpoint = process.env.FREELANCER_API_ENDPOINT;

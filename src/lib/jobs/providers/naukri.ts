@@ -1,6 +1,8 @@
 import { fetchJson, makeNormalizedJob, sourceUrl } from "./provider-utils";
 import type { NormalizedJob } from "../types";
 
+export function configured() { return Boolean(process.env.NAUKRI_PARTNER_API_KEY && process.env.NAUKRI_PARTNER_FEED_URL); }
+
 export async function fetchJobs(): Promise<NormalizedJob[]> {
   const token = process.env.NAUKRI_PARTNER_API_KEY;
   const endpoint = process.env.NAUKRI_PARTNER_FEED_URL;

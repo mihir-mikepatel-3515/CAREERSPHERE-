@@ -16,12 +16,15 @@ import {
 import { getCurrentMember } from "@/lib/memberAuth";
 import { isJobSaved, toggleSavedJob } from "@/lib/storage";
 import { cacheJobForSession, sanitizeJobRecord } from "@/lib/sanitizeText";
+import { getProfileData } from "@/lib/profileManager";
+import { computeJobMatchScore } from "@/lib/jobs/match-score.mjs";
 import styles from "./JobFinder.module.css";
 
 export default function JobCard({ job: rawJob, basePath = "/candidate/jobs" }) {
   const job = sanitizeJobRecord(rawJob) || rawJob;
   const router = useRouter();
   const [saved, setSaved] = useState(false);
+  const [matchScore, setMatchScore] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +39,16 @@ export default function JobCard({ job: rawJob, basePath = "/candidate/jobs" }) {
       cancelled = true;
     };
   }, [job.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const profile = getCurrentMember() ? getProfileData() : null;
+      setMatchScore(profile ? computeJobMatchScore(job, profile) : null);
+    });
+    return () => { cancelled = true; };
+  }, [job]);
 
   function handleSave() {
     if (!getCurrentMember()) {
@@ -71,6 +84,7 @@ export default function JobCard({ job: rawJob, basePath = "/candidate/jobs" }) {
           <p className={styles.companyName}>{job.company}</p>
         </div>
         <span className={styles.demoBadge}>{job.isLive ? "LIVE" : "DEMO"}</span>
+        {matchScore !== null && <span className={styles.matchBadge}>{matchScore}% match</span>}
       </div>
 
       <div className={styles.jobMeta}>

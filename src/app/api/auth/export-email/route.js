@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { getRequestSessionUser, jsonError } from "@/lib/server/authStore";
 
 const requestSchema = z.object({
@@ -7,6 +8,8 @@ const requestSchema = z.object({
 });
 
 export async function POST(request) {
+  const rateLimited = await enforceRateLimit(request, "auth-export-email", { limit: 3, windowSeconds: 86400 });
+  if (rateLimited) return rateLimited;
   const user = await getRequestSessionUser(request);
   if (!user) return jsonError("Please sign in first.", 401);
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));

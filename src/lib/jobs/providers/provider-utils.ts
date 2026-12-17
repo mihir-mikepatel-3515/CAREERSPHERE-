@@ -7,10 +7,30 @@ export async function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const providerNextAllowedAt = new Map<string, number>();
+
+async function paceProvider(provider: string) {
+  const configuredDelay = Number(process.env.JOB_PROVIDER_DELAY_MS || 800);
+  const delay = Number.isFinite(configuredDelay) ? Math.max(250, Math.min(configuredDelay, 10000)) : 800;
+  const now = Date.now();
+  const waitMs = Math.max(0, (providerNextAllowedAt.get(provider) || 0) - now);
+  if (waitMs) await wait(waitMs);
+  providerNextAllowedAt.set(provider, Date.now() + delay);
+}
+
+function retryAfterMs(value: string | null) {
+  if (!value) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, Math.min(seconds * 1000, 30000));
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, Math.min(date - Date.now(), 30000)) : 0;
+}
+
 export async function fetchJson(url: string, options: RequestInit = {}, provider = "Jobs API") {
   let lastError: Error | null = null;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
+      await paceProvider(provider);
       const response = await fetch(url, {
         ...options,
         cache: "no-store",
@@ -18,32 +38,34 @@ export async function fetchJson(url: string, options: RequestInit = {}, provider
         headers: { accept: "application/json", ...(options.headers || {}) },
       });
       if (response.ok) return await response.json();
-      const error = new Error(`${provider} returned HTTP ${response.status}`);
-      if (response.status !== 429 && response.status < 500) throw error;
-      lastError = error;
+      lastError = new Error(`${provider} returned HTTP ${response.status}`);
+      if (response.status !== 429 && response.status < 500) break;
+      const serverWait = retryAfterMs(response.headers.get("retry-after"));
+      if (serverWait) await wait(serverWait);
     } catch (error) {
       lastError = error as Error;
     }
-    if (attempt < 2) await wait(400 * (2 ** attempt) + Math.floor(Math.random() * 150));
+    if (attempt < 3) await wait(500 * (2 ** attempt) + Math.floor(Math.random() * 250));
   }
   throw lastError || new Error(`${provider} could not be reached.`);
 }
 
 export async function fetchText(url: string, options: RequestInit = {}, provider = "Jobs feed") {
   let lastError: Error | null = null;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
-      if (attempt === 0) await wait(Number(process.env.JOB_PROVIDER_DELAY_MS || 150));
+      await paceProvider(provider);
       const response = await fetch(url, {
         ...options, cache: "no-store", signal: AbortSignal.timeout(25000),
         headers: { accept: "application/rss+xml, application/xml, text/xml, */*", ...(options.headers || {}) },
       });
       if (response.ok) return await response.text();
-      const error = new Error(`${provider} returned HTTP ${response.status}`);
-      if (response.status !== 429 && response.status < 500) throw error;
-      lastError = error;
+      lastError = new Error(`${provider} returned HTTP ${response.status}`);
+      if (response.status !== 429 && response.status < 500) break;
+      const serverWait = retryAfterMs(response.headers.get("retry-after"));
+      if (serverWait) await wait(serverWait);
     } catch (error) { lastError = error as Error; }
-    if (attempt < 2) await wait(400 * (2 ** attempt) + Math.floor(Math.random() * 150));
+    if (attempt < 3) await wait(500 * (2 ** attempt) + Math.floor(Math.random() * 250));
   }
   throw lastError || new Error(`${provider} could not be reached.`);
 }

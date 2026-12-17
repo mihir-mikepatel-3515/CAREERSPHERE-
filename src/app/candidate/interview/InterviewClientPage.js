@@ -92,10 +92,12 @@ export default function InterviewStudioPage() {
   const [sessions, setSessions] = useState([]);
 
   useEffect(() => {
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) return;
       const p = getProfileData();
       setProfile(p);
-      setJobs(getAllJobs());
+      getAllJobs().then((rows) => { if (!cancelled) setJobs(rows); }).catch(() => { if (!cancelled) setJobs([]); });
       const defaultRole = p?.professionalHeadline || "Software & Operations Specialist";
       setTargetRole(defaultRole);
       setQuestions(generateQuestions(defaultRole, "behavioral", p));
@@ -110,6 +112,7 @@ export default function InterviewStudioPage() {
         } catch {}
       }
     });
+    return () => { cancelled = true; };
   }, []);
 
   function persistSessions(next) {

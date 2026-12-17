@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { getCurrentMember } from "@/lib/memberAuth";
+import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -30,9 +32,7 @@ import { useToast } from "@/context/ToastContext";
 import styles from "../jobs/JobFinder.module.css";
 
 const STAGES = [
-  "Shortlisted",
   "Applied",
-  "Under Review",
   "Interview",
   "Offer",
   "Rejected",
@@ -42,9 +42,24 @@ const STAGES = [
 const FILTER_OPTIONS = ["All", ...STAGES];
 
 function normalizeStage(status) {
-  if (status === "Submitted") return "Applied";
-  if (status === "Accepted") return "Offer";
-  return status || "Applied";
+  const value = String(status || "applied").toLowerCase();
+  if (value === "accepted" || value === "offer") return "Offer";
+  if (value === "interview") return "Interview";
+  if (value === "rejected") return "Rejected";
+  if (value === "withdrawn") return "Withdrawn";
+  return "Applied";
+}
+
+function mergeApplications(remote, local) {
+  const seen = new Set();
+  const combined = [];
+  for (const item of [...remote, ...local]) {
+    const key = String(item.jobId || item.id);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combined.push(item);
+  }
+  return combined;
 }
 
 function formatDate(value) {
@@ -85,10 +100,22 @@ export default function ApplicationsPage() {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      setApplications(getApplications());
+      const localApplications = getApplications();
+      setApplications(localApplications);
       setResumes(listResumes());
       setCoverLetters(listCoverLetters());
       setLoaded(true);
+      const member = getCurrentMember();
+      if (member?.id) {
+        migrateLegacyCandidateData(member.id).finally(() => fetch("/api/jobs/applications", { cache: "no-store" })
+          .then((response) => response.ok ? response.json() : null)
+          .then((payload) => {
+            if (!cancelled && Array.isArray(payload?.applications)) {
+              setApplications(mergeApplications(payload.applications, localApplications));
+            }
+          })
+          .catch(() => {}));
+      }
     });
     return () => {
       cancelled = true;
@@ -104,7 +131,7 @@ export default function ApplicationsPage() {
     () => ({
       total: applications.length,
       active: applications.filter((item) =>
-        ["Shortlisted", "Applied", "Under Review"].includes(normalizeStage(item.status))
+        ["Applied"].includes(normalizeStage(item.status))
       ).length,
       interview: applications.filter(
         (item) => normalizeStage(item.status) === "Interview"
@@ -115,51 +142,84 @@ export default function ApplicationsPage() {
     [applications]
   );
 
-  function handleStatusChange(id, nextStatus) {
-    const result = updateApplicationStatus(id, nextStatus);
-    if (result.success) {
-      setApplications(result.applications);
-      toast.success(`Status updated to ${nextStatus}.`);
+  async function handleStatusChange(id, nextStatus) {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      try {
+        const response = await fetch(`/api/jobs/applications/${id}`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ status: nextStatus.toLowerCase() }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || "Unable to update application status.");
+        setApplications((current) => current.map((item) => item.id === id ? payload.application : item));
+        toast.success(`Status updated to ${nextStatus}.`);
+      } catch (error) { toast.error(error.message || "Unable to update application status."); }
+      return;
     }
+    const result = updateApplicationStatus(id, nextStatus);
+    if (result.success) setApplications(result.applications);
   }
 
-  function handleDelete(id) {
+  async function handleDelete(id) {
     if (!window.confirm("Remove this application tracking record?")) {
       return;
     }
-    const result = deleteApplication(id);
-    if (result.success) {
-      setApplications(result.applications);
-      toast.info("Application record removed.");
+    const existing = applications.find((item) => item.id === id);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      try {
+        const response = await fetch(`/api/jobs/applications/${id}`, { method: "DELETE" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || "Unable to remove application.");
+        setApplications((current) => current.filter((item) => item.id !== id));
+        if (existing?.jobId) {
+          getApplications().filter((item) => String(item.jobId) === String(existing.jobId)).forEach((item) => deleteApplication(item.id));
+        }
+        toast.info("Application record removed.");
+      } catch (error) { toast.error(error.message || "Unable to remove application."); }
+    } else {
+      const result = deleteApplication(id);
+      if (result.success) {
+        setApplications(result.applications);
+        toast.info("Application record removed.");
+      }
     }
   }
 
-  function handleAddManual(event) {
+  async function handleAddManual(event) {
     event.preventDefault();
     if (!newForm.jobTitle.trim() || !newForm.company.trim()) return;
 
     const chosenResume = resumes.find((r) => r.id === newForm.resumeId);
     const chosenLetter = coverLetters.find((c) => c.id === newForm.coverLetterId);
 
-    const res = saveApplication({
-      jobId: `MANUAL-${Date.now()}`,
-      jobTitle: newForm.jobTitle.trim(),
-      company: newForm.company.trim(),
-      location: newForm.location.trim() || "Not specified",
-      employmentType: newForm.employmentType,
-      status: newForm.status,
-      interviewDate: newForm.interviewDate,
-      notes: newForm.notes.trim(),
-      source: "MANUAL_ENTRY",
-      resume: chosenResume
-        ? { mode: "existing", resumeId: chosenResume.id, title: chosenResume.title }
-        : null,
-      coverLetterId: chosenLetter?.id || "",
-      coverLetterTitle: chosenLetter?.title || "",
-    });
-
-    if (res.success) {
-      setApplications(res.applications);
+    const jobId = `MANUAL-${Date.now()}`;
+    try {
+      const response = await fetch("/api/jobs/applications", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          manual: true,
+          jobId,
+          jobSnapshot: {
+            title: newForm.jobTitle.trim(),
+            company: newForm.company.trim(),
+            location: newForm.location.trim() || "Not specified",
+            sourceName: "Manual entry",
+            sourceUrl: "",
+            employmentType: newForm.employmentType,
+          },
+          resumeId: chosenResume?.id || "",
+          coverLetter: chosenLetter?.body || "",
+          status: newForm.status.toLowerCase(),
+          interviewAt: newForm.interviewDate ? new Date(`${newForm.interviewDate}T12:00:00`).toISOString() : null,
+          notes: newForm.notes.trim(),
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "Unable to add application.");
+      saveApplication({ jobId, jobTitle: newForm.jobTitle.trim(), company: newForm.company.trim(), location: newForm.location.trim() || "Not specified", employmentType: newForm.employmentType, status: newForm.status, interviewDate: newForm.interviewDate, notes: newForm.notes.trim(), source: "MANUAL_ENTRY" });
+      setApplications((current) => [payload.application, ...current]);
       setShowAddModal(false);
       toast.success(`Added "${newForm.jobTitle.trim()}" to Job Tracker.`);
       setNewForm({
@@ -173,7 +233,7 @@ export default function ApplicationsPage() {
         interviewDate: "",
         notes: "",
       });
-    }
+    } catch (error) { toast.error(error.message || "Unable to add application."); }
   }
 
   if (!loaded) {

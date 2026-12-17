@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { getProviderModels } from "@/lib/server/ai/modelRegistry";
 import { getProviderConfig, getProviderApiKey } from "@/lib/server/ai/providerConfig";
@@ -10,6 +11,8 @@ import { createClient as createSupabaseServerClient } from "@/lib/supabase/serve
 import { enforceAIReadRateLimit } from "@/lib/server/ai/requestValidator";
 
 export async function GET(request) {
+  const rateLimited = await enforceRateLimit(request, "ai-preferences-read", { limit: 60, windowSeconds: 60 });
+  if (rateLimited) return rateLimited;
   const sessionUser = await getRequestSessionUser();
   if (!sessionUser) {
     return NextResponse.json({ error: "Please sign in." }, { status: 401 });
@@ -23,6 +26,8 @@ export async function GET(request) {
 }
 
 export async function PUT(request) {
+  const rateLimited = await enforceRateLimit(request, "ai-preferences-write", { limit: 30, windowSeconds: 60 });
+  if (rateLimited) return rateLimited;
   const sessionUser = await getRequestSessionUser();
   if (!sessionUser) {
     return NextResponse.json({ error: "Please sign in." }, { status: 401 });

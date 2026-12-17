@@ -1,5 +1,7 @@
 import { Buffer } from "node:buffer";
 import { extractJobSectionsFromDescription, stripHtml } from "@/lib/sanitizeText";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
+import { findPublicJobAndSimilar } from "@/lib/jobs/public";
 
 async function fetchJson(url, options = {}) {
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(18000), ...options });
@@ -54,8 +56,20 @@ function normalize(source, raw, id) {
   };
 }
 
-export async function GET(_request, { params }) {
+export async function GET(request, { params }) {
+  const rateLimited = await enforceRateLimit(request, "public-job-detail", { limit: 120, windowSeconds: 60 });
+  if (rateLimited) return rateLimited;
   const { jobId } = await params;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(jobId || ""))) {
+    try {
+      const { job } = await findPublicJobAndSimilar(jobId);
+      return job
+        ? Response.json({ job })
+        : Response.json({ error: "This job listing is no longer available." }, { status: 404 });
+    } catch {
+      return Response.json({ error: "Could not load this listing from Supabase." }, { status: 503 });
+    }
+  }
   const encodedId = decodeURIComponent(jobId || "").replace(/^LIVE-/, "");
   let payload;
   try { payload = JSON.parse(Buffer.from(encodedId, "base64url").toString("utf8")); }

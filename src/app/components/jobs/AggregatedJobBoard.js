@@ -6,6 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Bookmark, MapPin, BriefcaseBusiness, Clock3, ExternalLink } from "lucide-react";
 import { getCurrentMember } from "@/lib/memberAuth";
 import { getApplications, getSavedJobs, toggleSavedJob } from "@/lib/storage";
+import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
+import { getProfileData } from "@/lib/profileManager";
+import { computeJobMatchScore } from "@/lib/jobs/match-score.mjs";
 
 const filters = [
   "q",
@@ -64,6 +67,22 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState([]);
   const [appliedIds, setAppliedIds] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const [activeTab, setActiveTab] = useState("all");
+  const [savedSearchMessage, setSavedSearchMessage] = useState("");
+
+  useEffect(() => {
+    function refreshProfile() {
+      setProfile(getCurrentMember() ? getProfileData() : null);
+    }
+    refreshProfile();
+    window.addEventListener("careersphere-auth-updated", refreshProfile);
+    window.addEventListener("careersphere-profile-updated", refreshProfile);
+    return () => {
+      window.removeEventListener("careersphere-auth-updated", refreshProfile);
+      window.removeEventListener("careersphere-profile-updated", refreshProfile);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,15 +123,21 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       setAppliedIds(localApplied);
     });
 
-    fetch("/api/jobs/applications", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload) => {
-        if (!cancelled && payload?.success && Array.isArray(payload.applications)) {
-          const remoteIds = payload.applications.map((item) => String(item.jobId));
-          setAppliedIds((prev) => Array.from(new Set([...prev, ...remoteIds])));
+    const member = getCurrentMember();
+    if (member?.id) {
+      migrateLegacyCandidateData(member.id).finally(() => Promise.all([
+        fetch("/api/jobs/applications", { cache: "no-store" }).then((response) => response.ok ? response.json() : null),
+        fetch("/api/jobs/saved", { cache: "no-store" }).then((response) => response.ok ? response.json() : null),
+      ]).then(([applications, savedJobs]) => {
+        if (cancelled) return;
+        if (Array.isArray(applications?.applications)) {
+          setAppliedIds((prev) => Array.from(new Set([...prev, ...applications.applications.map((item) => String(item.jobId))])));
         }
-      })
-      .catch(() => {});
+        if (Array.isArray(savedJobs?.jobs)) {
+          setSaved((prev) => Array.from(new Set([...prev, ...savedJobs.jobs.map((item) => String(item.id))])));
+        }
+      })).catch(() => {});
+    }
 
     return () => {
       cancelled = true;
@@ -126,6 +151,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       if (value) params.set(key, value);
     }
     params.set("page", "1");
+    params.delete("cursor");
+    params.delete("history");
     router.push(`${basePath}?${params.toString()}`);
   }
 
@@ -134,26 +161,90 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     router.push(basePath);
   }
 
+  async function saveCurrentSearch() {
+    const member = getCurrentMember();
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
+    if (!member) {
+      router.push(`/login?next=${encodeURIComponent(`${basePath}${params.size ? `?${params}` : ""}`)}`);
+      return;
+    }
+    const name = window.prompt("Name this saved search", values.q || values.location || "Career search");
+    if (!name?.trim()) return;
+    setSavedSearchMessage("");
+    try {
+      const response = await fetch("/api/job-alerts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          filters: Object.fromEntries(Object.entries(values).filter(([key, value]) => value && key !== "sort")),
+          frequency: "weekly",
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "Unable to save this search.");
+      setSavedSearchMessage("Search saved. Weekly email alerts are on; manage frequency in Saved Searches.");
+    } catch (saveError) {
+      setSavedSearchMessage(saveError.message || "Unable to save this search.");
+    }
+  }
+
   function pageTo(targetPage) {
     const params = new URLSearchParams(queryString);
+    const history = (params.get("history") || "").split(",").filter(Boolean);
+    if (targetPage > page) {
+      if (!data.nextCursor) return;
+      history.push(params.get("cursor") || "~");
+      params.set("cursor", data.nextCursor);
+    } else {
+      const previousCursor = history.pop();
+      if (previousCursor === "~" || !previousCursor) params.delete("cursor");
+      else params.set("cursor", previousCursor);
+    }
     params.set("page", String(targetPage));
+    if (history.length) params.set("history", history.join(","));
+    else params.delete("history");
     router.push(`${basePath}?${params.toString()}`);
   }
 
-  function save(job) {
+  async function save(job) {
     const id = String(job._id || job.id);
-    if (!getCurrentMember()) {
+    const member = getCurrentMember();
+    if (!member) {
       router.push(`/login?next=${encodeURIComponent(`${basePath}/${id}`)}`);
       return;
     }
-    const result = toggleSavedJob({ ...job, id });
-    setSaved((current) =>
-      result.saved ? [...current, id] : current.filter((item) => item !== id)
-    );
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+    if (!isUuid) {
+      const result = toggleSavedJob({ ...job, id });
+      setSaved((current) => result.saved ? [...current, id] : current.filter((item) => item !== id));
+      return;
+    }
+    const isSaved = saved.includes(id);
+    try {
+      const response = await fetch(isSaved ? `/api/jobs/saved?jobId=${encodeURIComponent(id)}` : "/api/jobs/saved", {
+        method: isSaved ? "DELETE" : "POST",
+        headers: isSaved ? undefined : { "content-type": "application/json" },
+        body: isSaved ? undefined : JSON.stringify({ jobId: id }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.message || "Unable to update saved jobs.");
+      setSaved((current) => isSaved ? current.filter((item) => item !== id) : [...current, id]);
+    } catch (saveError) {
+      setError(saveError.message || "Unable to update saved jobs.");
+    }
   }
 
   const page = Math.max(1, Number(searchParams.get("page") || 1));
   const jobRows = useMemo(() => data.jobs || [], [data.jobs]);
+  const scoredRows = useMemo(() => jobRows.map((job) => ({
+    job,
+    matchScore: computeJobMatchScore(job, profile),
+  })), [jobRows, profile]);
+  const visibleRows = useMemo(() => activeTab === "recommended"
+    ? scoredRows.filter((row) => row.matchScore > 0).sort((left, right) => right.matchScore - left.matchScore)
+    : scoredRows, [activeTab, scoredRows]);
 
   return (
     <div className="cs-page" style={{ maxWidth: 1260, margin: "0 auto", padding: "24px 20px" }}>
@@ -161,8 +252,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         <p className="cs-eyebrow">CAREER OPPORTUNITIES</p>
         <h1>Find Jobs</h1>
         <p>
-          Browse verified opportunities across aggregated global &amp; India providers
-          {data.mode === "sample" ? " (showing starter catalog while MONGODB_URI is not configured)" : ""}.
+          Browse verified opportunities across aggregated global and India providers.
         </p>
       </header>
 
@@ -226,6 +316,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           <button className="cs-primary-button" type="submit" style={{ flex: 1 }}>
             Search jobs
           </button>
+          <button type="button" className="cs-secondary-button" onClick={saveCurrentSearch}>
+            Save search + alerts
+          </button>
           <button type="button" className="cs-secondary-button" onClick={resetFilters}>
             Reset
           </button>
@@ -237,6 +330,13 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         <span style={{ fontSize: 13 }}>
           Page {page} of {Math.max(1, data.pages || 1)}
         </span>
+      </div>
+
+      {savedSearchMessage && <p role="status" style={{ color: "var(--text-secondary)" }}>{savedSearchMessage}</p>}
+      <div role="tablist" aria-label="Job recommendations" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <button type="button" role="tab" aria-selected={activeTab === "all"} className={activeTab === "all" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("all")}>All Jobs</button>
+        <button type="button" role="tab" aria-selected={activeTab === "recommended"} className={activeTab === "recommended" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("recommended")}>Recommended for you</button>
+        {getCurrentMember() && <Link className="cs-secondary-button" href="/candidate/saved-searches">Saved Searches & Alerts</Link>}
       </div>
 
       {error && (
@@ -258,9 +358,17 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
             Try broadening your search filters or run an Admin Job Sync from <code>/admin/jobs/sync</code>.
           </p>
         </section>
+      ) : activeTab === "recommended" && !profile ? (
+        <section className="cs-panel">
+          <h2>Complete your Master Profile for recommendations</h2>
+          <p>Job matches use skills and role history you have added to your profile.</p>
+          <Link className="cs-primary-button" href="/candidate/profile">Open Master Profile</Link>
+        </section>
+      ) : activeTab === "recommended" && visibleRows.length === 0 ? (
+        <section className="cs-panel"><h2>No profile matches on this page</h2><p>Try another search or add skills and role history to your Master Profile.</p></section>
       ) : (
         <div style={{ display: "grid", gap: 14 }}>
-          {jobRows.map((job) => {
+          {visibleRows.map(({ job, matchScore }) => {
             const jobId = String(job._id || job.id);
             const isApplied = appliedIds.includes(jobId);
             const isSaved = saved.includes(jobId);
@@ -303,6 +411,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                           </Link>
                         </h2>
                         {isApplied && <span className="cs-admin-badge is-green">Applied</span>}
+                        {matchScore !== null && <span className="cs-admin-badge">{matchScore}% match</span>}
                       </div>
                       <strong style={{ display: "block", marginTop: 2, fontSize: 13.5 }}>{job.company}</strong>
                     </div>
@@ -375,7 +484,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         </button>
         <button
           className="cs-secondary-button"
-          disabled={page >= (data.pages || 1) || loading}
+          disabled={!data.hasMore || loading}
           onClick={() => pageTo(page + 1)}
         >
           Next

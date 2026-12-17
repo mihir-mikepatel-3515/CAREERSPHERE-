@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 export default function AIProviderSelector({
   onChange,
+  onStatusChange,
   disabled = false,
   freeTierOnly = false,
+  variant = "default",
 }) {
   const [providers, setProviders] = useState([]);
   const [provider, setProvider] = useState("");
@@ -17,6 +20,7 @@ export default function AIProviderSelector({
   const [error, setError] = useState("");
   const loadingModels = Boolean(provider && modelsProvider !== provider);
   const visibleModels = modelsProvider === provider ? models : [];
+  const inline = variant === "composer";
 
   useEffect(() => {
     let active = true;
@@ -151,12 +155,20 @@ export default function AIProviderSelector({
   }
 
   const configuredCount = providers.filter((item) => item.configured).length;
+  const statusMessage = error || (configuredCount
+    ? "Provider credentials stay on the CareerSphere server."
+    : "AI is unavailable until an administrator configures a provider API key.");
 
-  return (
-    <div className="cs-ai-provider-selector">
-      <label>
-        <span>AI Provider</span>
+  useEffect(() => {
+    onStatusChange?.({ message: statusMessage, error: Boolean(error) });
+  }, [error, statusMessage, onStatusChange]);
+
+  const providerControl = (
+    <label className={inline ? "cs-ai-composer-picker" : undefined}>
+      <span className={inline ? "cs-ai-sr-only" : undefined}>AI Provider</span>
+      <span className={inline ? "cs-ai-composer-select-wrap" : undefined}>
         <select
+          aria-label="AI Provider"
           value={provider}
           onChange={handleProviderChange}
           disabled={disabled || loadingProviders}
@@ -172,11 +184,17 @@ export default function AIProviderSelector({
             </option>
           ))}
         </select>
-      </label>
+        {inline && <ChevronDown size={15} aria-hidden="true" />}
+      </span>
+    </label>
+  );
 
-      <label>
-        <span>AI Model</span>
+  const modelControl = (
+    <label className={inline ? "cs-ai-composer-picker" : undefined}>
+      <span className={inline ? "cs-ai-sr-only" : undefined}>AI Model</span>
+      <span className={inline ? "cs-ai-composer-select-wrap" : undefined}>
         <select
+          aria-label="AI Model"
           value={model}
           onChange={handleModelChange}
           disabled={disabled || !provider || loadingModels || visibleModels.length === 0}
@@ -194,13 +212,25 @@ export default function AIProviderSelector({
             <option key={item.id} value={item.id}>{item.name}</option>
           ))}
         </select>
-      </label>
+        {inline && <ChevronDown size={15} aria-hidden="true" />}
+      </span>
+    </label>
+  );
+
+  if (inline) {
+    return <>
+      {providerControl}
+      {modelControl}
+    </>;
+  }
+
+  return (
+    <div className="cs-ai-provider-selector">
+      {providerControl}
+      {modelControl}
 
       <p className="cs-ai-provider-note" role={error ? "alert" : undefined}>
-        {error ||
-          (configuredCount
-            ? "Provider credentials stay on the CareerSphere server."
-            : "AI is unavailable until an administrator configures a provider API key.")}
+        {statusMessage}
       </p>
     </div>
   );

@@ -19,7 +19,7 @@ export async function POST(request) {
       type: "signup",
       email: parsedEmail.data,
       options: {
-        emailRedirectTo: `${new URL(request.url).origin}/auth/confirm?next=/candidate/dashboard`,
+        emailRedirectTo: `${new URL(request.url).origin}/auth/confirm?flow=signup&next=/candidate/dashboard`,
       },
     });
     if (error) {

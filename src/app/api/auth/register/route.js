@@ -21,7 +21,7 @@ export async function POST(request) {
       password,
       options: {
         data: { full_name: name },
-        emailRedirectTo: `${new URL(request.url).origin}/auth/confirm?next=/candidate/dashboard`,
+        emailRedirectTo: `${new URL(request.url).origin}/auth/confirm?flow=signup&next=/candidate/dashboard`,
       },
     });
 

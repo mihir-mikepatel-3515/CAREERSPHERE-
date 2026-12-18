@@ -2,13 +2,14 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, MailCheck } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 
 function VerifyEmailContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { currentUser, verifyEmailWithToken, resendVerification } = useAuth();
   const toast = useToast();
@@ -17,6 +18,8 @@ function VerifyEmailContent() {
   const tokenType = searchParams.get("type") || "signup";
   const verifiedParam = searchParams.get("verified") === "1";
   const errorParam = searchParams.get("error") || "";
+  const confirmedEmail = searchParams.get("email") || "";
+  const [redirectCountdown, setRedirectCountdown] = useState(5);
 
   const [status, setStatus] = useState(() => {
     if (errorParam) return "error";
@@ -27,7 +30,7 @@ function VerifyEmailContent() {
   const [message, setMessage] = useState(() => {
     if (errorParam) return errorParam;
     if (verifiedParam || currentUser?.emailVerified) {
-      return "Your email address is verified and active!";
+      return "Thank you for confirming your email address!";
     }
     if (tokenHash) return "Verifying your email address...";
     return "Open the confirmation link from your email inbox to verify your account.";
@@ -57,6 +60,25 @@ function VerifyEmailContent() {
       cancelled = true;
     };
   }, [tokenHash, tokenType, verifiedParam, errorParam, verifyEmailWithToken, toast]);
+
+  useEffect(() => {
+    if (!verifiedParam) return undefined;
+
+    const countdown = window.setInterval(() => {
+      setRedirectCountdown((remaining) => Math.max(remaining - 1, 0));
+    }, 1000);
+    const emailQuery = confirmedEmail
+      ? `&email=${encodeURIComponent(confirmedEmail)}`
+      : "";
+    const redirect = window.setTimeout(() => {
+      router.replace(`/login?confirmed=1${emailQuery}`);
+    }, 5000);
+
+    return () => {
+      window.clearInterval(countdown);
+      window.clearTimeout(redirect);
+    };
+  }, [verifiedParam, confirmedEmail, router]);
 
   async function handleResend(event) {
     event.preventDefault();
@@ -111,7 +133,13 @@ function VerifyEmailContent() {
             {isAlreadyVerified && (
               <div className="auth-message is-success" role="status">
                 <CheckCircle2 size={18} />
-                <span>{status === "verified" ? message : "Your email address is verified and active!"}</span>
+                <span>
+                  {verifiedParam
+                    ? `${message} Redirecting you to sign in in ${redirectCountdown} seconds.`
+                    : status === "verified"
+                      ? message
+                      : "Your email address is verified and active!"}
+                </span>
               </div>
             )}
 
@@ -140,8 +168,18 @@ function VerifyEmailContent() {
             )}
 
             <div style={{ display: "flex", gap: 10, marginTop: 18, flexWrap: "wrap" }}>
-              <Link href="/candidate/dashboard" className="auth-submit" style={{ textAlign: "center", textDecoration: "none", flex: 1 }}>
-                {currentUser ? "Open Dashboard" : "Sign In"}
+              <Link
+                href={
+                  verifiedParam
+                    ? `/login?confirmed=1${confirmedEmail ? `&email=${encodeURIComponent(confirmedEmail)}` : ""}`
+                    : currentUser
+                      ? "/candidate/dashboard"
+                      : "/login"
+                }
+                className="auth-submit"
+                style={{ textAlign: "center", textDecoration: "none", flex: 1 }}
+              >
+                {verifiedParam ? "Sign In Now" : currentUser ? "Open Dashboard" : "Sign In"}
               </Link>
               {currentUser && (
                 <Link href="/candidate/settings" className="secondary-btn" style={{ textAlign: "center", textDecoration: "none" }}>

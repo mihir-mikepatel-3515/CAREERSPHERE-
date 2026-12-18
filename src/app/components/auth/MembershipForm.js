@@ -35,11 +35,13 @@ function MembershipFormContent({ mode = "register" }) {
   const isRegister = mode === "register";
   const nextParam = searchParams.get("next");
   const redirectTarget = getSafeNextPath(nextParam);
+  const confirmedEmail = searchParams.get("email") || "";
+  const cameFromConfirmation = searchParams.get("confirmed") === "1";
   const nextQuery = nextParam ? `?next=${encodeURIComponent(redirectTarget)}` : "";
 
   const [form, setForm] = useState({
     name: "",
-    email: "",
+    email: confirmedEmail,
     password: "",
     confirmPassword: "",
   });
@@ -52,10 +54,10 @@ function MembershipFormContent({ mode = "register" }) {
 
   // Route Guard: redirect logged-in users once server cookie session is active (prevents proxy loops)
   useEffect(() => {
-    if (ready && currentUser && serverAuthenticated) {
+    if (ready && currentUser && serverAuthenticated && !cameFromConfirmation) {
       router.replace(redirectTarget);
     }
-  }, [ready, currentUser, serverAuthenticated, router, redirectTarget]);
+  }, [ready, currentUser, serverAuthenticated, cameFromConfirmation, router, redirectTarget]);
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -214,6 +216,12 @@ function MembershipFormContent({ mode = "register" }) {
                   : "Sign in with your registered email and password."}
               </p>
             </div>
+
+            {!isRegister && cameFromConfirmation && (
+              <div className="auth-message is-success" role="status">
+                Email confirmed. Sign in with your email address and the password you chose when you created your account.
+              </div>
+            )}
 
             <form className="auth-form" onSubmit={handleSubmit}>
               {isRegister && (

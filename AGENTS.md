@@ -23,3 +23,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Codex workspace isolation
+
+- Develop only in careersphere-codex on codex/testing. Check the working directory and branch before edits. Preserve other contributors' changes.
+- The original checkout and localhost:3000 belong to manual testing. Never edit that checkout, change its branch, control the user's browser, or stop or restart its server.
+- Run npm run dev -- --port 3001 in this worktree. Keep node_modules, .next and .env.local independent. Set NEXT_PUBLIC_APP_URL and CAREERSPHERE_BASE_URL to http://localhost:3001.
+- Reproduce reports on http://localhost:3001 only. Use fresh Playwright contexts, isolated data and dedicated test accounts. Run E2E_BASE_URL=http://localhost:3001 npm run test:e2e and relevant lint, unit, integration and build checks.
+- Keep credentials private. Preserve Supabase and Vercel integrations. Never enable demo OTP on production Supabase, perform destructive database operations or modify production settings.
+- Commit verified changes on codex/testing. Report the results and exact merge command for the user to run from their original checkout. Wait for explicit approval before merging, pushing, applying production migrations or deploying. Never force-push, reset or delete branches.

@@ -15,7 +15,7 @@ const nextConfig = {
       "style-src 'self' 'unsafe-inline' https:",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https:",
-      "connect-src 'self' https: wss:",
+      "connect-src 'self' https: wss:" + (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321" ? " http://127.0.0.1:54321" : ""),
       "media-src 'self' blob: https:",
       "worker-src 'self' blob:",
       "object-src 'none'",

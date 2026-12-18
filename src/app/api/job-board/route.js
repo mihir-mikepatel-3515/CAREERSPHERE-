@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { buildSearchRpcArgs, decodeCursor, encodeCursor, jobSearchQuerySchema } from "@/lib/jobs/search-core.mjs";
 
@@ -53,11 +54,11 @@ export async function GET(request) {
   if (cursor === undefined) {
     return Response.json({ success: false, message: "Invalid job pagination cursor." }, { status: 400 });
   }
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+  if (!getSupabasePublicConfig()) {
     return Response.json({
       success: false,
       code: "SUPABASE_SETUP_REQUIRED",
-      message: "Job search is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, then apply the Supabase migrations.",
+      message: "Job search is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY), then apply the Supabase migrations.",
     }, { status: 503 });
   }
 

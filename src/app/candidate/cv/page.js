@@ -1,4 +1,4 @@
-import CandidateResumeClient from "../resume/ResumeClientPage";
+import CvClientPage from "./CvClientPage";
 
 export const metadata = {
   title: "CV Builder",
@@ -8,5 +8,5 @@ export const metadata = {
 export const instant = false;
 
 export default function CandidateCvPage() {
-  return <CandidateResumeClient />;
+  return <CvClientPage />;
 }

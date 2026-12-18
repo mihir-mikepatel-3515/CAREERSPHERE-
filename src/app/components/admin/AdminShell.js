@@ -73,6 +73,21 @@ function AdminShellContent({ children }) {
     };
   }, [isLoginPage, pathname, router]);
 
+  useEffect(() => {
+    function checkRestoredPage(event) {
+      if (event.persisted) window.location.reload();
+    }
+    function hidePage() {
+      document.querySelector(".cs-admin-layout")?.setAttribute("hidden", "");
+    }
+    window.addEventListener("pagehide", hidePage);
+    window.addEventListener("pageshow", checkRestoredPage);
+    return () => {
+      window.removeEventListener("pagehide", hidePage);
+      window.removeEventListener("pageshow", checkRestoredPage);
+    };
+  }, []);
+
   async function handleLogout() {
     try {
       const supabase = createClient();
@@ -83,7 +98,7 @@ function AdminShellContent({ children }) {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
     setAccountOpen(false);
     setSession(null);
-    router.replace("/admin/login");
+    window.location.replace("/admin/login");
   }
 
   useEffect(() => {
@@ -163,6 +178,7 @@ function AdminShellContent({ children }) {
         </nav>
 
         <div className="cs-admin-sidebar-bottom">
+          <Link href="/candidate/dashboard" className="cs-admin-link">My workspace</Link>
           <Link href="/" className="cs-admin-link">
             <ArrowLeft size={19} />
           <span>Continue to main website</span>

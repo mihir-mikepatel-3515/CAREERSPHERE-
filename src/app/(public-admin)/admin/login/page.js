@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import { useToast } from "@/context/ToastContext";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
+
   const toast = useToast();
   const [email, setEmail] = useState("");
+  const [visible, setVisible] = useState(false);
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,7 +26,7 @@ export default function AdminLoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
-          password: passcode.trim(),
+          password: passcode,
           role: "admin",
         }),
       });
@@ -40,7 +41,7 @@ export default function AdminLoginPage() {
       }
 
       toast.success("Signed in to Admin Panel.");
-      router.push("/admin/dashboard");
+      window.location.replace("/admin/dashboard");
     } catch {
       setError("Unable to reach authentication server.");
       setLoading(false);
@@ -90,10 +91,11 @@ export default function AdminLoginPage() {
               </div>
 
               <div className="auth-field">
-                <label htmlFor="admin-passcode">Admin passcode</label>
+                <label htmlFor="admin-passcode">Administrator password</label>
+                <button type="button" className="cs-text-link" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Hide" : "Show"} password</button>
                 <input
                   id="admin-passcode"
-                  type="password"
+                  type={visible ? "text" : "password"}
                   value={passcode}
                   onChange={(event) => setPasscode(event.target.value)}
                   placeholder="Enter administrator passcode"
@@ -108,7 +110,7 @@ export default function AdminLoginPage() {
                 </div>
               )}
 
-              <button type="submit" className="auth-submit">
+              <button type="submit" className="auth-submit" disabled={loading}>
                 Sign In to Admin Panel
               </button>
             </form>

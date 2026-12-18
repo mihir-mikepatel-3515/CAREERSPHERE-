@@ -36,7 +36,7 @@ const navigationGroups = [
 
 export default function Navbar() {
   const pathname = usePathname() || "/";
-  const { currentUser: member } = useAuth();
+  const { currentUser: member, logoutUser } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState("");
   const menuRef = useRef(null);
@@ -118,6 +118,15 @@ export default function Navbar() {
           <ThemeToggle />
           {member ? (
             <>
+              <details style={{position:"relative"}}>
+                <summary style={{cursor:"pointer"}}>Account</summary>
+                <div style={{position:"absolute",right:0,display:"grid",gap:12,padding:16,minWidth:180,background:"var(--bg-surface)",border:"1px solid var(--border-subtle)",borderRadius:12,zIndex:50}}>
+                  {member.role === "admin" && <Link href="/admin/dashboard">Admin dashboard</Link>}
+                  <Link href="/candidate/dashboard">Dashboard</Link>
+                  <Link href="/candidate/settings">Settings</Link>
+                  <button onClick={async () => { await logoutUser(); window.location.replace("/login"); }}>Sign out</button>
+                </div>
+              </details>
               <Link
                 href="/candidate/profile"
                 className="navbar-member-chip"

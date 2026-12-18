@@ -22,6 +22,7 @@ export async function PATCH(request) {
     }
 
     const body = await request.json().catch(() => null);
+    if (body && Object.hasOwn(body,"role")) return jsonError("Role changes are not allowed.",403);
     const parsed = updateAccountSchema.safeParse(body);
     if (!parsed.success) {
       return jsonError(formatZodError(parsed.error), 400);
@@ -56,11 +57,11 @@ export async function PATCH(request) {
       updatedAt: new Date().toISOString(),
     };
 
-    await supabase
+    const {error: profileError} = await supabase
       .from("profiles")
       .update({ full_name: updatedUser.name, mobile: updatedUser.mobile })
-      .eq("id", sessionUser.id)
-      .then(() => null, () => null);
+      .eq("id", sessionUser.id);
+    if (profileError) return jsonError("Unable to save profile. Check your mobile number.",409);
 
     return NextResponse.json({
       success: true,

@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
 import {
@@ -41,7 +42,11 @@ import {
 } from "@/lib/storage";
 
 import ProfileUnlockStatus from "@/app/components/dashboard/ProfileUnlockStatus";
-import ProfileInputMethods from "@/app/components/profile/ProfileInputMethods";
+
+const ProfileInputMethods = dynamic(
+  () => import("@/app/components/profile/ProfileInputMethods"),
+  { loading: () => <div className="cs-dashboard-builder-loading" role="status">Loading profile tools…</div> }
+);
 
 function formatDate(value) {
   if (!value) return "Date unavailable";
@@ -79,6 +84,7 @@ export default function CandidateDashboardPage() {
     loaded: false,
     name: "Candidate",
     completion: 0,
+    completionDetails: null,
     incompleteSections: [],
     savedJobs: [],
     applications: [],
@@ -114,6 +120,7 @@ export default function CandidateDashboardPage() {
           member?.name ||
           "Candidate",
         completion,
+        completionDetails,
         incompleteSections: Array.isArray(completionDetails?.incompleteSections)
           ? completionDetails.incompleteSections
           : [],
@@ -206,9 +213,9 @@ export default function CandidateDashboardPage() {
     }
   }
 
-  const recentApplications = dashboard.applications.slice(0, 5);
+  const recentApplications = useMemo(() => dashboard.applications.slice(0, 5), [dashboard.applications]);
 
-  const stats = [
+  const stats = useMemo(() => [
     {
       label: "Profile Completion",
       value: `${dashboard.completion}%`,
@@ -245,11 +252,7 @@ export default function CandidateDashboardPage() {
       color: "green",
       href: "/candidate/applications",
     },
-  ];
-
-  function handleBuilderNavigation(event, builder) {
-    return;
-  }
+  ], [dashboard.applications.length, dashboard.completion, dashboard.resumeAccess, dashboard.savedJobs.length]);
 
   if (!dashboard.loaded) {
     return (
@@ -298,7 +301,7 @@ export default function CandidateDashboardPage() {
             ))}
           </div>
 
-          <Link href="/candidate/jobs" className="cs-primary-button">
+          <Link href="/candidate/jobs" className="cs-primary-button cs-dashboard-explore">
             <BriefcaseBusiness size={18} />
             Explore Jobs
           </Link>
@@ -318,44 +321,45 @@ export default function CandidateDashboardPage() {
                   className="cs-stat-card"
                   key={item.label}
                 >
-                  <div className="cs-stat-top">
-                    <div className={`cs-stat-icon ${item.color}`}>
-                      <Icon size={21} />
-                    </div>
-
-                    <ArrowUpRight
-                      size={18}
-                      className="cs-stat-arrow"
-                    />
+                  <div className={`cs-stat-icon ${item.color}`}>
+                    <Icon size={20} />
                   </div>
-
-                  <p>{item.label}</p>
-                  <h2>
-                    {typeof item.value === "number" ? (
-                      <AnimatedNumber value={item.value} />
-                    ) : /^\d+%$/.test(String(item.value)) ? (
-                      <AnimatedNumber value={parseInt(item.value, 10)} suffix="%" />
-                    ) : (
-                      item.value
-                    )}
-                  </h2>
-                  <span>{item.detail}</span>
+                  <div className="cs-stat-copy">
+                    <p>{item.label}</p>
+                    <h2>
+                      {typeof item.value === "number" ? (
+                        <AnimatedNumber value={item.value} />
+                      ) : /^\d+%$/.test(String(item.value)) ? (
+                        <AnimatedNumber value={parseInt(item.value, 10)} suffix="%" />
+                      ) : (
+                        item.value
+                      )}
+                    </h2>
+                    <span>{item.detail}</span>
+                  </div>
+                  <ArrowUpRight size={18} className="cs-stat-arrow" />
                 </Link>
               );
             })}
           </section>
 
-          <section className="cs-resume-action-accordion">
-            <button
-              type="button"
-              className="cs-resume-action-accordion-trigger"
-              aria-expanded={resumeActionsOpen}
-              aria-controls="cs-resume-action-list"
-              onClick={() => setResumeActionsOpen((open) => !open)}
-            >
-              <span>Build your resume</span>
-              <ChevronDown size={16} aria-hidden="true" />
-            </button>
+          <section className="cs-resume-action-accordion cs-dashboard-builder">
+            <div className="cs-dashboard-builder-heading">
+              <div>
+                <h2>Build your resume</h2>
+                <p>Start with AI, upload an existing CV, or add details manually.</p>
+              </div>
+              <button
+                type="button"
+                className="cs-dashboard-builder-toggle"
+                aria-expanded={resumeActionsOpen}
+                aria-controls="cs-resume-action-list"
+                onClick={() => setResumeActionsOpen((open) => !open)}
+              >
+                {resumeActionsOpen ? "Hide options" : "Show options"}
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+            </div>
             <div
               id="cs-resume-action-list"
               className={`cs-resume-action-content ${resumeActionsOpen ? "is-expanded" : ""}`}
@@ -363,18 +367,18 @@ export default function CandidateDashboardPage() {
               inert={!resumeActionsOpen}
             >
               <div className="cs-resume-action-content-inner">
-                <ProfileInputMethods
+                {(resumeActionsOpen || activeTab === "ai-builder") && <ProfileInputMethods
                   variant="dashboard-compact"
                   onAnalyzeText={handleDashboardAnalysis}
                   onAnalyzeDocument={handleDashboardAnalysis}
                   showManualForm={false}
                   onShowManualFormChange={handleManualProfileRedirect}
-                />
+                />}
               </div>
             </div>
           </section>
 
-          <ProfileUnlockStatus />
+          <ProfileUnlockStatus completionDetails={dashboard.completionDetails} resumeAccess={dashboard.resumeAccess} />
 
           {/* QUICK ACCESS */}
           <section className="cs-panel cs-quick-access">
@@ -386,7 +390,14 @@ export default function CandidateDashboardPage() {
             </div>
 
             <div className="cs-quick-access-grid">
-              <Link href="/candidate/dashboard" className="cs-quick-access-card">
+              <Link
+                href="/candidate/dashboard"
+                className="cs-quick-access-card"
+                onClick={(event) => {
+                  event.preventDefault();
+                  document.querySelector(".cs-dashboard-content")?.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
                 <div className="cs-quick-access-icon is-blue">
                   <LayoutDashboard size={20} aria-hidden="true" />
                 </div>
@@ -423,7 +434,6 @@ export default function CandidateDashboardPage() {
                     className={`cs-quick-access-card ${unlocked ? "" : "is-locked"}`}
                     key={item.key}
                     aria-label={`${item.title}${unlocked ? "" : `, locked. Complete ${dashboard.completion}% of 60% required to unlock.`}`}
-                    onClick={unlocked ? (event) => handleBuilderNavigation(event, item.key) : undefined}
                   >
                     <div className="cs-quick-access-icon is-purple">
                       {unlocked ? (

@@ -51,7 +51,6 @@ export default function Footer() {
           <Link href="/about">About Us</Link>
           <Link href="/contact">Contact</Link>
           <Link href="/privacy">Privacy &amp; Terms</Link>
-          <Link href="/admin/login">Admin Portal</Link>
         </div>
       </div>
 
@@ -60,7 +59,6 @@ export default function Footer() {
         <div className="cs-compact-footer-legal">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
-          <Link href="/admin/login">Admin</Link>
         </div>
       </div>
     </footer>

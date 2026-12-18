@@ -4,8 +4,7 @@ import { createClient as createSupabaseServerClient } from "@/lib/supabase/serve
 function getSafeRedirectPath(candidate) {
   if (
     typeof candidate === "string" &&
-    candidate.startsWith("/") &&
-    !candidate.startsWith("//")
+    candidate.startsWith("/candidate/") && !/[\\\x00-\x1f]/.test(candidate)
   ) {
     return candidate;
   }
@@ -17,12 +16,22 @@ export async function GET(request) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
   const code = searchParams.get("code");
+  const flow = searchParams.get("flow");
   const next = getSafeRedirectPath(searchParams.get("next"));
 
   const supabase = await createSupabaseServerClient();
 
+  async function redirectAfterSignupConfirmation(email) {
+    // Email confirmation establishes a Supabase session. Sign out locally so
+    // the user can enter their password on the normal sign-in screen.
+    await supabase.auth.signOut({ scope: "local" }).catch(() => null);
+    const params = new URLSearchParams({ verified: "1" });
+    if (email) params.set("email", email);
+    return NextResponse.redirect(`${origin}/verify-email?${params.toString()}`);
+  }
+
   if (tokenHash && type) {
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
@@ -31,7 +40,10 @@ export async function GET(request) {
       if (type === "recovery") {
         return NextResponse.redirect(`${origin}/reset-password`);
       }
-      if (type === "signup" || type === "email" || type === "email_change") {
+      if (flow === "signup" || type === "signup") {
+        return redirectAfterSignupConfirmation(data?.user?.email || "");
+      }
+      if (type === "email" || type === "email_change") {
         const verifyTarget = next === "/candidate/dashboard"
           ? "/verify-email?verified=1"
           : next;
@@ -46,10 +58,13 @@ export async function GET(request) {
   }
 
   if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      if (type === "recovery") {
+      if (type === "recovery" || flow === "recovery") {
         return NextResponse.redirect(`${origin}/reset-password`);
+      }
+      if (flow === "signup" || type === "signup") {
+        return redirectAfterSignupConfirmation(data?.user?.email || data?.session?.user?.email || "");
       }
       return NextResponse.redirect(`${origin}${next}`);
     }

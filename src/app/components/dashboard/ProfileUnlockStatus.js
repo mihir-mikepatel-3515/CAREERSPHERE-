@@ -19,18 +19,20 @@ import {
   getUnlockThresholds,
 } from "@/lib/profileManager";
 
-export default function ProfileUnlockStatus() {
-  const [details, setDetails] = useState(null);
+export default function ProfileUnlockStatus({ completionDetails, resumeAccess }) {
+  const [loadedDetails, setLoadedDetails] = useState(null);
+  const details = completionDetails || loadedDetails;
   const [isExpanded, setIsExpanded] = useState(false);
 
   const refreshProfileStatus = useCallback(() => {
     const profile = getProfileData();
     const completion = getProfileCompletionDetails(profile);
 
-    setDetails(completion);
+    setLoadedDetails(completion);
   }, []);
 
   useEffect(() => {
+    if (completionDetails) return undefined;
     let cancelled = false;
 
     queueMicrotask(() => {
@@ -62,7 +64,7 @@ export default function ProfileUnlockStatus() {
       window.removeEventListener("storage", handleProfileUpdate);
       window.removeEventListener("focus", handleProfileUpdate);
     };
-  }, [refreshProfileStatus]);
+  }, [completionDetails, refreshProfileStatus]);
 
   if (!details) {
     return (
@@ -80,8 +82,11 @@ export default function ProfileUnlockStatus() {
     Math.max(0, Number(details.percentage) || 0)
   );
 
-  const resumeUnlocked = canAccessResume();
+  const resumeUnlocked = resumeAccess ?? canAccessResume();
   const portfolioUnlocked = canAccessPortfolio();
+  const portfolioThreshold = getUnlockThresholds().portfolio;
+  const completedSections = details.completedSections || [];
+  const incompleteSections = details.incompleteSections || [];
 
   return (
     <section className="cs-panel cs-unlock-panel">
@@ -132,7 +137,7 @@ export default function ProfileUnlockStatus() {
           className="cs-unlock-accordion-content"
         >
           <p className="cs-unlock-description">
-            Resume and CV Builders unlock at 60%. Portfolio Studio is always available;
+            Your profile contains {completedSections.length} completed and {incompleteSections.length} missing sections. Portfolio Studio is always available;
             public portfolio publishing requires {portfolioThreshold}% profile completion.
           </p>
 
@@ -149,6 +154,37 @@ export default function ProfileUnlockStatus() {
               className="cs-unlock-progress-fill"
               style={{ width: `${percentage}%` }}
             />
+          </div>
+
+          <div className="cs-profile-strength-lists">
+            <div>
+              <h3>Completed sections <span>{completedSections.length}</span></h3>
+              {completedSections.length ? (
+                <ul>
+                  {completedSections.map((section) => (
+                    <li key={section.id}>
+                      <CheckCircle2 size={15} aria-hidden="true" />
+                      <span>{section.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>No sections completed yet.</p>}
+            </div>
+            <div>
+              <h3>Still to add <span>{incompleteSections.length}</span></h3>
+              {incompleteSections.length ? (
+                <ul>
+                  {incompleteSections.map((section) => (
+                    <li key={section.id}>
+                      <span>{section.label}</span>
+                      <Link href={`/candidate/profile?mode=manual&section=${encodeURIComponent(section.id === "online-presence" ? "portfolio-links" : section.id)}`}>
+                        Complete <span className="sr-only">{section.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>Your Master Profile is complete.</p>}
+            </div>
           </div>
 
           {/* FEATURE UNLOCKS */}

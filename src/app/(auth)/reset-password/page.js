@@ -8,6 +8,10 @@ import { CheckCircle2, Lock } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { createClient } from "@/lib/supabase/client";
+import {
+  getSupabaseConfigError,
+  getSupabasePublicConfig,
+} from "@/lib/supabase/config.mjs";
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -16,8 +20,13 @@ function ResetPasswordContent() {
   const toast = useToast();
 
   const tokenHash = searchParams.get("token_hash") || searchParams.get("token") || "";
-  const [recoveryReady, setRecoveryReady] = useState(Boolean(tokenHash));
-  const [checkingSession, setCheckingSession] = useState(!tokenHash);
+  const supabaseConfigured = Boolean(getSupabasePublicConfig());
+  const [recoveryReady, setRecoveryReady] = useState(
+    Boolean(tokenHash) && supabaseConfigured
+  );
+  const [checkingSession, setCheckingSession] = useState(
+    !tokenHash && supabaseConfigured
+  );
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,6 +34,8 @@ function ResetPasswordContent() {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
+    if (!supabaseConfigured) return undefined;
+
     let cancelled = false;
     const supabase = createClient();
 
@@ -50,7 +61,7 @@ function ResetPasswordContent() {
       cancelled = true;
       listener?.subscription?.unsubscribe();
     };
-  }, []);
+  }, [supabaseConfigured]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -128,7 +139,11 @@ function ResetPasswordContent() {
               </p>
             </div>
 
-            {done ? (
+            {!supabaseConfigured ? (
+              <div className="auth-message is-error" role="alert">
+                {getSupabaseConfigError()}
+              </div>
+            ) : done ? (
               <div className="auth-message is-success" role="status">
                 <CheckCircle2 size={18} />
                 <span>Password reset successful! Redirecting to Sign In...</span>

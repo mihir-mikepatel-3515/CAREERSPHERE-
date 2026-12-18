@@ -11,6 +11,11 @@ export const passwordSchema = z
   .min(8, "Password must be at least 8 characters long.")
   .max(128, "Password cannot exceed 128 characters.");
 
+export const usernameSchema = z.string().trim().toLowerCase()
+  .regex(/^[a-z0-9_]{3,32}$/, "Use 3–32 letters, numbers or underscores for your username.")
+  .refine(value => value !== "admin", "This username is reserved.");
+export const mobileSchema = z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, "Enter 8–15 digits including your country code.").transform(value => "+" + value.replace(/^\+/, ""));
+
 export const registerSchema = z
   .object({
     name: z
@@ -20,10 +25,12 @@ export const registerSchema = z
       .max(80, "Full name is too long."),
     email: emailSchema,
     password: passwordSchema,
-    confirmPassword: z.string().optional(),
+    username: usernameSchema,
+    mobile: mobileSchema,
+    confirmPassword: z.string().min(1, "Confirm your password."),
   })
   .refine(
-    (data) => !data.confirmPassword || data.password === data.confirmPassword,
+    (data) => data.password === data.confirmPassword,
     {
       path: ["confirmPassword"],
       message: "Password and confirm password do not match.",
@@ -31,7 +38,7 @@ export const registerSchema = z
   );
 
 export const loginSchema = z.object({
-  email: emailSchema,
+  email: z.union([emailSchema, usernameSchema]),
   password: z.string().min(1, "Password is required."),
   role: z.enum(["member", "admin"]).optional().default("member"),
 });
@@ -78,11 +85,7 @@ export const updateAccountSchema = z.object({
     .max(80)
     .optional(),
   email: emailSchema.optional(),
-  mobile: z
-    .string()
-    .trim()
-    .max(24, "Mobile number is too long.")
-    .optional(),
+  mobile: z.union([mobileSchema, z.literal("")]).optional(),
 });
 
 export const deleteAccountSchema = z.object({

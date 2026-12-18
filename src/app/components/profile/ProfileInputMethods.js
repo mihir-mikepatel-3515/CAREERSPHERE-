@@ -79,6 +79,7 @@ export default function ProfileInputMethods({
         onAnalyze={handleAIAnalysis}
         aiSelection={aiSelection}
         providerStatus={providerStatus}
+        placeholder={variant === "dashboard-compact" ? "Ask anything, paste your career info, or describe your experience..." : undefined}
         composerToolbar={(
           <AIProviderSelector
             onChange={setAISelection}

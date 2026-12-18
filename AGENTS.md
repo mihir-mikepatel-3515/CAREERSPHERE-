@@ -32,3 +32,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Reproduce reports on http://localhost:3001 only. Use fresh Playwright contexts, isolated data and dedicated test accounts. Run E2E_BASE_URL=http://localhost:3001 npm run test:e2e and relevant lint, unit, integration and build checks.
 - Keep credentials private. Preserve Supabase and Vercel integrations. Never enable demo OTP on production Supabase, perform destructive database operations or modify production settings.
 - Commit verified changes on codex/testing. Report the results and exact merge command for the user to run from their original checkout. Wait for explicit approval before merging, pushing, applying production migrations or deploying. Never force-push, reset or delete branches.
+
+### Database and browser isolation
+- Reserve Safari and localhost:3000 for manual testing. Use isolated Playwright contexts or a dedicated Chrome profile on localhost:3001.
+- For hosted tests, verify that the Supabase target is the non-default codex-testing branch of careersphere before connecting. If unavailable, leave hosted integration disconnected and report skipped checks.
+- Use synthetic fixtures and dedicated member and administrator accounts only. Keep storage tests on the isolated target. Never copy production records or secrets. Limit deletion tests to disposable test accounts and their fixtures.
+- Fixed demo OTP is restricted to a disposable local Supabase instance. Keep it disabled on every hosted branch.
+- Prepare migrations in this worktree and test them independently. Report actual results and pending migrations. Obtain explicit approval before any code or database merge, paid provisioning or production change.

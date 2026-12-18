@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  getSupabasePublicConfig,
+} from "../src/lib/supabase/config.mjs";
+import { getSupabaseServerConfig } from "../src/lib/supabase/server-config.mjs";
+import {
   buildDedupeKey,
   stableJson,
   toDatabaseJob,
@@ -21,6 +25,74 @@ import { removeUserResumeFiles } from "../src/lib/server/storage-cleanup.mjs";
 import { computeJobMatchScore } from "../src/lib/jobs/match-score.mjs";
 import { createJobAlertUnsubscribeToken, verifyJobAlertUnsubscribeToken } from "../src/lib/jobs/alert-token.mjs";
 import { createJobPostingJsonLd, serializeJsonLd } from "../src/lib/jobs/seo.mjs";
+
+test("Supabase config validates public settings and accepts the legacy anon key name", () => {
+  const original = {
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    publishable: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    anon: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  };
+  try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://project.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_key";
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    assert.deepEqual(getSupabasePublicConfig(), {
+      url: "https://project.supabase.co",
+      key: "sb_publishable_test_key",
+    });
+
+    delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY =
+      "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature";
+    assert.equal(getSupabasePublicConfig()?.key, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "not-a-url";
+    assert.equal(getSupabasePublicConfig(), null);
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://project.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "not-a-supabase-key";
+    assert.equal(getSupabasePublicConfig(), null);
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY =
+      "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature";
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_secret_never_public";
+    assert.equal(getSupabasePublicConfig(), null);
+  } finally {
+    if (original.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = original.url;
+    if (original.publishable === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = original.publishable;
+    if (original.anon === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = original.anon;
+  }
+});
+
+test("Supabase server config requires a server-only secret key and accepts the legacy key name", () => {
+  const original = {
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    secret: process.env.SUPABASE_SECRET_KEY,
+    serviceRole: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  };
+  try {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://project.supabase.co";
+    process.env.SUPABASE_SECRET_KEY = "sb_secret_test_key";
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    assert.equal(getSupabaseServerConfig()?.key, "sb_secret_test_key");
+
+    delete process.env.SUPABASE_SECRET_KEY;
+    process.env.SUPABASE_SERVICE_ROLE_KEY =
+      "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature";
+    assert.equal(getSupabaseServerConfig()?.key, process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    assert.equal(getSupabaseServerConfig(), null);
+  } finally {
+    if (original.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = original.url;
+    if (original.secret === undefined) delete process.env.SUPABASE_SECRET_KEY;
+    else process.env.SUPABASE_SECRET_KEY = original.secret;
+    if (original.serviceRole === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = original.serviceRole;
+  }
+});
 
 function makeJob(externalId, overrides = {}) {
   return {

@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getSupabaseServerConfig } from "@/lib/supabase/server-config.mjs";
 
 function requestIdentity(request, scope, userId) {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
@@ -12,11 +13,7 @@ function requestIdentity(request, scope, userId) {
 
 /** Returns null when allowed, otherwise a 429 or setup 503 response. */
 export async function enforceRateLimit(request, scope, { limit = 60, windowSeconds = 60, userId } = {}) {
-  const hasServerCredentials = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)
-  );
-  if (!hasServerCredentials) {
+  if (!getSupabaseServerConfig()) {
     return NextResponse.json(
       { success: false, message: "Request protection is not configured. Set the Supabase server-only key and apply the rate limit migration." },
       { status: 503 }

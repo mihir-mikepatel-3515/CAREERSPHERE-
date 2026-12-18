@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { createClient } from "@/lib/supabase/client";
+import { getSupabaseConfigError } from "@/lib/supabase/config.mjs";
 import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 import {
   deactivateSupabaseUserData,
@@ -81,6 +82,16 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let cancelled = false;
     const supabase = createClient();
+
+    if (!supabase) {
+      deactivateSupabaseUserData();
+      queueMicrotask(() => {
+        if (!cancelled) syncFromStorage();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     async function hydrateAuth() {
       try {
@@ -183,6 +194,10 @@ export function AuthProvider({ children }) {
 
   const registerUser = useCallback(
     async (payload) => {
+      if (!createClient()) {
+        return { success: false, message: getSupabaseConfigError() };
+      }
+
       const res = await registerUserWithSupabase(payload);
       if (!res.success) {
         return res;
@@ -202,6 +217,10 @@ export function AuthProvider({ children }) {
 
   const loginUser = useCallback(
     async (payload) => {
+      if (!createClient()) {
+        return { success: false, message: getSupabaseConfigError() };
+      }
+
       const res = await loginUserWithSupabase(payload);
       if (!res.success) {
         return res;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseServiceClient } from "@supabase/supabase-js";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseServerConfig } from "@/lib/supabase/server-config.mjs";
 import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 
 const LEGACY_AUTH_COOKIE_NAME = "cs_auth_token";
@@ -31,10 +32,9 @@ export function clearAuthCookie(response) {
 }
 
 export function getSupabaseAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const secretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !secretKey) return null;
-  return createSupabaseServiceClient(url, secretKey, {
+  const config = getSupabaseServerConfig();
+  if (!config) return null;
+  return createSupabaseServiceClient(config.url, config.key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

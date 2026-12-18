@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
 
 export function normalizePublicJob(row) {
   if (!row) return null;
@@ -29,7 +30,7 @@ export function normalizePublicJob(row) {
 }
 
 export async function findPublicJobAndSimilar(jobId) {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+  if (!getSupabasePublicConfig()) {
     return { job: null, similarJobs: [] };
   }
   const supabase = await createClient();

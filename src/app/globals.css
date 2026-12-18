@@ -26179,3 +26179,190 @@ html[data-theme="dark"] body .cs-nav-link:not(.cs-nav-active):hover {
   .cs-modal-backdrop .cs-modal { padding: 18px; }
   .cs-modal-backdrop .cs-settings-save-row { flex-wrap: wrap; }
 }
+
+/* Candidate dashboard dark theme finish */
+html[data-theme="dark"] body .cs-dashboard-top-actions {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+html[data-theme="dark"] body .cs-dashboard-tabs {
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  gap: 4px;
+  padding: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+  background: var(--bg-surface);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+html[data-theme="dark"] body .cs-dashboard-tab {
+  min-width: max-content;
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-tab svg {
+  color: currentColor;
+}
+
+html[data-theme="dark"] body .cs-dashboard-tab:not(.is-active):hover {
+  border-color: var(--border-subtle);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-tabs .cs-dashboard-tab.is-active {
+  border-color: var(--accent-primary) !important;
+  background: var(--bg-elevated) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(124, 156, 255, 0.12);
+}
+
+html[data-theme="dark"] body .cs-dashboard-tabs .cs-dashboard-tab.is-active svg {
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] body .cs-dashboard-tab small {
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-tabs .cs-dashboard-tab.is-active small {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen :is(
+  .cs-stat-card,
+  .cs-panel,
+  .cs-resume-action-accordion,
+  .cs-unlock-panel,
+  .cs-quick-access-card
+) {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen :is(
+  .cs-stat-card,
+  .cs-quick-access-card,
+  .cs-unlock-milestone
+):hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-resume-action-accordion-trigger {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-resume-action-button {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-resume-action-button:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-stat-card :is(p, span),
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-quick-access-card p {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-stat-icon,
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-quick-access-icon,
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-accordion-icon {
+  border: 1px solid var(--border-subtle);
+  background: rgba(124, 156, 255, 0.13);
+  color: #b9c9ff;
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-stat-icon.purple,
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-quick-access-icon.is-purple {
+  background: rgba(167, 139, 250, 0.14);
+  color: #c4b5fd;
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-stat-icon.green,
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-quick-access-icon.is-green {
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--success);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-stat-icon.orange {
+  background: rgba(251, 191, 36, 0.12);
+  color: var(--warning);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-progress-track {
+  background: var(--bg-active);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-milestone,
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-check-item {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-milestone.is-unlocked {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(52, 211, 153, 0.08);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-milestone-icon {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-milestone.is-unlocked .cs-unlock-milestone-icon {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--success);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-next-step,
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-success {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-success,
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-unlock-check-item .is-complete {
+  color: var(--success);
+}
+
+html[data-theme="dark"] body .cs-avatar,
+html[data-theme="dark"] body .navbar-member-avatar {
+  border: 1px solid rgba(124, 156, 255, 0.3);
+  background: rgba(99, 102, 241, 0.2);
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-header-profile-info strong,
+html[data-theme="dark"] body .navbar-member-copy strong {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] body .cs-dashboard-single-screen .cs-header-profile-info span,
+html[data-theme="dark"] body .navbar-member-copy small {
+  color: var(--text-secondary);
+}

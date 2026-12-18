@@ -28,9 +28,11 @@ import { getCurrentMember } from "@/lib/memberAuth";
 import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import { listResumes } from "@/services/resumeService";
 import { listCoverLetters } from "@/services/coverLetterService";
+import { getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
 import styles from "../jobs/JobFinder.module.css";
 
 const STAGES = [
+  "Started",
   "Applied",
   "Interview",
   "Offer",
@@ -58,6 +60,7 @@ function formatDate(value) {
 
 function normalizedStatus(status) {
   const value = String(status || "applied").toLowerCase();
+  if (value === "started") return "Started";
   if (value === "accepted" || value === "offer") return "Offer";
   if (value === "interview") return "Interview";
   if (value === "rejected") return "Rejected";
@@ -165,6 +168,7 @@ export default function ApplicationDetailsPage({
   }
 
   const applicant = application.applicant || {};
+  const safeSourceUrl = getSafeHttpUrl(application.sourceUrl || "");
 
   return (
     <div className={styles.page}>
@@ -196,7 +200,11 @@ export default function ApplicationDetailsPage({
 
             <span>
               <CalendarDays size={16} />
-              {formatDate(application.appliedAt)}
+              {formatDate(
+                normalizedStatus(application.status) === "Started"
+                  ? application.startedAt || application.createdAt
+                  : application.appliedAt
+              )}
             </span>
 
             <span>
@@ -217,12 +225,22 @@ export default function ApplicationDetailsPage({
                 className={styles.statusSelect}
                 value={normalizedStatus(application.status)}
                 onChange={async (event) => {
-                const status = event.target.value;
+                  const status = event.target.value;
+                  const confirmingSubmission =
+                    normalizedStatus(application.status) === "Started" && status !== "Started";
+                  if (confirmingSubmission && !window.confirm("Have you submitted this application on the employer website?")) {
+                    return;
+                  }
                   try {
-                    if (isApplicationUuid(application.id)) await saveRemotePatch({ status: status.toLowerCase() });
+                    if (isApplicationUuid(application.id)) {
+                      await saveRemotePatch({
+                        status: status.toLowerCase(),
+                        ...(confirmingSubmission ? { confirmedExternalSubmission: true } : {}),
+                      });
+                    }
                     else {
-                  const res = updateApplicationStatus(application.id, status);
-                  if (res.success) setApplication(res.application);
+                      const res = updateApplicationStatus(application.id, status);
+                      if (res.success) setApplication(res.application);
                     }
                   } catch (error) { setSavedNotice(error.message || "Unable to update status."); }
                 }}
@@ -265,6 +283,16 @@ export default function ApplicationDetailsPage({
             </h3>
 
             <p>{application.id}</p>
+            {safeSourceUrl && (
+              <a
+                href={safeSourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.tailorLink}
+              >
+                Continue on {application.sourceName || "the source website"}
+              </a>
+            )}
           </div>
 
           <div className={styles.detailsSection}>
@@ -424,7 +452,7 @@ export default function ApplicationDetailsPage({
             <h3>Application timeline</h3>
 
             <div className={styles.applicationTimeline}>
-              {(application.timeline?.length ? application.timeline : [{ status: normalizedStatus(application.status), date: application.appliedAt, note: "Application saved to your CareerSphere Job Tracker." }]).map((item, index) => (
+              {(application.timeline?.length ? application.timeline : [{ status: normalizedStatus(application.status), date: normalizedStatus(application.status) === "Started" ? application.startedAt || application.createdAt : application.appliedAt, note: "Application saved to your CareerSphere Job Tracker." }]).map((item, index) => (
                 <div
                   className={styles.timelineItem}
                   key={`${item.status}-${index}`}

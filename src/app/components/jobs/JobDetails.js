@@ -30,6 +30,7 @@ import {
   toggleSavedJob,
   hasAppliedToJob,
   saveApplication,
+  updateApplicationStatus,
 } from "@/lib/storage";
 
 import { getCurrentMember } from "@/lib/memberAuth";
@@ -41,6 +42,11 @@ import { computeJobCompatibility } from "@/lib/utils";
 import AIProviderSelector from "@/app/components/ai/AIProviderSelector";
 import { generateCareerSphereAI } from "@/lib/aiClient";
 import { createJobPostingJsonLd, serializeJsonLd } from "@/lib/jobs/seo.mjs";
+import { getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
+import {
+  createPendingApplicationIntent,
+  PENDING_APPLICATION_KEY,
+} from "@/lib/jobs/pending-application.mjs";
 import {
   cacheJobForSession,
   readCachedJobFromSession,
@@ -57,6 +63,9 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
   const [detailError, setDetailError] = useState("");
   const [saved, setSaved] = useState(false);
   const [applied, setApplied] = useState(false);
+  const [applicationId, setApplicationId] = useState("");
+  const [localApplicationId, setLocalApplicationId] = useState("");
+  const [applicationStatus, setApplicationStatus] = useState("started");
   const [profile, setProfile] = useState(null);
   const [showApplyForm, setShowApplyForm] = useState(false);
   const [applyModalFullscreen, setApplyModalFullscreen] = useState(false);
@@ -480,8 +489,9 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
       setModalError("Please re-upload your resume. It must be saved to your private CareerSphere storage first.");
       return;
     }
-    const resolvedSourceUrl = job.sourceUrl || job.applyUrl || "";
+    const resolvedSourceUrl = getSafeHttpUrl(job.sourceUrl || job.applyUrl || "");
     const resolvedSourceName = job.sourceName || job.source || job.company || "the employer website";
+    let createdApplication = null;
     try {
       const response = await fetch("/api/jobs/applications", {
         method: "POST",
@@ -503,7 +513,35 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
         }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.message || "Unable to save application.");
+      if (!response.ok) {
+        if (payload.code === "PROFILE_INCOMPLETE") {
+          const searchParams = new URLSearchParams(window.location.search);
+          const returnParams = new URLSearchParams();
+          for (const key of ["q", "location", "remote", "jobType", "category", "source", "days", "salaryMin", "salaryMax", "skills", "sort"]) {
+            const value = searchParams.get(key);
+            if (value) returnParams.set(key, value);
+          }
+          returnParams.set("apply", "1");
+          const returnTo = `${basePath}/${encodeURIComponent(String(job.id))}?${returnParams.toString()}`;
+          const member = getCurrentMember();
+          const intent = createPendingApplicationIntent({
+            jobId: job.id,
+            source: resolvedSourceName,
+            returnTo,
+            accountId: member?.id,
+          });
+          try {
+            window.localStorage.setItem(PENDING_APPLICATION_KEY, JSON.stringify(intent));
+          } catch {
+            // The same allow-listed return path is carried by the dashboard URL below.
+          }
+          setSubmitting(false);
+          router.push(`/candidate/dashboard?profileRequired=1&action=apply&returnTo=${encodeURIComponent(returnTo)}`);
+          return;
+        }
+        throw new Error(payload.message || "Unable to save application.");
+      }
+      createdApplication = payload.application;
     } catch (error) {
       setSubmitting(false);
       if (/already applied/i.test(String(error.message || ""))) setApplied(true);
@@ -511,7 +549,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
       return;
     }
 
-    saveApplication({
+    const localResult = saveApplication({
       jobId: job.id,
       jobTitle: job.title,
       company: job.company,
@@ -528,17 +566,45 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
       },
       resume: attachedResume,
       coverLetter: form.coverLetter.trim(),
+      status: "Started",
+      startedAt: new Date().toISOString(),
     });
 
     setSubmitting(false);
     setApplied(true);
+    setApplicationId(createdApplication?.id || "");
+    setLocalApplicationId(localResult.application?.id || "");
+    setApplicationStatus(createdApplication?.status || "started");
     setApplyResult({
       sourceName: resolvedSourceName,
       sourceUrl: resolvedSourceUrl,
       resumeTitle: attachedResume.title || attachedResume.fileName || "Attached Resume",
     });
     setApplyStep(3);
-    setMessage(`Application saved. Complete your application on ${resolvedSourceName}.`);
+    setMessage(`Application started in your tracker. Complete it on ${resolvedSourceName}.`);
+  }
+
+  async function confirmExternalApplication() {
+    if (!applicationId || applicationStatus === "applied") return;
+    if (!window.confirm("Have you submitted this application on the employer website?")) return;
+    setSubmitting(true);
+    setModalError("");
+    try {
+      const response = await fetch(`/api/jobs/applications/${encodeURIComponent(applicationId)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ status: "applied", confirmedExternalSubmission: true }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "Unable to update application status.");
+      setApplicationStatus(payload.application.status);
+      if (localApplicationId) updateApplicationStatus(localApplicationId, "Applied");
+      setMessage("Application marked as Applied based on your confirmation.");
+    } catch (error) {
+      setModalError(error.message || "Unable to update application status.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -780,8 +846,8 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
 
           <div className={styles.demoWarning}>
             {job.isLive
-              ? `Listing supplied by ${job.sourceName || job.source || "job provider"}. Your application is prepared and tracked in-app inside CareerSphere.`
-              : "This application is stored securely in your CareerSphere account and increments your Applied Jobs count upon completion."}
+              ? `Listing supplied by ${job.sourceName || job.source || "job provider"}. CareerSphere tracks the application separately; employer submission happens on the source website.`
+              : "CareerSphere can track this opportunity, but employer submission happens on the source website."}
           </div>
 
           {Array.isArray(similarJobs) && similarJobs.length > 0 && (
@@ -1192,7 +1258,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                   </button>
                   <button type="submit" className={styles.primaryButton} disabled={submitting}>
                     <Send size={17} />
-                    {submitting ? "Saving Application..." : "Apply & Track Application"}
+                    {submitting ? "Starting Application..." : "Start & Track Application"}
                   </button>
                 </div>
               </form>
@@ -1206,7 +1272,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                 <h3>Complete your application on {applyResult?.sourceName || job.sourceName || "the employer website"}</h3>
                 <p>
                   Your application for <strong>{job.title}</strong> using{" "}
-                  <strong>{applyResult?.resumeTitle || "your resume"}</strong> has been saved to your CareerSphere Job Tracker (status: <strong>Applied</strong>).
+                  <strong>{applyResult?.resumeTitle || "your resume"}</strong> has been saved to your CareerSphere Job Tracker (status: <strong>{applicationStatus === "applied" ? "Applied" : "Started"}</strong>).
                 </p>
                 <div className={styles.applyModalFooter}>
                   {applyResult?.sourceUrl && (
@@ -1218,6 +1284,22 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                     >
                       Continue on {applyResult.sourceName} →
                     </a>
+                  )}
+                  {applicationStatus === "started" && applicationId && (
+                    <button
+                      type="button"
+                      className={styles.secondaryButton}
+                      onClick={confirmExternalApplication}
+                      disabled={submitting}
+                    >
+                      {submitting ? "Updating…" : "I submitted this application"}
+                    </button>
+                  )}
+                  {applicationStatus === "applied" && (
+                    <p role="status">Tracker status: Applied (confirmed by you)</p>
+                  )}
+                  {!applyResult?.sourceUrl && (
+                    <p role="status">This provider did not supply a safe application URL. The opportunity is tracked, but you will need to find the original listing.</p>
                   )}
                   <Link href="/candidate/applications" className={styles.secondaryButton}>
                     View Job Tracker

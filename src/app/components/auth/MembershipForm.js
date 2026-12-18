@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
@@ -9,6 +9,11 @@ import Verification from "./Verification";
 import { registerSchema, formatZodError } from "@/lib/authValidation";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
+import {
+  buildCandidateJobSearchUrl,
+  parsePendingJobSearch,
+  PENDING_JOB_SEARCH_KEY,
+} from "@/lib/jobs/pending-search.mjs";
 
 function getSafeNextPath(nextParam) {
   if (
@@ -38,7 +43,53 @@ function MembershipFormContent({ mode = "register" }) {
   const redirectTarget = getSafeNextPath(nextParam);
   const confirmedEmail = searchParams.get("email") || "";
   const cameFromConfirmation = searchParams.get("confirmed") === "1";
-  const nextQuery = nextParam ? `?next=${encodeURIComponent(redirectTarget)}` : "";
+  const isJobSearchFlow = searchParams.get("jobSearch") === "1";
+  const jobSearchTimestamp = Number(searchParams.get("jobSearchTimestamp"));
+  const jobSearchStorage = searchParams.get("jobSearchStorage") === "0" ? "0" : "1";
+  const nextQueryParams = new URLSearchParams();
+  if (nextParam) nextQueryParams.set("next", redirectTarget);
+  if (isJobSearchFlow) {
+    nextQueryParams.set("jobSearch", "1");
+    nextQueryParams.set("jobSearchTimestamp", String(jobSearchTimestamp));
+    nextQueryParams.set("jobSearchStorage", jobSearchStorage);
+  }
+  const nextQuery = nextQueryParams.size ? `?${nextQueryParams.toString()}` : "";
+
+  const getPostAuthTarget = useCallback(() => {
+    try {
+      const rawPendingSearch = window.localStorage.getItem(PENDING_JOB_SEARCH_KEY);
+      if (rawPendingSearch !== null) {
+        const pendingSearch = parsePendingJobSearch(rawPendingSearch);
+        const targetMatches = isJobSearchFlow && (
+          pendingSearch &&
+          pendingSearch.timestamp === jobSearchTimestamp &&
+          buildCandidateJobSearchUrl(pendingSearch) === redirectTarget
+        );
+        window.localStorage.removeItem(PENDING_JOB_SEARCH_KEY);
+        if (pendingSearch && targetMatches) return buildCandidateJobSearchUrl(pendingSearch);
+      }
+    } catch {
+      if (isJobSearchFlow && jobSearchStorage === "0" && Number.isFinite(jobSearchTimestamp)) {
+        const age = Date.now() - jobSearchTimestamp;
+        if (age >= 0 && age <= 24 * 60 * 60 * 1000) return redirectTarget;
+      }
+    }
+
+    if (isJobSearchFlow) {
+      const age = Date.now() - jobSearchTimestamp;
+      if (
+        jobSearchStorage === "0" &&
+        Number.isFinite(jobSearchTimestamp) &&
+        age >= 0 &&
+        age <= 24 * 60 * 60 * 1000
+      ) {
+        return redirectTarget;
+      }
+      return "/candidate/dashboard";
+    }
+
+    return redirectTarget;
+  }, [isJobSearchFlow, jobSearchStorage, jobSearchTimestamp, redirectTarget]);
 
   const [form, setForm] = useState({
     name: "", username:"", mobile:"",
@@ -81,7 +132,7 @@ function MembershipFormContent({ mode = "register" }) {
         if (data.needsEmailConfirmation) setConfirmationEmail(form.email);
         else {
           setStage({step:"done"});
-          setTimeout(()=>window.location.replace("/login"),2500);
+          setTimeout(()=>window.location.replace(`/login${nextQuery}`),2500);
         }
       } else setStage(data);
     } catch { setError("Unable to reach registration. Please retry."); }
@@ -90,10 +141,10 @@ function MembershipFormContent({ mode = "register" }) {
 
   // Route Guard: redirect logged-in users once server cookie session is active (prevents proxy loops)
   useEffect(() => {
-    if (ready && currentUser && serverAuthenticated && !cameFromConfirmation) {
-      router.replace(redirectTarget);
+    if (ready && currentUser && serverAuthenticated && !cameFromConfirmation && !loading) {
+      router.replace(getPostAuthTarget());
     }
-  }, [ready, currentUser, serverAuthenticated, cameFromConfirmation, router, redirectTarget]);
+  }, [ready, currentUser, serverAuthenticated, cameFromConfirmation, loading, router, getPostAuthTarget]);
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -153,7 +204,7 @@ function MembershipFormContent({ mode = "register" }) {
     }
 
     toast.success(`Welcome back, ${res.user?.name || "Member"}!`);
-    router.replace(redirectTarget);
+    router.replace(res.user?.role === "admin" ? redirectTarget : getPostAuthTarget());
   }
 
   return (
@@ -238,7 +289,7 @@ function MembershipFormContent({ mode = "register" }) {
               </div>
             )}
 
-            {stage?.step ? <Verification key={stage.step} {...{stage,form,updateField,error,loading,submitRegistration}} /> :
+            {stage?.step ? <Verification key={stage.step} {...{stage,form,updateField,error,loading,submitRegistration,nextQuery}} /> :
             <form className="auth-form" onSubmit={handleSubmit} noValidate>
               {isRegister && <>
                 <small>{stage?.demo ? "1 of 4 · Details → Email → Mobile → Create" : "Account details · Confirm by email"}</small>

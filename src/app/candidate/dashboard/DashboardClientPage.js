@@ -42,6 +42,7 @@ import {
 } from "@/lib/storage";
 
 import ProfileUnlockStatus from "@/app/components/dashboard/ProfileUnlockStatus";
+import ProfileCompletionGate from "@/app/components/jobs/ProfileCompletionGate";
 
 const ProfileInputMethods = dynamic(
   () => import("@/app/components/profile/ProfileInputMethods"),
@@ -266,6 +267,7 @@ export default function CandidateDashboardPage() {
 
   return (
     <div className="cs-page cs-dashboard-single-screen">
+      <ProfileCompletionGate />
       <section className="cs-welcome-section">
         <div>
           <p className="cs-eyebrow">CANDIDATE WORKSPACE</p>

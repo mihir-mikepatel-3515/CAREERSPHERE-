@@ -32,6 +32,7 @@ import { useToast } from "@/context/ToastContext";
 import styles from "../jobs/JobFinder.module.css";
 
 const STAGES = [
+  "Started",
   "Applied",
   "Interview",
   "Offer",
@@ -43,6 +44,7 @@ const FILTER_OPTIONS = ["All", ...STAGES];
 
 function normalizeStage(status) {
   const value = String(status || "applied").toLowerCase();
+  if (value === "started") return "Started";
   if (value === "accepted" || value === "offer") return "Offer";
   if (value === "interview") return "Interview";
   if (value === "rejected") return "Rejected";
@@ -131,7 +133,7 @@ export default function ApplicationsPage() {
     () => ({
       total: applications.length,
       active: applications.filter((item) =>
-        ["Applied"].includes(normalizeStage(item.status))
+        ["Started", "Applied"].includes(normalizeStage(item.status))
       ).length,
       interview: applications.filter(
         (item) => normalizeStage(item.status) === "Interview"
@@ -143,12 +145,22 @@ export default function ApplicationsPage() {
   );
 
   async function handleStatusChange(id, nextStatus) {
+    const application = applications.find((item) => item.id === id);
+    const confirmingSubmission =
+      normalizeStage(application?.status) === "Started" && nextStatus !== "Started";
+    if (confirmingSubmission && !window.confirm("Have you submitted this application on the employer website?")) {
+      return;
+    }
+
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       try {
         const response = await fetch(`/api/jobs/applications/${id}`, {
           method: "PATCH",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ status: nextStatus.toLowerCase() }),
+          body: JSON.stringify({
+            status: nextStatus.toLowerCase(),
+            ...(confirmingSubmission ? { confirmedExternalSubmission: true } : {}),
+          }),
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.message || "Unable to update application status.");
@@ -422,7 +434,12 @@ export default function ApplicationsPage() {
                     </span>
                     <span>
                       <CalendarDays size={14} />
-                      Applied {formatDate(application.appliedAt)}
+                      {normalizeStage(application.status) === "Started" ? "Started" : "Applied"}{" "}
+                      {formatDate(
+                        normalizeStage(application.status) === "Started"
+                          ? application.startedAt || application.createdAt
+                          : application.appliedAt
+                      )}
                     </span>
                     <span>
                       <BriefcaseBusiness size={14} />

@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 
 const idSchema = z.string().uuid();
 const updateSchema = z.object({
-  status: z.enum(["applied", "interview", "rejected", "offer", "withdrawn"]).optional(),
+  status: z.enum(["started", "applied", "interview", "rejected", "offer", "withdrawn"]).optional(),
+  confirmedExternalSubmission: z.boolean().optional().default(false),
   notes: z.string().max(12000).optional(),
   interviewAt: z.string().datetime({ offset: true }).nullable().optional(),
   coverLetter: z.string().max(12000).optional(),
@@ -33,6 +34,7 @@ function mapApplication(row) {
     notes: row.notes || "",
     interviewDate: row.interview_at || "",
     status: row.status,
+    startedAt: row.started_at,
     appliedAt: row.applied_at,
     updatedAt: row.updated_at,
     jobSnapshot: snapshot,
@@ -63,7 +65,6 @@ export async function PATCH(request, { params }) {
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsedId.success || !parsed.success) return Response.json({ success: false, message: "Invalid application update." }, { status: 400 });
   const update = { updated_at: new Date().toISOString() };
-  if (parsed.data.status) update.status = parsed.data.status;
   if (parsed.data.notes !== undefined) update.notes = parsed.data.notes;
   if (parsed.data.interviewAt !== undefined) update.interview_at = parsed.data.interviewAt;
   if (parsed.data.coverLetter !== undefined) update.cover_letter = parsed.data.coverLetter;
@@ -75,6 +76,34 @@ export async function PATCH(request, { params }) {
   }
   try {
     const supabase = await createClient();
+    const { data: existing, error: existingError } = await supabase
+      .from("applications")
+      .select("status,applied_at")
+      .eq("id", parsedId.data)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (existingError) throw existingError;
+    if (!existing) return Response.json({ success: false, message: "Application not found." }, { status: 404 });
+    const confirmingStartedApplication =
+      existing.status === "started" &&
+      parsed.data.status !== undefined &&
+      parsed.data.status !== "started";
+    if (confirmingStartedApplication && !parsed.data.confirmedExternalSubmission) {
+      return Response.json({
+        success: false,
+        code: "EXTERNAL_SUBMISSION_CONFIRMATION_REQUIRED",
+        message: "Confirm that you submitted the application on the employer website.",
+      }, { status: 400 });
+    }
+    if (parsed.data.status) {
+      update.status = parsed.data.status;
+      if (parsed.data.status !== "started" && existing.status === "started") {
+        update.applied_at = new Date().toISOString();
+      } else if (parsed.data.status === "applied" && existing.status !== "applied") {
+        update.applied_at = new Date().toISOString();
+      }
+      if (parsed.data.status === "started") update.applied_at = null;
+    }
     const { data, error } = await supabase.from("applications").update(update).eq("id", parsedId.data).eq("user_id", user.id).select("*").maybeSingle();
     if (error) throw error;
     if (!data) return Response.json({ success: false, message: "Application not found." }, { status: 404 });

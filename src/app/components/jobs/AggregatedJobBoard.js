@@ -9,6 +9,7 @@ import { getApplications, getSavedJobs, toggleSavedJob } from "@/lib/storage";
 import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import { getProfileData } from "@/lib/profileManager";
 import { computeJobMatchScore } from "@/lib/jobs/match-score.mjs";
+import { buildExternalPortalLinks } from "@/lib/jobs/external-links.mjs";
 
 const filters = [
   "q",
@@ -66,7 +67,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState([]);
-  const [appliedIds, setAppliedIds] = useState([]);
+  const [applicationStatusByJob, setApplicationStatusByJob] = useState({});
   const [profile, setProfile] = useState(null);
   const [activeTab, setActiveTab] = useState("all");
   const [savedSearchMessage, setSavedSearchMessage] = useState("");
@@ -119,8 +120,10 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     queueMicrotask(() => {
       if (cancelled) return;
       setSaved(getSavedJobs().map((job) => String(job.id)));
-      const localApplied = getApplications().map((a) => String(a.jobId));
-      setAppliedIds(localApplied);
+      const localApplications = getApplications();
+      setApplicationStatusByJob(Object.fromEntries(
+        localApplications.map((application) => [String(application.jobId), String(application.status || "applied").toLowerCase()])
+      ));
     });
 
     const member = getCurrentMember();
@@ -131,7 +134,13 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       ]).then(([applications, savedJobs]) => {
         if (cancelled) return;
         if (Array.isArray(applications?.applications)) {
-          setAppliedIds((prev) => Array.from(new Set([...prev, ...applications.applications.map((item) => String(item.jobId))])));
+          setApplicationStatusByJob((previous) => ({
+            ...previous,
+            ...Object.fromEntries(applications.applications.map((item) => [
+              String(item.jobId),
+              String(item.status || "applied").toLowerCase(),
+            ])),
+          }));
         }
         if (Array.isArray(savedJobs?.jobs)) {
           setSaved((prev) => Array.from(new Set([...prev, ...savedJobs.jobs.map((item) => String(item.id))])));
@@ -245,6 +254,27 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const visibleRows = useMemo(() => activeTab === "recommended"
     ? scoredRows.filter((row) => row.matchScore > 0).sort((left, right) => right.matchScore - left.matchScore)
     : scoredRows, [activeTab, scoredRows]);
+  const portalLinks = useMemo(
+    () => buildExternalPortalLinks({
+      query: values.q,
+      location: values.location,
+      jobType: values.jobType,
+    }),
+    [values.q, values.location, values.jobType]
+  );
+
+  function getJobHref(jobId, apply = false) {
+    const currentParams = new URLSearchParams(queryString);
+    const params = new URLSearchParams();
+    for (const key of filters) {
+      if (key === "sort" && currentParams.get(key) === "newest") continue;
+      const value = currentParams.get(key);
+      if (value) params.set(key, value);
+    }
+    if (apply) params.set("apply", "1");
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return `${basePath}/${encodeURIComponent(jobId)}${suffix}`;
+  }
 
   return (
     <div className="cs-page" style={{ maxWidth: 1260, margin: "0 auto", padding: "24px 20px" }}>
@@ -325,6 +355,33 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         </div>
       </form>
 
+      <section className="cs-job-portals" aria-labelledby="cs-job-portals-title">
+        <div className="cs-job-portals-heading">
+          <div>
+            <h2 id="cs-job-portals-title">Explore external job portals</h2>
+            <p>These links open portal searches, not individual CareerSphere job listings.</p>
+          </div>
+        </div>
+        <div className="cs-job-portals-grid">
+          {portalLinks.map((portal) => (
+            <a
+              key={portal.id}
+              className="cs-job-portal-card"
+              href={portal.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="cs-job-portal-card-title">
+                <strong>{portal.name}</strong>
+                <ExternalLink size={14} aria-hidden="true" />
+              </span>
+              <span>{portal.description}</span>
+              <small>{portal.limitation}</small>
+            </a>
+          ))}
+        </div>
+      </section>
+
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 12px" }}>
         <strong>{Number(data.total || 0).toLocaleString()} jobs found</strong>
         <span style={{ fontSize: 13 }}>
@@ -370,7 +427,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         <div style={{ display: "grid", gap: 14 }}>
           {visibleRows.map(({ job, matchScore }) => {
             const jobId = String(job._id || job.id);
-            const isApplied = appliedIds.includes(jobId);
+            const applicationStatus = applicationStatusByJob[jobId];
+            const isStarted = applicationStatus === "started";
+            const isApplied = Boolean(applicationStatus && !isStarted);
             const isSaved = saved.includes(jobId);
             return (
               <article key={jobId} className="cs-panel" style={{ padding: 20 }}>
@@ -406,11 +465,12 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <h2 style={{ margin: 0, fontSize: 18 }}>
-                          <Link href={`${basePath}/${jobId}`} style={{ textDecoration: "none", color: "inherit" }}>
+                          <Link href={getJobHref(jobId)} style={{ textDecoration: "none", color: "inherit" }}>
                             {job.title}
                           </Link>
                         </h2>
-                        {isApplied && <span className="cs-admin-badge is-green">Applied</span>}
+                        {isStarted && <span className="cs-admin-badge">Application started</span>}
+                        {isApplied && <span className="cs-admin-badge is-green">{applicationStatus}</span>}
                         {matchScore !== null && <span className="cs-admin-badge">{matchScore}% match</span>}
                       </div>
                       <strong style={{ display: "block", marginTop: 2, fontSize: 13.5 }}>{job.company}</strong>
@@ -464,11 +524,11 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                     <Clock3 size={13} /> {formatRelativeDate(job.postedAt)} · via {job.sourceName || job.source || "CareerSphere"}
                   </small>
                   <div style={{ display: "flex", gap: 10 }}>
-                    <Link className="cs-secondary-button" href={`${basePath}/${jobId}`}>
+                    <Link className="cs-secondary-button" href={getJobHref(jobId)}>
                       View Details
                     </Link>
-                    <Link className="cs-primary-button" href={`${basePath}/${jobId}?apply=1`}>
-                      {isApplied ? "Applied ✓" : "Apply"} <ExternalLink size={14} />
+                    <Link className="cs-primary-button" href={applicationStatus ? "/candidate/applications" : getJobHref(jobId, true)}>
+                      {isStarted ? "Continue tracking" : isApplied ? "View application" : "Apply"} <ExternalLink size={14} />
                     </Link>
                   </div>
                 </footer>

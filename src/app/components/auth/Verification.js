@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./Verification.module.css";
 
-export default function Verification({stage,form,updateField,error,loading,submitRegistration}) {
+export default function Verification({stage,form,updateField,error,loading,submitRegistration,nextQuery=""}) {
   const [digits,setDigits] = useState(Array(5).fill(""));
   const [seconds,setSeconds] = useState(stage.retry);
   const [visible,setVisible] = useState(false);
@@ -17,7 +17,7 @@ export default function Verification({stage,form,updateField,error,loading,submi
   },[seconds]);
   if (step==="done") return <section role="status" className={styles.panel}>
     <h2>Account created</h2>Your account has been created successfully. Please sign in to continue.
-    <Link href="/login">Sign in</Link>
+    <Link href={`/login${nextQuery}`}>Sign in</Link>
   </section>;
 
   function insert(index,text) {

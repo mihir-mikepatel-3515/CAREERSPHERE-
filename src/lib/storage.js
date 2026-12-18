@@ -172,18 +172,22 @@ export function saveApplication(application) {
     };
   }
 
+  const createdAt = new Date().toISOString();
+  const status = application.status || "Applied";
+  const isStarted = String(status).toLowerCase() === "started";
   const newApplication = {
     ...application,
     id: `APP-${Date.now()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
-    status: application.status || "Applied",
+    status,
     notes: application.notes || "",
     interviewDate: application.interviewDate || "",
-    appliedAt: new Date().toISOString(),
+    startedAt: application.startedAt || createdAt,
+    appliedAt: isStarted ? null : application.appliedAt || createdAt,
     source: application.source || "CAREERSPHERE_DEMO",
     timeline: [
       {
-        status: application.status || "Applied",
-        date: new Date().toISOString(),
+        status,
+        date: createdAt,
         note: application.notes || "Application record created in CareerSphere.",
       },
     ],
@@ -222,9 +226,17 @@ export function updateApplicationStatus(applicationId, nextStatus, note = "") {
 
   const existing = applications[targetIndex];
   const now = new Date().toISOString();
+  const isLeavingStarted = String(existing.status || "").toLowerCase() === "started" &&
+    String(nextStatus || "").toLowerCase() !== "started";
+  const normalizedNextStatus = String(nextStatus || "").toLowerCase();
   const updatedRecord = {
     ...existing,
     status: nextStatus,
+    appliedAt: normalizedNextStatus === "started"
+      ? null
+      : normalizedNextStatus === "applied" || isLeavingStarted
+        ? existing.appliedAt || now
+        : existing.appliedAt,
     updatedAt: now,
     timeline: [
       ...(Array.isArray(existing.timeline) ? existing.timeline : []),

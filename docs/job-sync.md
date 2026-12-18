@@ -27,6 +27,16 @@ CareerSphere only imports from documented APIs, official public feeds, or feeds 
 
 The queue claimant uses `FOR UPDATE SKIP LOCKED`, so multiple cron invocations can work safely. The endpoint processes at most two units per request with a 50-second application budget. Units that fail are retried with exponential backoff and become terminal after six attempts. A daily enqueue refreshes the provider work list; the 15-minute worker drains due units. Jobs unseen for 30 days expire; records expired for over 90 days are hidden/archived while their application snapshots and saved references remain intact.
 
+## Search and application workflow
+
+The public `/api/jobs/suggest` endpoint serves bounded title, skill, location, and database-derived company suggestions. Location taxonomy prioritizes Gujarat, then nearby hubs, India, and international locations; `Remote` and `Work from Home` remain available at the top. The client debounces requests, cancels stale requests, and keeps a short-lived bounded cache. Taxonomy entries are search terms only and do not imply that a matching vacancy exists.
+
+The job finder searches the existing indexed job catalog and displays provider-sourced results separately from outbound Naukri, Upwork, and Freelancer search links. Those links open searches on the external portal; they are not imported listings or applications. Portals control their own result availability and filters. Their URL formats are best-effort and are not represented as authorized provider integrations.
+
+CareerSphere-managed applications require at least 60% Master Profile completion and valid core details (contact information, designation, location, skills, a qualification, and a professional summary). The application API enforces this server-side. External application records begin as `started`; a candidate must confirm submission before changing the status from Started to a later stage. CareerSphere cannot verify submission or receive employer status updates. The migration `20261218102334_job_application_start_tracking.sql` adds the start timestamp, permits a null applied timestamp until submission is confirmed, and prevents duplicate external-job tracking records per user.
+
+Guest job searches and pending application return paths are stored in separate, validated browser-storage entries and expire after 24 hours. Return paths are restricted to internal job-detail routes; completing a profile returns the candidate to the saved job without submitting an application automatically.
+
 ## Scheduled sync options
 
 Vercel has two configured schedules in `vercel.json`: process due work every 15 minutes and enqueue all enabled providers daily. Add `CRON_SECRET` and the Supabase/provider values to the deployment environment. The GitHub Actions workflow `.github/workflows/job-sync.yml` calls the same endpoint; add repository secrets `CAREERSPHERE_BASE_URL` and `CRON_SECRET`.

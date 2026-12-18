@@ -2,13 +2,19 @@ import { z } from "zod";
 import { getRequestSessionUser } from "@/lib/server/authStore";
 import { createClient } from "@/lib/supabase/server";
 import { buildApplicationInsert } from "@/lib/jobs/application-core.mjs";
+import { getApplicationProfileEligibility } from "@/lib/jobs/application-eligibility.mjs";
+import { getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
+import { getProfileCompletionDetails } from "@/lib/profileManager";
 
 const snapshotSchema = z.object({
   title: z.string().trim().min(1).max(200),
   company: z.string().trim().min(1).max(200),
   location: z.string().trim().max(300).default("Location not specified"),
   sourceName: z.string().trim().max(120).default("Employer website"),
-  sourceUrl: z.union([z.string().url().max(2000), z.literal("")]).default(""),
+  sourceUrl: z.union([
+    z.string().url().max(2000).refine((value) => Boolean(getSafeHttpUrl(value)), "Use a valid HTTP or HTTPS source URL."),
+    z.literal(""),
+  ]).default(""),
   employmentType: z.string().trim().max(60).optional(),
 });
 
@@ -19,13 +25,15 @@ const applicationSchema = z.object({
   resumeFile: z.string().max(500).optional(),
   coverLetter: z.string().max(12000).optional(),
   coverLetterId: z.string().max(200).optional(),
-  status: z.enum(["applied", "interview", "rejected", "offer", "withdrawn"]).optional(),
+  status: z.enum(["started", "applied", "interview", "rejected", "offer", "withdrawn"]).optional(),
   notes: z.string().max(12000).optional(),
   interviewAt: z.string().datetime({ offset: true }).nullable().optional(),
   appliedAt: z.string().datetime({ offset: true }).optional(),
   manual: z.boolean().optional().default(false),
 }).refine((value) => value.manual || Boolean(value.resumeId || value.resumeFile), {
   message: "Choose a saved resume or upload a file.",
+}).refine((value) => value.manual || (!value.status && !value.appliedAt), {
+  message: "Application status is confirmed in the Job Tracker after starting.",
 });
 
 function mapApplication(row) {
@@ -48,10 +56,48 @@ function mapApplication(row) {
     notes: row.notes || "",
     interviewDate: row.interview_at || "",
     status: row.status,
+    startedAt: row.started_at,
     appliedAt: row.applied_at,
     updatedAt: row.updated_at,
     jobSnapshot: snapshot,
   };
+}
+
+function safeProfileData(value) {
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+async function getApplicationEligibility(supabase, user) {
+  const { data, error } = await supabase
+    .from("user_data")
+    .select("data")
+    .eq("user_id", user.id)
+    .eq("data_key", `careersphere-profile-${user.id}`)
+    .maybeSingle();
+  if (error) throw error;
+
+  const profile = safeProfileData(data?.data);
+  const personalInfo = profile.personalInfo && typeof profile.personalInfo === "object"
+    ? profile.personalInfo
+    : {};
+  const profileWithAccountDetails = {
+    ...profile,
+    personalInfo: {
+      ...personalInfo,
+      fullName: personalInfo.fullName || user.name || "",
+      email: personalInfo.email || user.email || "",
+      mobile: personalInfo.mobile || user.mobile || "",
+    },
+  };
+  const completion = getProfileCompletionDetails(profileWithAccountDetails).percentage;
+  return getApplicationProfileEligibility(profileWithAccountDetails, completion, user);
 }
 
 export async function GET(request) {
@@ -59,7 +105,7 @@ export async function GET(request) {
   if (!user) return Response.json({ success: false, message: "Sign in required." }, { status: 401 });
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("applications").select("*").eq("user_id", user.id).order("applied_at", { ascending: false });
+    const { data, error } = await supabase.from("applications").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
     if (error) throw error;
     return Response.json({ success: true, applications: (data || []).map(mapApplication) });
   } catch (error) {
@@ -71,6 +117,7 @@ export async function GET(request) {
 export async function POST(request) {
   const user = await getRequestSessionUser(request);
   if (!user) return Response.json({ success: false, message: "Sign in to save an application." }, { status: 401 });
+  if (user.role !== "member") return Response.json({ success: false, message: "Candidate accounts only." }, { status: 403 });
   const parsed = applicationSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ success: false, message: parsed.error.issues[0]?.message || "Invalid application." }, { status: 400 });
   if (parsed.data.resumeFile && !parsed.data.resumeFile.startsWith(`${user.id}/`)) {
@@ -86,12 +133,37 @@ export async function POST(request) {
         .eq("id", jobUuid.data).maybeSingle();
       if (error) throw error;
       job = data;
+      if (!job) return Response.json({ success: false, code: "JOB_UNAVAILABLE", message: "This job is no longer available." }, { status: 410 });
     }
 
     if (!job && !parsed.data.jobSnapshot) return Response.json({ success: false, message: "Job details are required to save this application." }, { status: 400 });
+    if (!parsed.data.manual) {
+      const eligibility = await getApplicationEligibility(supabase, user);
+      if (!eligibility.eligible) {
+        return Response.json({
+          success: false,
+          code: "PROFILE_INCOMPLETE",
+          message: "Complete your required Master Profile details before applying for jobs.",
+          eligibility,
+        }, { status: 403 });
+      }
+    }
+
+    if (!jobUuid.success) {
+      const { data: existing, error } = await supabase
+        .from("applications")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("job_snapshot->>external_job_id", parsed.data.jobId)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (existing) return Response.json({ success: false, message: "You have already tracked this job." }, { status: 409 });
+    }
+
     const insertPayload = buildApplicationInsert(user.id, parsed.data, job);
     const { data: application, error } = await supabase.from("applications").insert(insertPayload).select("*").single();
-    if (error?.code === "23505") return Response.json({ success: false, message: "You have already applied for this job." }, { status: 409 });
+    if (error?.code === "23505") return Response.json({ success: false, message: "You have already tracked this job." }, { status: 409 });
     if (error) throw error;
     return Response.json({ success: true, application: mapApplication(application), sourceUrl: insertPayload.job_snapshot.source_url, sourceName: insertPayload.job_snapshot.source_name }, { status: 201 });
   } catch (error) {

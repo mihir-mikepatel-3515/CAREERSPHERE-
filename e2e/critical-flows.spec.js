@@ -19,6 +19,57 @@ test.describe("CareerSphere public and protected flows", () => {
     await expect(page.getByLabel(/^password/i)).toBeVisible();
   });
 
+  test("landing hero previews products and preserves guest job search through registration", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /necessary only/i }).click();
+
+    await expect(page.getByText("CAREERSPHERE ALL-IN-ONE CAREER STUDIO")).toBeVisible();
+    await expect(page.getByRole("heading", {
+      name: "Build Your Resume, Cover Letter & Live Portfolio",
+    })).toBeVisible();
+
+    const resumeTab = page.getByRole("tab", { name: "Resume & CV Studio" });
+    const coverLetterTab = page.getByRole("tab", { name: "Cover Letter Studio" });
+    const portfolioTab = page.getByRole("tab", { name: "Online Portfolio" });
+    await expect(resumeTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel")).toContainText("Professional Summary");
+    await coverLetterTab.click();
+    await expect(page.getByRole("tabpanel")).toContainText("Atlas Health");
+    await portfolioTab.click();
+    await expect(page.getByRole("tabpanel")).toContainText("DEMO · NOT PUBLISHED");
+
+    const query = page.locator("#home-job-search-query");
+    await query.fill("Reac developer");
+    const keywordSuggestion = page.locator("#home-job-search-query-suggestions [role=option]")
+      .filter({ hasText: "React Developer" });
+    await expect(keywordSuggestion).toBeVisible();
+    await query.press("ArrowDown");
+    await query.press("Enter");
+    await expect(query).toHaveValue("React Developer");
+
+    const location = page.locator("#home-job-search-location");
+    await location.fill("Sura");
+    const locationSuggestion = page.locator("#home-job-search-location-suggestions [role=option]")
+      .filter({ hasText: "Surat, Gujarat" });
+    await expect(locationSuggestion).toBeVisible();
+    await locationSuggestion.click();
+    await expect(location).toHaveValue("Surat, Gujarat");
+
+    await page.locator(".rb-search-form button[type=submit]").click();
+    await expect(page).toHaveURL(/\/register\?/);
+    const pending = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("careersphere_pending_job_search"))
+    );
+    expect(pending).toMatchObject({
+      query: "React Developer",
+      location: "Surat, Gujarat",
+      redirectAfterAuth: true,
+    });
+    const signInHref = await page.getByRole("link", { name: /^Sign In$/ }).getAttribute("href");
+    expect(signInHref).toContain("jobSearch=1");
+    expect(signInHref).toContain("candidate%2Fjobs");
+  });
+
   test("candidate and admin pages redirect anonymous visitors to sign in", async ({ page }) => {
     await page.goto("/candidate/dashboard");
     await expect(page).toHaveURL(/\/login\?next=/);
@@ -65,5 +116,90 @@ test.describe("CareerSphere public and protected flows", () => {
     await expect(page).toHaveURL(/\/candidate\//);
     await page.goto("/candidate/applications");
     await expect(page.locator("body")).not.toBeEmpty();
+
+    const workflow = await page.evaluate(async () => {
+      const externalJobId = `e2e-${Date.now()}`;
+      const snapshot = {
+        external_job_id: externalJobId,
+        title: "Senior Product Designer",
+        company: "Synthetic Test Studio",
+        location: "Ahmedabad, Gujarat",
+        sourceName: "Synthetic test provider",
+        sourceUrl: "https://example.test/jobs/e2e",
+        employmentType: "Full-time",
+      };
+      const request = async (path, method, body) => {
+        const response = await fetch(path, {
+          method,
+          headers: body ? { "content-type": "application/json" } : undefined,
+          body: body ? JSON.stringify(body) : undefined,
+          cache: "no-store",
+        });
+        return { status: response.status, body: await response.json() };
+      };
+
+      let applicationId = null;
+      let created;
+      let duplicate;
+      let unconfirmed;
+      let confirmed;
+      let removed;
+      let afterDelete;
+      try {
+        created = await request("/api/jobs/applications", "POST", {
+          jobId: externalJobId,
+          jobSnapshot: snapshot,
+          manual: true,
+          status: "started",
+        });
+        applicationId = created.body.application?.id || null;
+        if (applicationId) {
+          duplicate = await request("/api/jobs/applications", "POST", {
+            jobId: externalJobId,
+            jobSnapshot: snapshot,
+            manual: true,
+            status: "started",
+          });
+          unconfirmed = await request(`/api/jobs/applications/${applicationId}`, "PATCH", {
+            status: "applied",
+          });
+          confirmed = await request(`/api/jobs/applications/${applicationId}`, "PATCH", {
+            status: "applied",
+            confirmedExternalSubmission: true,
+          });
+        }
+      } finally {
+        if (applicationId) {
+          removed = await request(`/api/jobs/applications/${applicationId}`, "DELETE");
+          afterDelete = await request(`/api/jobs/applications/${applicationId}`, "GET");
+        }
+      }
+
+      return {
+        created: { status: created?.status, application: created?.body.application },
+        duplicate: { status: duplicate?.status },
+        unconfirmed: { status: unconfirmed?.status, code: unconfirmed?.body.code },
+        confirmed: {
+          status: confirmed?.status,
+          application: confirmed?.body.application,
+        },
+        removed: { status: removed?.status },
+        afterDelete: { status: afterDelete?.status },
+      };
+    });
+
+    expect(workflow.created.status).toBe(201);
+    expect(workflow.created.application.status).toBe("started");
+    expect(workflow.created.application.appliedAt).toBeNull();
+    expect(workflow.duplicate.status).toBe(409);
+    expect(workflow.unconfirmed).toMatchObject({
+      status: 400,
+      code: "EXTERNAL_SUBMISSION_CONFIRMATION_REQUIRED",
+    });
+    expect(workflow.confirmed.status).toBe(200);
+    expect(workflow.confirmed.application.status).toBe("applied");
+    expect(workflow.confirmed.application.appliedAt).toBeTruthy();
+    expect(workflow.removed.status).toBe(200);
+    expect(workflow.afterDelete.status).toBe(404);
   });
 });

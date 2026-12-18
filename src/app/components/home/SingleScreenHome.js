@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Award,
@@ -28,35 +29,13 @@ import { RESUME_EXAMPLES } from "@/data/examplesData";
 import { useAuth } from "@/context/AuthContext";
 import Footer from "@/app/components/layout/Footer";
 import ResumeDocumentView from "@/app/components/resume/ResumeDocumentView";
-
-const HERO_SLIDES = [
-  {
-    id: "enhancv-double-contour",
-    label: "Contour Split",
-    accent: "#1e3a8a",
-  },
-  {
-    id: "enhancv-executive-navy-sidebar",
-    label: "Executive Navy",
-    accent: "#2563eb",
-  },
-  {
-    id: "enhancv-modern-cyan-banner",
-    label: "Sky Banner",
-    accent: "#0284c7",
-  },
-];
-
-const MARQUEE_COMPANIES = [
-  "Northstar Tech",
-  "Meridian Systems",
-  "Atlas Health",
-  "Vertex Financial",
-  "Crestline Ops",
-  "CloudScale Labs",
-  "Aether Design",
-  "Summit Logistics",
-];
+import HeroProductShowcase from "@/app/components/home/HeroProductShowcase";
+import JobAutocompleteInput from "@/app/components/jobs/JobAutocompleteInput";
+import {
+  buildCandidateJobSearchUrl,
+  createPendingJobSearch,
+  PENDING_JOB_SEARCH_KEY,
+} from "@/lib/jobs/pending-search.mjs";
 
 const VALUE_FEATURES = [
   {
@@ -192,25 +171,19 @@ const HOME_DEMO_PROFILE = {
 };
 
 export default function SingleScreenHome() {
+  const router = useRouter();
   const { currentUser } = useAuth();
 
-  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
-  const [heroAccent, setHeroAccent] = useState("#2563eb");
   const [templateDotIdx, setTemplateDotIdx] = useState(0);
+  const [jobSearchQuery, setJobSearchQuery] = useState("");
+  const [jobSearchLocation, setJobSearchLocation] = useState("");
+  const [jobSearchSubmitting, setJobSearchSubmitting] = useState(false);
   const [selectedExampleSlug, setSelectedExampleSlug] = useState(
     RESUME_EXAMPLES[0]?.slug || ""
   );
   const [openFaqIndex, setOpenFaqIndex] = useState(0);
 
   const templateRailRef = useRef(null);
-
-  // Smooth hero card slide rotation
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 4200);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const previewTemplates = useMemo(() => RESUME_TEMPLATES.slice(0, 10), []);
   const selectedExample = useMemo(
@@ -243,6 +216,43 @@ export default function SingleScreenHome() {
     };
   }, [selectedExample]);
 
+  function submitJobSearch(event) {
+    event.preventDefault();
+    if (jobSearchSubmitting) return;
+    setJobSearchSubmitting(true);
+
+    const search = createPendingJobSearch(jobSearchQuery, jobSearchLocation);
+    const candidateUrl = buildCandidateJobSearchUrl(search);
+    const params = new URLSearchParams();
+    if (search.query) params.set("q", search.query);
+    if (search.location) params.set("location", search.location);
+    const publicUrl = `/jobs${params.size ? `?${params.toString()}` : ""}`;
+
+    if (currentUser?.role === "admin") {
+      router.push(publicUrl);
+      return;
+    }
+
+    if (currentUser) {
+      router.push(candidateUrl);
+      return;
+    }
+
+    let storageAvailable = true;
+    try {
+      window.localStorage.setItem(PENDING_JOB_SEARCH_KEY, JSON.stringify(search));
+    } catch {
+      storageAvailable = false;
+    }
+    const registrationParams = new URLSearchParams({
+      next: candidateUrl,
+      jobSearch: "1",
+      jobSearchTimestamp: String(search.timestamp),
+      jobSearchStorage: storageAvailable ? "1" : "0",
+    });
+    router.push(`/register?${registrationParams.toString()}`);
+  }
+
   function scrollTemplateRail(direction) {
     const nextDot =
       (templateDotIdx + direction + previewTemplates.length) %
@@ -263,137 +273,63 @@ export default function SingleScreenHome() {
     });
   }
 
-  const activeHeroSlide = HERO_SLIDES[heroSlideIdx] || HERO_SLIDES[0];
-
   return (
     <>
       <main className="rb-home">
-        {/* 1. HERO SECTION (ResumeBuilder 2-col split: Live Interactive Preview Left + Copy/Stats/Marquee Right) */}
+        {/* 1. HERO SECTION */}
         <section className="rb-hero-section">
           <div className="rb-container rb-hero-grid">
-            {/* Left: Layered interactive resume builder preview card with floating geometric backdrop */}
             <div className="rb-hero-visual">
-              <div className="rb-hero-blob rb-hero-blob-one" aria-hidden="true" />
-              <div className="rb-hero-blob rb-hero-blob-two" aria-hidden="true" />
-
-              <div className="rb-hero-preview-frame">
-                <div className="rb-hero-overlay-bar">
-                  <div className="rb-hero-slide-pills" role="tablist" aria-label="Preview template style">
-                    {HERO_SLIDES.map((slide, idx) => (
-                      <button
-                        key={slide.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={heroSlideIdx === idx}
-                        className={heroSlideIdx === idx ? "is-active" : ""}
-                        onClick={() => {
-                          setHeroSlideIdx(idx);
-                          setHeroAccent(slide.accent);
-                        }}
-                      >
-                        {slide.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="rb-hero-swatches" aria-label="Accent color preview">
-                    {["#1e3a8a", "#2563eb", "#0284c7", "#0ea5e9"].map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        aria-label={`Use accent ${hex}`}
-                        className={`rb-swatch ${heroAccent === hex ? "is-active" : ""}`}
-                        style={{ backgroundColor: hex }}
-                        onClick={() => setHeroAccent(hex)}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rb-hero-paper-stage" key={`${activeHeroSlide.id}-${heroAccent}`}>
-                  <div className="rb-hero-paper-scaler">
-                    <ResumeDocumentView
-                      template={activeHeroSlide.id}
-                      profile={HOME_DEMO_PROFILE}
-                      customization={{
-                        headline: HOME_DEMO_PROFILE.professionalHeadline,
-                        summary: HOME_DEMO_PROFILE.professionalSummary,
-                        skills: "Operations Strategy, Process Automation, KPI Reporting, Stakeholder Alignment",
-                        accentColor: heroAccent,
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+              <HeroProductShowcase />
             </div>
 
-            {/* Right: Copy, Dual CTA, Purple Stats & Hiring Marquee */}
             <div className="rb-hero-copy">
-              <span className="rb-eyebrow">
-                <Sparkles size={13} /> CAREERSPHERE AI RESUME &amp; CAREER STUDIO
-              </span>
+              <span className="rb-eyebrow cs-hero-eyebrow">CAREERSPHERE ALL-IN-ONE CAREER STUDIO</span>
 
               <h1>
-                The Smarter Online <span>Resume Builder</span>
+                Build Your <span>Resume, Cover Letter &amp; Live Portfolio</span>
               </h1>
 
               <p className="rb-hero-sub">
-                Build a verified Master Career Profile, tailor ATS-aware resumes in minutes,
-                match cover letters automatically, and launch your live portfolio website.
+                Create ATS-ready resumes and CVs, generate matching cover letters in seconds,
+                and publish your own live online portfolio website—all powered by one smart career profile.
               </p>
 
               <div className="rb-hero-ctas">
                 {currentUser ? (
                   <>
-                    <Link href="/candidate/dashboard" className="rb-btn-gradient">
-                      <Sparkles size={16} /> Open User Dashboard
+                    <Link href="/candidate/dashboard" className="rb-btn-gradient cs-hero-primary">
+                      <Sparkles size={16} /> Open Your Dashboard
                     </Link>
-                    <Link href="/candidate/resume" className="rb-btn-outline">
-                      <FileText size={16} /> Resume Builder
+                    <Link href="/candidate/resume" className="rb-btn-outline cs-hero-secondary">
+                      <FileText size={16} /> Resume &amp; CV Studio
                     </Link>
                   </>
                 ) : (
                   <>
-                    <Link href="/register" className="rb-btn-gradient">
-                      <UserPlus size={16} /> Create My Resume Now
+                    <Link href="/register" className="rb-btn-gradient cs-hero-primary">
+                      <UserPlus size={16} /> Get Started Free
                     </Link>
-                    <Link href="/login" className="rb-btn-outline">
+                    <Link href="/login" className="rb-btn-outline cs-hero-secondary">
                       <LogIn size={16} /> Sign In / Account
                     </Link>
                   </>
                 )}
               </div>
 
-              <div className="rb-hero-stats">
-                <div className="rb-stat-item">
-                  <strong>All ATS Formats</strong>
-                  <span>Customizable resume layouts</span>
-                </div>
-                <div className="rb-stat-divider" aria-hidden="true" />
-                <div className="rb-stat-item">
-                  <strong>Live Websites</strong>
-                  <span>Animated portfolio designs</span>
-                </div>
-                <div className="rb-stat-divider" aria-hidden="true" />
-                <div className="rb-stat-item">
-                  <strong>Global &amp; India</strong>
-                  <span>Live job search &amp; apply</span>
-                </div>
-              </div>
-
-              <div className="rb-marquee-wrap">
-                <p className="rb-marquee-label">
-                  Designed for candidates applying to leading teams worldwide:
-                </p>
-                <div className="rb-marquee-viewport" aria-hidden="true">
-                  <div className="rb-marquee-track">
-                    {[...MARQUEE_COMPANIES, ...MARQUEE_COMPANIES].map((name, idx) => (
-                      <span className="rb-marquee-logo" key={`${name}-${idx}`}>
-                        {name}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+              <div className="cs-hero-pillars" aria-label="CareerSphere product highlights">
+                <article>
+                  <FileText size={19} aria-hidden="true" />
+                  <div><strong>ATS Resumes &amp; CVs</strong><span>Tailored layouts for industry &amp; academia</span></div>
+                </article>
+                <article>
+                  <Mail size={19} aria-hidden="true" />
+                  <div><strong>Smart Cover Letters</strong><span>Role-matched letters in seconds</span></div>
+                </article>
+                <article>
+                  <Globe size={19} aria-hidden="true" />
+                  <div><strong>Live Online Portfolios</strong><span>Publish your personal career website</span></div>
+                </article>
               </div>
             </div>
           </div>
@@ -402,27 +338,31 @@ export default function SingleScreenHome() {
         {/* 2. QUICK JOB SEARCH STRIP */}
         <section className="rb-search-band">
           <div className="rb-container">
-            <form className="rb-search-form" action="/jobs" method="GET">
-              <div className="rb-search-input">
-                <Search size={16} />
-                <input
-                  type="search"
-                  name="keyword"
-                  placeholder="Job title, skill, or company..."
-                  aria-label="Search job keyword"
-                />
-              </div>
-              <div className="rb-search-input">
-                <Compass size={16} />
-                <input
-                  type="text"
-                  name="location"
-                  placeholder="City, India, or Remote..."
-                  aria-label="Search location"
-                />
-              </div>
-              <button type="submit" className="rb-btn-gradient">
-                Find Jobs <ArrowRight size={15} />
+            <form className="rb-search-form" onSubmit={submitJobSearch}>
+              <JobAutocompleteInput
+                type="keyword"
+                id="home-job-search-query"
+                name="q"
+                placeholder="Job title, skill, or company..."
+                label="Search job title, skill, or company"
+                icon={<Search size={16} />}
+                value={jobSearchQuery}
+                onChange={setJobSearchQuery}
+                fieldClassName="rb-search-input"
+              />
+              <JobAutocompleteInput
+                type="location"
+                id="home-job-search-location"
+                name="location"
+                placeholder="City, India, or Remote..."
+                label="Search location"
+                icon={<Compass size={16} />}
+                value={jobSearchLocation}
+                onChange={setJobSearchLocation}
+                fieldClassName="rb-search-input"
+              />
+              <button type="submit" className="rb-btn-gradient" disabled={jobSearchSubmitting}>
+                {jobSearchSubmitting ? "Opening jobs…" : <>Find Jobs <ArrowRight size={15} /></>}
               </button>
             </form>
           </div>

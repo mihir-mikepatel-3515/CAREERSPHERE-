@@ -18,6 +18,7 @@ import MasterProfileWizard from "@/app/components/profile/MasterProfileWizard";
 
 import PersonalInformationForm from "@/app/components/profile/PersonalInformationForm";
 import ProfileAllSectionsView from "@/app/components/profile/ProfileAllSectionsView";
+import { PendingApplicationReturn } from "@/app/components/jobs/ProfileCompletionGate";
 import ProfessionalHeadlineForm from "@/app/components/profile/ProfessionalHeadlineForm";
 import ProfessionalSummaryStep from "@/app/components/profile/ProfessionalSummaryStep";
 import WorkExperienceForm from "@/app/components/profile/WorkExperienceForm";
@@ -842,6 +843,7 @@ setPageMessage(
 
   return (
     <div className="cs-page cs-profile-compact-page">
+      <PendingApplicationReturn />
       {pageMessage && (
         <div className="cs-profile-page-message" role="status">
           {pageMessage}

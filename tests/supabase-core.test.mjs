@@ -202,7 +202,29 @@ test("applications keep snapshots for database and external listings", () => {
   assert.equal(external.job_id, null);
   assert.equal(external.job_snapshot.external_job_id, "LIVE-123");
   assert.equal(external.job_snapshot.source_url, "https://jobs.example.test/123");
-  assert.equal(external.applied_at, "2026-12-17T00:00:00.000Z");
+  assert.equal(external.status, "started");
+  assert.equal(external.started_at, "2026-12-17T00:00:00.000Z");
+  assert.equal(external.applied_at, null);
+
+  const manual = buildApplicationInsert("user-1", {
+    manual: true,
+    jobId: "MANUAL-1",
+    jobSnapshot: { title: "Designer", company: "Studio", sourceUrl: "javascript:alert(1)" },
+    status: "applied",
+    appliedAt: "2026-12-17T00:00:00.000Z",
+  }, null, new Date("2026-12-17T00:00:00.000Z"));
+  assert.equal(manual.status, "applied");
+  assert.equal(manual.applied_at, "2026-12-17T00:00:00.000Z");
+  assert.equal(manual.job_snapshot.source_url, "");
+
+  const manualStarted = buildApplicationInsert("user-1", {
+    manual: true,
+    jobId: "MANUAL-STARTED-1",
+    jobSnapshot: { title: "Designer", company: "Studio" },
+    status: "started",
+  }, null, new Date("2026-12-17T00:00:00.000Z"));
+  assert.equal(manualStarted.status, "started");
+  assert.equal(manualStarted.applied_at, null);
 
   const database = buildApplicationInsert("user-1", { jobId: "job-id" }, {
     id: "00000000-0000-4000-8000-000000000002", title: "Engineer", company: "Acme", location_text: "Surat", source_name: "CareerSphere", source_url: "https://careersphere.test/jobs/2", job_type: "full-time",

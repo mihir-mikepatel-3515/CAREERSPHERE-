@@ -7,12 +7,10 @@
  */
 
 export function resolveSupabaseRole(supabaseUser, profileRow = null) {
-  if (supabaseUser?.app_metadata?.role === "admin") {
+  if (!supabaseUser?.app_metadata?.demo_email && supabaseUser?.app_metadata?.role === "admin") {
     return "admin";
   }
-  if (profileRow?.role === "admin") {
-    return "admin";
-  }
+
   return "member";
 }
 
@@ -20,7 +18,7 @@ export function mapSupabaseUser(supabaseUser, profileRow = null) {
   if (!supabaseUser?.id) return null;
 
   const meta = supabaseUser.user_metadata || {};
-  const email = String(supabaseUser.email || profileRow?.email || "").trim().toLowerCase();
+  const email = String(supabaseUser.app_metadata?.demo_email || supabaseUser.email || profileRow?.email || "").trim().toLowerCase();
   const fallbackName = email ? email.split("@")[0] : "CareerSphere Member";
 
   return {
@@ -34,7 +32,7 @@ export function mapSupabaseUser(supabaseUser, profileRow = null) {
     email,
     mobile: String(profileRow?.mobile || meta.mobile || supabaseUser.phone || "").trim(),
     role: resolveSupabaseRole(supabaseUser, profileRow),
-    emailVerified: Boolean(
+    emailVerified: !supabaseUser.app_metadata?.demo_email && Boolean(
       supabaseUser.email_confirmed_at ||
         supabaseUser.confirmed_at ||
         profileRow?.email_verified

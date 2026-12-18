@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { getRequestSessionUser } from "@/lib/server/authStore";
 import AdminShell from "../components/admin/AdminShell";
 
 export const metadata = {
@@ -11,5 +14,12 @@ export const metadata = {
 export const instant = false;
 
 export default function AdminLayout({ children }) {
+  return <Suspense fallback={<p role="status">Checking administrator access…</p>}><AuthorizedAdmin>{children}</AuthorizedAdmin></Suspense>;
+}
+
+async function AuthorizedAdmin({ children }) {
+  const user = await getRequestSessionUser();
+  if (!user) redirect("/admin/login");
+  if (user.role !== "admin") redirect("/candidate/dashboard");
   return <AdminShell>{children}</AdminShell>;
 }

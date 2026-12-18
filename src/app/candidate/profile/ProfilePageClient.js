@@ -79,6 +79,7 @@ export default function CandidateProfilePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const profileMode = searchParams.get("mode") || "";
+  const requestedSection = searchParams.get("section") || "";
   const { updateProfile: syncAuthProfile } = useAuth();
 
   const [profile, setProfile] = useState(null);
@@ -112,6 +113,22 @@ export default function CandidateProfilePage() {
     () => MASTER_PROFILE_STEPS.filter((step) => step.implemented),
     []
   );
+
+  useEffect(() => {
+    if (profileMode !== "manual" || !requestedSection) return;
+    const step = availableSteps.find((item) => item.id === requestedSection);
+    if (!step) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setRemainingQueueIds(null);
+      setRequestedStepData(null);
+      setRequestedStepId(step.id);
+      setWizardOpenKey((key) => key + 1);
+      setShowManualForm(true);
+    });
+    return () => { cancelled = true; };
+  }, [availableSteps, profileMode, requestedSection]);
 
   const activeWizardSteps = useMemo(() => {
     if (!remainingQueueIds) return availableSteps;

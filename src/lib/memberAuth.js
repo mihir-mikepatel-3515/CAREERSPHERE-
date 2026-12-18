@@ -116,7 +116,7 @@ export function upsertSyncedUser(serverUser) {
   return mergedUser;
 }
 
-export async function registerUser({ name, email, password, confirmPassword }) {
+export async function registerUser({ name, email, username, mobile, password, confirmPassword }) {
   if (typeof window === "undefined") {
     return { success: false, message: "Registration is available in the browser only." };
   }
@@ -141,7 +141,7 @@ export async function registerUser({ name, email, password, confirmPassword }) {
 
   try {
     const result = await postAuthApi("/api/auth/register", {
-      name: trimmedName,
+      name: trimmedName, username, mobile,
       email: normalizedEmail,
       password: rawPassword,
       confirmPassword: rawConfirm,
@@ -154,23 +154,7 @@ export async function registerUser({ name, email, password, confirmPassword }) {
       return { success: false, message: "Unable to create user account." };
     }
 
-    if (!result.data.needsEmailConfirmation) {
-      const synced = upsertSyncedUser(mapped);
-      return {
-        success: true,
-        user: synced,
-        member: synced,
-        needsEmailConfirmation: false,
-      };
-    }
-
-    return {
-      success: true,
-      user: mapped,
-      member: mapped,
-      needsEmailConfirmation: true,
-      email: normalizedEmail,
-    };
+    return { success:true, needsEmailConfirmation:Boolean(result.data.needsEmailConfirmation), email:normalizedEmail };
   } catch (err) {
     return {
       success: false,

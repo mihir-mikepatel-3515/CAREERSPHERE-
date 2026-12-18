@@ -14,7 +14,7 @@ import {
 import { extractProfileFromText } from "@/lib/profileExtraction";
 import styles from "./AIProfileAssistant.module.css";
 
-export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToolbar, providerStatus }) {
+export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToolbar, providerStatus, placeholder }) {
   const [description, setDescription] = useState(() => {
     if (typeof window === "undefined") return "";
     try {
@@ -118,7 +118,7 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToo
                 // Ignore
               }
             }}
-            placeholder="Example: I completed my Bachelor's degree in Computer Science in 2014. Later, I completed my Master's degree in Poland. I have experience working as a supervisor from 2021 to 2024. My technical skills include HTML, CSS, JavaScript and React..."
+            placeholder={placeholder || "Example: I completed my Bachelor's degree in Computer Science in 2014. Later, I completed my Master's degree in Poland. I have experience working as a supervisor from 2021 to 2024. My technical skills include HTML, CSS, JavaScript and React..."}
             rows={7}
             maxLength={15000}
             disabled={loading}

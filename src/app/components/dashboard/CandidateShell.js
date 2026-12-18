@@ -37,6 +37,7 @@ import {
   Headset,
   LockKeyhole,
   ArrowRight,
+  ArrowLeft,
   CheckCircle2,
   Orbit,
   Bell,
@@ -334,6 +335,16 @@ function CandidateShellContent({ children }) {
   const previousSidebarOpen = useRef(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
 
+  function handleGoBack() {
+    const hasSameOriginHistory =
+      window.history.length > 1 &&
+      document.referrer &&
+      new URL(document.referrer).origin === window.location.origin;
+
+    if (hasSameOriginHistory) router.back();
+    else router.replace("/candidate/dashboard");
+  }
+
   useEffect(() => {
     function handleOutside(event) {
       if (menuWrapRef.current && !menuWrapRef.current.contains(event.target)) {
@@ -431,7 +442,7 @@ function CandidateShellContent({ children }) {
       window.removeEventListener("storage", loadMemberDetails);
       window.removeEventListener("focus", loadMemberDetails);
     };
-  }, [pathname, profileRefreshKey, authUser]);
+  }, [profileRefreshKey, authUser]);
 
   // Refresh profile and access status after profile changes.
   useEffect(() => {
@@ -866,6 +877,15 @@ const requiredCompletion = resumeThreshold;
         </header>
 
         <main className="cs-dashboard-content">
+          <button
+            type="button"
+            className="cs-workspace-back"
+            aria-label="Go back"
+            title="Go back"
+            onClick={handleGoBack}
+          >
+            <ArrowLeft size={17} aria-hidden="true" />
+          </button>
           {!profileLoaded && (isResumePage || isCvPage || isPortfolioPage) && (
             <section className="cs-access-gate">
               <div className="cs-access-icon">

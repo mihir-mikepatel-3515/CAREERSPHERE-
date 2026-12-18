@@ -5,14 +5,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
 
+import Verification from "./Verification";
+import { registerSchema, formatZodError } from "@/lib/authValidation";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 
 function getSafeNextPath(nextParam) {
   if (
     typeof nextParam === "string" &&
-    nextParam.startsWith("/") &&
-    !nextParam.startsWith("//")
+    nextParam.startsWith("/candidate/") && !/[\\\x00-\x1f]/.test(nextParam)
   ) {
     return nextParam;
   }
@@ -26,7 +27,7 @@ function MembershipFormContent({ mode = "register" }) {
     ready,
     currentUser,
     serverAuthenticated,
-    registerUser,
+
     loginUser,
     resendVerification,
   } = useAuth();
@@ -40,7 +41,7 @@ function MembershipFormContent({ mode = "register" }) {
   const nextQuery = nextParam ? `?next=${encodeURIComponent(redirectTarget)}` : "";
 
   const [form, setForm] = useState({
-    name: "",
+    name: "", username:"", mobile:"",
     email: confirmedEmail,
     password: "",
     confirmPassword: "",
@@ -51,6 +52,41 @@ function MembershipFormContent({ mode = "register" }) {
   const [confirmationEmail, setConfirmationEmail] = useState("");
   const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const [stage,setStage] = useState(null);
+  useEffect(() => {
+    if (!isRegister) return;
+    const controller = new AbortController();
+    fetch("/api/auth/register",{cache:"no-store",signal:controller.signal}).then(r=>r.json()).then(data=>{
+      if (data.fields) setForm(previous=>({...previous,...data.fields}));
+      setStage(data);
+    }).catch(()=>{ if (!controller.signal.aborted) setError("Unable to load registration. Refresh to retry."); });
+    return ()=>controller.abort();
+  },[isRegister]);
+
+  async function submitRegistration(action,code) {
+    if (loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const payload = !action || action==="start" ? {...form,action} :
+        action==="create" ? {action,password:form.password,confirmPassword:form.confirmPassword} : {action,code};
+      const response = await fetch("/api/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status===410) setStage({demo:true});
+        setError(data.message);
+      } else if (data.success) {
+        setForm({name:"",username:"",mobile:"",email:"",password:"",confirmPassword:""});
+        if (data.needsEmailConfirmation) setConfirmationEmail(form.email);
+        else {
+          setStage({step:"done"});
+          setTimeout(()=>window.location.replace("/login"),2500);
+        }
+      } else setStage(data);
+    } catch { setError("Unable to reach registration. Please retry."); }
+    finally { setLoading(false); }
+  }
 
   // Route Guard: redirect logged-in users once server cookie session is active (prevents proxy loops)
   useEffect(() => {
@@ -71,8 +107,10 @@ function MembershipFormContent({ mode = "register" }) {
     setError("");
 
     const email = form.email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Please enter a valid email address.");
+    if (!isRegister && email==="admin") return router.push("/admin/login");
+    const usernameLogin = !isRegister && /^[a-z0-9_]{3,32}$/.test(email);
+    if (!usernameLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError(isRegister ? "Please enter a valid email address." : "Enter your email address or username.");
       return;
     }
 
@@ -90,32 +128,9 @@ function MembershipFormContent({ mode = "register" }) {
         return;
       }
 
-      setLoading(true);
-      const res = await registerUser({
-        name: form.name,
-        email,
-        password: form.password,
-        confirmPassword: form.confirmPassword,
-      });
-
-      if (!res?.success) {
-        const msg = res?.message || "Unable to register account.";
-        setError(msg);
-        toast.error(msg);
-        setLoading(false);
-        return;
-      }
-
-      if (res.needsEmailConfirmation) {
-        setConfirmationEmail(res.email || email);
-        setLoading(false);
-        toast.success("Account created! Please check your email inbox to confirm your address.");
-        return;
-      }
-
-      toast.success("Account created! Welcome to CareerSphere.");
-      router.replace(redirectTarget);
-      return;
+      const parsed = registerSchema.safeParse(form);
+      if (!parsed.success) return setError(formatZodError(parsed.error));
+      return submitRegistration(stage?.demo ? "start" : undefined);
     }
 
     if (!form.password) {
@@ -213,7 +228,7 @@ function MembershipFormContent({ mode = "register" }) {
               <p>
                 {isRegister
                   ? "Register once to save your Master Profile, resumes, and portfolios in this browser."
-                  : "Sign in with your registered email and password."}
+                  : "Use your email or username and password."}
               </p>
             </div>
 
@@ -223,7 +238,15 @@ function MembershipFormContent({ mode = "register" }) {
               </div>
             )}
 
-            <form className="auth-form" onSubmit={handleSubmit}>
+            {stage?.step ? <Verification key={stage.step} {...{stage,form,updateField,error,loading,submitRegistration}} /> :
+            <form className="auth-form" onSubmit={handleSubmit} noValidate>
+              {isRegister && <>
+                <small>{stage?.demo ? "1 of 4 · Details → Email → Mobile → Create" : "Account details · Confirm by email"}</small>
+                {["username","mobile"].map(field => <div className="auth-field" key={field}>
+                  <label htmlFor={field}>{field==="username"?"Username":"Mobile with country code"}</label>
+                  <div className="auth-input-wrap"><UserRound size={16}/><input id={field} name={field} type={field==="mobile"?"tel":"text"} value={form[field]} onChange={updateField} required /></div>
+                </div>)}
+              </>}
               {isRegister && (
                 <div className="auth-field">
                   <label htmlFor="auth-name">Full Name</label>
@@ -244,17 +267,17 @@ function MembershipFormContent({ mode = "register" }) {
               )}
 
               <div className="auth-field">
-                <label htmlFor="auth-email">Email Address</label>
+                <label htmlFor="auth-email">{isRegister ? "Email Address" : "Email or username"}</label>
                 <div className="auth-input-wrap">
                   <Mail size={16} />
                   <input
                     id="auth-email"
-                    type="email"
+                    type={isRegister ? "email" : "text"}
                     name="email"
                     value={form.email}
                     onChange={updateField}
                     placeholder="you@example.com"
-                    autoComplete="email"
+                    autoComplete={isRegister ? "email" : "username"}
                     required
                   />
                 </div>
@@ -349,16 +372,16 @@ function MembershipFormContent({ mode = "register" }) {
                 </div>
               )}
 
-              <button type="submit" className="auth-submit" disabled={loading}>
+              <button type="submit" className="auth-submit" disabled={loading || (isRegister && !stage)}>
                 {loading
                   ? isRegister
                     ? "Creating account..."
                     : "Signing in..."
                   : isRegister
-                    ? "Create Account"
+                    ? stage?.demo ? "Verify email" : "Create Account"
                     : "Sign In"}
               </button>
-            </form>
+            </form>}
 
             <div className="auth-switch">
               {isRegister ? (
@@ -378,8 +401,7 @@ function MembershipFormContent({ mode = "register" }) {
 
             <div className="auth-back-home">
               <Link href="/">← Back to home</Link>
-              {" · "}
-              <Link href="/admin/login">Admin Panel</Link>
+
             </div>
           </div>
         </section>

@@ -5,6 +5,7 @@ import { resolveSupabaseRole } from "@/lib/supabase/userMapper";
 const PUBLIC_AUTH_PATHS = new Set(["/login", "/signin", "/register"]);
 
 function copySupabaseCookies(sourceResponse, targetResponse) {
+  targetResponse.headers.set("Cache-Control", "private, no-store");
   sourceResponse.cookies.getAll().forEach((cookie) => {
     targetResponse.cookies.set(cookie);
   });
@@ -18,6 +19,17 @@ export async function proxy(request) {
   const activeUserId = supabaseUser?.id || "";
   const activeRole = supabaseUser ? resolveSupabaseRole(supabaseUser) : "";
   const isAuthenticated = Boolean(activeUserId);
+
+  if (pathname.startsWith("/api/")) {
+    supabaseResponse.headers.set("Cache-Control", "private, no-store");
+    if (pathname.startsWith("/api/admin/") && activeRole !== "admin") {
+      return copySupabaseCookies(supabaseResponse, NextResponse.json(
+        { success: false, message: isAuthenticated ? "Access denied." : "Administrator sign-in required." },
+        { status: isAuthenticated ? 403 : 401 }
+      ));
+    }
+    return supabaseResponse;
+  }
 
   // 1. Protect Candidate Workspace (authenticated Supabase member or admin)
   if (pathname.startsWith("/candidate")) {
@@ -39,7 +51,7 @@ export async function proxy(request) {
   // 2. Protect Admin Portal (admin role strictly required, except /admin/login)
   if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
     if (!isAuthenticated || activeRole !== "admin") {
-      const adminLoginUrl = new URL("/admin/login", request.url);
+      const adminLoginUrl = new URL(isAuthenticated ? "/candidate/dashboard" : "/admin/login", request.url);
       return copySupabaseCookies(supabaseResponse, NextResponse.redirect(adminLoginUrl));
     }
 
@@ -53,10 +65,10 @@ export async function proxy(request) {
   }
 
   // 3. Redirect already-authenticated members away from /login, /signin, /register
-  if (PUBLIC_AUTH_PATHS.has(pathname) && isAuthenticated && activeRole === "member") {
+  if (PUBLIC_AUTH_PATHS.has(pathname) && isAuthenticated) {
     const requestedNext = request.nextUrl.searchParams.get("next");
     const safeTarget =
-      requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")
+      requestedNext?.startsWith("/candidate/") && !/[\\\x00-\x1f]/.test(requestedNext) && new URL(requestedNext, request.url).pathname.startsWith("/candidate/")
         ? requestedNext
         : "/candidate/dashboard";
     return copySupabaseCookies(

@@ -4,8 +4,7 @@ import { createClient as createSupabaseServerClient } from "@/lib/supabase/serve
 function getSafeRedirectPath(candidate) {
   if (
     typeof candidate === "string" &&
-    candidate.startsWith("/") &&
-    !candidate.startsWith("//")
+    candidate.startsWith("/candidate/") && !/[\\\x00-\x1f]/.test(candidate)
   ) {
     return candidate;
   }

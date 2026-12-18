@@ -37,6 +37,7 @@ function writeStorage(key, value) {
 
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    window.dispatchEvent(new Event("careersphere-jobs-updated"));
     return true;
   } catch (error) {
     console.error(`Unable to save ${key}:`, error);

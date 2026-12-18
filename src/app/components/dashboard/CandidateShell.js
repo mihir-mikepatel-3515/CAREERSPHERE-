@@ -6,24 +6,11 @@ import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
-  PanelTop,
   LayoutDashboard,
-  UserCircle,
   UserRound,
-  UserPen,
-  FolderKanban,
   FileText,
-  BookOpenText,
-  PanelsTopLeft,
-  BriefcaseBusiness,
-  Bookmark,
-  BellRing,
-  ClipboardList,
   Globe,
-  Mail,
-  MailOpen,
   Settings,
-  Settings2,
   LogOut,
   Menu,
   X,
@@ -32,104 +19,29 @@ import {
   ChevronLeft,
   ChevronRight,
   Home,
-  GalleryVerticalEnd,
-  LifeBuoy,
-  Headset,
   LockKeyhole,
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
   Orbit,
   Bell,
-  MessagesSquare,
-  ScanSearch,
-  Bot,
-  Route,
-  Wrench,
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
 import { getCurrentMember, logoutMember } from "@/lib/memberAuth";
+import { NotificationsContext, useWorkspaceNotifications } from "./useWorkspaceNotifications";
+import CandidateIdentity from "../layout/CandidateIdentity";
+import GlobalSearch from "../layout/GlobalSearch";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 import { scrollAndFocusTarget } from "@/lib/scrollToField";
 import {
   getProfileData,
   calculateProfileCompletion,
   canAccessResume,
-  getPendingProposals,
   getUnlockThresholds,
 } from "@/lib/profileManager";
 
-const navigation = [
-  {
-    title: "Overview",
-    icon: PanelTop,
-    items: [
-      { label: "Dashboard", href: "/candidate/dashboard", icon: LayoutDashboard },
-      { label: "Notifications", href: "/candidate/notifications", icon: Bell },
-    ],
-  },
-  {
-    title: "My Profile",
-    icon: UserCircle,
-    items: [
-      { label: "Master Profile", href: "/candidate/profile", icon: UserRound },
-      { label: "Edit Profile", href: "/candidate/profile?mode=manual", icon: UserPen },
-    ],
-  },
-  {
-    title: "Resume & Documents",
-    icon: FolderKanban,
-    items: [
-      { label: "Resume Builder", href: "/candidate/resume", icon: FileText },
-      { label: "CV Builder", href: "/candidate/cv", icon: BookOpenText },
-      { label: "Resume Templates", href: "/templates", icon: PanelsTopLeft },
-      { label: "Cover Letter Builder", href: "/candidate/cover-letters", icon: Mail },
-      { label: "Cover Letter Examples", href: "/cover-letter-examples", icon: MailOpen },
-    ],
-  },
-  {
-    title: "Portfolio",
-    icon: GalleryVerticalEnd,
-    items: [
-      { label: "Online Portfolio", href: "/candidate/portfolio", icon: Globe },
-    ],
-  },
-  {
-    title: "Career & Jobs",
-    icon: BriefcaseBusiness,
-    items: [
-      { label: "Find Jobs", href: "/candidate/jobs", icon: Search },
-      { label: "Saved Jobs", href: "/candidate/saved-jobs", icon: Bookmark },
-      { label: "Saved Searches & Alerts", href: "/candidate/saved-searches", icon: BellRing },
-      { label: "Applications", href: "/candidate/applications", icon: ClipboardList },
-    ],
-  },
-  {
-    title: "Career Tools",
-    icon: Wrench,
-    items: [
-      { label: "AI Agent Studio", href: "/candidate/ai-chat", icon: Bot },
-      { label: "ATS Analyzer", href: "/candidate/ats", icon: ScanSearch },
-      { label: "Interview Studio", href: "/candidate/interview", icon: MessagesSquare },
-      { label: "Career Path", href: "/candidate/career-development", icon: Route },
-    ],
-  },
-  {
-    title: "Account",
-    icon: Settings2,
-    items: [
-      { label: "Account Settings", href: "/candidate/settings", icon: Settings },
-    ],
-  },
-  {
-    title: "Support",
-    icon: LifeBuoy,
-    items: [
-      { label: "Contact Support", href: "/contact", icon: Headset },
-    ],
-  },
-];
+import { navigation } from "./navigation";
 
 const PAGE_NAMES = {
   candidate: "Workspace",
@@ -150,22 +62,13 @@ const PAGE_NAMES = {
   settings: "Settings",
 };
 
-function getInitials(name) {
-  return String(name || "Candidate")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
 function CandidateSidebarNav({
   pathname,
   navigation,
   closeSidebar,
   collapsed,
   onExpandSidebar,
+  notifications,
 }) {
   const searchParams = useSearchParams();
   const [activeTooltip, setActiveTooltip] = useState(null);
@@ -203,45 +106,65 @@ function CandidateSidebarNav({
   const activeGroup = navigation.find((group) =>
     group.items.some((item) => isNavigationActive(item.href))
   );
-  const routeKey = `${pathname || ""}?${searchParams?.toString() || ""}`;
-  const [expandedGroups, setExpandedGroups] = useState(
-    () => new Set(["Overview", activeGroup?.title].filter(Boolean))
-  );
+  const routeKey = pathname;
+  const [openGroupId, setOpenGroupId] = useState(activeGroup?.title ?? null);
   const [previousRouteKey, setPreviousRouteKey] = useState(routeKey);
-
+  const [filter, setFilter] = useState("");
+  const filterRef = useRef(null);
+  const query = collapsed ? "" : filter.trim().toLowerCase();
   if (previousRouteKey !== routeKey) {
     setPreviousRouteKey(routeKey);
-    if (activeGroup) {
-      setExpandedGroups((current) => {
-        if (current.has(activeGroup.title)) return current;
-        return new Set([...current, activeGroup.title]);
-      });
-    }
+    setOpenGroupId(activeGroup?.title ?? null);
+    setFilter("");
+    setActiveTooltip(null);
   }
 
   function toggleGroup(title) {
-    if (collapsed) {
-      hideTooltip();
-      setExpandedGroups((current) => new Set([...current, title]));
-      onExpandSidebar();
-      return;
-    }
-
-    setExpandedGroups((current) => {
-      const next = new Set(current);
-      if (next.has(title)) next.delete(title);
-      else next.add(title);
-      return next;
-    });
+    hideTooltip();
+    if (collapsed) onExpandSidebar();
+    setFilter("");
+    setOpenGroupId(!collapsed && openGroupId === title ? null : title);
   }
+
+  const alertLabel = `Notifications (${notifications.items.length})`;
+  const groups = navigation.map(group => ({
+    ...group,
+    items: group.items.filter(item => (group.title + " " + item.label).toLowerCase().includes(query)),
+  })).filter(group => group.items.length);
 
   return (
     <>
     <nav className="cs-sidebar-nav" aria-label="Candidate workspace" onScroll={hideTooltip}>
-      {navigation.map((group) => {
+      {collapsed ? (
+        <button type="button" className="cs-filter-icon" aria-label="Filter menu" title="Filter menu"
+          onClick={() => { onExpandSidebar(); requestAnimationFrame(() => filterRef.current?.focus()); }}>
+          <Search size={17} />
+        </button>
+      ) : (
+        <div className="cs-menu-filter">
+          <Search size={15} />
+          <input ref={filterRef} aria-label="Filter menu" placeholder="Filter menu..." value={filter}
+            onChange={event => setFilter(event.target.value)}
+            onKeyDown={event => { if (event.key === "Escape") setFilter(""); }} />
+          {filter && <button type="button" aria-label="Clear filter" onClick={() => {
+            setFilter(""); filterRef.current?.focus();
+          }}><X size={15} /></button>}
+        </div>
+      )}
+      {collapsed && openGroupId !== "Overview" && (
+        <Link href="/candidate/notifications" className="cs-nav-link" aria-label={alertLabel}
+          onMouseEnter={event => showTooltip(event, alertLabel)} onMouseLeave={hideTooltip}
+          onFocus={event => showTooltip(event, alertLabel)} onBlur={hideTooltip}
+          onClick={() => { hideTooltip(); closeSidebar(); }}>
+          <Bell size={19} aria-hidden="true" />
+          <b className="cs-alert-count">{notifications.items.length}</b>
+        </Link>
+      )}
+      {!groups.length && <small role="status">No matching items</small>}
+      {groups.map((group) => {
         const GroupIcon = group.icon;
-        const isExpanded = expandedGroups.has(group.title);
-        const isGroupActive = activeGroup === group;
+        const isExpanded = Boolean(query) || openGroupId === group.title;
+        const isGroupActive = activeGroup?.title === group.title;
         const groupId = `cs-nav-group-${group.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
         return (
@@ -274,6 +197,9 @@ function CandidateSidebarNav({
             >
               <div className="cs-nav-group-items">
                 {group.items.map((item) => {
+                  const alerts = item.href === "/candidate/notifications";
+                  if (alerts && collapsed && !isExpanded) return null;
+                  const label = alerts ? alertLabel : item.label;
                   const Icon = item.icon;
                   const isActive = isNavigationActive(item.href);
                   return (
@@ -285,16 +211,17 @@ function CandidateSidebarNav({
                         closeSidebar();
                       }}
                       aria-current={isActive ? "page" : undefined}
-                      aria-label={collapsed ? item.label : undefined}
-                      onMouseEnter={(event) => showTooltip(event, item.label)}
+                      aria-label={collapsed ? label : undefined}
+                      onMouseEnter={(event) => showTooltip(event, label)}
                       onMouseLeave={hideTooltip}
-                      onFocus={(event) => showTooltip(event, item.label)}
+                      onFocus={(event) => showTooltip(event, label)}
                       onBlur={hideTooltip}
                       tabIndex={isExpanded ? 0 : -1}
                       className={`cs-nav-link ${isActive ? "cs-nav-active" : ""}`}
                     >
                       <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
-                      <span>{item.label}</span>
+                      <span>{label}</span>
+                      {alerts && collapsed && <b className="cs-alert-count">{notifications.items.length}</b>}
                     </Link>
                   );
                 })}
@@ -327,7 +254,7 @@ function CandidateShellContent({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [pendingCount, setPendingCount] = useState(0);
+  const notifications = useWorkspaceNotifications(pathname, authUser?.id);
   const menuWrapRef = useRef(null);
   const sidebarRef = useRef(null);
   const mobileMenuButtonRef = useRef(null);
@@ -364,7 +291,7 @@ function CandidateShellContent({ children }) {
 
       if (event.key !== "Tab" || !sidebarOpenRef.current || !sidebarRef.current) return;
       const focusable = [...sidebarRef.current.querySelectorAll(
-        'a[href]:not([tabindex="-1"]), button:not([disabled])'
+        'a[href]:not([tabindex="-1"]), input, button:not([disabled])'
       )].filter((element) => element.offsetParent !== null);
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -415,7 +342,7 @@ function CandidateShellContent({ children }) {
   const [profile, setProfile] = useState(null);
   const [completion, setCompletion] = useState(0);
   const [profileLoaded, setProfileLoaded] = useState(false);
-  const [searchText, setSearchText] = useState("");
+
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
 
   // Load member and approved profile information.
@@ -427,9 +354,6 @@ function CandidateShellContent({ children }) {
       setMember(currentMember);
       setProfile(currentProfile);
       setCompletion(calculateProfileCompletion(currentProfile));
-      setPendingCount(
-        getPendingProposals().filter((p) => p.action !== "UNCHANGED").length
-      );
       setProfileLoaded(true);
     }
 
@@ -512,24 +436,6 @@ function CandidateShellContent({ children }) {
     router.replace("/login");
   }
 
-  function handleSearch(event) {
-    event.preventDefault();
-
-    const query = searchText.trim();
-
-    if (!query) {
-      router.push("/candidate/jobs");
-      closeSidebar();
-      return;
-    }
-
-    router.push(
-      `/candidate/jobs?search=${encodeURIComponent(query)}`
-    );
-
-    closeSidebar();
-  }
-
   const memberName =
     profile?.personalInfo?.fullName ||
     member?.name ||
@@ -540,7 +446,7 @@ function CandidateShellContent({ children }) {
     member?.email ||
     "";
 
-  const initials = getInitials(memberName);
+
 
   const segments = pathname?.split("/").filter(Boolean) || [];
   const currentPage = segments[segments.length - 1];
@@ -648,6 +554,7 @@ const requiredCompletion = resumeThreshold;
           <CandidateSidebarNav
             pathname={pathname}
             navigation={navigation}
+            notifications={notifications}
             closeSidebar={closeSidebar}
             collapsed={sidebarCollapsed}
             onExpandSidebar={() => setSidebarCollapsed(false)}
@@ -705,69 +612,26 @@ const requiredCompletion = resumeThreshold;
           </div>
 
           <div className="cs-topbar-right">
-            <form
-              className="cs-header-search"
-              onSubmit={handleSearch}
-            >
-              <Search size={17} />
-
-              <input
-                id="cs-header-job-search"
-                name="search"
-                type="search"
-                value={searchText}
-                onChange={(event) =>
-                  setSearchText(event.target.value)
-                }
-                placeholder="Search jobs..."
-                aria-label="Search jobs"
-              />
-
-              <button
-                type="submit"
-                aria-label="Submit job search"
-              >
-                Search
-              </button>
-            </form>
+            <GlobalSearch />
 
             <ThemeToggle className="cs-topbar-theme-toggle" />
 
             <Link
               href="/candidate/notifications"
               className="cs-bell-btn"
-              aria-label="Notifications"
-              title="Notifications"
+              aria-label={`Notifications (${notifications.items.length}), ${notifications.unreadCount} unread`}
+              title={`${notifications.unreadCount} unread`}
             >
               <Bell size={18} />
-              {pendingCount > 0 && (
-                <span className="cs-bell-badge">{pendingCount}</span>
+              {notifications.unreadCount > 0 && (
+                <span className="cs-bell-badge">{notifications.unreadCount}</span>
               )}
             </Link>
 
             <div className="cs-profile-menu-wrap" ref={menuWrapRef}>
-              <button
-                type="button"
-                className="cs-header-profile"
-                onClick={() =>
-                  setProfileMenuOpen((open) => !open)
-                }
-                aria-expanded={profileMenuOpen}
-                aria-haspopup="true"
-                aria-controls="cs-profile-dropdown"
-              >
-                <div className="cs-avatar">
-                  {initials}
-                </div>
-
-                <div className="cs-header-profile-info">
-                  <strong>{memberName}</strong>
-                  <span>Candidate</span>
-                </div>
-
-                <ChevronDown size={16} />
-              </button>
-
+              <CandidateIdentity name={memberName} photo={profile?.personalInfo?.profilePhoto}
+                open={profileMenuOpen} onClose={() => setProfileMenuOpen(false)}
+                onToggle={() => setProfileMenuOpen(open => !open)} />
                   {profileMenuOpen && (
                     <div
                       id="cs-profile-dropdown"
@@ -962,7 +826,7 @@ const requiredCompletion = resumeThreshold;
               </span>
             </section>
           ) : (
-            children
+            <NotificationsContext.Provider value={notifications}>{children}</NotificationsContext.Provider>
           )}
         </main>
       </div>
@@ -976,7 +840,7 @@ export default function CandidateShell({ children }) {
       fallback={
         <div className="cs-dashboard">
           <div className="cs-dashboard-main">
-            <main className="cs-dashboard-content">{children}</main>
+            <main className="cs-dashboard-content" aria-busy="true" />
           </div>
         </div>
       }

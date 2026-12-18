@@ -489,6 +489,14 @@ export default function ProfileAllSectionsView({
           );
         })}
       </div>
+      {remainingCount > 0 && (
+        <footer className="cs-remaining-details">
+          <strong>{remainingCount} {remainingCount === 1 ? "section" : "sections"} remaining</strong>
+          <button type="button" onClick={() => onEditSection(sectionItems.find(item => !item.filled).step.id)}>
+            <Plus size={16} /> Add Remaining Details
+          </button>
+        </footer>
+      )}
     </section>
   );
 }

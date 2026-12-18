@@ -5,6 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import CandidateIdentity from "./CandidateIdentity";
+import GlobalSearch from "./GlobalSearch";
+import { getProfileData } from "@/lib/profileManager";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 
 const navigationGroups = [
@@ -39,14 +42,33 @@ export default function Navbar() {
   const { currentUser: member, logoutUser } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState("");
+  const [personal, setPersonal] = useState(null);
+  const accountRef = useRef(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  useEffect(() => {
+    if (!member?.id) return;
+    let active = true;
+    function refresh() {
+      if (active) setPersonal({ id: member.id, info: getProfileData().personalInfo });
+    }
+    queueMicrotask(refresh);
+    const events = ["storage", "focus", "careersphere-profile-updated"];
+    events.forEach(event => window.addEventListener(event, refresh));
+    return () => {
+      active = false;
+      events.forEach(event => window.removeEventListener(event, refresh));
+    };
+  }, [member?.id, pathname]);
+  const info = personal?.id === member?.id ? personal?.info : null;
   const menuRef = useRef(null);
 
   useEffect(() => {
     function closeOnOutsideClick(event) {
+      if (!accountRef.current?.contains(event.target)) setAccountOpen(false);
       if (!menuRef.current?.contains(event.target)) setOpenGroup("");
     }
     function closeOnEscape(event) {
-      if (event.key === "Escape") setOpenGroup("");
+      if (event.key === "Escape") { setOpenGroup(""); setAccountOpen(false); }
     }
     document.addEventListener("pointerdown", closeOnOutsideClick);
     document.addEventListener("keydown", closeOnEscape);
@@ -116,33 +138,7 @@ export default function Navbar() {
 
         <div className="navbar-actions">
           <ThemeToggle />
-          {member ? (
-            <>
-              <details style={{position:"relative"}}>
-                <summary style={{cursor:"pointer"}}>Account</summary>
-                <div style={{position:"absolute",right:0,display:"grid",gap:12,padding:16,minWidth:180,background:"var(--bg-surface)",border:"1px solid var(--border-subtle)",borderRadius:12,zIndex:50}}>
-                  {member.role === "admin" && <Link href="/admin/dashboard">Admin dashboard</Link>}
-                  <Link href="/candidate/dashboard">Dashboard</Link>
-                  <Link href="/candidate/settings">Settings</Link>
-                  <button onClick={async () => { await logoutUser(); window.location.replace("/login"); }}>Sign out</button>
-                </div>
-              </details>
-              <Link
-                href="/candidate/profile"
-                className="navbar-member-chip"
-                onClick={() => setMobileOpen(false)}
-                aria-label={`Signed in as ${member.name || member.email}. Open profile`}
-              >
-                <span className="navbar-member-avatar" aria-hidden="true">
-                  {(member.name || member.email || "C").trim().charAt(0).toUpperCase()}
-                </span>
-                <span className="navbar-member-copy">
-                  <strong>{member.name || "Signed in"}</strong>
-                  <small>{member.email}</small>
-                </span>
-              </Link>
-            </>
-          ) : (
+          {!member && (
             <>
               <Link
                 href="/login"
@@ -162,6 +158,25 @@ export default function Navbar() {
           )}
         </div>
       </div>
+      <GlobalSearch compact />
+      {member && (
+        <div className="cs-profile-menu-wrap public-account" ref={accountRef}>
+          <CandidateIdentity name={info?.fullName || member.name || "Candidate"}
+            photo={info?.profilePhoto} role={member.role === "admin" ? "Admin" : "Candidate"}
+            open={accountOpen} onToggle={() => { setAccountOpen(v => !v); setMobileOpen(false); }}
+            onClose={() => { setAccountOpen(false); setMobileOpen(false); }} />
+          {accountOpen && (
+            <div id="cs-profile-dropdown" className="cs-profile-dropdown" onClick={() => setAccountOpen(false)}>
+              <div className="cs-dropdown-member">{member.email}</div>
+              {member.role === "admin" && <Link href="/admin/dashboard">Admin dashboard</Link>}
+              <Link href="/candidate/dashboard">Dashboard</Link>
+              <Link href="/candidate/profile">Master Profile</Link>
+              <Link href="/candidate/settings">Account Settings</Link>
+              <button type="button" onClick={async () => { await logoutUser(); window.location.replace("/login"); }}>Sign Out</button>
+            </div>
+          )}
+        </div>
+      )}
     </header>
   );
 }

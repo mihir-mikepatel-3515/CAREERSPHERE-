@@ -39,3 +39,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Use synthetic fixtures and dedicated member and administrator accounts only. Keep storage tests on the isolated target. Never copy production records or secrets. Limit deletion tests to disposable test accounts and their fixtures.
 - Fixed demo OTP is restricted to a disposable local Supabase instance. Keep it disabled on every hosted branch.
 - Prepare migrations in this worktree and test them independently. Report actual results and pending migrations. Obtain explicit approval before any code or database merge, paid provisioning or production change.
+
+## Local-only testing (supersedes hosted testing instructions)
+
+- Use only careersphere-codex on codex/testing, localhost:3001, independent Playwright sessions and local Supabase (Colima profile careersphere). Never interrupt localhost:3000 or use Safari.
+- Test migrations locally with synthetic data. Never link to or modify hosted Supabase without explicit approval. No additional charges.
+- Commit verified changes and report tests. Wait for explicit approval before pushing, merging code or databases, or deploying to production.

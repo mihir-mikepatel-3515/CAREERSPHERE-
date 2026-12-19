@@ -405,6 +405,10 @@ export default function ApplicationDetailsPage({
 
           <div className={styles.detailsSection}>
             <h3>Notes &amp; Follow-up</h3>
+            {application.portfolioUrl && <a href={getSafeHttpUrl(application.portfolioUrl)} rel="noopener noreferrer" target="_blank">Attached portfolio</a>}
+            {isApplicationUuid(application.id) && <label>Follow up on
+              <input type="date" value={application.followUp || ""} onChange={event=>setApplication({...application,followUp:event.target.value})}/>
+            </label>}
             <textarea
               rows={3}
               className={styles.notesTextarea}
@@ -418,7 +422,7 @@ export default function ApplicationDetailsPage({
                 className={styles.primaryButton}
                 onClick={async () => {
                   try {
-                    if (isApplicationUuid(application.id)) await saveRemotePatch({ notes: noteDraft });
+                    if (isApplicationUuid(application.id)) await saveRemotePatch({ notes: noteDraft, followUp: application.followUp || null });
                     else {
                       const res = updateApplicationDetails(application.id, { notes: noteDraft, noteEntry: noteDraft.trim() ? `Updated note: ${noteDraft.trim().slice(0, 80)}` : "" });
                       if (!res.success) throw new Error(res.message || "Unable to save notes.");

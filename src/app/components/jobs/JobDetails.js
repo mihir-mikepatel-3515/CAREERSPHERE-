@@ -55,6 +55,31 @@ import {
 
 import styles from "./JobFinder.module.css";
 
+function requireProfile(job,basePath,router) {
+    const searchParams = new URLSearchParams(window.location.search);
+    const returnParams = new URLSearchParams();
+    for (const key of ["q", "location", "remote", "jobType", "category", "source", "days", "salaryMin", "salaryMax", "skills", "sort"]) {
+      const value = searchParams.get(key);
+      if (value) returnParams.set(key, value);
+    }
+    returnParams.set("apply", "1");
+    const returnTo = `${basePath}/${encodeURIComponent(String(job.id))}?${returnParams.toString()}`;
+    const member = getCurrentMember();
+    const intent = createPendingApplicationIntent({
+      jobId: job.id,
+      source: job.sourceName || job.source || "Job board",
+      returnTo,
+      accountId: member?.id,
+    });
+    try {
+      window.localStorage.setItem(PENDING_APPLICATION_KEY, JSON.stringify(intent));
+    } catch {
+      // The same allow-listed return path is carried by the dashboard URL below.
+    }
+
+    router.push(`/candidate/dashboard?profileRequired=1&action=apply&returnTo=${encodeURIComponent(returnTo)}`);
+}
+
 export default function JobDetails({ job: initialJob, jobId, basePath = "/candidate/jobs", similarJobs = [] }) {
   const router = useRouter();
 
@@ -206,6 +231,35 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
       cancelled = true;
     };
   }, [initialJob, jobId, basePath, router]);
+
+  useEffect(() => {
+    if (basePath === "/candidate/jobs" && job?.title) {
+      document.title = job.title + " | CareerSphere";
+    }
+  }, [basePath, job?.title]);
+
+  const [portfolioUrl,setPortfolioUrl] = useState("");
+  const [followUp,setFollowUp] = useState("");
+  const [verifiedJob,setVerifiedJob] = useState("");
+  useEffect(() => {
+    if (!showApplyForm || !job || applyStep !== 1) return;
+    const controller = new AbortController();
+    fetch("/api/jobs/applications?eligibility=1",{cache:"no-store",signal:controller.signal})
+      .then(async response => {
+        if (!response.ok) throw new Error("Unable to verify profile.");
+        return response.json();
+      })
+      .then(eligibility => {
+        if (controller.signal.aborted) return;
+        if (eligibility.eligible) setVerifiedJob(job.id);
+        else requireProfile(job,basePath,router);
+      })
+      .catch(()=>{if (!controller.signal.aborted) {
+        setShowApplyForm(false);
+        setMessage("Could not check your profile. Please retry.");
+      }});
+    return () => controller.abort();
+  }, [showApplyForm,job,applyStep,basePath,router]);
 
   if (!resolved) {
     return (
@@ -510,33 +564,15 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
           resumeFile: attachedResume.resumeFile || "",
           coverLetter: form.coverLetter.trim(),
           coverLetterId: selectedCoverLetterId || "",
+          portfolioUrl: portfolioUrl.trim(),
+          followUp: followUp || undefined,
         }),
       });
       const payload = await response.json();
       if (!response.ok) {
         if (payload.code === "PROFILE_INCOMPLETE") {
-          const searchParams = new URLSearchParams(window.location.search);
-          const returnParams = new URLSearchParams();
-          for (const key of ["q", "location", "remote", "jobType", "category", "source", "days", "salaryMin", "salaryMax", "skills", "sort"]) {
-            const value = searchParams.get(key);
-            if (value) returnParams.set(key, value);
-          }
-          returnParams.set("apply", "1");
-          const returnTo = `${basePath}/${encodeURIComponent(String(job.id))}?${returnParams.toString()}`;
-          const member = getCurrentMember();
-          const intent = createPendingApplicationIntent({
-            jobId: job.id,
-            source: resolvedSourceName,
-            returnTo,
-            accountId: member?.id,
-          });
-          try {
-            window.localStorage.setItem(PENDING_APPLICATION_KEY, JSON.stringify(intent));
-          } catch {
-            // The same allow-listed return path is carried by the dashboard URL below.
-          }
           setSubmitting(false);
-          router.push(`/candidate/dashboard?profileRequired=1&action=apply&returnTo=${encodeURIComponent(returnTo)}`);
+          requireProfile(job,basePath,router);
           return;
         }
         throw new Error(payload.message || "Unable to save application.");
@@ -887,7 +923,8 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
         </article>
       </div>
 
-      {showApplyForm && (
+      {showApplyForm && verifiedJob !== job.id && <p role="status">Checking your Master Profile…</p>}
+      {showApplyForm && verifiedJob === job.id && (
         <div
           className={styles.applyModalOverlay}
           onMouseDown={(event) => {
@@ -956,6 +993,12 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                     <span>Select an existing resume, upload a PDF/DOC/DOCX file (max 5 MB), or create a job-tailored resume.</span>
                   </div>
 
+                  <nav className="package-links" aria-label="Prepare documents">
+                    <Link href={`/candidate/resume?jobId=${encodeURIComponent(job.id)}&apply=1`}>Create resume</Link>
+                    <Link href={`/candidate/cv?jobId=${encodeURIComponent(job.id)}`}>Create CV</Link>
+                    <Link href={`/candidate/cover-letters?jobId=${encodeURIComponent(job.id)}`}>Create cover letter</Link>
+                  </nav>
+                  <p>{job.skills?.length ? "Review these skills against your experience: " + job.skills.join(", ") : job.description?.slice(0,240)}</p>
                   <div className={styles.resumeModeTabs} role="tablist" aria-label="Resume option">
                     <button
                       type="button"
@@ -1228,6 +1271,17 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
                   />
                 </div>
 
+                <div className="package-review">
+                  <label>Portfolio link (optional)
+                    <input type="url" placeholder="https://" value={portfolioUrl} onChange={e=>setPortfolioUrl(e.target.value)}/>
+                  </label>
+                  <Link href="/candidate/portfolio" target="_blank" rel="noopener noreferrer">Open portfolio studio</Link>
+                  <label>Follow up on (optional)
+                    <input type="date" value={followUp} onChange={e=>setFollowUp(e.target.value)}/>
+                  </label>
+                  <strong>Profile verified · Document selected</strong>
+                  <p>{form.coverLetter.trim() ? "Cover letter included" : "No letter attached"} · {portfolioUrl ? "Portfolio included" : "No portfolio attached"}</p>
+                </div>
                 <label className={styles.applyConsent}>
                   <input
                     type="checkbox"

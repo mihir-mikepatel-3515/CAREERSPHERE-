@@ -1,5 +1,6 @@
 "use client";
 
+import JobAutocompleteInput from "./JobAutocompleteInput";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,6 +11,46 @@ import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateDat
 import { getProfileData } from "@/lib/profileManager";
 import { computeJobMatchScore } from "@/lib/jobs/match-score.mjs";
 import { buildExternalPortalLinks } from "@/lib/jobs/external-links.mjs";
+
+function LiveMarkets({ query, location, basePath }) {
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function search(country, cursor = "") {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const params = new URLSearchParams({ country, q: query, location: country === "in" ? location : "", cursor });
+      const response = await fetch("/api/jobs?" + params, { signal: AbortSignal.timeout(20000) });
+      const payload = await response.json();
+      if (!response.ok || !Array.isArray(payload.jobs)) throw new Error();
+      setResult({ ...payload, country });
+    } catch {
+      setResult({ error: "Live feeds are unavailable. Please retry in a moment." });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="cs-job-portals" aria-label="Live market search">
+      <h2>Search live feeds</h2>
+      <p>Use your keywords and Indian location above, or search worldwide remote roles by keyword. Other board filters apply only to indexed jobs.</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="cs-secondary-button" disabled={busy} onClick={() => search("in")}>India</button>
+        <button type="button" className="cs-secondary-button" disabled={busy} onClick={() => search("worldwide")}>Worldwide remote</button>
+      </div>
+      <p role="status">{busy ? "Searching live feeds…" : result?.error || (result ? result.jobs.length + " results on this page" + (result.partial ? " · Some feeds unavailable" : "") : "")}</p>
+      <div className="cs-job-portals-grid">
+        {result?.jobs?.map(job => (
+          <Link key={job.id} className="cs-job-portal-card" href={basePath + "/" + encodeURIComponent(job.id)}>
+            <strong>{job.title}</strong>
+            <span>{job.company} · {job.location} · {job.provider}</span>
+          </Link>
+        ))}
+      </div>
+      {result?.cursor && <button type="button" className="cs-secondary-button" disabled={busy} onClick={() => search(result.country, result.cursor)}>Next live results</button>}
+    </section>
+  );
+}
 
 const filters = [
   "q",
@@ -53,7 +94,7 @@ function formatRelativeDate(value) {
 
 function buildQueryFromSearch(searchParams) {
   return Object.fromEntries(
-    filters.map((key) => [key, searchParams.get(key) || (key === "sort" ? "newest" : "")])
+    filters.map((key) => [key, searchParams.get(key) || (key === "sort" ? "relevance" : "")])
   );
 }
 
@@ -94,7 +135,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       setError("");
     });
 
-    fetch(`/api/job-board${queryString ? `?${queryString}` : ""}`, { cache: "no-store" })
+    const controller = new AbortController();
+    fetch(`/api/job-board${queryString ? `?${queryString}` : ""}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.message);
@@ -105,6 +147,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       })
       .catch((err) => {
         if (!cancelled) {
+          setData({ jobs: [], total: 0, pages: 0 });
           setError(err.message || "Could not load jobs.");
           setLoading(false);
         }
@@ -112,6 +155,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [queryString]);
 
@@ -159,6 +203,10 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     for (const [key, value] of Object.entries(values)) {
       if (value) params.set(key, value);
     }
+    if (/^(remote|work from home|wfh)$/i.test(values.location.trim())) {
+      params.delete("location");
+      params.set("remote","true");
+    }
     params.set("page", "1");
     params.delete("cursor");
     params.delete("history");
@@ -166,7 +214,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   }
 
   function resetFilters() {
-    setValues(Object.fromEntries(filters.map((key) => [key, key === "sort" ? "newest" : ""])));
+    setValues(Object.fromEntries(filters.map((key) => [key, key === "sort" ? "relevance" : ""])));
     router.push(basePath);
   }
 
@@ -267,7 +315,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     const currentParams = new URLSearchParams(queryString);
     const params = new URLSearchParams();
     for (const key of filters) {
-      if (key === "sort" && currentParams.get(key) === "newest") continue;
+      if (key === "sort" && currentParams.get(key) === "relevance") continue;
       const value = currentParams.get(key);
       if (value) params.set(key, value);
     }
@@ -277,12 +325,12 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   }
 
   return (
-    <div className="cs-page" style={{ maxWidth: 1260, margin: "0 auto", padding: "24px 20px" }}>
+    <div className="cs-page discovery" style={{ maxWidth: 1260, margin: "0 auto", padding: "24px 20px" }}>
       <header style={{ marginBottom: 18 }}>
         <p className="cs-eyebrow">CAREER OPPORTUNITIES</p>
         <h1>Find Jobs</h1>
         <p>
-          Browse verified opportunities across aggregated global and India providers.
+          Search by role or location, then prepare your documents before applying.
         </p>
       </header>
 
@@ -298,7 +346,14 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           background: "var(--bg-surface)",
         }}
       >
-        {filters.map((key) => (
+        {filters.map((key) => key === "q" || key === "location" ? (
+          <div className="discovery-term" key={key}>
+            <span>{labels[key]}</span>
+            <JobAutocompleteInput type={key === "q" ? "keyword" : "location"} id={"board-" + key}
+              name={key} label={labels[key]} placeholder={key === "q" ? "Role, company or skill" : "City, country or remote"}
+              value={values[key]} onChange={value => setValues(prev => ({...prev,[key]:value}))}/>
+          </div>
+        ) : (
           <label key={key} style={{ display: "grid", gap: 6, fontSize: 12.5, fontWeight: 600 }}>
             {labels[key]}
             {key === "remote" ? (
@@ -342,8 +397,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           </label>
         ))}
 
-        <div style={{ display: "flex", gap: 8, alignItems: "end" }}>
-          <button className="cs-primary-button" type="submit" style={{ flex: 1 }}>
+        <div className="discovery-actions">
+          <button className="cs-primary-button" type="submit">
             Search jobs
           </button>
           <button type="button" className="cs-secondary-button" onClick={saveCurrentSearch}>
@@ -355,32 +410,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         </div>
       </form>
 
-      <section className="cs-job-portals" aria-labelledby="cs-job-portals-title">
-        <div className="cs-job-portals-heading">
-          <div>
-            <h2 id="cs-job-portals-title">Explore external job portals</h2>
-            <p>These links open portal searches, not individual CareerSphere job listings.</p>
-          </div>
-        </div>
-        <div className="cs-job-portals-grid">
-          {portalLinks.map((portal) => (
-            <a
-              key={portal.id}
-              className="cs-job-portal-card"
-              href={portal.href}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span className="cs-job-portal-card-title">
-                <strong>{portal.name}</strong>
-                <ExternalLink size={14} aria-hidden="true" />
-              </span>
-              <span>{portal.description}</span>
-              <small>{portal.limitation}</small>
-            </a>
-          ))}
-        </div>
-      </section>
+
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 12px" }}>
         <strong>{Number(data.total || 0).toLocaleString()} jobs found</strong>
@@ -408,11 +438,11 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
             <div key={i} className="cs-panel cs-skeleton-shimmer" style={{ height: 144 }} />
           ))}
         </div>
-      ) : jobRows.length === 0 ? (
+      ) : error && !jobRows.length ? null : jobRows.length === 0 ? (
         <section className="cs-panel">
           <h2>No matching jobs found</h2>
           <p style={{ marginTop: 6 }}>
-            Try broadening your search filters or run an Admin Job Sync from <code>/admin/jobs/sync</code>.
+            Try a nearby city, remove a filter, or explore remote opportunities.
           </p>
         </section>
       ) : activeTab === "recommended" && !profile ? (
@@ -528,7 +558,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                       View Details
                     </Link>
                     <Link className="cs-primary-button" href={applicationStatus ? "/candidate/applications" : getJobHref(jobId, true)}>
-                      {isStarted ? "Continue tracking" : isApplied ? "View application" : "Apply"} <ExternalLink size={14} />
+                      {isStarted ? "Continue tracking" : isApplied ? "View application" : "Prepare application"} <ExternalLink size={14} />
                     </Link>
                   </div>
                 </footer>
@@ -550,6 +580,33 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           Next
         </button>
       </nav>
+      <LiveMarkets key={JSON.stringify([values.q, values.location])} query={values.q} location={values.location} basePath={basePath} />
+      <section className="cs-job-portals" aria-labelledby="cs-job-portals-title">
+        <div className="cs-job-portals-heading">
+          <div>
+            <h2 id="cs-job-portals-title">Explore external job portals</h2>
+            <p>These links open portal searches, not individual CareerSphere job listings.</p>
+          </div>
+        </div>
+        <div className="cs-job-portals-grid">
+          {portalLinks.map((portal) => (
+            <a
+              key={portal.id}
+              className="cs-job-portal-card"
+              href={portal.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="cs-job-portal-card-title">
+                <strong>{portal.name}</strong>
+                <ExternalLink size={14} aria-hidden="true" />
+              </span>
+              <span>{portal.description}</span>
+              <small>{portal.limitation}</small>
+            </a>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

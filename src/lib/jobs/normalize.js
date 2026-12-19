@@ -19,7 +19,11 @@ export const normalizedJobInputSchema = z.object({
   expiresAt: z.coerce.date().nullable().default(null),
   source: z.string().trim().min(1).max(60),
   sourceName: z.string().trim().min(1).max(100),
-  sourceUrl: z.string().url().max(2000),
+  sourceUrl: z.string().url().max(2000).refine(value => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+  }),
   externalId: z.string().trim().min(1).max(200),
 });
 

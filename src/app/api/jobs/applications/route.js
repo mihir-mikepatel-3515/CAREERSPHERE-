@@ -29,8 +29,11 @@ const applicationSchema = z.object({
   notes: z.string().max(12000).optional(),
   interviewAt: z.string().datetime({ offset: true }).nullable().optional(),
   appliedAt: z.string().datetime({ offset: true }).optional(),
+  portfolioUrl: z.string().max(1000).refine(value => !value || Boolean(getSafeHttpUrl(value)), "Invalid portfolio URL.").optional(),
+  followUp: z.string().date().optional(),
   manual: z.boolean().optional().default(false),
-}).refine((value) => value.manual || Boolean(value.resumeId || value.resumeFile), {
+}).refine(value => !value.manual || /^MANUAL-[0-9]+$/.test(value.jobId), {message:"Use the application workflow for listed jobs."})
+.refine((value) => value.manual || Boolean(value.resumeId || value.resumeFile), {
   message: "Choose a saved resume or upload a file.",
 }).refine((value) => value.manual || (!value.status && !value.appliedAt), {
   message: "Application status is confirmed in the Job Tracker after starting.",
@@ -53,6 +56,10 @@ function mapApplication(row) {
       : row.resume_file_path ? { fileName: row.resume_file_path.split("/").at(-1), resumeFile: row.resume_file_path } : null,
     coverLetter: row.cover_letter || "",
     coverLetterId: row.cover_letter_id || "",
+    portfolioUrl: getSafeHttpUrl(row.portfolio_url || ""),
+    followUp: row.follow_up_at || "",
+    timeline: row.application_events?.map(event => ({status:event.status,date:event.created_at,note:"Status changed"}))
+      .sort((a,b) => a.date.localeCompare(b.date)),
     notes: row.notes || "",
     interviewDate: row.interview_at || "",
     status: row.status,
@@ -105,6 +112,9 @@ export async function GET(request) {
   if (!user) return Response.json({ success: false, message: "Sign in required." }, { status: 401 });
   try {
     const supabase = await createClient();
+    if (new URL(request.url).searchParams.get("eligibility") === "1") {
+      return Response.json(await getApplicationEligibility(supabase,user),{headers:{"Cache-Control":"private, no-store"}});
+    }
     const { data, error } = await supabase.from("applications").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
     if (error) throw error;
     return Response.json({ success: true, applications: (data || []).map(mapApplication) });
@@ -130,7 +140,7 @@ export async function POST(request) {
     let job = null;
     if (jobUuid.success) {
       const { data, error } = await supabase.from("jobs").select("id,title,company,location_text,city,state,country,source_name,source_url,job_type")
-        .eq("id", jobUuid.data).maybeSingle();
+        .eq("id", jobUuid.data).eq("status","active").or("expires_at.is.null,expires_at.gt." + new Date().toISOString()).maybeSingle();
       if (error) throw error;
       job = data;
       if (!job) return Response.json({ success: false, code: "JOB_UNAVAILABLE", message: "This job is no longer available." }, { status: 410 });
@@ -162,6 +172,8 @@ export async function POST(request) {
     }
 
     const insertPayload = buildApplicationInsert(user.id, parsed.data, job);
+    insertPayload.portfolio_url = parsed.data.portfolioUrl || null;
+    insertPayload.follow_up_at = parsed.data.followUp || null;
     const { data: application, error } = await supabase.from("applications").insert(insertPayload).select("*").single();
     if (error?.code === "23505") return Response.json({ success: false, message: "You have already tracked this job." }, { status: 409 });
     if (error) throw error;

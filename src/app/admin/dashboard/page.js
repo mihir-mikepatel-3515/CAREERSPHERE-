@@ -8,7 +8,7 @@ import { migrateLegacyAdminData } from "@/lib/admin/legacyJobsMigration";
 
 export default function AdminDashboardPage() {
   const [dashboard, setDashboard] = useState({ stats: {}, recentJobs: [] });
-  const [memberCount, setMemberCount] = useState(0);
+
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -16,13 +16,10 @@ export default function AdminDashboardPage() {
     (async () => {
       try {
         await migrateLegacyAdminData();
-        const [summary, members] = await Promise.all([
-          adminApi("/api/admin/dashboard"),
-          adminApi("/api/admin/users"),
-        ]);
+        const summary = await adminApi("/api/admin/dashboard");
         if (!active) return;
         setDashboard(summary);
-        setMemberCount(Array.isArray(members.users) ? members.users.length : 0);
+
       } catch (loadError) {
         if (active) setError(loadError.message || "Unable to load dashboard data.");
       }
@@ -39,7 +36,7 @@ export default function AdminDashboardPage() {
       <section className="cs-admin-stats">
         <div className="cs-admin-stat-card"><span>All Job Listings</span><strong>{Number(stats.totalJobs || 0).toLocaleString()}</strong><small>Supabase Postgres</small></div>
         <div className="cs-admin-stat-card"><span>Active Listings</span><strong>{Number(stats.activeJobs || 0).toLocaleString()}</strong><small>Visible on public search</small></div>
-        <div className="cs-admin-stat-card"><span>Registered Members</span><strong>{memberCount.toLocaleString()}</strong><small>Supabase Auth accounts</small></div>
+        <div className="cs-admin-stat-card"><span>Registered Members</span><strong>{Number(stats.members || 0).toLocaleString()}</strong><small>Registered profiles</small></div>
         <div className="cs-admin-stat-card"><span>Categories</span><strong>{Number(stats.categories || 0).toLocaleString()}</strong><small>Admin-managed filters</small></div>
         <div className="cs-admin-stat-card"><span>Remote Roles</span><strong>{Number(stats.remoteJobs || 0).toLocaleString()}</strong><small>Active remote listings</small></div>
         <div className="cs-admin-stat-card"><span>Open Reports</span><strong>{Number(stats.unresolvedReports || 0).toLocaleString()}</strong><small>Reported job listings</small></div>
@@ -48,6 +45,7 @@ export default function AdminDashboardPage() {
       <div className="cs-admin-card">
         <div className="cs-admin-page-head"><div><h2>Quick Management</h2><p>Open core admin workflows.</p></div></div>
         <div className="cs-admin-actions">
+          <Link href="/admin/operations" className="cs-admin-btn-secondary">Insights &amp; support</Link>
           <Link href="/admin/jobs" className="cs-admin-btn"><BriefcaseBusiness size={16} /> Manage Jobs</Link>
           <Link href="/admin/users" className="cs-admin-btn-secondary"><Users size={16} /> View Members</Link>
           <Link href="/admin/categories" className="cs-admin-btn-secondary"><FolderOpen size={16} /> Manage Categories</Link>

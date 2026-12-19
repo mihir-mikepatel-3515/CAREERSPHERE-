@@ -16,6 +16,7 @@ export function useWorkspaceNotifications(pathname, memberId) {
 
   useEffect(() => {
     let cancelled = false;
+    let updates = [];
     function refresh() {
       if (cancelled) return;
       const member = getCurrentMember();
@@ -36,7 +37,7 @@ export function useWorkspaceNotifications(pathname, memberId) {
       const apps = getApplications();
       const saved = getSavedJobs();
 
-      const generated = [];
+      const generated = [...updates];
 
       if (pending.length > 0) {
         generated.push({
@@ -112,9 +113,20 @@ export function useWorkspaceNotifications(pathname, memberId) {
 
     const events = ["storage", "focus", "careersphere-profile-updated", "careersphere-jobs-updated"];
     queueMicrotask(refresh);
+    const controller = new AbortController();
+    if (memberId) {
+      fetch("/api/updates",{signal:controller.signal,cache:"no-store"})
+        .then(response => response.ok ? response.json() : [])
+        .then(rows => {
+          updates = rows.map(row => ({ id: "news-" + row.id, title: row.title, detail: row.body,
+            href: "/candidate/dashboard", cta: "Dashboard", type: "announcement" }));
+          refresh();
+        }).catch(() => { /* Keep locally generated alerts available when offline. */ });
+    }
     events.forEach(event => window.addEventListener(event, refresh));
     return () => {
       cancelled = true;
+      controller.abort();
       events.forEach(event => window.removeEventListener(event, refresh));
     };
   }, [pathname, memberId]);

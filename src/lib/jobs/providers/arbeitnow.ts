@@ -17,13 +17,14 @@ export async function fetchJobs(): Promise<NormalizedJob[]> {
       category: job.tags?.[0] || "Other",
       skills: skillsFrom(job.tags),
       description: job.description,
-      postedAt: job.created_at,
+      postedAt: new Date(Number(job.created_at) * 1000),
       source: "arbeitnow",
       sourceName: "Arbeitnow",
       sourceUrl: sourceUrl(job.url),
       externalId: String(job.slug || job.url || ""),
     })).filter(Boolean) as NormalizedJob[]);
     next = sourceUrl(body?.links?.next);
+    if (next && new URL(next).origin !== "https://www.arbeitnow.com") break;
     if (next) await wait(300);
   }
   return output;

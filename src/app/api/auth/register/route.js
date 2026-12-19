@@ -17,6 +17,9 @@ export async function POST(request) {
   const body = await request.json().catch(() => null);
   if (process.env.DEMO_OTP_ENABLED === "true" && !demoEnabled()) return jsonError("Demo registration is disabled in this environment.",403);
   if (body?.action && !demoEnabled()) return jsonError("Demo verification unavailable.",403);
+  if (demoEnabled() && !["start", "email", "mobile", "create", "resend", "cancel"].includes(body?.action)) {
+    return jsonError("Choose a valid registration step.", 400);
+  }
   const verification = demoEnabled() && body?.action !== "start";
   const rateLimited = verification
     ? await enforceRateLimit(request, "demo-step", { limit: 30, windowSeconds: 600 })

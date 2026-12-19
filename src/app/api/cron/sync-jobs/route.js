@@ -16,7 +16,7 @@ export async function GET(request) {
   const action = new URL(request.url).searchParams.get("action");
   try {
     if (action === "enqueue") {
-      return Response.json({ success: true, ...(await enqueueSyncQueue()), completedAt: new Date().toISOString() });
+      return Response.json({ success: true, ...(await enqueueSyncQueue()), ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000 })), completedAt: new Date().toISOString() });
     }
     return Response.json({ success: true, ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000 })) });
   } catch (error) {

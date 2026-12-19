@@ -8,11 +8,11 @@ async function findCandidateJobAndSimilar(jobId) {
   return findPublicJobAndSimilar(jobId);
 }
 
-export async function generateMetadata({ params }) {
-  const { jobId } = await params;
-  const { job } = await findCandidateJobAndSimilar(jobId);
-  return { title: job ? `${job.title} | CareerSphere` : "Job not found | CareerSphere" };
-}
+// Private workspace details load behind MemberGuard. Avoid a second job lookup for metadata.
+export const metadata = {
+  title: "Job details | CareerSphere",
+  robots: { index: false, follow: false },
+};
 
 async function CandidateJobDetailsContent({ params }) {
   const { jobId } = await params;

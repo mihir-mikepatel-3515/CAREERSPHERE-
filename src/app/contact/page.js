@@ -23,7 +23,8 @@ export default function ContactPage() {
     setError("");
   }
 
-  function handleSubmit(event) {
+  const [sending,setSending] = useState(false);
+  async function handleSubmit(event) {
     event.preventDefault();
     setError("");
     const cleanName = form.name.trim();
@@ -43,23 +44,23 @@ export default function ContactPage() {
       return;
     }
 
+    if (sending) return;
+    setSending(true);
     try {
-      const prev = JSON.parse(localStorage.getItem("careersphere-contact-messages") || "[]");
-      localStorage.setItem(
-        "careersphere-contact-messages",
-        JSON.stringify([
-          {
-            id: `MSG-${Date.now()}`,
-            name: cleanName,
-            email: cleanEmail,
-            topic: form.topic,
-            message: cleanMsg,
-            createdAt: new Date().toISOString(),
-          },
-          ...(Array.isArray(prev) ? prev : []),
-        ])
-      );
-    } catch {}
+      const response = await fetch("/api/contact", {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(form),
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        setError(result.message || "Could not send your request.");
+        return;
+      }
+    } catch {
+      setError("Unable to connect. Your draft is still here.");
+      return;
+    } finally {
+      setSending(false);
+    }
 
     setSubmitted(true);
     toast.success("Message saved! Thanks for contacting CareerSphere.");
@@ -143,7 +144,7 @@ export default function ContactPage() {
                 />
               </label>
 
-              <button type="submit" className="primary-btn">
+              <button type="submit" disabled={sending} className="primary-btn">
                 Send Message →
               </button>
 
@@ -155,8 +156,7 @@ export default function ContactPage() {
 
               {submitted && (
                 <p className="cs-contact-success" role="status">
-                  Thank you for reaching out. Your message has been recorded in
-                  this preview environment.
+                  Thank you for reaching out. Your request is in the support inbox.
                 </p>
               )}
             </form>

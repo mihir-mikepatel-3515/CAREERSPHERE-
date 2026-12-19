@@ -24,7 +24,7 @@ import {
 import { getProfileData } from "@/lib/profileManager";
 import { downloadCoverLetterDoc } from "@/lib/resumeExport";
 import { listResumes } from "@/services/resumeService";
-import { getAllJobs } from "@/services/jobService";
+import { getAllJobs, getManagedJobById } from "@/services/jobService";
 import { COVER_LETTER_EXAMPLES } from "@/data/examplesData";
 import AIProviderSelector from "@/app/components/ai/AIProviderSelector";
 import { generateCareerSphereAI } from "@/lib/aiClient";
@@ -131,6 +131,7 @@ function CoverLetterSheet({ letter, profile, todayStr }) {
 
 function CoverLetterStudioContent() {
   const searchParams = useSearchParams();
+  const targetId = searchParams.get("jobId");
   const exampleId = searchParams.get("example");
 
   const [profile, setProfile] = useState(null);
@@ -166,6 +167,20 @@ function CoverLetterStudioContent() {
       getAllJobs().then((rows) => { if (!cancelled) setJobs(rows); }).catch(() => { if (!cancelled) setJobs([]); });
 
       let existing = listCoverLetters();
+      if (targetId) {
+        getManagedJobById(targetId).then(job => {
+          if (cancelled) return;
+          if (!job) { setMessage("This listing is no longer available."); return; }
+          setJobs(rows => [job,...rows.filter(row => row.id !== job.id)]);
+          const saved = listCoverLetters().find(letter => letter.linkedJobId === job.id);
+          if (saved) { setActiveId(saved.id); return; }
+          const created = createCoverLetter({linkedJobId:job.id, title:job.title + " — " + job.company,
+            jobTitle:job.title, companyName:job.company, jobDescription:job.description,
+            ...buildStarterDraft(loadedProfile,job)});
+          setLetters(created.letters);
+          setActiveId(created.letter.id);
+        }).catch(()=>{if (!cancelled) setMessage("Could not load this job.");});
+      }
       if (exampleId) {
         const ex = COVER_LETTER_EXAMPLES.find((item) => item.id === exampleId);
         if (ex) {
@@ -206,7 +221,7 @@ function CoverLetterStudioContent() {
       setHydrated(true);
     });
     return () => { cancelled = true; };
-  }, [exampleId]);
+  }, [exampleId,targetId]);
 
   const activeLetter = useMemo(
     () => letters.find((item) => item.id === activeId) || letters[0] || null,
@@ -438,6 +453,7 @@ function CoverLetterStudioContent() {
         <header className="resume-studio-topbar">
           <div>
             <span className="resume-eyebrow">CAREERSPHERE · COVER LETTER STUDIO</span>
+            {targetId && <a className="cs-text-link" href={"/candidate/jobs/"+encodeURIComponent(targetId)+"?apply=1"}>Return to application</a>}
             <h1>{activeLetter.title || "Cover Letter"}</h1>
             <p>
               Craft job-specific cover letters grounded in your approved Master Profile and matched to your resume design.

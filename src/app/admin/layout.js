@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getRequestSessionUser } from "@/lib/server/authStore";
@@ -18,6 +19,7 @@ export default function AdminLayout({ children }) {
 }
 
 async function AuthorizedAdmin({ children }) {
+  await connection();
   const user = await getRequestSessionUser();
   if (!user) redirect("/admin/login");
   if (user.role !== "admin") redirect("/candidate/dashboard");

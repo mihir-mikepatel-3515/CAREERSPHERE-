@@ -1,3 +1,4 @@
+import { stripHtml } from "@/lib/sanitizeText";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
@@ -24,7 +25,7 @@ function mapJob(row) {
     employmentType: row.job_type,
     category: row.category || "Other",
     skills: Array.isArray(row.skills) ? row.skills : [],
-    description: row.snippet || "",
+    description: stripHtml(row.snippet, { preserveParagraphs: false }).replace(/<[a-z/][^>]*$/i, "").trim(),
     salaryMin: row.salary_min,
     salaryMax: row.salary_max,
     currency: row.currency || "",
@@ -44,7 +45,14 @@ export async function GET(request) {
   await connection();
   const rateLimited = await enforceRateLimit(request, "public-job-search", { limit: 60, windowSeconds: 60 });
   if (rateLimited) return rateLimited;
-  const parsed = jobSearchQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  const params = new URL(request.url).searchParams;
+  if (!params.has("q") && params.has("keyword")) params.set("q",params.get("keyword"));
+  if (/^(remote|work from home|wfh)$/i.test(params.get("location")?.trim() || "")) {
+    params.set("remote","true");
+    params.delete("location");
+  }
+  if (!params.has("sort")) params.set("sort","relevance");
+  const parsed = jobSearchQuerySchema.safeParse(Object.fromEntries(params));
   if (!parsed.success) {
     return Response.json({ success: false, message: "Invalid job search filters." }, { status: 400 });
   }

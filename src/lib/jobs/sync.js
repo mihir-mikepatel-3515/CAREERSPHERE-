@@ -2,7 +2,7 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { JOB_PROVIDERS } from "./providers";
-import { stableJson, upsertProviderJobs } from "./sync-core.mjs";
+import { UPSERT_BATCH_SIZE, stableJson, upsertProviderJobs } from "./sync-core.mjs";
 
 const DEFAULT_BATCH_UNITS = 2;
 const MAX_ATTEMPTS = 6;
@@ -67,7 +67,7 @@ async function processUnit(supabase, queueItem, provider) {
     const response = await provider.fetchJobs({ params: queueItem.params || {}, cursor: queueItem.cursor || {} });
     const jobs = Array.isArray(response) ? response : response.jobs || [];
     fetched = jobs.length;
-    const persisted = await upsertProviderJobs(supabase, jobs);
+    const persisted = await upsertProviderJobs(supabase, [...new Map(jobs.filter(job => !job.expiresAt || new Date(job.expiresAt) > new Date()).map(job => [job.externalId, job])).values()]);
     inserted = persisted.inserted;
     updated = persisted.updated;
     const hasMore = !Array.isArray(response) && Boolean(response.hasMore);
@@ -112,7 +112,7 @@ async function expireStaleJobs(supabase) {
   const archivedAt = new Date(now - 90 * 86400000).toISOString();
   const [{ error: expireError }, { error: archiveError }] = await Promise.all([
     supabase.from("jobs").update({ status: "expired", updated_at: new Date().toISOString() })
-      .eq("status", "active").neq("source", "careersphere").lt("updated_at", expiredAt),
+      .eq("status", "active").neq("source", "careersphere").or(`updated_at.lt.${expiredAt},expires_at.lte.${new Date(now).toISOString()}`),
     supabase.from("jobs").update({ status: "hidden", updated_at: new Date().toISOString() })
       .eq("status", "expired").neq("source", "careersphere").lt("updated_at", archivedAt),
   ]);

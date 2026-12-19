@@ -2,7 +2,7 @@ import { makeNormalizedJob, fetchJson, sourceUrl, normalizeJobType, salaryValue,
 import type { NormalizedJob } from "../types";
 
 export async function fetchJobs(): Promise<NormalizedJob[]> {
-  const params = new URLSearchParams({ limit: "1000" });
+  const params = new URLSearchParams({ limit: "100" });
   const body = await fetchJson(`https://remotive.com/api/remote-jobs?${params}`, {}, "Remotive");
   const rows = Array.isArray(body?.jobs) ? body.jobs : [];
   return rows.map((job: any) => makeNormalizedJob({

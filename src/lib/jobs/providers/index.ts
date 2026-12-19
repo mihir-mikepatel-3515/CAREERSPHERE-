@@ -1,3 +1,4 @@
+import { employer } from "./employer";
 import * as adzuna from "./adzuna";
 import * as jooble from "./jooble";
 import * as remoteok from "./remoteok";
@@ -11,6 +12,7 @@ import * as upwork from "./upwork";
 import * as naukri from "./naukri";
 
 export const JOB_PROVIDERS = [
+  employer("greenhouse", "Greenhouse"), employer("lever", "Lever"), employer("ashby", "Ashby"),
   { id: "adzuna", name: "Adzuna", fetchJobs: adzuna.fetchJobs, buildUnits: adzuna.buildUnits, configured: adzuna.configured },
   { id: "jooble", name: "Jooble", fetchJobs: jooble.fetchJobs, buildUnits: jooble.buildUnits, configured: jooble.configured },
   { id: "remoteok", name: "RemoteOK", fetchJobs: remoteok.fetchJobs },

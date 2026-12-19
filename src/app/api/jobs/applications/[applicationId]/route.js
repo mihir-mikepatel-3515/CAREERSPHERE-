@@ -1,3 +1,4 @@
+import { getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
 import { z } from "zod";
 import { getRequestSessionUser } from "@/lib/server/authStore";
 import { createClient } from "@/lib/supabase/server";
@@ -6,6 +7,7 @@ const idSchema = z.string().uuid();
 const updateSchema = z.object({
   status: z.enum(["started", "applied", "interview", "rejected", "offer", "withdrawn"]).optional(),
   confirmedExternalSubmission: z.boolean().optional().default(false),
+  followUp: z.string().date().nullable().optional(),
   notes: z.string().max(12000).optional(),
   interviewAt: z.string().datetime({ offset: true }).nullable().optional(),
   coverLetter: z.string().max(12000).optional(),
@@ -31,6 +33,10 @@ function mapApplication(row) {
       : row.resume_file_path ? { fileName: row.resume_file_path.split("/").at(-1), resumeFile: row.resume_file_path } : null,
     coverLetter: row.cover_letter || "",
     coverLetterId: row.cover_letter_id || "",
+    portfolioUrl: getSafeHttpUrl(row.portfolio_url || ""),
+    followUp: row.follow_up_at || "",
+    timeline: row.application_events?.map(event => ({status:event.status,date:event.created_at,note:"Status changed"}))
+      .sort((a,b) => a.date.localeCompare(b.date)),
     notes: row.notes || "",
     interviewDate: row.interview_at || "",
     status: row.status,
@@ -48,7 +54,7 @@ export async function GET(request, { params }) {
   if (!parsedId.success) return Response.json({ success: false, message: "Application not found." }, { status: 404 });
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("applications").select("*").eq("id", parsedId.data).eq("user_id", user.id).maybeSingle();
+    const { data, error } = await supabase.from("applications").select("*,application_events(status,created_at)").eq("id", parsedId.data).eq("user_id", user.id).maybeSingle();
     if (error) throw error;
     if (!data) return Response.json({ success: false, message: "Application not found." }, { status: 404 });
     return Response.json({ success: true, application: mapApplication(data) });
@@ -65,6 +71,7 @@ export async function PATCH(request, { params }) {
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsedId.success || !parsed.success) return Response.json({ success: false, message: "Invalid application update." }, { status: 400 });
   const update = { updated_at: new Date().toISOString() };
+  if (parsed.data.followUp !== undefined) update.follow_up_at = parsed.data.followUp;
   if (parsed.data.notes !== undefined) update.notes = parsed.data.notes;
   if (parsed.data.interviewAt !== undefined) update.interview_at = parsed.data.interviewAt;
   if (parsed.data.coverLetter !== undefined) update.cover_letter = parsed.data.coverLetter;
@@ -104,7 +111,7 @@ export async function PATCH(request, { params }) {
       }
       if (parsed.data.status === "started") update.applied_at = null;
     }
-    const { data, error } = await supabase.from("applications").update(update).eq("id", parsedId.data).eq("user_id", user.id).select("*").maybeSingle();
+    const { data, error } = await supabase.from("applications").update(update).eq("id", parsedId.data).eq("user_id", user.id).select("*,application_events(status,created_at)").maybeSingle();
     if (error) throw error;
     if (!data) return Response.json({ success: false, message: "Application not found." }, { status: 404 });
     return Response.json({ success: true, application: mapApplication(data) });

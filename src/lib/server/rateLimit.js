@@ -19,10 +19,12 @@ export async function enforceRateLimit(request, scope, { limit = 60, windowSecon
       { status: 503 }
     );
   }
+  // Let Next.js defer header-dependent routes to request time before catching RPC failures.
+  const keyHash = requestIdentity(request, scope, userId);
   try {
     const supabase = createSupabaseAdminClient();
     const { data, error } = await supabase.rpc("consume_api_rate_limit", {
-      p_key_hash: requestIdentity(request, scope, userId),
+      p_key_hash: keyHash,
       p_limit: limit,
       p_window_seconds: windowSeconds,
     });

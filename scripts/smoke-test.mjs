@@ -5,7 +5,7 @@ const baseUrl = process.env.CAREERSPHERE_BASE_URL || "http://127.0.0.1:3000";
 
 const publicPageRoutes = [
   "/", "/about", "/contact", "/privacy", "/terms", "/register", "/signin",
-  "/forgot-password", "/reset-password", "/jobs", "/jobs/CS002", "/templates",
+  "/forgot-password", "/reset-password", "/jobs", "/templates",
   "/resume-examples", "/cover-letter-examples", "/resources", "/admin/login",
 ];
 
@@ -26,6 +26,15 @@ async function skipWhenRateLimitSetupMissing(response, testContext) {
   testContext.skip("Requires the Supabase server key and applied API rate-limit migration.");
   return true;
 }
+
+test("indexed job details resolve when listings exist", async t => {
+  const response = await fetch(new URL("/api/job-board", baseUrl));
+  assert.equal(response.status, 200);
+  const { jobs } = await response.json();
+  if (!jobs.length) return t.skip("No indexed vacancies");
+  const detail = await fetch(new URL("/jobs/" + encodeURIComponent(jobs[0].id), baseUrl));
+  assert.equal(detail.status, 200);
+});
 
 test("public pages return successful responses", async () => {
   const failures = [];
@@ -65,10 +74,11 @@ test("homepage keeps CareerSphere tools and job markets in separate sections", a
   for (const expected of [
     'id="home-templates"',
     'id="home-examples"',
-    "The Smarter Online",
-    "Resume Builder",
+    "CAREERSPHERE ALL-IN-ONE CAREER STUDIO",
+    "Resume, Cover Letter &amp; Live Portfolio",
     "Get Inspired by Real CareerSphere Resume Examples",
-    "Create My Resume Now",
+    "Get Started Free",
+    'id="home-job-search-query"',
   ]) {
     assert.ok(html.includes(expected), `homepage is missing ${expected}`);
   }

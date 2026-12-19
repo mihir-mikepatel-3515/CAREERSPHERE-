@@ -22,6 +22,7 @@ import ThemeToggle from "@/app/components/common/ThemeToggle";
 
 const links = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+  { label: "Operations", href: "/admin/operations", icon: RefreshCw },
   { label: "Manage Jobs", href: "/admin/jobs", icon: BriefcaseBusiness },
   { label: "Reported Jobs", href: "/admin/jobs/reports", icon: Flag },
   { label: "Job Sync", href: "/admin/jobs/sync", icon: RefreshCw },

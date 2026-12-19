@@ -1,3 +1,5 @@
+import { stripHtml } from "@/lib/sanitizeText";
+import { connection } from "next/server";
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +20,7 @@ export function normalizePublicJob(row) {
     salary: row.salary_min || row.salary_max
       ? `${row.currency || ""} ${row.salary_min ?? ""}${row.salary_max ? ` – ${row.salary_max}` : ""}`.trim()
       : "Salary not specified",
-    description: row.snippet || "",
+    description: stripHtml(row.snippet, { preserveParagraphs: false }).replace(/<[a-z/][^>]*$/i, "").trim(),
     posted: row.posted_at ? new Date(row.posted_at).toLocaleDateString() : "Recently posted",
     sourceName: row.source_name,
     sourceUrl: row.source_url || "",
@@ -30,14 +32,15 @@ export function normalizePublicJob(row) {
 }
 
 export async function findPublicJobAndSimilar(jobId) {
+  await connection();
   if (!getSupabasePublicConfig()) {
     return { job: null, similarJobs: [] };
   }
   const supabase = await createClient();
-  const { data: row, error } = await supabase.from("jobs").select("*").eq("id", jobId).eq("status", "active").maybeSingle();
+  const { data: row, error } = await supabase.from("jobs").select("*").eq("id", jobId).eq("status", "active").or("expires_at.is.null,expires_at.gt." + new Date().toISOString()).maybeSingle();
   if (error || !row) return { job: null, similarJobs: [] };
   const { data: similarRows } = row.category
-    ? await supabase.from("jobs").select("*").eq("status", "active").eq("category", row.category).neq("id", row.id).order("posted_at", { ascending: false }).limit(4)
+    ? await supabase.from("jobs").select("*").eq("status", "active").or("expires_at.is.null,expires_at.gt." + new Date().toISOString()).eq("category", row.category).neq("id", row.id).order("posted_at", { ascending: false }).limit(4)
     : { data: [] };
   return {
     job: normalizePublicJob(row),

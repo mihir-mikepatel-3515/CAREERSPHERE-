@@ -25,6 +25,7 @@ import {
 
 import {
   getProfileData,
+  calculateProfileCompletion,
   canAccessPortfolio,
 } from "@/lib/profileManager";
 import { useAuth } from "@/context/AuthContext";
@@ -77,6 +78,7 @@ export default function PortfolioPage() {
   const { currentUser } = useAuth();
   const toast = useToast();
   const [profile, setProfile] = useState(null);
+  const completion = profile ? calculateProfileCompletion(profile) : 0;
   const [portfolios, setPortfolios] = useState([]);
   const [activePortfolioId, setActivePortfolioId] = useState(null);
 

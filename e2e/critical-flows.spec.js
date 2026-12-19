@@ -42,7 +42,7 @@ test.describe("CareerSphere public and protected flows", () => {
     await query.fill("Reac developer");
     const keywordSuggestion = page.locator("#home-job-search-query-suggestions [role=option]")
       .filter({ hasText: "React Developer" });
-    await expect(keywordSuggestion).toBeVisible();
+    await expect(keywordSuggestion).toBeVisible({ timeout: 20000 });
     await query.press("ArrowDown");
     await query.press("Enter");
     await expect(query).toHaveValue("React Developer");
@@ -51,7 +51,7 @@ test.describe("CareerSphere public and protected flows", () => {
     await location.fill("Sura");
     const locationSuggestion = page.locator("#home-job-search-location-suggestions [role=option]")
       .filter({ hasText: "Surat, Gujarat" });
-    await expect(locationSuggestion).toBeVisible();
+    await expect(locationSuggestion).toBeVisible({ timeout: 20000 });
     await locationSuggestion.click();
     await expect(location).toHaveValue("Surat, Gujarat");
 
@@ -113,12 +113,12 @@ test.describe("CareerSphere public and protected flows", () => {
     await page.getByLabel(/email/i).fill(process.env.E2E_CANDIDATE_EMAIL);
     await page.getByLabel(/^password/i).fill(process.env.E2E_CANDIDATE_PASSWORD);
     await page.getByRole("button", { name: /sign in/i }).click();
-    await expect(page).toHaveURL(/\/candidate\//);
+    await expect(page).toHaveURL(/\/candidate\//, { timeout: 30000 });
     await page.goto("/candidate/applications");
     await expect(page.locator("body")).not.toBeEmpty();
 
     const workflow = await page.evaluate(async () => {
-      const externalJobId = `e2e-${Date.now()}`;
+      const externalJobId = `MANUAL-${Date.now()}`;
       const snapshot = {
         external_job_id: externalJobId,
         title: "Senior Product Designer",

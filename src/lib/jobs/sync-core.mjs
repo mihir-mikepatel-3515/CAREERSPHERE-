@@ -56,13 +56,23 @@ export async function upsertProviderJobs(supabase, jobs) {
     const source = batch[0]?.source;
     if (!source) continue;
     const externalIds = batch.map((job) => job.externalId);
-    const { data: existing, error: lookupError } = await supabase
-      .from("jobs")
-      .select("external_id")
-      .eq("source", source)
-      .in("external_id", externalIds);
-    if (lookupError) throw lookupError;
-    const existingIds = new Set((existing || []).map((row) => row.external_id));
+    // PostgREST encodes IN lists in the URL. Bound encoded bytes separately from write batches.
+    const existingIds = new Set();
+    for (let first = 0; first < externalIds.length;) {
+      let size = 0;
+      const ids = [];
+      while (first < externalIds.length) {
+        const id = externalIds[first];
+        size += encodeURIComponent(id).length + 12;
+        if (ids.length && size > 4800) break;
+        ids.push(id);
+        first++;
+      }
+      const { data, error } = await supabase.from("jobs").select("external_id")
+        .eq("source", source).in("external_id", ids);
+      if (error) throw error;
+      for (const row of data || []) existingIds.add(row.external_id);
+    }
     const { error } = await supabase
       .from("jobs")
       .upsert(batch.map((job) => toDatabaseJob(job)), { onConflict: "source,external_id" });

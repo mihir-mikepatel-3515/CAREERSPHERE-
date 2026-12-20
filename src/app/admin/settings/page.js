@@ -6,7 +6,7 @@ import { Save } from "lucide-react";
 import {
   DEFAULT_ADMIN_SETTINGS,
   getAdminSettings,
-  saveAdminSettings,
+
 } from "@/lib/adminAuth";
 import { useToast } from "@/context/ToastContext";
 import AIHubPanel from "@/app/components/admin/AIHubPanel";
@@ -16,19 +16,42 @@ export default function AdminSettingsPage() {
   const [settings, setSettings] = useState(DEFAULT_ADMIN_SETTINGS);
   const [message, setMessage] = useState("");
 
+  const [ready,setReady] = useState(false);
+  const [saving,setSaving] = useState(false);
+
   useEffect(() => {
-    queueMicrotask(() =>
-      setSettings(getAdminSettings())
-    );
+    const controller = new AbortController();
+    fetch("/api/contact/settings",{cache:"no-store",signal:controller.signal})
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        setSettings(data.settings || getAdminSettings());
+        setReady(true);
+      }).catch(() => {
+        if (!controller.signal.aborted) setMessage("Settings unavailable. Reload to retry.");
+      });
+    return () => controller.abort();
   }, []);
 
-  function handleSave(event) {
+  async function handleSave(event) {
     event.preventDefault();
-    const ok = saveAdminSettings(settings);
-    const msg = ok ? "Admin platform settings saved locally." : "Unable to save settings.";
-    setMessage(msg);
-    if (ok) toast.success(msg);
-    else toast.error(msg);
+    if (!ready || saving) return;
+    setSaving(true);
+    try {
+      const {siteName,supportEmail,introduction = ""} = settings;
+      const response = await fetch("/api/admin/settings", {
+        method:"PUT", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({siteName,supportEmail,introduction}),
+      });
+      if (!response.ok) throw new Error();
+      setMessage("Contact page updated.");
+      toast.success("Contact page updated.");
+    } catch {
+      setMessage("Unable to publish. Check your details and try again.");
+      toast.error("Unable to publish.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -36,7 +59,7 @@ export default function AdminSettingsPage() {
       <div className="cs-admin-page-head">
         <div>
           <h1>Platform Settings</h1>
-          <p>Configure CareerSphere workspace defaults in this browser.</p>
+          <p>Publish the name, support address and introduction shown on the public contact page.</p>
         </div>
       </div>
 
@@ -44,7 +67,7 @@ export default function AdminSettingsPage() {
         <form className="cs-admin-form" onSubmit={handleSave}>
           <div className="cs-admin-field">
             <label htmlFor="set-site">Site Name</label>
-            <input
+            <input required disabled={!ready || saving}
               id="set-site"
               value={settings.siteName}
               onChange={(e) => setSettings({ ...settings, siteName: e.target.value })}
@@ -53,7 +76,7 @@ export default function AdminSettingsPage() {
 
           <div className="cs-admin-field">
             <label htmlFor="set-email">Support Email</label>
-            <input
+            <input required disabled={!ready || saving}
               id="set-email"
               type="email"
               value={settings.supportEmail}
@@ -62,14 +85,19 @@ export default function AdminSettingsPage() {
           </div>
 
 
+          <div className="cs-admin-field is-full">
+            <label htmlFor="contact-copy">Contact introduction</label>
+            <textarea id="contact-copy" maxLength={600} rows={4} value={settings.introduction || ""}
+              onChange={e => setSettings({...settings,introduction:e.target.value})} />
+          </div>
           {message && (
-            <p className="cs-admin-field is-full" style={{ color: "#047857", fontWeight: 600 }} role="status">
+            <p className="cs-admin-field is-full" style={{ color: "var(--text-primary)", fontWeight: 600 }} role="status">
               {message}
             </p>
           )}
 
           <div className="cs-admin-field is-full">
-            <button type="submit" className="cs-admin-btn">
+            <button disabled={!ready || saving} type="submit" className="cs-admin-btn">
               <Save size={16} /> Save Platform Settings
             </button>
           </div>

@@ -121,10 +121,11 @@ export default function PublicTemplatesPage() {
                 <Link
                   href={`/templates/${template.id}`}
                   className="resume-template-preview-button"
+                  aria-label={"Inspect template " + template.name}
                   style={{ textDecoration: "none" }}
                 >
                   <div className="resume-miniature-frame">
-                    <div className="resume-miniature-scaler">
+                    <div className="resume-miniature-scaler" inert aria-hidden="true">
                       <ResumeDocumentView
                         template={template.id}
                         profile={DEMO_PREVIEW_PROFILE}

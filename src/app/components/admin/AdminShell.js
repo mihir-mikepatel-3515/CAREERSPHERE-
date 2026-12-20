@@ -31,16 +31,39 @@ const links = [
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
-function AdminShellContent({ children }) {
+function AdminShellContent({ children, initialSession }) {
   const pathname = usePathname() || "/admin/dashboard";
   const router = useRouter();
   const isLoginPage = pathname === "/admin/login";
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [session, setSession] = useState(null);
-  const [checked, setChecked] = useState(false);
+  const [session, setSession] = useState(initialSession);
+  const [checked, setChecked] = useState(Boolean(initialSession));
   const accountMenuRef = useRef(null);
+  const menuToggle = useRef(null);
+  const navigation = useRef(null);
+  const current = links.filter(({href}) => pathname === href || pathname.startsWith(href + "/"))
+    .sort((a,b) => b.href.length - a.href.length)[0];
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const desktop = window.matchMedia("(min-width: 801px)");
+    const close = () => setMobileOpen(false);
+    const escape = event => {
+      if (event.key === "Escape") {
+        close();
+        menuToggle.current?.focus();
+      }
+    };
+    navigation.current?.querySelector("a[aria-current], a")?.focus();
+    desktop.addEventListener("change", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      desktop.removeEventListener("change", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (isLoginPage) {
@@ -124,7 +147,7 @@ function AdminShellContent({ children }) {
   }, [accountOpen]);
 
   useEffect(() => {
-    queueMicrotask(() => setAccountOpen(false));
+    queueMicrotask(() => { setAccountOpen(false); setMobileOpen(false); });
   }, [pathname]);
 
   if (isLoginPage) {
@@ -133,7 +156,7 @@ function AdminShellContent({ children }) {
 
   if (!checked || !session) {
     return (
-      <div style={{ padding: "48px 24px", textAlign: "center", color: "#475569" }}>
+      <div style={{ padding: "48px 24px", textAlign: "center", color: "var(--text-secondary)" }}>
         Verifying admin session...
       </div>
     );
@@ -145,12 +168,15 @@ function AdminShellContent({ children }) {
         type="button"
         className="cs-admin-mobile-toggle"
         onClick={() => setMobileOpen(!mobileOpen)}
+        ref={menuToggle}
         aria-label="Toggle admin menu"
+        aria-expanded={mobileOpen}
+        aria-controls="admin-navigation"
       >
         {mobileOpen ? <X /> : <Menu />}
       </button>
 
-      <aside className={`cs-admin-sidebar ${mobileOpen ? "open" : ""}`}>
+      <aside ref={navigation} id="admin-navigation" className={`cs-admin-sidebar ${mobileOpen ? "open" : ""}`}>
         <div className="cs-admin-brand">
           <span className="cs-admin-brand-icon">C</span>
           <span>CareerSphere</span>
@@ -158,15 +184,14 @@ function AdminShellContent({ children }) {
 
         <p className="cs-admin-label">ADMINISTRATION</p>
 
-        <nav className="cs-admin-nav">
+        <nav aria-label="Administration" className="cs-admin-nav">
           {links.map(({ label, href, icon: Icon }) => {
-            const active =
-              pathname === href ||
-              (href !== "/admin/dashboard" && pathname.startsWith(href + "/"));
+            const active = current?.href === href;
 
             return (
               <Link
                 key={href}
+                aria-current={active ? "page" : undefined}
                 href={href}
                 className={`cs-admin-link ${active ? "active" : ""}`}
                 onClick={() => setMobileOpen(false)}
@@ -204,11 +229,11 @@ function AdminShellContent({ children }) {
         />
       )}
 
-      <div className="cs-admin-main">
+      <div className="cs-admin-main" inert={mobileOpen}>
         <header className="cs-admin-topbar">
           <div>
             <span className="cs-admin-topbar-label">CareerSphere / Admin</span>
-            <h2>Administration Panel</h2>
+            <h2>{current?.label || "Administration Panel"}</h2>
           </div>
           <div className="cs-admin-user">
             <ThemeToggle />
@@ -265,8 +290,9 @@ function AdminShellContent({ children }) {
           inset: 0 auto 0 0;
           z-index: 100;
           width: 255px;
-          background: #102a43;
-          color: white;
+          background: var(--bg-surface);
+          color: var(--text-primary);
+          border-right: 1px solid var(--border-subtle);
           padding: 26px 17px;
           display: flex;
           flex-direction: column;
@@ -288,11 +314,11 @@ function AdminShellContent({ children }) {
           height: 36px;
           display: grid;
           place-items: center;
-          background: #3b82f6;
+          background: var(--bg-surface-muted); color: var(--accent-primary);
           border-radius: 10px;
         }
         .cs-admin-label {
-          color: #9fb3c8;
+          color: var(--text-secondary);
           font-size: 10px;
           font-weight: 700;
           letter-spacing: 1.5px;
@@ -312,7 +338,7 @@ function AdminShellContent({ children }) {
           display: flex;
           align-items: center;
           gap: 13px;
-          color: #d9e2ec;
+          color: var(--text-secondary);
           text-decoration: none;
           padding: 12px;
           border-radius: 9px;
@@ -329,13 +355,19 @@ function AdminShellContent({ children }) {
         }
         .cs-admin-link:hover,
         .cs-admin-link.active {
-          color: white;
-          background: #2563eb;
+          color: var(--text-primary);
+          background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-surface));
+        }
+        .cs-admin-link.active { box-shadow: inset 3px 0 var(--accent-primary); font-weight: 700; }
+        .cs-admin-layout :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+        @media (prefers-reduced-motion: no-preference) {
+          .cs-admin-content > div { animation: adminReveal .18s ease-out; }
+          @keyframes adminReveal { from {opacity:.5; transform:translateY(3px)} to {opacity:1; transform:none} }
         }
         .cs-admin-sidebar-bottom {
           margin-top: auto;
           padding-top: 30px;
-          border-top: 1px solid #334e68;
+          border-top: 1px solid var(--border-subtle);
           display: grid;
           gap: 8px;
         }
@@ -639,9 +671,11 @@ function AdminShellContent({ children }) {
         @media(max-width: 800px) {
           .cs-admin-sidebar {
             transform: translateX(-100%);
-            transition: transform .25s;
+            visibility: hidden;
+            padding-top: 70px;
+            transition: transform .2s, visibility .2s;
           }
-          .cs-admin-sidebar.open { transform: translateX(0); }
+          .cs-admin-sidebar.open { visibility:visible; transform: translateX(0); }
           .cs-admin-mobile-toggle {
             display: grid;
             place-items: center;
@@ -653,8 +687,8 @@ function AdminShellContent({ children }) {
             height: 40px;
             border: 0;
             border-radius: 9px;
-            background: #102a43;
-            color: white;
+            background: var(--bg-surface-muted);
+            color: var(--text-primary);
           }
           .cs-admin-overlay {
             display: block;
@@ -671,23 +705,18 @@ function AdminShellContent({ children }) {
           .cs-admin-topbar h2 { font-size: 15px; }
           .cs-admin-content { padding: 20px 15px; }
         }
+        @media (prefers-reduced-motion: reduce) {
+          .cs-admin-sidebar, .cs-admin-link { transition:none }
+        }
       `}</style>
       </div>
   );
 }
 
-export default function AdminShell({ children }) {
+export default function AdminShell({ children, initialSession }) {
   return (
-    <Suspense
-      fallback={
-        <div className="cs-admin-layout">
-          <div className="cs-admin-main">
-            <main className="cs-admin-content">{children}</main>
-          </div>
-        </div>
-      }
-    >
-      <AdminShellContent>{children}</AdminShellContent>
+    <Suspense fallback={<div role="status" className="cs-admin-layout">Loading administration…</div>}>
+      <AdminShellContent initialSession={initialSession}>{children}</AdminShellContent>
     </Suspense>
   );
 }

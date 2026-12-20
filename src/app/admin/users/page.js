@@ -8,15 +8,23 @@ export default function AdminUsersPage() {
   const [query, setQuery] = useState("");
   const [loadError, setLoadError] = useState("");
 
+  const [page,setPage] = useState(1);
+  const [next,setNext] = useState(null);
   useEffect(() => {
-    fetch("/api/admin/users", { cache: "no-store" })
+    const controller = new AbortController();
+    fetch("/api/admin/users?page=" + page, { cache: "no-store", signal:controller.signal })
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.message || "Unable to load users.");
+        setLoadError("");
+        setNext(payload.next);
         setMembers(Array.isArray(payload.users) ? payload.users : []);
       })
-      .catch((error) => setLoadError(error.message || "Unable to load users."));
-  }, []);
+      .catch((error) => {
+        if (!controller.signal.aborted) setLoadError(error.message || "Unable to load users.");
+      });
+    return () => controller.abort();
+  }, [page]);
 
   const filtered = members.filter((member) => {
     const q = query.trim().toLowerCase();
@@ -33,13 +41,15 @@ export default function AdminUsersPage() {
       <div className="cs-admin-page-head">
         <div>
           <h1>Registered Members</h1>
-          <p>{members.length} candidate accounts registered in Supabase.</p>
+          <p>Page {page} · {members.length} accounts on this page</p>
+          <button className="cs-admin-btn-secondary" disabled={page === 1} onClick={() => setPage(page-1)}>Previous</button>
+          <button className="cs-admin-btn-secondary" disabled={!next || next <= page} onClick={() => setPage(next)}>Next</button>
         </div>
       </div>
 
       <div className="cs-admin-card">
         <div className="cs-admin-field" style={{ maxWidth: 360, marginBottom: 16 }}>
-          <label htmlFor="admin-users-search">Search members</label>
+          <label htmlFor="admin-users-search">Search this page</label>
           <input
             id="admin-users-search"
             type="search"

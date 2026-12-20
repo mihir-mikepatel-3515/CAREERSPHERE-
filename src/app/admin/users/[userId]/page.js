@@ -98,14 +98,21 @@ function AdminUserDetailsContent() {
           </div>
         </div>
 
+        <h2>Synced workspace activity</h2>
+        <p>Counts exclude drafts stored only in the candidate’s browser.</p>
+        <dl className="cs-admin-form">
+          {Object.entries(member.activity || {}).map(([label,value]) => (
+            <div key={label}><dt>{label}</dt><dd style={{margin:0}}><strong>{value}</strong></dd></div>
+          ))}
+        </dl>
         <div className="cs-admin-actions" style={{ marginTop: 20 }}>
           <button
             type="button"
             className="cs-admin-btn"
             onClick={confirmEmail}
-            disabled={member.emailVerified}
+            disabled={member.demo || member.emailVerified}
           >
-            {member.emailVerified ? "Email Confirmed" : "Confirm Email"}
+            {member.demo ? "Demo identity" : member.emailVerified ? "Email Confirmed" : "Confirm Email"}
           </button>
         </div>
       </div>

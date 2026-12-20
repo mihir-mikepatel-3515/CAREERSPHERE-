@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Flag, Plus, Pencil, Trash2, Eye, EyeOff, Star } from "lucide-react";
 import { useToast } from "@/context/ToastContext";
@@ -14,28 +14,43 @@ export default function AdminJobsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadJobs = useCallback(async (search = "") => {
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [more, setMore] = useState(false);
+  const inFlight = useRef(null);
+
+  const loadJobs = useCallback(async () => {
+    inFlight.current?.abort();
+    const controller = new AbortController();
+    inFlight.current = controller;
     setLoading(true);
     setError("");
     try {
       await migrateLegacyAdminData();
-      const payload = await adminApi(`/api/admin/jobs${search ? `?q=${encodeURIComponent(search)}` : ""}`);
-      setJobs(payload.jobs || []);
+      const params = new URLSearchParams({q:query.trim(),status,page:String(page)});
+      const payload = await adminApi("/api/admin/jobs?" + params, {signal:controller.signal});
+      if (controller.signal.aborted) return;
+      setJobs(payload.jobs);
+      setTotal(payload.total);
+      setMore(payload.hasMore);
+      if (!payload.jobs.length && page > 1) setPage(page - 1);
     } catch (loadError) {
-      setError(loadError.message || "Unable to load jobs.");
+      if (!controller.signal.aborted) setError(loadError.message || "Unable to load jobs.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [page,query,status]);
 
-  useEffect(() => { queueMicrotask(() => { void loadJobs(""); }); }, [loadJobs]);
+  useEffect(() => {
+    const timeout = setTimeout(loadJobs, 250);
+    return () => {
+      clearTimeout(timeout);
+      inFlight.current?.abort();
+    };
+  }, [loadJobs]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return jobs;
-    return jobs.filter((job) => [job.title, job.company, job.category, job.location, job.sourceName]
-      .filter(Boolean).join(" ").toLowerCase().includes(q));
-  }, [jobs, query]);
+  const filtered = loading || error ? [] : jobs;
 
   async function updateJob(job, action, value) {
     try {
@@ -56,7 +71,7 @@ export default function AdminJobsPage() {
     if (!window.confirm(`Permanently delete “${job.title}” at “${job.company}”? Existing applications retain their job snapshot.`)) return;
     try {
       await adminApi(`/api/admin/jobs?id=${encodeURIComponent(job.id)}`, { method: "DELETE" });
-      setJobs((current) => current.filter((item) => item.id !== job.id));
+      await loadJobs();
       toast.success(`Deleted “${job.title}”.`);
     } catch (deleteError) {
       toast.error(deleteError.message || "Unable to delete this job.");
@@ -68,7 +83,7 @@ export default function AdminJobsPage() {
       <div className="cs-admin-page-head">
         <div>
           <h1>Manage Jobs</h1>
-          <p>{jobs.length.toLocaleString()} Supabase listings across CareerSphere and configured providers.</p>
+          <p>{total.toLocaleString()} matching listings · Page {page}</p>
         </div>
         <div className="cs-admin-actions">
           <Link href="/admin/jobs/reports" className="cs-admin-btn-secondary"><Flag size={16} /> Reported Jobs</Link>
@@ -79,16 +94,27 @@ export default function AdminJobsPage() {
       <div className="cs-admin-card">
         <div className="cs-admin-field" style={{ maxWidth: 360, marginBottom: 16 }}>
           <label htmlFor="admin-jobs-search">Search listings</label>
-          <input id="admin-jobs-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title, company, category, or city..." />
+          <input id="admin-jobs-search" type="search" value={query} maxLength={100} onChange={(event) => {setQuery(event.target.value); setPage(1);}} placeholder="Title, company, category, or city..." />
         </div>
-        {error && <p role="alert" style={{ color: "#b91c1c" }}>{error}</p>}
+        <div className="cs-admin-actions" style={{marginBottom:16}}>
+          <select aria-label="Listing status" value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}}
+            style={{background:"var(--input-bg)",color:"var(--text-primary)",padding:10,border:"1px solid var(--border-subtle)",borderRadius:8}}>
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="expired">Expired</option>
+            <option value="hidden">Hidden</option>
+          </select>
+          <button className="cs-admin-btn-secondary" disabled={loading || page===1} onClick={()=>setPage(page-1)}>Previous</button>
+          <button className="cs-admin-btn-secondary" disabled={loading || !more} onClick={()=>setPage(page+1)}>Next</button>
+        </div>
+        {error && <p role="alert" style={{ color: "var(--text-primary)" }}>{error}</p>}
         <div className="cs-admin-table-wrap">
           <table className="cs-admin-table">
             <thead><tr><th>Title</th><th>Company</th><th>Category</th><th>Location</th><th>Source / status</th><th>Actions</th></tr></thead>
             <tbody>
               {filtered.map((job) => (
                 <tr key={job.id}>
-                  <td><strong>{job.title}</strong><div style={{ fontSize: 11, color: "#64748b" }}>{job.id}</div></td>
+                  <td><strong>{job.title}</strong><div style={{ fontSize: 11, color: "var(--text-secondary)" }}>{job.id}</div></td>
                   <td>{job.company}</td>
                   <td><span className="cs-admin-badge">{job.category}</span></td>
                   <td>{job.location}</td>
@@ -103,7 +129,7 @@ export default function AdminJobsPage() {
                   </div></td>
                 </tr>
               ))}
-              {!loading && filtered.length === 0 && <tr><td colSpan={6} style={{ textAlign: "center", color: "#64748b", padding: 24 }}>{error ? "Could not load listings." : "No jobs match your search."}</td></tr>}
+              {!loading && filtered.length === 0 && <tr><td colSpan={6} style={{ textAlign: "center", color: "var(--text-secondary)", padding: 24 }}>{error ? "Could not load listings." : "No jobs match your search."}</td></tr>}
               {loading && <tr><td colSpan={6} style={{ textAlign: "center", padding: 24 }}>Loading Supabase listings…</td></tr>}
             </tbody>
           </table>

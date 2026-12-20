@@ -13,14 +13,20 @@ if (!secret) {
   console.error("Set CRON_SECRET in .env.local before running a sync.");
   process.exit(1);
 }
-const base = process.env.JOBS_SYNC_URL || "http://localhost:3000/api/cron/sync-jobs";
+const base = process.env.JOBS_SYNC_URL || "http://localhost:3001/api/cron/sync-jobs";
+if (base !== "http://localhost:3001/api/cron/sync-jobs" ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:54321") {
+  throw new Error("Local sync requires the isolated server and local database.");
+}
+const providers = process.argv.slice(2);
+if (providers.some(id => !/^[a-z0-9_-]+$/i.test(id))) throw new Error("Invalid provider ID.");
 const headers = { "x-cron-secret": secret, "content-type": "application/json" };
 
 async function request(action) {
   const response = await fetch(base, {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers,
-    body: JSON.stringify(action ? { action } : {}),
+    body: JSON.stringify(action ? { action, providers: providers.length ? providers : undefined } : {}),
     signal: AbortSignal.timeout(55000),
   });
   const payload = await response.json().catch(() => ({}));
@@ -32,13 +38,14 @@ async function request(action) {
 
 try {
   const queued = await request("enqueue");
-  const maxBatchesValue = Number(process.env.JOB_SYNC_LOCAL_MAX_BATCHES || 1);
+  const maxBatchesValue = Number(process.env.JOB_SYNC_LOCAL_MAX_BATCHES || 10);
   const maxBatches = Number.isInteger(maxBatchesValue) ? Math.max(1, Math.min(maxBatchesValue, 50)) : 1;
   const batches = [];
   for (let batch = 0; batch < maxBatches; batch += 1) {
     const result = await request();
     batches.push(result);
-    if (!result.processed) break;
+    if (result.results?.some(unit => unit.status !== "success")) process.exitCode = 1;
+    if (!result.claimed) break;
   }
   console.log(JSON.stringify({ queued: queued.enqueued || 0, batches: batches.map(({ claimed, processed, results }) => ({ claimed, processed, results })) }, null, 2));
 } catch (error) {

@@ -1,12 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Footer from "@/app/components/layout/Footer";
 import { useToast } from "@/context/ToastContext";
 
 export default function ContactPage() {
   const toast = useToast();
+  const [contact,setContact] = useState(null);
+  useEffect(() => {
+    fetch("/api/contact/settings",{cache:"no-store"})
+      .then(response => response.ok ? response.json() : null)
+      .then(data => setContact(data?.settings || null))
+      .catch(() => setContact(null));
+  }, []);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -77,7 +84,9 @@ export default function ContactPage() {
       <section className="cs-public-hero">
         <div className="cs-public-container">
           <span className="section-eyebrow">SUPPORT & FEEDBACK</span>
-          <h1>Contact CareerSphere</h1>
+          <h1>Contact {contact?.siteName || "CareerSphere"}</h1>
+          {contact?.introduction && <p>{contact.introduction}</p>}
+          {contact?.supportEmail && <a href={"mailto:" + contact.supportEmail}>{contact.supportEmail}</a>}
           <p>
             Have questions about your Master Profile, AI extraction, or Resume
             Builder? Reach out to our team below.

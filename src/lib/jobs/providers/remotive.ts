@@ -10,7 +10,7 @@ export async function fetchJobs(): Promise<NormalizedJob[]> {
     company: job.company_name,
     companyLogo: sourceUrl(job.company_logo),
     location: job.candidate_required_location || "Remote",
-    country: job.candidate_required_location || "Worldwide",
+    country: job.candidate_required_location || "Location not specified",
     remote: true,
     jobType: normalizeJobType(job.job_type),
     category: job.category,

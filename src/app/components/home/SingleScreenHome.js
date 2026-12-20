@@ -389,9 +389,10 @@ export default function SingleScreenHome() {
                   href={`/templates/${tpl.id}`}
                   key={tpl.id}
                   className="rb-template-slide"
+                  aria-label={"Preview template " + tpl.name}
                 >
                   <div className="rb-template-thumb">
-                    <div className="resume-miniature-scaler">
+                    <div className="resume-miniature-scaler" inert aria-hidden="true">
                       <ResumeDocumentView
                         template={tpl.id}
                         profile={HOME_DEMO_PROFILE}
@@ -578,7 +579,7 @@ export default function SingleScreenHome() {
                 </div>
 
                 <div className="rb-examples-paper-box">
-                  <div className="rb-examples-paper-scaler">
+                  <div className="rb-examples-paper-scaler" aria-hidden="true" inert>
                     <ResumeDocumentView
                       template={selectedExample?.templateId || "classic"}
                       profile={activeExampleProfile}

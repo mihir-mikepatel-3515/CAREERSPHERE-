@@ -134,7 +134,7 @@ export function createResumeVersion(initial = {}) {
   };
 
   const next = {
-    activeResumeId: newResume.id,
+    activeResumeId: newResume.resumeFormat === "academic-cv" ? collection.activeResumeId : newResume.id,
     resumes: [newResume, ...(collection.resumes || [])],
   };
 

@@ -23,5 +23,5 @@ async function AuthorizedAdmin({ children }) {
   const user = await getRequestSessionUser();
   if (!user) redirect("/admin/login");
   if (user.role !== "admin") redirect("/candidate/dashboard");
-  return <AdminShell>{children}</AdminShell>;
+  return <AdminShell initialSession={{id:user.id,email:user.email}}>{children}</AdminShell>;
 }

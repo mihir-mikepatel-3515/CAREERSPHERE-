@@ -153,9 +153,8 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
       setSavedResumes(resumeList);
       setSavedCoverLetters(listCoverLetters());
 
-      const jobMatchResume = resumeList.find(
+      const jobMatchResume = resumeList.find(doc => doc.jobTarget?.jobId === cleanJob.id) || resumeList.find(
         (item) =>
-          item?.jobTarget?.jobId === cleanJob.id ||
           item?.customization?.targetRole?.toLowerCase() ===
             String(cleanJob.title || "").toLowerCase()
       );
@@ -660,6 +659,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
           </div>
 
           <h1 className={styles.detailsTitle}>{job.title}</h1>
+          {job.sourceName === "Himalayas" && <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Source · Himalayas</a>}
           <h2 className={styles.detailsCompany}>{job.company}</h2>
 
           <div className={styles.detailsMeta}>

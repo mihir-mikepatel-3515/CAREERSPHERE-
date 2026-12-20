@@ -1,3 +1,4 @@
+import { getSafeHttpUrl } from "./external-links.mjs";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -15,7 +16,7 @@ export const jobInput = z.object({
   currency: z.string().trim().max(8).optional().default("INR"),
   skills: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
   description: z.string().trim().max(600).optional().default(""),
-  sourceUrl: z.union([z.string().url().max(2000), z.literal("")]).optional().default(""),
+  sourceUrl: z.union([z.string().url().max(2000).refine(value => Boolean(getSafeHttpUrl(value)), "Use an HTTP or HTTPS application link."), z.literal("")]).optional().default(""),
 });
 
 function normalize(value) {

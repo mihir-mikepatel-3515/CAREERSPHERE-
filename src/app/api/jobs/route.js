@@ -69,7 +69,7 @@ function normalizeJobicyJob(raw) {
   if (!raw?.id) return null;
   const categories = Array.isArray(raw.jobIndustry) ? raw.jobIndustry : [];
   const types = Array.isArray(raw.jobType) ? raw.jobType : [];
-  const geo = stripHtml(raw.jobGeo || "Worldwide", { preserveParagraphs: false });
+  const geo = stripHtml(raw.jobGeo || "Check location restrictions", { preserveParagraphs: false });
   const parsedJobicy = extractJobSectionsFromDescription(raw.jobDescription || raw.jobExcerpt || "");
   return {
     id: makeId("Jobicy", raw.id),

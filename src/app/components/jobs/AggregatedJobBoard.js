@@ -551,7 +551,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
 
                 <footer style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
                   <small style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)" }}>
-                    <Clock3 size={13} /> {formatRelativeDate(job.postedAt)} · via {job.sourceName || job.source || "CareerSphere"}
+                    <Clock3 size={13} /> {formatRelativeDate(job.postedAt)} · via {job.source === "himalayas" ? <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Himalayas</a> : job.sourceName || job.source || "CareerSphere"}
                   </small>
                   <div style={{ display: "flex", gap: 10 }}>
                     <Link className="cs-secondary-button" href={getJobHref(jobId)}>

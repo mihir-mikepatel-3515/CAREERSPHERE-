@@ -35,6 +35,12 @@ function mapApplication(row) {
     coverLetterId: row.cover_letter_id || "",
     portfolioUrl: getSafeHttpUrl(row.portfolio_url || ""),
     followUp: row.follow_up_at || "",
+    packages: (row.application_packages || []).map(item => ({
+      revision:item.revision, preparedAt:item.prepared_at,
+      resumeId:item.resume_id, uploaded:Boolean(item.resume_file_path),
+      letterId:item.cover_letter_id, letter:item.cover_letter,
+      portfolio:getSafeHttpUrl(item.portfolio_url), source:getSafeHttpUrl(item.source_url),
+    })).sort((a,b) => b.revision - a.revision),
     timeline: row.application_events?.map(event => ({status:event.status,date:event.created_at,note:"Status changed"}))
       .sort((a,b) => a.date.localeCompare(b.date)),
     notes: row.notes || "",
@@ -54,7 +60,7 @@ export async function GET(request, { params }) {
   if (!parsedId.success) return Response.json({ success: false, message: "Application not found." }, { status: 404 });
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.from("applications").select("*,application_events(status,created_at)").eq("id", parsedId.data).eq("user_id", user.id).maybeSingle();
+    const { data, error } = await supabase.from("applications").select("*,application_events(status,created_at),application_packages(revision,prepared_at,resume_id,resume_file_path,cover_letter_id,cover_letter,portfolio_url,source_url)").eq("id", parsedId.data).eq("user_id", user.id).maybeSingle();
     if (error) throw error;
     if (!data) return Response.json({ success: false, message: "Application not found." }, { status: 404 });
     return Response.json({ success: true, application: mapApplication(data) });
@@ -111,7 +117,7 @@ export async function PATCH(request, { params }) {
       }
       if (parsed.data.status === "started") update.applied_at = null;
     }
-    const { data, error } = await supabase.from("applications").update(update).eq("id", parsedId.data).eq("user_id", user.id).select("*,application_events(status,created_at)").maybeSingle();
+    const { data, error } = await supabase.from("applications").update(update).eq("id", parsedId.data).eq("user_id", user.id).select("*,application_events(status,created_at),application_packages(revision,prepared_at,resume_id,resume_file_path,cover_letter_id,cover_letter,portfolio_url,source_url)").maybeSingle();
     if (error) throw error;
     if (!data) return Response.json({ success: false, message: "Application not found." }, { status: 404 });
     return Response.json({ success: true, application: mapApplication(data) });

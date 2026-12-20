@@ -34,7 +34,7 @@ export async function fetchJobs(unit: JobSyncUnit = { params: {} }): Promise<Nor
       title: split.slice(1).join(": ") || titleCompany,
       company: split[0],
       location: "Remote",
-      country: "Worldwide",
+      country: "Location not specified",
       remote: true,
       jobType: normalizeJobType(tag(block, "category")),
       category: tag(block, "category"),

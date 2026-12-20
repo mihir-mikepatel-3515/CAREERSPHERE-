@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getManagedJobById } from "@/services/jobService";
-import { createResumeVersion } from "@/services/resumeService";
+import { createResumeVersion, listResumes } from "@/services/resumeService";
 import Link from "next/link";
 import { Download, FileText, GraduationCap, Plus, Sparkles } from "lucide-react";
 import { getProfileData } from "@/lib/profileManager";
@@ -38,6 +38,7 @@ function recordSubheading(record) {
 export default function CvClientPage() {
   const [job,setJob] = useState(null);
   const [summary,setSummary] = useState("");
+  const [saveError,setSaveError] = useState("");
   const [saved,setSaved] = useState(false);
   useEffect(()=>{
     const id = new URLSearchParams(window.location.search).get("jobId");
@@ -45,7 +46,9 @@ export default function CvClientPage() {
     if (id) getManagedJobById(id).then(item=>{
       if (active && item) {
         setJob(item);
-        setSummary(getProfileData().professionalSummary || "");
+        const existing = listResumes().find(doc => doc.resumeFormat === "academic-cv" && doc.jobTarget?.jobId === item.id);
+        setSummary(existing?.customization?.summary ?? getProfileData()?.professionalSummary ?? "");
+        setSaved(Boolean(existing));
       }
     }).catch(()=>{ if (active) setJob(null); });
     return ()=>{ active=false; };
@@ -102,10 +105,13 @@ export default function CvClientPage() {
           <p>{job.description}</p>
           <label>Tailored CV summary<textarea rows={4} value={summary} onChange={e=>{setSummary(e.target.value);setSaved(false);}}/></label>
           <button type="button" disabled={saved} className="cs-primary-button" onClick={()=>{
-            createResumeVersion({title:job.title+" — "+job.company+" — CV",resumeFormat:"academic-cv",
+            const {resume} = createResumeVersion({title:job.title+" — "+job.company+" — CV",resumeFormat:"academic-cv",
               jobTarget:{jobId:job.id,title:job.title,company:job.company}, customization:{summary,sections}});
-            setSaved(true);
+            const persisted = listResumes().some(doc => doc.id === resume.id);
+            setSaveError(persisted ? "" : "Could not save this CV. Check available browser storage.");
+            setSaved(persisted);
           }}>{saved?"Version saved":"Save CV for this job"}</button>
+          {saveError && <p role="alert">{saveError}</p>}
           <Link href={"/candidate/jobs/"+encodeURIComponent(job.id)+"?apply=1"}>Return to application</Link>
         </section>
         <p>{summary}</p>

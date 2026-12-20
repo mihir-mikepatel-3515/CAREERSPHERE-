@@ -17,8 +17,8 @@ function normalize(source, raw, id) {
     if (!job.id) return null;
     return {
       id, providerJobId: String(job.id), title: stripHtml(job.jobTitle || "Remote job opportunity", { preserveParagraphs: false }),
-      company: stripHtml(job.companyName || "Company not listed", { preserveParagraphs: false }), location: `${stripHtml(job.jobGeo || "Worldwide", { preserveParagraphs: false })} · Remote`,
-      city: "", state: "", country: job.jobGeo || "Worldwide", category: job.jobIndustry?.[0] || "Other",
+      company: stripHtml(job.companyName || "Company not listed", { preserveParagraphs: false }), location: `${stripHtml(job.jobGeo || "Check location restrictions", { preserveParagraphs: false })} · Remote`,
+      city: "", state: "", country: job.jobGeo || "Check location restrictions", category: job.jobIndustry?.[0] || "Other",
       employmentType: job.jobType?.join(", ") || "Not specified", workMode: "Remote", experience: job.jobLevel || "Not specified",
       salary: job.salaryMin || job.salaryMax ? `${job.salaryCurrency || ""} ${job.salaryMin || ""}${job.salaryMax ? `–${job.salaryMax}` : ""} ${job.salaryPeriod || ""}`.trim() : "Salary not specified",
       salaryMin: Number(job.salaryMin) || 0, salaryMax: Number(job.salaryMax) || 0, skills: [],

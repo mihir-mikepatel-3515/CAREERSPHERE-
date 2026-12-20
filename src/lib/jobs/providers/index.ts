@@ -1,3 +1,4 @@
+import * as himalayas from "./himalayas";
 import { employer } from "./employer";
 import * as adzuna from "./adzuna";
 import * as jooble from "./jooble";
@@ -15,6 +16,7 @@ export const JOB_PROVIDERS = [
   employer("greenhouse", "Greenhouse"), employer("lever", "Lever"), employer("ashby", "Ashby"),
   { id: "adzuna", name: "Adzuna", fetchJobs: adzuna.fetchJobs, buildUnits: adzuna.buildUnits, configured: adzuna.configured },
   { id: "jooble", name: "Jooble", fetchJobs: jooble.fetchJobs, buildUnits: jooble.buildUnits, configured: jooble.configured },
+  { id: "himalayas", name: "Himalayas", fetchJobs: himalayas.fetchJobs },
   { id: "remoteok", name: "RemoteOK", fetchJobs: remoteok.fetchJobs },
   { id: "remotive", name: "Remotive", fetchJobs: remotive.fetchJobs },
   { id: "arbeitnow", name: "Arbeitnow", fetchJobs: arbeitnow.fetchJobs },

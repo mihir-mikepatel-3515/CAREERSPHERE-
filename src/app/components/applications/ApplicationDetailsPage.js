@@ -452,6 +452,25 @@ export default function ApplicationDetailsPage({
             </div>
           )}
 
+          {application.packages?.length > 0 && (
+            <section className={styles.detailsSection}>
+              <h3>Application packages</h3>
+              <p>Each version records your document selections and cover letter at the time of saving.</p>
+              {application.packages.map(item => (
+                <details key={item.revision} style={{borderTop:"1px solid var(--border-subtle)",paddingBlock:12}}>
+                  <summary style={{cursor:"pointer",fontWeight:600}}>
+                    Version {item.revision} · {new Date(item.preparedAt).toLocaleString()}
+                  </summary>
+                  <p>{item.uploaded ? "Uploaded résumé" : resumes.find(doc => doc.id === item.resumeId)?.title ||
+                    (item.resumeId ? "Saved document · " + item.resumeId : "No document attached")}</p>
+                  {item.letter && <p className={styles.applicationCoverLetter}>{item.letter}</p>}
+                  {item.portfolio && <p><a href={item.portfolio} rel="noopener noreferrer" target="_blank">Portfolio</a></p>}
+                  {item.source && <p><a href={item.source} rel="noopener noreferrer" target="_blank">Original listing</a></p>}
+                </details>
+              ))}
+            </section>
+          )}
+
           <div className={styles.detailsSection}>
             <h3>Application timeline</h3>
 

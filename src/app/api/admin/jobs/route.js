@@ -10,10 +10,18 @@ async function requireAdmin(request) {
 export async function GET(request) {
   if (!await requireAdmin(request)) return jsonError("Administrator sign-in required.", 401);
   try {
-    const search = new URL(request.url).searchParams.get("q")?.trim();
+    const params = new URL(request.url).searchParams;
+    const page = Number(params.get("page") || 1);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 100000) return jsonError("Invalid page.",400);
+    const search = params.get("q")?.trim().slice(0,100);
+    const status = params.get("status");
+    if (status && !["active","expired","hidden"].includes(status)) return jsonError("Invalid status.",400);
+    const pageSize = 40;
     const id = new URL(request.url).searchParams.get("id");
     const supabase = createSupabaseAdminClient();
-    let query = supabase.from("jobs").select("*").order("updated_at", { ascending: false }).limit(2000);
+    let query = supabase.from("jobs").select("*",{count:"exact"}).order("updated_at", { ascending: false })
+      .order("id").range((page-1)*pageSize,page*pageSize-1);
+    if (status) query = query.eq("status",status);
     if (id) {
       const parsedId = z.string().uuid().safeParse(id);
       if (!parsedId.success) return jsonError("Invalid job ID.", 400);
@@ -21,11 +29,12 @@ export async function GET(request) {
     }
     if (search) {
       const safe = search.replace(/[^\p{L}\p{N}\s-]/gu, " ").trim();
-      if (safe) query = query.or(`title.ilike.%${safe}%,company.ilike.%${safe}%,category.ilike.%${safe}%,location_text.ilike.%${safe}%`);
+      if (safe) query = query.or(`title.ilike.%${safe}%,company.ilike.%${safe}%,category.ilike.%${safe}%,source_name.ilike.%${safe}%,location_text.ilike.%${safe}%`);
     }
-    const { data, error } = await query;
+    const { data, error, count } = await query;
     if (error) throw error;
-    return Response.json({ success: true, jobs: (data || []).map(mapAdminJob) });
+    return Response.json({ success:true, jobs:(data || []).map(mapAdminJob),
+      total:count ?? data.length, hasMore:page*pageSize < count },{headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     console.error("Admin jobs load failed:", error);
     return jsonError("Unable to load Supabase job listings. Apply the database migrations and verify the server key.", 503);

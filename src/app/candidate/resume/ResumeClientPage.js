@@ -430,7 +430,7 @@ function ResumeStudioContent() {
         }
       }
 
-      if (!collection.resumes || collection.resumes.length === 0) {
+      if (!collection.resumes?.some(item => item.resumeFormat !== "academic-cv")) {
         const created = createResumeVersion({
           title: "My Professional Resume",
           selectedTemplate: "enhancv-double-contour",
@@ -442,7 +442,7 @@ function ResumeStudioContent() {
 
       if (tailoredJob) {
         const existingTailored = (collection.resumes || []).find(
-          (item) => item?.jobTarget?.jobId === tailoredJob.id
+          (item) => item?.resumeFormat !== "academic-cv" && item?.jobTarget?.jobId === tailoredJob.id
         );
         if (existingTailored) {
           collection = { ...collection, activeResumeId: existingTailored.id };

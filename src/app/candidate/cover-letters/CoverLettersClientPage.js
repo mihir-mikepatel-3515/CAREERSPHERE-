@@ -143,7 +143,7 @@ function CoverLetterStudioContent() {
   const [savedAt, setSavedAt] = useState("");
   const [todayStr, setTodayStr] = useState("");
   const [message, setMessage] = useState("");
-  const [hydrated, setHydrated] = useState(false);
+  const [loadedTarget, setLoadedTarget] = useState(undefined);
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
   const [aiSelection, setAISelection] = useState({ provider: "", model: "" });
   const [aiGenerating, setAIGenerating] = useState(false);
@@ -164,22 +164,42 @@ function CoverLetterStudioContent() {
       const loadedProfile = getProfileData();
       setProfile(loadedProfile);
       setResumes(listResumes());
-      getAllJobs().then((rows) => { if (!cancelled) setJobs(rows); }).catch(() => { if (!cancelled) setJobs([]); });
+      getAllJobs().then(rows => {
+        if (!cancelled) setJobs(current => [
+          ...current.filter(item => item.id === targetId && !rows.some(row => row.id === targetId)),
+          ...rows,
+        ]);
+      }).catch(() => {});
 
       let existing = listCoverLetters();
       if (targetId) {
+        // Never expose another document while the requested job is loading.
+        setMessage("");
+        const saved = existing.find(letter => letter.linkedJobId === targetId);
+        if (saved) {
+          setLetters(existing);
+          setActiveId(saved.id);
+          setLoadedTarget(targetId);
+        }
         getManagedJobById(targetId).then(job => {
           if (cancelled) return;
           if (!job) { setMessage("This listing is no longer available."); return; }
           setJobs(rows => [job,...rows.filter(row => row.id !== job.id)]);
-          const saved = listCoverLetters().find(letter => letter.linkedJobId === job.id);
-          if (saved) { setActiveId(saved.id); return; }
-          const created = createCoverLetter({linkedJobId:job.id, title:job.title + " — " + job.company,
+          if (saved) return;
+          const created = createCoverLetter({
+            linkedJobId:job.id, title:job.title + " — " + job.company,
             jobTitle:job.title, companyName:job.company, jobDescription:job.description,
-            ...buildStarterDraft(loadedProfile,job)});
+            ...buildStarterDraft(loadedProfile,job),
+          });
           setLetters(created.letters);
           setActiveId(created.letter.id);
-        }).catch(()=>{if (!cancelled) setMessage("Could not load this job.");});
+        }).catch(() => {
+          if (!cancelled) setMessage("Could not load this job.");
+        }).finally(() => {
+          if (!cancelled) setLoadedTarget(targetId);
+        });
+        if (!saved) setLetters([]);
+        return;
       }
       if (exampleId) {
         const ex = COVER_LETTER_EXAMPLES.find((item) => item.id === exampleId);
@@ -218,7 +238,7 @@ function CoverLetterStudioContent() {
       }
 
       setLetters(existing);
-      setHydrated(true);
+      setLoadedTarget(null);
     });
     return () => { cancelled = true; };
   }, [exampleId,targetId]);
@@ -439,7 +459,11 @@ function CoverLetterStudioContent() {
     }
   }
 
-  if (!hydrated || !activeLetter) {
+  if (targetId && loadedTarget === targetId && !activeLetter) {
+    return <section className="cs-panel"><p role="alert">{message || "Job unavailable."}</p>
+      <a href="/candidate/cover-letters">Open my cover letters</a></section>;
+  }
+  if (loadedTarget !== targetId || !activeLetter) {
     return (
       <main className="resume-builder-page">
         <div className="resume-builder-container">Loading Cover Letter Studio...</div>

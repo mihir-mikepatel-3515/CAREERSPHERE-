@@ -338,7 +338,7 @@
 }
 .disclaimer {
   margin: 25px 0 0;
-  color: #8293a5;
+  color: var(--text-secondary);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -1698,3 +1698,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+.resultsHeader .eyebrow, .resultsHeader p, .applicationStats span {
+  color: var(--text-secondary) !important;
+}
+.applicationStats > div {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+}
+:global(html[data-theme]) body :is(.primaryButton, .applicationFilters button.applicationFilterActive, .viewToggle button.viewToggleActive) {
+  background: var(--accent-primary) !important;
+  color: var(--text-inverse) !important;
+}
+:global(html[data-theme]) body .applicationFilters button.applicationFilterActive span {
+  color: var(--text-inverse) !important;
+}
+.applicationFilters button:not(.applicationFilterActive) {
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+}
+.emptyState p { color: var(--text-secondary); }

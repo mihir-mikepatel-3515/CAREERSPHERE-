@@ -135,13 +135,13 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
       setApplied(alreadyApplied);
       const member = getCurrentMember();
       if (member?.id) {
-        migrateLegacyCandidateData(member.id).finally(() => Promise.all([
-          fetch("/api/jobs/saved", { cache: "no-store" }).then((response) => response.ok ? response.json() : null),
-          fetch("/api/jobs/applications", { cache: "no-store" }).then((response) => response.ok ? response.json() : null),
-        ]).then(([savedPayload, applicationPayload]) => {
-          if (Array.isArray(savedPayload?.jobs)) setSaved(savedPayload.jobs.some((item) => String(item.id) === String(cleanJob.id)));
-          if (Array.isArray(applicationPayload?.applications)) setApplied(applicationPayload.applications.some((item) => String(item.jobId) === String(cleanJob.id)));
-        })).catch(() => {});
+        migrateLegacyCandidateData(member.id).catch(() => {}).then(() =>
+          fetch("/api/jobs/activity", {cache:"no-store"})
+        ).then(response => response.ok ? response.json() : null).then(activity => {
+          if (!activity || cancelled) return;
+          if (Array.isArray(activity?.jobs)) setSaved(activity.jobs.some((item) => String(item.id) === String(cleanJob.id)));
+          if (Array.isArray(activity?.applications)) setApplied(activity.applications.some((item) => String(item.jobId) === String(cleanJob.id)));
+        }).catch(() => {});
       }
 
       const loadedProfile = getProfileData();

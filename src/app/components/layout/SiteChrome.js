@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { SiteNotice } from "@/context/Website";
 import Navbar from "./Navbar";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 import { scrollAndFocusTarget } from "@/lib/scrollToField";
@@ -53,7 +54,7 @@ function SiteChromeContent({ children }) {
 
   return (
     <>
-      {!hideNavbar && <Navbar />}
+      {!hideNavbar && <><Navbar /><SiteNotice /></>}
       {isBareAuthOrPublicRoute && <ThemeToggle className="cs-global-theme-toggle" />}
       {children}
       <CookieConsent />

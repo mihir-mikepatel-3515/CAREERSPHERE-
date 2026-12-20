@@ -172,24 +172,24 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
 
     const member = getCurrentMember();
     if (member?.id) {
-      migrateLegacyCandidateData(member.id).finally(() => Promise.all([
-        fetch("/api/jobs/applications", { cache: "no-store" }).then((response) => response.ok ? response.json() : null),
-        fetch("/api/jobs/saved", { cache: "no-store" }).then((response) => response.ok ? response.json() : null),
-      ]).then(([applications, savedJobs]) => {
-        if (cancelled) return;
-        if (Array.isArray(applications?.applications)) {
+      migrateLegacyCandidateData(member.id).catch(() => {}).then(() =>
+        fetch("/api/jobs/activity", {cache:"no-store"})
+      ).then(response => response.ok ? response.json() : null).then(activity => {
+        if (!activity || cancelled) return;
+        const {applications, jobs} = activity;
+        if (Array.isArray(applications)) {
           setApplicationStatusByJob((previous) => ({
             ...previous,
-            ...Object.fromEntries(applications.applications.map((item) => [
+            ...Object.fromEntries(applications.map((item) => [
               String(item.jobId),
               String(item.status || "applied").toLowerCase(),
             ])),
           }));
         }
-        if (Array.isArray(savedJobs?.jobs)) {
-          setSaved((prev) => Array.from(new Set([...prev, ...savedJobs.jobs.map((item) => String(item.id))])));
+        if (Array.isArray(jobs)) {
+          setSaved((prev) => Array.from(new Set([...prev, ...jobs.map((item) => String(item.id))])));
         }
-      })).catch(() => {});
+      }).catch(() => {});
     }
 
     return () => {
@@ -420,9 +420,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       </div>
 
       {savedSearchMessage && <p role="status" style={{ color: "var(--text-secondary)" }}>{savedSearchMessage}</p>}
-      <div role="tablist" aria-label="Job recommendations" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-        <button type="button" role="tab" aria-selected={activeTab === "all"} className={activeTab === "all" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("all")}>All Jobs</button>
-        <button type="button" role="tab" aria-selected={activeTab === "recommended"} className={activeTab === "recommended" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("recommended")}>Recommended for you</button>
+      <div role="group" aria-label="Job recommendations" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <button type="button" aria-pressed={activeTab === "all"} className={activeTab === "all" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("all")}>All Jobs</button>
+        <button type="button" aria-pressed={activeTab === "recommended"} className={activeTab === "recommended" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("recommended")}>Recommended for you</button>
         {getCurrentMember() && <Link className="cs-secondary-button" href="/candidate/saved-searches">Saved Searches & Alerts</Link>}
       </div>
 

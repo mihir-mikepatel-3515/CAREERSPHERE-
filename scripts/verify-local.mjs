@@ -34,6 +34,19 @@ async function account(role) {
   return {id,page,r,email,password};
 }
 try {
+  if (process.argv.includes("--audit")) {
+    const { audit } = await import("./audit-browser.mjs");
+    await audit({account,browser,baseURL,errors,expect});
+  } else await verifyFlows();
+} finally {
+  await browser.close();
+  for(const id of users) {
+    const result = await db.auth.admin.deleteUser(id);
+    if (result.error) throw new Error("Disposable account cleanup failed.");
+  }
+}
+
+async function verifyFlows() {
   const {page,r,id,email,password} = await account("member");
   const admin = await account("admin");
   const detail = "/api/admin/users?id="+id;
@@ -155,10 +168,4 @@ try {
   }
   expect(errors).toEqual([]);
   console.log("PASS storage cleanup, deletion, session invalidation and page exceptions");
-} finally {
-  await browser.close();
-  for(const id of users) {
-    const result = await db.auth.admin.deleteUser(id);
-    if (result.error) throw new Error("Disposable account cleanup failed.");
-  }
 }

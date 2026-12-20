@@ -114,7 +114,7 @@ export default function AdminJobSyncPage() {
 
       <section className="cs-admin-card">
         <h2>Providers</h2>
-        <div className="cs-admin-table-wrap">
+        <div className="cs-admin-table-wrap" role="region" aria-label="Job providers" tabIndex={0}>
           <table className="cs-admin-table">
             <thead>
               <tr>

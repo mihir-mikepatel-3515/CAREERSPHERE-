@@ -44,7 +44,7 @@ export default function CookieConsent() {
       </div>
     </aside>
   ) : (
-    <button type="button" className="cs-secondary-button" onClick={() => setOpen(true)} style={{ position: "fixed", zIndex: 1900, left: 12, bottom: 12, fontSize: 11 }} aria-label="Change cookie and diagnostics preferences">
+    <button type="button" className="cs-secondary-button" onClick={() => setOpen(true)} style={{ position: "fixed", zIndex: 1900, left: 12, bottom: 12, fontSize: 11 }} aria-label="Privacy settings · Change cookie and diagnostics preferences">
       Privacy settings
     </button>
   );

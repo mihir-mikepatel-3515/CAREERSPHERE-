@@ -292,7 +292,7 @@ export default function CandidateDashboardPage() {
                 type="button"
                 role="tab"
                 aria-selected={activeTab === tab.id}
-                aria-label={tab.count === undefined ? tab.label : `${tab.label} (${tab.count})`}
+
                 className={`cs-dashboard-tab ${activeTab === tab.id ? "is-active" : ""}`}
                 onClick={() => setActiveTab(tab.id)}
               >
@@ -435,7 +435,7 @@ export default function CandidateDashboardPage() {
                     href={href}
                     className={`cs-quick-access-card ${unlocked ? "" : "is-locked"}`}
                     key={item.key}
-                    aria-label={`${item.title}${unlocked ? "" : `, locked. Complete ${dashboard.completion}% of 60% required to unlock.`}`}
+                    title={`${item.title}${unlocked ? "" : `, locked. Complete ${dashboard.completion}% of 60% required to unlock.`}`}
                   >
                     <div className="cs-quick-access-icon is-purple">
                       {unlocked ? (

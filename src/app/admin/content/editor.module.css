@@ -1,0 +1,27 @@
+.editor {display:grid;gap:12px;min-width:0;color:var(--text-primary);overflow-wrap:anywhere}
+.editor :is(header,nav,.actions,.confirm) {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.editor header {justify-content:space-between}
+.editor h1 {font-size:clamp(21px,3vw,28px)}
+.editor h2 {font-size:19px}
+.editor :is(p,small){color:var(--text-secondary);line-height:1.55}
+.editor p:empty {display:none}
+.editor p[role=alert] {color:var(--danger)}
+.editor :is(button,input,textarea) {font:inherit;font-size:14px;min-width:0;padding:10px 12px;border:1px solid var(--border-strong);border-radius:10px;background:var(--input-bg);color:var(--text-primary)}
+.editor button {font-weight:600;cursor:pointer;min-height:42px;transition:border-color .15s}
+.editor button:disabled {opacity:.55;cursor:default}
+.editor button:hover:not(:disabled) {border-color:var(--accent-primary)}
+.editor :is(button[aria-pressed=true],button.primary) {background:var(--accent-primary);color:var(--text-inverse)}
+.editor :focus-visible {outline:3px solid var(--focus-ring);outline-offset:2px}
+.editor a {color:var(--accent-primary);padding:9px}
+.columns {display:grid;gap:18px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start}
+.editor :is(fieldset,article,.confirm){background:var(--bg-surface);border:1px solid var(--border-subtle);padding:18px;border-radius:16px;min-width:0}
+.editor :is(fieldset,aside,section,article,label){display:grid;gap:12px;min-width:0}
+.editor section {padding-block:12px;border-bottom:1px solid var(--border-subtle)}
+.editor label {gap:6px;font-size:14px;font-weight:600}
+.editor :is(input,textarea){font-weight:400;width:100%}
+.editor textarea {resize:vertical}
+.editor legend {font-weight:700;padding-inline:6px}
+.preview h2 {font-size:clamp(23px,2.5vw,34px);line-height:1.1;letter-spacing:-.03em}
+.preview span {color:var(--accent-primary)}
+@media(max-width:950px){.columns{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.editor button{transition:none}}

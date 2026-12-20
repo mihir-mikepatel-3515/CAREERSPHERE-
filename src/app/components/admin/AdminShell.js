@@ -7,6 +7,7 @@ import {
   BriefcaseBusiness,
   Users,
   FolderOpen,
+  FilePenLine,
   Settings,
   LogOut,
   ArrowLeft,
@@ -22,6 +23,7 @@ import ThemeToggle from "@/app/components/common/ThemeToggle";
 
 const links = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+  { label: "Website content", href: "/admin/content", icon: FilePenLine },
   { label: "Operations", href: "/admin/operations", icon: RefreshCw },
   { label: "Manage Jobs", href: "/admin/jobs", icon: BriefcaseBusiness },
   { label: "Reported Jobs", href: "/admin/jobs/reports", icon: Flag },
@@ -245,7 +247,7 @@ function AdminShellContent({ children, initialSession }) {
                 aria-haspopup="menu"
                 aria-expanded={accountOpen}
                 aria-controls="cs-admin-account-dropdown"
-                aria-label="Open administrator account menu"
+                title="Open administrator account menu"
               >
                 <span className="cs-admin-avatar">
                   {(session?.email || "Admin").charAt(0).toUpperCase()}

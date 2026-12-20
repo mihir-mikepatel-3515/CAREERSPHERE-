@@ -27433,3 +27433,57 @@ html[data-theme="dark"] body .cs-home-project-art-system {
 .discovery article:hover,.cs-admin-stat-card:hover,.cs-job-portal-card:hover {transform:translateY(-2px);border-color:var(--accent-primary)}
 }
 @media print {.cv-controls {display:none}}
+
+/* Accessible marketing, workspace and administration surfaces. */
+.site-notice {
+  padding: 10px 18px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: var(--bg-surface-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+html body :is(.rb-example-item > span, .cs-workspace-label, .cs-breadcrumb-home,
+  .cs-quick-access .cs-panel-heading p, .auth-heading > p, .auth-switch,
+  .auth-back-home > a, .auth-heading > .auth-eyebrow, .cs-admin-stat-card > small) {
+  color: var(--text-secondary) !important;
+}
+html[data-theme="dark"] body :is(a.cs-primary-button, a.cs-admin-btn, a.resume-use-button) {
+  background: var(--accent-primary) !important;
+  color: var(--text-inverse) !important;
+}
+html[data-theme="dark"] body :is(a.cs-primary-button, a.cs-admin-btn, a.resume-use-button):hover {
+  background: var(--accent-hover) !important;
+}
+html[data-theme="dark"] body .cs-admin-main button[aria-pressed="true"],
+html[data-theme="dark"] body .cs-admin-main button[data-publish] {
+  background: var(--accent-primary) !important;
+  color: var(--text-inverse) !important;
+}
+.footer-links a, .footer-brand p, .rb-hero-copy, .rb-faq-body, .rb-faq-trigger, .rb-value-card, .rb-feature-copy {
+  overflow-wrap: anywhere;
+}
+
+.cs-preview-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] body a.primary-btn,
+html[data-theme="dark"] body footer.cs-remaining-details button[type="button"] {
+  background: var(--accent-primary) !important;
+  color: var(--text-inverse) !important;
+}
+
+html[data-theme] body .auth-mobile-brand .auth-brand > span:nth-child(2) > span {
+  color: var(--accent-primary) !important;
+}
+html[data-theme] body .auth-mobile-brand {
+  background: var(--bg-surface);
+}

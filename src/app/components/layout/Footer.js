@@ -1,8 +1,13 @@
+"use client";
+
+import { useWebsite } from "@/context/Website";
 import Link from "next/link";
 
 const currentYear = 2026;
 
 export default function Footer() {
+  const copy = useWebsite();
+  const groups = [...new Set(copy.links.map(item => item.group))];
   return (
     <footer className="footer cs-compact-footer">
       <div className="footer-container cs-compact-footer-grid">
@@ -11,47 +16,23 @@ export default function Footer() {
             Career<span>Sphere</span>
           </Link>
 
-          <p>
-            One verified Master Profile powering resumes, cover letters, live
-            portfolios, and focused job applications.
-          </p>
+          <p>{copy.footer}</p>
+          {copy.support && <p>{copy.support}</p>}
 
           <Link href="/register" className="cs-footer-cta">
             Build My Resume
           </Link>
         </div>
 
-        <div className="footer-links">
-          <h3>Resumes</h3>
-          <Link href="/templates">All Templates</Link>
-          <Link href="/resume-examples">Resume Examples</Link>
-          <Link href="/candidate/resume">Resume Studio</Link>
-          <Link href="/candidate/ats">ATS Checker</Link>
-        </div>
-
-        <div className="footer-links">
-          <h3>Studios</h3>
-          <Link href="/cover-letter-examples">Cover Letters</Link>
-          <Link href="/candidate/cover-letters">Letter Studio</Link>
-          <Link href="/candidate/portfolio">Portfolio Studio</Link>
-          <Link href="/candidate/interview">Interview Studio</Link>
-        </div>
-
-        <div className="footer-links">
-          <h3>Jobs &amp; Growth</h3>
-          <Link href="/jobs">Find Jobs</Link>
-          <Link href="/jobs?region=india">Jobs in India</Link>
-          <Link href="/jobs?region=remote">Remote Jobs</Link>
-          <Link href="/candidate/applications">Application Tracker</Link>
-        </div>
-
-        <div className="footer-links">
-          <h3>Support</h3>
-          <Link href="/resources">Career Guides</Link>
-          <Link href="/about">About Us</Link>
-          <Link href="/contact">Contact</Link>
-          <Link href="/privacy">Privacy &amp; Terms</Link>
-        </div>
+        {groups.map(group => (
+          <div key={group} className="footer-links">
+            <h3>{group}</h3>
+            {copy.links.filter(link => link.group === group).map(({label,href},index) =>
+              href.startsWith("/") ? <Link key={index} href={href}>{label}</Link> :
+                <a key={index} href={href} target="_blank" rel="noopener noreferrer">{label}</a>
+            )}
+          </div>
+        ))}
       </div>
 
       <div className="footer-bottom cs-compact-footer-bottom">

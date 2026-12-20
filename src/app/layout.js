@@ -1,4 +1,6 @@
 import "./globals.css";
+import { WebsiteProvider } from "@/context/Website";
+import { publishedWebsite } from "@/lib/server/website";
 import SiteChrome from "./components/layout/SiteChrome";
 import { AuthProvider } from "@/context/AuthContext";
 import { ToastProvider } from "@/context/ToastContext";
@@ -16,7 +18,8 @@ export const metadata = {
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("cs_theme");if(t==="dark"){document.documentElement.setAttribute("data-theme","dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.setAttribute("data-theme","light");document.documentElement.style.colorScheme="light";}}catch(e){}})();`;
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const content = await publishedWebsite();
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
@@ -27,7 +30,7 @@ export default function RootLayout({ children }) {
           <MotionProvider>
             <ToastProvider>
               <AuthProvider>
-                <SiteChrome>{children}</SiteChrome>
+                <WebsiteProvider content={content}><SiteChrome>{children}</SiteChrome></WebsiteProvider>
               </AuthProvider>
             </ToastProvider>
           </MotionProvider>

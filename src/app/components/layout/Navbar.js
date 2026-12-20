@@ -85,8 +85,8 @@ export default function Navbar() {
 
   return (
     <header className="navbar">
-      <Link href="/" className="navbar-logo" aria-label="CareerSphere Home">
-        <span className="brand-mark">C</span>
+      <Link href="/" className="navbar-logo" title="CareerSphere Home">
+        <span className="brand-mark" aria-hidden="true">C</span>
         <span>
           Career<span className="brand-highlight">Sphere</span>
         </span>

@@ -15,21 +15,21 @@ function MemberGuardLoading() {
         justifyContent: "center",
         flexDirection: "column",
         gap: "12px",
-        color: "#627D98",
+        color: "var(--text-secondary)",
       }}
     >
       <div
         style={{
           width: "34px",
           height: "34px",
-          border: "3px solid #D9E2EC",
-          borderTopColor: "#2563EB",
+          border: "3px solid var(--border-subtle)",
+          borderTopColor: "var(--accent-primary)",
           borderRadius: "50%",
           animation: "careersphere-spin 0.8s linear infinite",
         }}
       />
 
-      <p>Checking your CareerSphere session...</p>
+      <p role="status">Checking your CareerSphere session...</p>
 
       <style jsx>{`
         @keyframes careersphere-spin {

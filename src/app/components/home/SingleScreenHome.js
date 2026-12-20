@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useWebsite } from "@/context/Website";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,7 +29,7 @@ import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
 import { RESUME_EXAMPLES } from "@/data/examplesData";
 import { useAuth } from "@/context/AuthContext";
 import Footer from "@/app/components/layout/Footer";
-import ResumeDocumentView from "@/app/components/resume/ResumeDocumentView";
+import DeferredPreview from "@/app/components/resume/DeferredPreview";
 import HeroProductShowcase from "@/app/components/home/HeroProductShowcase";
 import JobAutocompleteInput from "@/app/components/jobs/JobAutocompleteInput";
 import {
@@ -37,59 +38,7 @@ import {
   PENDING_JOB_SEARCH_KEY,
 } from "@/lib/jobs/pending-search.mjs";
 
-const VALUE_FEATURES = [
-  {
-    icon: Sparkles,
-    title: "Master Profile + AI Review",
-    text: "Paste career notes or upload an existing CV. Every extracted fact enters review first so AI never invents experience.",
-  },
-  {
-    icon: Layers,
-    title: "All ATS-Aware Templates",
-    text: "Switch cleanly between chronological, two-column, executive, technical, and minimal layouts without losing content.",
-  },
-  {
-    icon: Target,
-    title: "Instant Job Tailoring",
-    text: "Target specific job descriptions using verified skills and export independent resume versions for each application.",
-  },
-  {
-    icon: Mail,
-    title: "Matching Cover Letters",
-    text: "Craft role-specific cover letters grounded in your Master Profile with synchronized colors and typography.",
-  },
-  {
-    icon: Globe,
-    title: "All Live Portfolio Designs",
-    text: "Generate an instant shareable online portfolio website featuring animated Swiss, Minimal, Creative, and Bento designs.",
-  },
-  {
-    icon: BriefcaseBusiness,
-    title: "Job Search & Kanban Tracker",
-    text: "Discover roles across India and worldwide, save jobs, inspect ATS match scores, and track applications by stage.",
-  },
-];
 
-const PARALLAX_HIGHLIGHTS = [
-  {
-    kicker: "HUMAN-APPROVED ACCURACY",
-    title: "Your Master Career Profile stays the single source of truth",
-    text: "Unlike generic generators that silently overwrite data or invent bullet points, CareerSphere routes AI & PDF/DOCX extraction through a clear approval panel.",
-    cta: "Open Master Profile",
-    href: "/candidate/profile",
-    tone: "violet",
-    highlights: ["Pre-populated manual edits", "Record recovery history", "Live completion milestones"],
-  },
-  {
-    kicker: "SPLIT-SCREEN LIVE STUDIO",
-    title: "Customize typography, accents, sections & export A4 PDFs",
-    text: "Edit every section side-by-side next to an instant live A4 or US Letter preview, toggle individual records, and print crisp single or multi-page PDFs.",
-    cta: "Try Resume Studio",
-    href: "/templates",
-    tone: "coral",
-    highlights: ["A4 & US Letter support", "Word (.doc) & Print PDF", "Unlimited saved resume versions"],
-  },
-];
 
 const REVIEW_QUOTES = [
   {
@@ -109,28 +58,6 @@ const REVIEW_QUOTES = [
   },
 ];
 
-const FAQS = [
-  {
-    q: "Does AI overwrite my Master Career Profile automatically?",
-    a: "No. Every suggestion extracted from pasted text or uploaded PDF/DOCX CVs enters your Review Panel so you can clarify, approve, or reject individual fields.",
-  },
-  {
-    q: "Can I create multiple resume versions without changing my saved profile?",
-    a: "Yes. Resume Studio maintains independent saved versions for different jobs, companies, or formats without altering other resumes or your Master Profile.",
-  },
-  {
-    q: "When do Resume Studio and Portfolio Studio unlock?",
-    a: "Resume Studio unlocks at 60% approved Master Profile completion, and Portfolio Studio unlocks at 80% completion (configurable in the Admin Panel).",
-  },
-  {
-    q: "Which export formats are supported right now?",
-    a: "You can print/save crisp A4 & Letter PDFs, export plain-text (.txt), download Word-compatible (.doc) files, and share live online portfolio links.",
-  },
-  {
-    q: "Where do candidates and admins sign in?",
-    a: "Candidates register or sign in at /register and /login. Demo administrators can manage jobs, categories, users, and thresholds via the Admin Portal (/admin/login).",
-  },
-];
 
 const HOME_DEMO_PROFILE = {
   personalInfo: {
@@ -170,7 +97,10 @@ const HOME_DEMO_PROFILE = {
   ],
 };
 
+const featureIcons = [Sparkles, Layers, Target, Mail, Globe, BriefcaseBusiness];
+
 export default function SingleScreenHome() {
+  const copy = useWebsite();
   const router = useRouter();
   const { currentUser } = useAuth();
 
@@ -284,16 +214,13 @@ export default function SingleScreenHome() {
             </div>
 
             <div className="rb-hero-copy">
-              <span className="rb-eyebrow cs-hero-eyebrow">CAREERSPHERE ALL-IN-ONE CAREER STUDIO</span>
+              <span className="rb-eyebrow cs-hero-eyebrow">{copy.eyebrow}</span>
 
               <h1>
-                Build Your <span>Resume, Cover Letter &amp; Live Portfolio</span>
+                {copy.title} <span>{copy.accent}</span>
               </h1>
 
-              <p className="rb-hero-sub">
-                Create ATS-ready resumes and CVs, generate matching cover letters in seconds,
-                and publish your own live online portfolio website—all powered by one smart career profile.
-              </p>
+              <p className="rb-hero-sub">{copy.description}</p>
 
               <div className="rb-hero-ctas">
                 {currentUser ? (
@@ -320,15 +247,15 @@ export default function SingleScreenHome() {
               <div className="cs-hero-pillars" aria-label="CareerSphere product highlights">
                 <article>
                   <FileText size={19} aria-hidden="true" />
-                  <div><strong>ATS Resumes &amp; CVs</strong><span>Tailored layouts for industry &amp; academia</span></div>
+                  <div><strong>{copy.pillars[0].title}</strong><span>{copy.pillars[0].text}</span></div>
                 </article>
                 <article>
                   <Mail size={19} aria-hidden="true" />
-                  <div><strong>Smart Cover Letters</strong><span>Role-matched letters in seconds</span></div>
+                  <div><strong>{copy.pillars[1].title}</strong><span>{copy.pillars[1].text}</span></div>
                 </article>
                 <article>
                   <Globe size={19} aria-hidden="true" />
-                  <div><strong>Live Online Portfolios</strong><span>Publish your personal career website</span></div>
+                  <div><strong>{copy.pillars[2].title}</strong><span>{copy.pillars[2].text}</span></div>
                 </article>
               </div>
             </div>
@@ -389,11 +316,10 @@ export default function SingleScreenHome() {
                   href={`/templates/${tpl.id}`}
                   key={tpl.id}
                   className="rb-template-slide"
-                  aria-label={"Preview template " + tpl.name}
                 >
                   <div className="rb-template-thumb">
                     <div className="resume-miniature-scaler" inert aria-hidden="true">
-                      <ResumeDocumentView
+                      <DeferredPreview
                         template={tpl.id}
                         profile={HOME_DEMO_PROFILE}
                         customization={{
@@ -423,7 +349,7 @@ export default function SingleScreenHome() {
               <ChevronLeft size={18} />
             </button>
 
-            <div className="rb-dots" role="tablist" aria-label="Template slides">
+            <div className="rb-dots" role="group" aria-label="Template slides">
               {previewTemplates.map((tpl, idx) => (
                 <button
                   key={tpl.id}
@@ -461,10 +387,10 @@ export default function SingleScreenHome() {
             </div>
 
             <div className="rb-value-grid">
-              {VALUE_FEATURES.map((item) => {
-                const Icon = item.icon;
+              {copy.features.map((item,index) => {
+                const Icon = featureIcons[index];
                 return (
-                  <article className="rb-value-card" key={item.title}>
+                  <article className="rb-value-card" key={index}>
                     <div className="rb-value-icon">
                       <Icon size={20} />
                     </div>
@@ -486,10 +412,10 @@ export default function SingleScreenHome() {
         {/* 5. PARALLAX / FEATURE SPLIT BLOCKS */}
         <section className="rb-section">
           <div className="rb-container rb-parallax-stack">
-            {PARALLAX_HIGHLIGHTS.map((block, index) => (
+            {copy.products.map((block, index) => (
               <div
                 className={`rb-feature-split ${index % 2 === 1 ? "is-reversed" : ""}`}
-                key={block.title}
+                key={index}
               >
                 <div className="rb-feature-copy">
                   <span className="rb-eyebrow">{block.kicker}</span>
@@ -580,7 +506,7 @@ export default function SingleScreenHome() {
 
                 <div className="rb-examples-paper-box">
                   <div className="rb-examples-paper-scaler" aria-hidden="true" inert>
-                    <ResumeDocumentView
+                    <DeferredPreview
                       template={selectedExample?.templateId || "classic"}
                       profile={activeExampleProfile}
                       customization={{
@@ -635,11 +561,11 @@ export default function SingleScreenHome() {
               </div>
 
               <div className="rb-faq-list">
-                {FAQS.map((faq, idx) => {
+                {copy.faqs.map((faq, idx) => {
                   const isOpen = openFaqIndex === idx;
                   return (
                     <div
-                      key={faq.q}
+                      key={idx}
                       className={`rb-faq-item ${isOpen ? "is-open" : ""}`}
                     >
                       <button

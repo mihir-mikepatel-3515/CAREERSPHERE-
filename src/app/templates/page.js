@@ -8,7 +8,7 @@ import {
   RESUME_TEMPLATES,
   RESUME_TEMPLATE_FILTERS,
 } from "@/data/resumeTemplates";
-import ResumeDocumentView from "@/app/components/resume/ResumeDocumentView";
+import DeferredPreview from "@/app/components/resume/DeferredPreview";
 import Footer from "@/app/components/layout/Footer";
 
 const DEMO_PREVIEW_PROFILE = {
@@ -121,19 +121,18 @@ export default function PublicTemplatesPage() {
                 <Link
                   href={`/templates/${template.id}`}
                   className="resume-template-preview-button"
-                  aria-label={"Inspect template " + template.name}
                   style={{ textDecoration: "none" }}
                 >
                   <div className="resume-miniature-frame">
                     <div className="resume-miniature-scaler" inert aria-hidden="true">
-                      <ResumeDocumentView
+                      <DeferredPreview
                         template={template.id}
                         profile={DEMO_PREVIEW_PROFILE}
                         customization={DEMO_CUSTOMIZATION}
                       />
                     </div>
                     <span className="resume-preview-overlay">
-                      <Eye size={15} /> Inspect Template
+                      <Eye size={15} /> Inspect Template <span className="cs-preview-description">{template.name}</span>
                     </span>
                   </div>
                 </Link>

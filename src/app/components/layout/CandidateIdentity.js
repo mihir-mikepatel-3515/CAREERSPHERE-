@@ -45,7 +45,7 @@ export default function CandidateIdentity({ name, photo, role = "Candidate", ope
   return (
     <>
       <Link className="cs-header-profile" href="/candidate/dashboard" onClick={onClose}
-        aria-label={name + " — Dashboard"} title={name}>
+        title={name + " — Dashboard"}>
         <Avatar key={source} name={name} photo={source} />
         <span className="cs-header-profile-info">
           <strong title={name}>{name}</strong>

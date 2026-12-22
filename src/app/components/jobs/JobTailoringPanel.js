@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, FileText, GraduationCap, Mail, Printer, Send, Sparkles } from "lucide-react";
 import { analyzeJobForProfile } from "@/lib/jobResumeTailor";
 import { getProfileData } from "@/lib/profileManager";
-import { createResumeVersion } from "@/services/resumeService";
 import { createCoverLetter } from "@/services/coverLetterService";
-import { saveApplication } from "@/lib/storage";
+import { confirmedDate } from "@/lib/jobs/completion.mjs";
+import { listResumes } from "@/services/resumeService";
+import { saveApplication, getApplications, updateApplicationDetails, updateApplicationStatus } from "@/lib/storage";
 import { getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
 import { cacheJobForSession } from "@/lib/sanitizeText";
 
@@ -18,6 +19,12 @@ export default function JobTailoringPanel({ job }) {
   const [coverSaved, setCoverSaved] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
 
+  const params = useSearchParams();
+  const [documents] = useState(() => listResumes());
+  const [selected, setSelected] = useState(() => documents.find(doc => doc.id === params.get("document"))?.id || "");
+  const selectedDoc = documents.find(doc => doc.id === selected);
+  const selectedKind = selectedDoc?.kind === "cv" || selectedDoc?.resumeFormat === "academic-cv" ? "cv" : "resume";
+  const attachment = selectedDoc ? { resumeId: selected, documentType: selectedKind === "cv" ? "CV" : "Resume" } : {};
   const profile = useMemo(() => getProfileData(), []);
   const analysis = useMemo(() => {
     if (!job) return null;
@@ -38,7 +45,13 @@ export default function JobTailoringPanel({ job }) {
 
   function recordPackage(statusLabel, extra = {}) {
     cacheJobForSession(job);
-    saveApplication({
+    const existing = getApplications().find(item => String(item.jobId) === String(job.id));
+    if (existing) {
+      const details = updateApplicationDetails(existing.id, extra);
+      if (!details.success || confirmedDate(existing) || existing.status === statusLabel) return details;
+      return updateApplicationStatus(existing.id, statusLabel);
+    }
+    return saveApplication({
       jobId: job.id,
       jobTitle: job.title,
       company: job.company,
@@ -51,37 +64,19 @@ export default function JobTailoringPanel({ job }) {
   }
 
   function handleCreateTailored(kind) {
-    const isCv = kind === "cv";
-    const created = createResumeVersion({
-      title: `${job.title} — ${job.company} ${isCv ? "CV" : "Resume"}`,
-      resumeFormat: isCv ? "academic-cv" : "chronological",
-      templateId: isCv ? "enhancv-double-rule-serif" : analysis.recommendedTemplateId,
-      jobTarget: {
-        jobId: job.id,
-        title: job.title,
-        company: job.company,
-        source: job.sourceName || job.source || "",
-        applyUrl: applyLink || "",
-      },
-      customization: {
-        headline: analysis.suggestedHeadline,
-        summary: analysis.suggestedSummary,
-        prioritizedSkills: analysis.prioritizedSkills,
-      },
-    });
-    recordPackage("Documents prepared", { resumeId: created.id, documentType: isCv ? "CV" : "Resume" });
-    router.push(`/candidate/${isCv ? "cv" : "resume"}?id=${encodeURIComponent(created.id)}&jobId=${encodeURIComponent(job.id)}`);
+    cacheJobForSession(job);
+    router.push(`/candidate/${kind === "cv" ? "cv" : "resume"}?jobId=${encodeURIComponent(job.id)}`);
   }
 
   function handleOpenCoverLetter() {
     if (!coverDraft) {
       const name = profile?.personalInfo?.fullName || "Candidate";
-      const headline = profile?.professionalHeadline || "experienced professional";
+      const headline = profile?.professionalHeadline || "";
       const matched = analysis.matchedKeywords.slice(0, 5).join(", ");
       const summary = profile?.professionalSummary ? `${profile.professionalSummary}\n\n` : "";
       setCoverDraft(
         `Dear Hiring Team at ${job.company || "your organization"},\n\n` +
-        `I am writing to apply for the ${job.title} role. As a ${headline}, I bring verified background${matched ? ` in ${matched}` : ""}.\n\n` +
+        `I am writing to apply for the ${job.title} role. ${headline ? `My professional focus is ${headline}. ` : ""}${matched ? `Relevant areas include ${matched}.` : ""}\n\n` +
         `${summary}` +
         `Thank you for considering my application.\n\nSincerely,\n${name}`
       );
@@ -94,10 +89,11 @@ export default function JobTailoringPanel({ job }) {
     const saved = createCoverLetter({
       title: `${job.title} — ${job.company} Cover Letter`,
       jobTitle: job.title,
-      company: job.company,
+      companyName: job.company,
+      linkedJobId: job.id,
       body: coverDraft.trim(),
     });
-    recordPackage("Documents prepared", { coverLetterId: saved.id });
+    recordPackage("Documents prepared", { coverLetterId: saved.letter.id });
     setCoverSaved(true);
     setStatusMsg("Cover letter saved to your application package.");
   }
@@ -118,7 +114,7 @@ export default function JobTailoringPanel({ job }) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Sparkles size={17} />
-          <strong>AI Profile Match &amp; Document Tailoring</strong>
+          <strong>Prepare your application</strong>
         </div>
         <span style={{ fontWeight: 700, fontSize: 14 }}>
           Estimated Alignment: {analysis.matchScore}%
@@ -142,6 +138,16 @@ export default function JobTailoringPanel({ job }) {
         </div>
       )}
 
+      <label>Apply With Existing Resume
+        <select value={selected} onChange={event => setSelected(event.target.value)}>
+          <option value="">{documents.length ? "Choose a saved resume" : "No saved resumes yet"}</option>
+          {documents.map(doc => <option value={doc.id} key={doc.id}>{doc.title}</option>)}
+        </select>
+      </label>
+      {selected && <button type="button" className="secondary-btn" onClick={() => {
+        cacheJobForSession(job);
+        router.push(`/candidate/${selectedKind}?id=${encodeURIComponent(selected)}&jobId=${encodeURIComponent(job.id)}&print=1`);
+      }}>Preview selected document</button>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         <button type="button" className="primary-btn" onClick={() => handleCreateTailored("resume")}>
           <FileText size={15} /> Create Resume for This Job
@@ -155,19 +161,23 @@ export default function JobTailoringPanel({ job }) {
         {applyLink && (
           <a
             href={applyLink}
-            target="_blank"
             rel="noopener noreferrer"
             className="secondary-btn"
             onClick={() => {
-              recordPackage("Application website opened");
+              recordPackage("Application website opened", attachment);
               setStatusMsg("Recorded 'Application website opened' in your Dashboard Application History.");
             }}
           >
-            <Send size={15} /> Apply on Original Website ↗
+            <Send size={15} /> Continue to employer website
           </a>
         )}
       </div>
 
+      <p>Complete submission on the employer website. Return here to confirm it for your records.</p>
+      <button type="button" className="secondary-btn" onClick={() => {
+        const result = recordPackage("Applied — user confirmed", attachment);
+        setStatusMsg(result.success ? "Application marked as submitted in your history." : "Unable to save confirmation.");
+      }}>I submitted this application</button>
       {coverOpen && (
         <div style={{ display: "grid", gap: 8, paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
           <label style={{ fontSize: 13, fontWeight: 600 }}>

@@ -197,3 +197,16 @@ export function deactivateSupabaseUserData() {
   activeUserId = "";
   hydratedUserId = "";
 }
+
+// Approvals must be acknowledged before the profile or review UI changes.
+export async function commitProfile(key, value) {
+  const userId = activeUserId;
+  if (!userId || key !== `careersphere-profile-${userId}`) {
+    throw new Error("Profile session unavailable. Please sign in again.");
+  }
+  await pendingWrites.get(key);
+  if (!await sendEntry(userId, { key, value }) || userId !== activeUserId) {
+    throw new Error("Could not sync your profile. Check your connection and retry.");
+  }
+  nativeSetItem.call(window.localStorage, key, JSON.stringify(value));
+}

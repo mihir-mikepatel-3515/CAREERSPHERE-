@@ -195,7 +195,7 @@
 }
 .thumb {
   background: var(--bg-app);
-  height: 186px;
+  height: 156px;
   overflow: hidden;
   display: flex;
   justify-content: center;
@@ -206,7 +206,7 @@
 .thumb > div {
   flex: none;
   width: 794px;
-  transform: scale(0.22);
+  transform: scale(0.115);
   transform-origin: top center;
 }
 .line {
@@ -372,3 +372,15 @@
     font-size: 16px !important;
   }
 }
+
+.gate {
+  margin: auto;
+  width: min(90vw, 30rem);
+  padding: 2rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.gate ul { padding: 1rem 1.5rem; }
+.gate::backdrop { background: color-mix(in srgb, var(--bg-app) 75%, transparent); }

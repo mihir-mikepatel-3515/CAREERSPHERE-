@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bot,
@@ -14,11 +15,10 @@ import {
   X,
 } from "lucide-react";
 import {
-  approveProfileProposal,
-  createProfileProposals,
+  prepareApprovedProfile,
   getProfileCompletionDetails,
   getProfileData,
-  saveProfileData,
+  commitApprovedProfile,
 } from "@/lib/profileManager";
 import { extractProfileFromDocument, extractProfileFromText } from "@/lib/profileExtraction";
 import {
@@ -52,12 +52,15 @@ function parseJobSearchIntent(text) {
   };
 }
 
-export default function DashboardChat({ onProfileUpdated }) {
+export const ReviewContext = createContext(null);
+
+export default function DashboardChat({ onProfileUpdated, returning, reviewing = false }) {
+  const router = useRouter();
+  const [proposals, setProposals] = useContext(ReviewContext);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [proposals, setProposals] = useState([]);
   const [editingIdx, setEditingIdx] = useState(-1);
   const [editValue, setEditValue] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
@@ -86,13 +89,7 @@ export default function DashboardChat({ onProfileUpdated }) {
     const classified = filterAndClassifyProposals(rawProposals, profile);
     if (classified.length > 0) {
       setProposals(classified.map((p, idx) => ({ ...p, _uid: `${Date.now()}-${idx}`, selected: true })));
-      setMessages((prev) => [
-        ...prev,
-        createMsg(
-          "assistant",
-          `Found ${classified.length} meaningful change(s) compared to your Master Profile. Review, edit, or approve below.`
-        ),
-      ]);
+      router.push("/candidate/profile");
       return;
     }
 
@@ -225,26 +222,29 @@ export default function DashboardChat({ onProfileUpdated }) {
   }
 
   function handleSaveEdit(idx) {
-    setProposals((prev) =>
-      prev.map((p, i) => {
-        if (i !== idx) return p;
-        let nextVal = editValue;
-        if (typeof p.proposedValue !== "string") {
-          try {
-            nextVal = JSON.parse(editValue);
-          } catch {
-            nextVal = p.proposedValue;
-          }
-        }
-        return { ...p, proposedValue: nextVal };
-      })
-    );
+    let value = editValue.trim();
+    if (!value) return setError("Enter a value or reject this suggestion.");
+    if (typeof proposals[idx].proposedValue !== "string") {
+      try {
+        value = JSON.parse(value);
+        if (!value || typeof value !== "object") throw new Error();
+      } catch {
+        return setError("Check the record format. Your edits are still here.");
+      }
+    }
+    setError("");
+    setProposals(prev => prev.map((item, i) => i === idx ? { ...item, proposedValue: value } : item));
     setEditingIdx(-1);
     setEditValue("");
   }
 
   async function applyProposals(list) {
-    if (!list.length) return;
+    if (loading) return;
+    if (editingIdx !== -1) return setError("Finish editing before approving.");
+    list = list.filter(item => !["NEEDS_CLARIFICATION", "UNCHANGED"].includes(item.action));
+    if (!list.length) return setError("Clarify the suggested information first.");
+    setLoading(true);
+    setSavedNotice("");
     setError("");
     try {
       const regular = [];
@@ -252,7 +252,6 @@ export default function DashboardChat({ onProfileUpdated }) {
       let deletedDirect = 0;
 
       for (const item of list) {
-        if (item.action === "NEEDS_CLARIFICATION" || item.action === "UNCHANGED") continue;
         if (item.action === "DELETE" && !item.recordId && (item.path === "technicalSkills" || item.path === "softSkills")) {
           const target = String(item.oldValue || item.proposedValue || "").trim().toLowerCase();
           if (Array.isArray(currentProfile[item.path])) {
@@ -267,24 +266,9 @@ export default function DashboardChat({ onProfileUpdated }) {
         }
       }
 
-      if (deletedDirect > 0) {
-        await saveProfileData(currentProfile);
-      }
-
-      if (regular.length > 0) {
-        const createdRes = createProfileProposals(regular, "AI_TEXT");
-        const createdList = Array.isArray(createdRes?.proposals) ? createdRes.proposals : [];
-        if (!createdList.length && createdRes?.message) {
-          throw new Error(createdRes.message);
-        }
-        for (const item of createdList) {
-          if (item.action === "NEEDS_CLARIFICATION" || item.action === "UNCHANGED") continue;
-          const res = approveProfileProposal(item.id);
-          if (res && !res.success) {
-            throw new Error(res.message || "Unable to apply approved update.");
-          }
-        }
-      }
+      if (regular.length) currentProfile = prepareApprovedProfile(currentProfile, regular);
+      if (!regular.length && !deletedDirect) throw new Error("Clarify these suggestions before approving.");
+      await commitApprovedProfile(currentProfile);
 
       const appliedIds = new Set(list.map((i) => i._uid));
       setProposals((prev) => prev.filter((p) => !appliedIds.has(p._uid)));
@@ -296,10 +280,13 @@ export default function DashboardChat({ onProfileUpdated }) {
       onProfileUpdated?.();
     } catch (err) {
       setError(err?.message || "Unable to save approved profile updates.");
+    } finally {
+      setLoading(false);
     }
   }
 
   function handleRejectOne(uid) {
+    setEditingIdx(-1);
     setProposals((prev) => prev.filter((p) => p._uid !== uid));
   }
 
@@ -314,16 +301,19 @@ export default function DashboardChat({ onProfileUpdated }) {
 
   return (
     <section className={s.box} aria-label="AI Career Assistant">
+      {reviewing ? (
+        <h1>Please review the extracted information, fill in missing details or make corrections before continuing.</h1>
+      ) : <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Sparkles size={18} />
-          <h2 style={{ margin: 0, fontSize: 18 }}>AI Profile &amp; Career Assistant</h2>
+          <h2 style={{ margin: 0, fontSize: 18 }}>{returning ? "Update your information" : "Tell us about yourself"}</h2>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,.doc,.docx,.txt"
+            accept=".pdf,.docx"
             style={{ display: "none" }}
             onChange={handleFileUpload}
           />
@@ -412,8 +402,10 @@ export default function DashboardChat({ onProfileUpdated }) {
         )}
       </div>
 
+      </>}
       {proposals.length > 0 && (
         <div
+          inert={loading}
           aria-label="Review extracted information"
           style={{
             display: "grid",
@@ -519,18 +511,18 @@ export default function DashboardChat({ onProfileUpdated }) {
         </div>
       )}
 
-      <form onSubmit={handleSend} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <input
-          aria-label="Message AI assistant"
-          placeholder="Share experience, remove skills, or ask e.g. 'Find React jobs in Gujarat'…"
+      {!reviewing && <form onSubmit={handleSend} style={{ display: "grid", gap: 8 }}>
+        <textarea rows={5}
+          aria-label="Career information"
+          placeholder="Describe your education, experience, skills, achievements, projects and certifications."
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}
         />
         <button type="submit" className={s.primary} disabled={loading || !input.trim()} style={{ whiteSpace: "nowrap" }}>
-          <Send size={15} /> Send
+          <Send size={15} /> Extract Information
         </button>
-      </form>
+      </form>}
     </section>
   );
 }

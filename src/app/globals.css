@@ -14515,10 +14515,10 @@ main.rb-home {
   align-items: center;
   gap: 8px;
 
-  color: #14213d;
+  color: var(--text-primary);
   text-decoration: none;
 
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.6px;
 
@@ -14527,8 +14527,8 @@ main.rb-home {
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
 
   display: flex;
   align-items: center;

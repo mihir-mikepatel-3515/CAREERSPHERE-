@@ -56,7 +56,7 @@ export function stripHtml(input, { preserveParagraphs = true } = {}) {
   if (!text.trim()) return "";
 
   // Decode twice in case upstream feeds double-escaped HTML like &lt;p&gt;
-  text = decodeHtmlEntities(text);
+  text = decodeHtmlEntities(decodeHtmlEntities(text));
 
   text = text
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
@@ -65,9 +65,7 @@ export function stripHtml(input, { preserveParagraphs = true } = {}) {
     .replace(/<\/(p|div|section|article|h[1-6]|tr)>/gi, preserveParagraphs ? "\n\n" : " ")
     .replace(/<li\b[^>]*>/gi, preserveParagraphs ? "\n• " : " ")
     .replace(/<\/(ul|ol|li)>/gi, preserveParagraphs ? "\n" : " ")
-    .replace(/<[^>]+>/g, " ");
-
-  text = decodeHtmlEntities(text);
+    .replace(/<\/?[a-zA-Z][^>]*>/g, " ");
 
   if (!preserveParagraphs) {
     return text.replace(/\s+/g, " ").trim();

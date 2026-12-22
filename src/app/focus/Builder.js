@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { softDeleteMasterProfileRecord } from "@/lib/masterProfileSchema";
 import { getProfileData, saveProfileData } from "@/lib/profileManager";
+import { saveApplication, getApplications } from "@/lib/storage";
+import { completedCount } from "@/lib/jobs/completion.mjs";
 import { getCurrentMember } from "@/lib/memberAuth";
 import { saveProfilePhoto } from "@/lib/profilePhotoStorage";
 import {
@@ -25,9 +27,8 @@ import {
 import { Gallery, designs } from "./Gallery";
 import s from "./Focus.module.css";
 
-const Paper = dynamic(() => import("../components/resume/ResumeDocumentView"), {
-  ssr: false,
-});
+import Paper from "../components/resume/ResumeDocumentView";
+
 const archives = {
   resume: dynamic(() => import("../candidate/resume/ResumeClientPage")),
   cv: dynamic(() => import("../candidate/cv/CvClientPage")),
@@ -318,7 +319,7 @@ function Editor({ kind, params }) {
       const selected = designs.find(
         (t) => t.id === params.get("template") && t.type === kind,
       );
-      const listing = readCachedJobFromSession(params.get("jobId"));
+      const listing = readCachedJobFromSession(params.get("jobId") || saved?.jobTarget?.jobId);
       setJob(listing);
       setTarget(listing?.description || "");
       if (id && !saved) {
@@ -335,7 +336,7 @@ function Editor({ kind, params }) {
         setSkillText(skills(profile));
         setTemplate(saved?.selectedTemplate || "");
         setDoc({ ...saved, snapshot: profile });
-        setMode(reusable || saved.snapshot ? "edit" : "legacy");
+        setMode(reusable ? "edit" : !saved.snapshot ? "legacy" : params.get("print") === "1" ? "preview" : "edit");
         last.current = reusable ? profile.updatedAt : saved?.updatedAt;
       } else {
         setTemplate(selected?.id || "");
@@ -380,16 +381,30 @@ function Editor({ kind, params }) {
       setStatus("Unable to save. Check browser storage.");
       return;
     }
+    if (!previous && job?.id) {
+      saveApplication({
+        jobId: job.id, jobTitle: job.title, company: job.company,
+        source: job.sourceName || job.source, location: job.location,
+        resumeId: next.id, documentType: academic ? "CV" : "Resume",
+        status: "Documents prepared",
+      });
+    }
     last.current = now;
     setStatus("Saved on this browser");
   }
   function start(source) {
     const snapshot = documentProfile(source, academic);
+    if (job && source) {
+      const description = String(job.description || "").toLowerCase();
+      const matches = skill => Number(description.includes(skill.skillName.toLowerCase()));
+      snapshot.technicalSkills.sort((a, b) => matches(b) - matches(a));
+    }
     setSkillText(skills(snapshot));
     save({
       kind,
       id: createResumeId(),
       title: job?.title || "My " + label,
+      jobTarget: job ? { jobId: job.id, title: job.title, company: job.company } : null,
       selectedTemplate: template,
       snapshot,
       createdAt: new Date().toISOString(),
@@ -514,10 +529,16 @@ function Editor({ kind, params }) {
             >
               Print / Save as PDF
             </button>
+            <button onClick={async () => {
+              const { downloadResumeDoc } = await import("@/lib/resumeExport");
+              downloadResumeDoc({ ...doc, profile: p, selectedTemplate: template });
+            }}>Download Word</button>
+            <Link href="/candidate/jobs?view=recommended">Recommended jobs</Link>
+            <Link href="/candidate/jobs">Find Other Jobs</Link>
             {employer && (
-              <a href={employer} target="_blank" rel="noopener noreferrer">
-                Continue to application ↗
-              </a>
+              <Link href={`/candidate/jobs/${encodeURIComponent(job.id)}/apply?document=${encodeURIComponent(doc.id)}`}>
+                Continue to application
+              </Link>
             )}
           </div>
           <p>
@@ -561,6 +582,7 @@ function Editor({ kind, params }) {
           {label}
           {!reusable && " Builder"}
         </h1>
+        {reusable && <Link href="/candidate/dashboard#application-history">{completedCount(getApplications())} completed applications · View history</Link>}
         {!reusable && (
           <>
             <button onClick={() => setMode("gallery")}>Change template</button>
@@ -570,6 +592,7 @@ function Editor({ kind, params }) {
           </>
         )}
         <small role="status">{status}</small>
+        {!reusable && !job && <Link href="/candidate/jobs?view=recommended">Recommended jobs</Link>}
       </div>
       <label className={s.mobileNav}>
         Section

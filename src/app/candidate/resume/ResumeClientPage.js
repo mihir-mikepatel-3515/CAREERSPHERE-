@@ -1211,7 +1211,7 @@ function ResumeStudioContent() {
               <span className="resume-eyebrow">CAREERSPHERE · RESUME STUDIO</span>
               <h1>Complete your profile to unlock Resume Builder</h1>
               <p>
-                Your approved Master Profile must reach 60% completion before you
+                Your approved Master Profile must reach 50% completion before you
                 can create a resume.
               </p>
               <p>

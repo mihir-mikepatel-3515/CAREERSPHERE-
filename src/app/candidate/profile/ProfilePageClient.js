@@ -586,7 +586,7 @@ export default function CandidateProfilePage() {
         return;
       }
 
-     const remaining = 60 - savedCompletion;
+     const remaining = 50 - savedCompletion;
 
 setPageMessage(
   `Your approved profile information has been saved successfully. You are ${savedCompletion}% complete. Add ${remaining}% more profile information to unlock Resume Builder.`

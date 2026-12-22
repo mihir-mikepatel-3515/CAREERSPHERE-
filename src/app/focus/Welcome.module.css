@@ -178,8 +178,8 @@
   text-align: left;
   justify-items: center;
 }
-.samples .paper {
-  max-width: 162px;
+.samples .tile .paper {
+  max-width: 126px;
   margin: 0 auto;
 }
 .tile small {

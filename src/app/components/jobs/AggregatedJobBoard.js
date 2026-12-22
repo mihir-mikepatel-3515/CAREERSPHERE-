@@ -1,5 +1,6 @@
 "use client";
 
+import { cacheJobForSession } from "@/lib/sanitizeText";
 import listing from "./ListingGrid.module.css";
 import JobAutocompleteInput from "./JobAutocompleteInput";
 import Link from "next/link";
@@ -111,7 +112,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [saved, setSaved] = useState([]);
   const [applicationStatusByJob, setApplicationStatusByJob] = useState({});
   const [profile, setProfile] = useState(null);
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState(() => searchParams.get("view") === "recommended" ? "recommended" : "all");
 
   useEffect(() => {
     function refreshProfile() {
@@ -301,7 +302,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         <p className="cs-eyebrow">CAREER OPPORTUNITIES</p>
         <h1>Find Jobs</h1>
         <p>
-          Search by role or location. Apply directly on the listing site.
+          Search by role or location. Prepare your application before visiting the employer.
         </p>
       </header>
 
@@ -547,9 +548,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                     <Link className="cs-secondary-button" href={getJobHref(jobId)}>
                       View Details
                     </Link>
-                    {applyUrl&&<a className="cs-primary-button" href={applyUrl} target="_blank" rel="noopener noreferrer">
-                      Apply <ExternalLink size={14} />
-                    </a>}
+                    {applyUrl && <Link className="cs-primary-button" href={`/candidate/jobs/${encodeURIComponent(jobId)}/apply`}
+                      onClick={() => cacheJobForSession({ ...job, id: jobId })}>Apply</Link>}
                   </div>
                 </footer>
               </article>

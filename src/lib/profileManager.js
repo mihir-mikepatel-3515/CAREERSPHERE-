@@ -314,6 +314,16 @@ export function getProfileData() {
   }
 }
 
+export async function commitApprovedProfile(profile) {
+  const key = getMemberStorageKey(PROFILE_STORAGE_PREFIX);
+  if (!key) throw new Error("Please sign in again.");
+  const updated = { ...mergeProfileDefaults(profile), updatedAt: new Date().toISOString() };
+  const { commitProfile } = await import("./supabase/userDataSync.js");
+  await commitProfile(key, updated);
+  updateProfileForCurrentUser(updated);
+  window.dispatchEvent(new Event("careersphere-profile-updated"));
+}
+
 export function saveProfileData(profile) {
   if (typeof window === "undefined") {
     return {
@@ -833,7 +843,7 @@ function getRecordProposalIssue(section, proposedValue) {
 // CREATE PROFILE PROPOSALS
 // --------------------------------------------------
 
-export function createProfileProposals(items, source = "AI_TEXT") {
+export function createProfileProposals(items, source = "AI_TEXT", preview = false) {
   if (!Array.isArray(items) || items.length === 0) {
     return {
       success: false,
@@ -841,7 +851,7 @@ export function createProfileProposals(items, source = "AI_TEXT") {
     };
   }
 
-  const currentProposals = getProfileProposals();
+  const currentProposals = preview ? [] : getProfileProposals();
   const currentProfile = getProfileData();
   const createdAt = new Date().toISOString();
   const newProposals = [];
@@ -1009,6 +1019,7 @@ export function createProfileProposals(items, source = "AI_TEXT") {
     };
   }
 
+  if (preview) return { success: true, added: newProposals };
   const result = saveProfileProposals([
     ...currentProposals,
     ...newProposals,
@@ -1473,6 +1484,18 @@ function addProposalHistory(profile, proposal) {
 // --------------------------------------------------
 // APPROVE ONE PROPOSAL
 // --------------------------------------------------
+
+export function prepareApprovedProfile(profile, items) {
+  const result = createProfileProposals(items, "AI_TEXT", true);
+  if (!result.success) throw new Error(result.message);
+  for (const proposal of result.added) {
+    if (proposal.action === "NEEDS_CLARIFICATION") throw new Error(proposal.question);
+    const applied = applyProposalToProfile(profile, proposal);
+    if (!applied.success) throw new Error(applied.message);
+    if (!applied.unchanged) profile = addProposalHistory(profile, proposal);
+  }
+  return profile;
+}
 
 export function approveProfileProposal(proposalId) {
   const proposals = getProfileProposals();
@@ -1952,13 +1975,13 @@ export function getProfileCompletionDetails(profile = getProfileData()) {
     incompleteSections,
     sections,
 
-    resumeUnlocked: true,
-    portfolioUnlocked: true,
+    resumeUnlocked: percentage >= thresholds.resume,
+    portfolioUnlocked: percentage >= thresholds.portfolio,
   };
 }
 
 export function getUnlockThresholds() {
-  return { resume: 0, portfolio: 0 };
+  return { resume: 50, portfolio: 80 };
 }
 
 export function calculateProfileCompletion(profile = getProfileData()) {
@@ -1966,9 +1989,9 @@ export function calculateProfileCompletion(profile = getProfileData()) {
 }
 
 export function canAccessResume(profile = getProfileData()) {
-  return true;
+  return getProfileCompletionDetails(profile).resumeUnlocked;
 }
 
 export function canAccessPortfolio(profile = getProfileData()) {
-  return true;
+  return getProfileCompletionDetails(profile).portfolioUnlocked;
 }

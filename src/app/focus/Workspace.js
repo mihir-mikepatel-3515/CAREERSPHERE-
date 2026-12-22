@@ -15,13 +15,16 @@ import {
   Download,
   Trash2,
 } from "lucide-react";
+import { completedCount } from "@/lib/jobs/completion.mjs";
 import Navbar from "../components/layout/Navbar";
 import DeferredPreview from "../components/resume/DeferredPreview";
 import { deleteResumeVersion, listResumes } from "@/services/resumeService";
 import { getApplications, updateApplicationStatus } from "@/lib/storage";
-import { getProfileData } from "@/lib/profileManager";
+import { getProfileData, getProfileCompletionDetails, getUnlockThresholds } from "@/lib/profileManager";
 import { getCurrentMember } from "@/lib/memberAuth";
-import DashboardChat from "./DashboardChat";
+import { forPrint } from "./document.mjs";
+import { useAuth } from "@/context/AuthContext";
+import DashboardChat, { ReviewContext } from "./DashboardChat";
 import s from "./Focus.module.css";
 
 const navigation = [
@@ -40,7 +43,66 @@ function formatDate(value) {
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function BuilderGate({ section, children }) {
+  const [details, setDetails] = useState(null);
+  const dialog = useRef(null);
+  useEffect(() => {
+    function refresh() { setDetails(getProfileCompletionDetails()); }
+    refresh();
+    window.addEventListener("careersphere-profile-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("careersphere-profile-updated", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+  const thresholds = getUnlockThresholds();
+  const minimum = section === "portfolio" ? thresholds.portfolio : thresholds.resume;
+  const locked = details && details.percentage < minimum;
+  useEffect(() => {
+    if (locked) dialog.current?.showModal();
+  }, [locked]);
+  if (!details) return <p role="status">Checking profile completion…</p>;
+  if (!locked) return children;
+  return (
+    <>
+      <button className={s.primary} onClick={() => dialog.current.showModal()}>View profile requirements</button>
+      <dialog ref={dialog} className={s.gate} aria-labelledby="completion-title">
+        <h2 id="completion-title">Please complete at least {minimum}% of your profile to continue.</h2>
+        <p>Your profile is {details.percentage}% complete. You can add the following details.</p>
+        <ul>{details.incompleteSections.slice(0, 4).map(({ label }) => <li key={label}>{label}</li>)}</ul>
+        <Link className={s.primary} href="/candidate/profile">Complete Profile</Link>{" "}
+        <Link href="/candidate/dashboard">Dashboard</Link>
+      </dialog>
+    </>
+  );
+}
+
 export function Workspace({ children }) {
+  const { currentUser } = useAuth();
+  return <MemberWorkspace key={currentUser?.id}>{children}</MemberWorkspace>;
+}
+
+function ProfileReview({ pending, children }) {
+  const [approved, setApproved] = useState(false);
+  if (pending) {
+    return (
+      <div className={s.wrap}>
+        <DashboardChat reviewing onProfileUpdated={() => setApproved(true)} />
+      </div>
+    );
+  }
+  return (
+    <>
+      {approved && <p className={s.box} role="status">Approved details saved to your Master Profile.</p>}
+      {children}
+    </>
+  );
+}
+
+function MemberWorkspace({ children }) {
+  const review = useState([]);
+  const [proposals] = review;
   const path = usePathname();
   const router = useRouter();
   useEffect(() => {
@@ -81,7 +143,13 @@ export function Workspace({ children }) {
           ))}
         </nav>
         <main className={s.scroll} key={path}>
-          {children}
+          <ReviewContext.Provider value={review}>
+            {path === "/candidate/profile" ? (
+              <ProfileReview pending={proposals.length > 0}>{children}</ProfileReview>
+            ) : ["resume", "cv", "portfolio"].includes(path.split("/")[2]) ? (
+              <BuilderGate section={path.split("/")[2]}>{children}</BuilderGate>
+            ) : children}
+          </ReviewContext.Provider>
         </main>
       </div>
     </div>
@@ -118,7 +186,7 @@ export default function Library() {
           .slice()
           .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
       );
-      setApps(getApplications().slice(0, 10));
+      setApps(getApplications());
     } else {
       setDocs([]);
       setApps([]);
@@ -161,6 +229,7 @@ export default function Library() {
         </p>
       </div>
 
+      <DashboardChat onProfileUpdated={refresh} returning={Boolean(profile?.updatedAt)} />
       <div className={s.actions} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
         <Link href="/candidate/resume" className={s.primary}>
           <FileText size={20} /> Create Resume →
@@ -173,7 +242,7 @@ export default function Library() {
         </Link>
       </div>
 
-      <DashboardChat onProfileUpdated={refresh} />
+      <p><Link href="/candidate/profile">My profile {profile && `· ${getProfileCompletionDetails(profile).percentage}% complete`}</Link> · <Link href="/candidate/cover-letters">Cover Letter Builder</Link> · <Link href="/candidate/portfolio">Portfolio Builder</Link></p>
 
       <section id="my-documents" className={s.box} aria-label="My Documents">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -299,7 +368,7 @@ export default function Library() {
 
       <section id="application-history" className={s.box} aria-label="Application History">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Application History</h2>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Application History · {completedCount(apps)} completed</h2>
           <Link href="/candidate/jobs" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
             Find &amp; Tailor Jobs →
           </Link>
@@ -374,6 +443,7 @@ export default function Library() {
       {previewDoc && (
         <dialog
           ref={dialogRef}
+          closedby="any"
           onClose={() => setPreviewDoc(null)}
           aria-label="Document preview"
           style={{
@@ -400,8 +470,8 @@ export default function Library() {
           </div>
           <div style={{ overflow: "auto", background: "#fff", borderRadius: 8 }}>
             <DeferredPreview
-              template={previewDoc.templateId || "enhancv-classic-slate"}
-              profile={profile || {}}
+              template={previewDoc.selectedTemplate || previewDoc.templateId || "enhancv-classic-slate"}
+              profile={previewDoc.snapshot ? forPrint(previewDoc.snapshot, previewDoc.selectedTemplate || "") : profile || {}}
               customization={previewDoc.customization || {}}
             />
           </div>

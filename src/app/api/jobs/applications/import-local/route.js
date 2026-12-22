@@ -11,7 +11,8 @@ const legacyAppSchema = z.object({
   sourceName: z.string().max(120).optional().default("CareerSphere"),
   sourceUrl: z.string().max(2000).optional().default(""),
   status: z.string().max(40).optional().default("applied"),
-  appliedAt: z.string().optional(),
+  appliedAt: z.string().nullish(),
+  resumeId: z.string().max(200).optional(),
   resume: z.object({ resumeId: z.string().max(200).optional(), resumeFile: z.string().max(500).optional() }).passthrough().optional(),
   coverLetter: z.string().max(12000).optional().default(""),
   coverLetterId: z.string().max(200).optional().default(""),
@@ -46,6 +47,7 @@ export async function POST(request) {
     const existingExternalIds = new Set((existingRows || []).map((row) => row.job_snapshot?.external_job_id).filter(Boolean));
     const rows = [];
     for (const raw of parsed.data.applications) {
+      if (/^(started|saved|documents prepared|application website opened|draft)$/i.test(raw.status.trim())) continue;
       const job = validJobs.get(raw.jobId);
       if (job && existingIds.has(job.id)) continue;
       if (!job && existingExternalIds.has(raw.jobId)) continue;
@@ -71,7 +73,7 @@ export async function POST(request) {
         user_id: user.id,
         job_id: job?.id || null,
         job_snapshot: snapshot,
-        resume_id: raw.resume?.resumeId || null,
+        resume_id: raw.resume?.resumeId || raw.resumeId || null,
         resume_file_path: typeof legacyResumePath === "string" && legacyResumePath.startsWith(`${user.id}/`) ? legacyResumePath : null,
         cover_letter: raw.coverLetter || null,
         cover_letter_id: raw.coverLetterId || null,

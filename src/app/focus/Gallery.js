@@ -216,6 +216,7 @@ function Preview({ design, profile, close }) {
   }, []);
   return (
     <dialog
+      closedby="any"
       className={v.dialog}
       ref={ref}
       onClose={close}

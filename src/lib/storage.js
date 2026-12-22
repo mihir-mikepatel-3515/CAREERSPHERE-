@@ -1,3 +1,4 @@
+import { confirmedDate, isConfirmedStatus } from "./jobs/completion.mjs";
 
 import { getCurrentMember } from "@/lib/memberAuth";
 
@@ -174,7 +175,7 @@ export function saveApplication(application) {
 
   const createdAt = new Date().toISOString();
   const status = application.status || "Applied";
-  const isStarted = String(status).toLowerCase() === "started";
+  const confirmed = isConfirmedStatus(status);
   const newApplication = {
     ...application,
     id: `APP-${Date.now()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
@@ -182,7 +183,8 @@ export function saveApplication(application) {
     notes: application.notes || "",
     interviewDate: application.interviewDate || "",
     startedAt: application.startedAt || createdAt,
-    appliedAt: isStarted ? null : application.appliedAt || createdAt,
+    candidateId: getCurrentMember()?.id,
+    appliedAt: confirmed ? application.appliedAt || createdAt : null,
     source: application.source || "CAREERSPHERE_DEMO",
     timeline: [
       {
@@ -226,17 +228,10 @@ export function updateApplicationStatus(applicationId, nextStatus, note = "") {
 
   const existing = applications[targetIndex];
   const now = new Date().toISOString();
-  const isLeavingStarted = String(existing.status || "").toLowerCase() === "started" &&
-    String(nextStatus || "").toLowerCase() !== "started";
-  const normalizedNextStatus = String(nextStatus || "").toLowerCase();
   const updatedRecord = {
     ...existing,
     status: nextStatus,
-    appliedAt: normalizedNextStatus === "started"
-      ? null
-      : normalizedNextStatus === "applied" || isLeavingStarted
-        ? existing.appliedAt || now
-        : existing.appliedAt,
+    appliedAt: confirmedDate(existing) || (isConfirmedStatus(nextStatus) ? now : null),
     updatedAt: now,
     timeline: [
       ...(Array.isArray(existing.timeline) ? existing.timeline : []),

@@ -64,7 +64,7 @@ export const defaults = {
   },
   {
     q: "When do Resume Studio and Portfolio Studio unlock?",
-    a: "Resume Studio unlocks at 60% approved Master Profile completion, and Portfolio Studio unlocks at 80% completion (configurable in the Admin Panel).",
+    a: "Resume Studio unlocks at 50% approved Master Profile completion, and Portfolio Studio unlocks at 80% completion.",
   },
   {
     q: "Which export formats are supported right now?",

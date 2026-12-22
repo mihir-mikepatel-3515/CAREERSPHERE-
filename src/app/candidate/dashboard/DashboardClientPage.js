@@ -267,7 +267,7 @@ export default function CandidateDashboardPage() {
             <p>
               {dashboard.resumeAccess
                 ? "Resume Studio is unlocked. Keep your profile updated for stronger AI tailoring."
-                : `Reach 60% completion to unlock Resume Studio (${Math.max(0, 60 - dashboard.completion)}% remaining).`}
+                : `Reach 50% completion to unlock Resume Studio (${Math.max(0, 50 - dashboard.completion)}% remaining).`}
             </p>
           </div>
           <Link href="/candidate/profile" className="cs-text-link">

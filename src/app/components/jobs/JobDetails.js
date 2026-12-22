@@ -37,7 +37,7 @@ import {
 import styles from "./JobFinder.module.css";
 
 
-export default function JobDetails({ job: initialJob, jobId, basePath = "/candidate/jobs", similarJobs = [] }) {
+export default function JobDetails({ job: initialJob, jobId, basePath = "/candidate/jobs", similarJobs = [], applying = false }) {
   const router = useRouter();
 
   const [job, setJob] = useState(() => (initialJob ? sanitizeJobRecord(initialJob) : null));
@@ -190,7 +190,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
   }
 
 
-  const applyLink=getSafeHttpUrl(job.applyUrl)||getSafeHttpUrl(job.sourceUrl);
+
   return (
     <div className={styles.page}>
       {job && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(createJobPostingJsonLd(job, process.env.NEXT_PUBLIC_APP_URL || "https://careersphere.example")) }} />}
@@ -235,9 +235,10 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
 
           <div className={styles.detailsActions}>
 
-            {applyLink?<a href={applyLink} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}>
-              <Send size={17}/> Apply on listing site ↗
-            </a>:<p>No external application link provided.</p>}
+            {!applying && <Link href={`/candidate/jobs/${encodeURIComponent(job.id)}/apply`} className={styles.primaryButton}
+              onClick={() => cacheJobForSession(job)}>
+              <Send size={17}/> Apply for This Job
+            </Link>}
             <button
               type="button"
               className={styles.secondaryButton}
@@ -268,7 +269,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
             <Link className={styles.secondaryButton} href="/candidate/dashboard#my-documents">My Documents</Link>
           </div>
 
-          {basePath === "/candidate/jobs" && <JobTailoringPanel job={job} />}
+          {applying && <JobTailoringPanel job={job} />}
 
           {message && (
             <p className={styles.applicationMessage} role="status">

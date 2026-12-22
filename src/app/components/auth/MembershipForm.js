@@ -157,7 +157,9 @@ function MembershipFormContent({ mode = "register" }) {
     if (loading) return;
     setError("");
 
-    const email = form.email.trim().toLowerCase();
+    // Autofill and typing before hydration can precede React change events.
+    const fields = new FormData(event.currentTarget);
+    const email = (isRegister ? form.email : String(fields.get("email") ?? "")).trim().toLowerCase();
     if (!isRegister && email==="admin") return router.push("/admin/login");
     const usernameLogin = !isRegister && /^[a-z0-9_]{3,32}$/.test(email);
     if (!usernameLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -184,13 +186,14 @@ function MembershipFormContent({ mode = "register" }) {
       return submitRegistration(stage?.demo ? "start" : undefined);
     }
 
-    if (!form.password) {
+    const password = String(fields.get("password") ?? "");
+    if (!password) {
       setError("Please enter your password.");
       return;
     }
 
     setLoading(true);
-    const res = await loginUser({ email, password: form.password });
+    const res = await loginUser({ email, password });
 
     if (!res?.success) {
       const msg = res?.message || "Invalid email or password.";
@@ -325,8 +328,7 @@ function MembershipFormContent({ mode = "register" }) {
                     id="auth-email"
                     type={isRegister ? "email" : "text"}
                     name="email"
-                    value={form.email}
-                    onChange={updateField}
+                    {...(isRegister ? { value: form.email, onChange: updateField } : {})}
                     placeholder="you@example.com"
                     autoComplete={isRegister ? "email" : "username"}
                     required
@@ -342,8 +344,7 @@ function MembershipFormContent({ mode = "register" }) {
                     id="auth-password"
                     type={showPassword ? "text" : "password"}
                     name="password"
-                    value={form.password}
-                    onChange={updateField}
+                    {...(isRegister ? { value: form.password, onChange: updateField } : {})}
                     placeholder={isRegister ? "At least 8 characters" : "Enter your password"}
                     autoComplete={isRegister ? "new-password" : "current-password"}
                     minLength={isRegister ? 8 : undefined}

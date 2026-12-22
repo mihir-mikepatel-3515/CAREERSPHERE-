@@ -12,7 +12,7 @@ const db = createClient(url, process.env.SUPABASE_SECRET_KEY, {auth:{persistSess
 const browser = await chromium.launch({channel:"chrome"});
 const users = new Set();
 const errors = [];
-async function account(role) {
+async function account(role, signIn = true) {
   const email = randomUUID()+"@example.org";
   const password = randomUUID()+"Qa!";
   const admin = role === "admin";
@@ -25,6 +25,7 @@ async function account(role) {
   if (error) throw new Error("Cannot provision local test account.");
   const id = data.user.id;
   users.add(id);
+  if (!signIn) return { email, password };
   const page = await browser.newPage({baseURL});
   page.on("pageerror", e => errors.push(e.name));
   page.setDefaultTimeout(45000);
@@ -34,7 +35,12 @@ async function account(role) {
   return {id,page,r,email,password};
 }
 try {
-  if (process.argv.includes("--audit")) {
+  if (process.argv.includes("--engines") && !process.argv.includes("--suite")) {
+    runBrowserSuite(await account("member", false));
+  } else if (process.argv.includes("--matrix")) {
+    const { matrix } = await import("./local-matrix.mjs");
+    await matrix({account,baseURL});
+  } else if (process.argv.includes("--audit")) {
     const { audit } = await import("./audit-browser.mjs");
     await audit({account,browser,baseURL,errors,expect});
   } else await verifyFlows();
@@ -147,13 +153,7 @@ async function verifyFlows() {
   await expect(page.getByRole("heading",{name:"Application packages"})).toBeVisible({timeout:15000});
   console.log("PASS job search pagination, preparation, handoff URL, version history and isolation");
 
-  if (process.argv.includes("--suite")) {
-    const run = spawnSync("npm",["run","test:e2e","--","--workers=1","--trace=off","--timeout=120000"],{
-      env:{...process.env,E2E_BASE_URL:baseURL,E2E_CANDIDATE_EMAIL:email,E2E_CANDIDATE_PASSWORD:password},
-      stdio:"inherit",
-    });
-    expect(run.status).toBe(0);
-  }
+  if (process.argv.includes("--suite")) runBrowserSuite({email,password});
   const bucket = db.storage.from("candidate-resumes");
   const path = id+"/qa.pdf";
   try {
@@ -168,4 +168,13 @@ async function verifyFlows() {
   }
   expect(errors).toEqual([]);
   console.log("PASS storage cleanup, deletion, session invalidation and page exceptions");
+}
+
+function runBrowserSuite({email,password}) {
+  const config = process.argv.includes("--engines") ? ["--config=scripts/local-engines.config.mjs"] : [];
+  const run = spawnSync("npm",["run","test:e2e","--",...config,"--workers=1","--trace=off","--timeout=120000"],{
+    env:{...process.env,E2E_BASE_URL:baseURL,E2E_CANDIDATE_EMAIL:email,E2E_CANDIDATE_PASSWORD:password},
+    stdio:"inherit",
+  });
+  expect(run.status).toBe(0);
 }

@@ -54,8 +54,17 @@ export async function POST(request) {
     const profileRow = await readSupabaseProfileRow(supabase, data.user.id);
     const mapped = mapSupabaseUser(data.user, profileRow);
 
-    if ((role === "admin" && mapped.role !== "admin") || (data.user.app_metadata?.demo_email && !demoEnabled())) {
+    const roleMismatch = mapped.role !== role;
+    if (roleMismatch || (data.user.app_metadata?.demo_email && !demoEnabled())) {
       await supabase.auth.signOut({scope:"local"}).catch(() => null);
+      if (roleMismatch) {
+        return jsonError(
+          role === "admin"
+            ? "Administrator privileges are required."
+            : "Please use the administrator sign-in page for this account.",
+          403
+        );
+      }
       return jsonError("Administrator privileges are required.", 403);
     }
 

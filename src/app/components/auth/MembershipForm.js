@@ -212,7 +212,7 @@ function MembershipFormContent({ mode = "register" }) {
     }
 
     toast.success(`Welcome back, ${res.user?.name || "Member"}!`);
-    router.replace(res.user?.role === "admin" ? redirectTarget : getPostAuthTarget());
+    router.replace(getPostAuthTarget());
   }
 
   return (

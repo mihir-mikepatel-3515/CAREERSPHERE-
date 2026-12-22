@@ -1,3 +1,4 @@
+import * as remotejobs from "./remotejobs";
 import * as jobicy from "./jobicy";
 import * as jobtech from "./jobtech";
 import * as himalayas from "./himalayas";
@@ -15,6 +16,7 @@ import * as upwork from "./upwork";
 import * as naukri from "./naukri";
 
 export const JOB_PROVIDERS = [
+  { id: "remotejobs", name: "RemoteJobs.org", fetchJobs: remotejobs.fetchJobs, pageDelayMs: 40000 },
   { id: "jobicy", name: "Jobicy", fetchJobs: jobicy.fetchJobs },
   { id: "jobtech", name: "Arbetsförmedlingen", fetchJobs: jobtech.fetchJobs },
   employer("greenhouse", "Greenhouse"), employer("lever", "Lever"), employer("ashby", "Ashby"),

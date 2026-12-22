@@ -2,6 +2,7 @@ import { makeNormalizedJob, fetchText, sourceUrl, normalizeJobType } from "./pro
 import type { JobSyncUnit, NormalizedJob } from "../types";
 
 const DEFAULT_FEEDS = [
+  "https://weworkremotely.com/remote-jobs.rss",
   "https://weworkremotely.com/categories/remote-programming-jobs.rss",
   "https://weworkremotely.com/categories/remote-design-jobs.rss",
   "https://weworkremotely.com/categories/remote-sales-and-marketing-jobs.rss",
@@ -30,16 +31,22 @@ export async function fetchJobs(unit: JobSyncUnit = { params: {} }): Promise<Nor
     const titleCompany = tag(block, "title");
     const split = titleCompany.split(/:\s*/);
     const link = sourceUrl(tag(block, "link"));
+    const type = tag(block, "type");
+    const expiry = tag(block, "expires_at");
+    if (!link.startsWith("https://weworkremotely.com/remote-jobs/") ||
+        !split[0] || !split[1] || !type || !tag(block, "pubDate") ||
+        (expiry && !(Date.parse(expiry) > Date.now()))) continue;
     const job = makeNormalizedJob({
       title: split.slice(1).join(": ") || titleCompany,
       company: split[0],
-      location: "Remote",
-      country: "Location not specified",
+      location: tag(block, "region") || "Remote",
+      country: tag(block, "country") || "Location not specified",
       remote: true,
-      jobType: normalizeJobType(tag(block, "category")),
+      jobType: normalizeJobType(type),
       category: tag(block, "category"),
       description: tag(block, "description"),
       postedAt: tag(block, "pubDate"),
+      expiresAt: expiry || null,
       source: "weworkremotely",
       sourceName: "We Work Remotely",
       sourceUrl: link,

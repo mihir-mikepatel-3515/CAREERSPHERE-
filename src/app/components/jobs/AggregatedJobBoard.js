@@ -371,6 +371,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                 <input type="search" list="job-sources" placeholder="All sources" value={values.source}
                   onChange={(e) => setValues((previous) => ({ ...previous, source: e.target.value }))} />
                 <datalist id="job-sources">
+                  <option value="remotejobs">RemoteJobs.org</option>
+                  <option value="weworkremotely">We Work Remotely</option>
                   <option value="jobicy">Jobicy</option>
                   <option value="jobtech">Arbetsförmedlingen</option>
                   <option value="himalayas">Himalayas</option>
@@ -566,7 +568,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                 <footer>
                   <small>
                     <Clock3 size={13} /> {formatRelativeDate(job.postedAt)} · via{" "}
-                    {job.source === "himalayas" ? <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Himalayas</a> : job.sourceName || job.source || "CareerSphere"}
+                    {job.source === "remotejobs" ? <a href="https://remotejobs.org" target="_blank" rel="noopener noreferrer">RemoteJobs.org</a> : job.source === "himalayas" ? <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Himalayas</a> : job.sourceName || job.source || "CareerSphere"}
                     {/^https?:\/\//i.test(job.sourceUrl || "") && (
                       <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer"
                         aria-label={`Original listing for ${job.title} at ${job.company} (opens in new tab)`}>

@@ -9,7 +9,14 @@ export function stableJson(value) {
 }
 
 export function buildDedupeKey(title, company, location) {
-  return [title, company, location]
+  // Preserve the original eligibility text. Only normalize the grouping key.
+  const place = String(location || "").trim().toLowerCase()
+    .replace(/\s*·\s*time zones?\s+.*$/, "")
+    .replace(/^remote\s*\(([^()]+)\)$/, "$1")
+    .replace(/^(?:usa?|u\.s\.(?:a\.)?|united states of america)(?: only)?$/, "united states")
+    .replace(/^(?:uk|u\.k\.)(?: only)?$/, "united kingdom")
+    .replace(/^(?:anywhere in the world|worldwide|global)$/, "worldwide");
+  return [title, company, place]
     .map((part) => String(part || "").trim().toLowerCase().replace(/\s+/g, " "))
     .join("|")
     .replace(/[^\p{L}\p{N}| ]/gu, "")

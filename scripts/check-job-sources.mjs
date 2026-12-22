@@ -4,7 +4,7 @@ import { chromium, expect } from "@playwright/test";
 const browser = await chromium.launch({channel:"chrome"});
 try {
   const page = await browser.newPage({baseURL:"http://localhost:3001"});
-  for (const [provider,host] of [["jobicy","jobicy.com"],["jobtech","arbetsformedlingen.se"]]) {
+  for (const [provider,host] of [["jobicy","jobicy.com"],["jobtech","arbetsformedlingen.se"],["remotejobs","remotejobs.org"],["weworkremotely","weworkremotely.com"],["himalayas","himalayas.app"]]) {
     const response = await page.request.get("/api/job-board?source="+provider);
     expect(response.ok()).toBe(true);
     const {jobs,total} = await response.json();

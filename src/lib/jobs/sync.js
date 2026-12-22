@@ -77,7 +77,7 @@ async function processUnit(supabase, queueItem, provider) {
       status: hasMore ? "queued" : "complete",
       cursor: hasMore ? response.cursor || {} : queueItem.cursor || {},
       last_error: null,
-      run_after: new Date().toISOString(),
+      run_after: new Date(Date.now() + (hasMore ? provider.pageDelayMs || 0 : 0)).toISOString(),
       updated_at: new Date().toISOString(),
     }).eq("id", queueItem.id);
     if (error) throw error;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { refreshSupabaseSession } from "@/lib/supabase/proxy";
 import { resolveSupabaseRole } from "@/lib/supabase/userMapper";
+import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/server/adminSession";
 
 const PUBLIC_AUTH_PATHS = new Set(["/login", "/signin", "/register"]);
 
@@ -13,27 +14,57 @@ function copySupabaseCookies(sourceResponse, targetResponse) {
 }
 
 export async function proxy(request) {
-  const { supabaseResponse, user: supabaseUser } = await refreshSupabaseSession(request);
-
   const { pathname, search } = request.nextUrl;
-  const activeUserId = supabaseUser?.id || "";
+
+  // Admin portal & admin APIs use ONLY the isolated HMAC-signed cs_admin_session cookie
+  const adminToken = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+  const adminSession = adminToken ? await verifyAdminSessionToken(adminToken) : null;
+  const isAdminAuthenticated = Boolean(adminSession?.sub && adminSession?.role === "admin");
+
+  if (pathname.startsWith("/api/admin/")) {
+    if (!isAdminAuthenticated) {
+      return NextResponse.json(
+        { success: false, message: "Administrator sign-in required." },
+        { status: 401, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-cs-admin-id", String(adminSession.sub));
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
+    res.headers.set("Cache-Control", "private, no-store");
+    return res;
+  }
+
+  if (pathname.startsWith("/admin")) {
+    if (pathname === "/admin/login") {
+      if (isAdminAuthenticated) {
+        return NextResponse.redirect(new URL("/admin/dashboard", request.url));
+      }
+      return NextResponse.next();
+    }
+    if (!isAdminAuthenticated) {
+      return NextResponse.redirect(new URL("/admin/login", request.url));
+    }
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-cs-admin-id", String(adminSession.sub));
+    requestHeaders.set("x-cs-admin-role", "admin");
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
+  // Normal member routes use ONLY the Supabase SSR session (never cs_admin_session)
+  const { supabaseResponse, user: supabaseUser } = await refreshSupabaseSession(request);
   const activeRole = supabaseUser ? resolveSupabaseRole(supabaseUser) : "";
-  const isAuthenticated = Boolean(activeUserId);
+  const activeUserId = supabaseUser && activeRole !== "admin" ? supabaseUser.id : "";
+  const isMemberAuthenticated = Boolean(activeUserId);
 
   if (pathname.startsWith("/api/")) {
     supabaseResponse.headers.set("Cache-Control", "private, no-store");
-    if (pathname.startsWith("/api/admin/") && activeRole !== "admin") {
-      return copySupabaseCookies(supabaseResponse, NextResponse.json(
-        { success: false, message: isAuthenticated ? "Access denied." : "Administrator sign-in required." },
-        { status: isAuthenticated ? 403 : 401 }
-      ));
-    }
     return supabaseResponse;
   }
 
-  // 1. Protect Candidate Workspace (authenticated Supabase member or admin)
+  // 1. Protect Candidate Workspace (normal member session)
   if (pathname.startsWith("/candidate")) {
-    if (!isAuthenticated) {
+    if (!isMemberAuthenticated) {
       const loginUrl = new URL("/login", request.url);
       loginUrl.searchParams.set("next", `${pathname}${search || ""}`);
       return copySupabaseCookies(supabaseResponse, NextResponse.redirect(loginUrl));
@@ -48,27 +79,13 @@ export async function proxy(request) {
     );
   }
 
-  // 2. Protect Admin Portal (admin role strictly required, except /admin/login)
-  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
-    if (!isAuthenticated || activeRole !== "admin") {
-      const adminLoginUrl = new URL(isAuthenticated ? "/candidate/dashboard" : "/admin/login", request.url);
-      return copySupabaseCookies(supabaseResponse, NextResponse.redirect(adminLoginUrl));
-    }
-
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-cs-user-id", String(activeUserId));
-    requestHeaders.set("x-cs-user-role", "admin");
-    return copySupabaseCookies(
-      supabaseResponse,
-      NextResponse.next({ request: { headers: requestHeaders } })
-    );
-  }
-
-  // 3. Redirect already-authenticated members away from /login, /signin, /register
-  if (PUBLIC_AUTH_PATHS.has(pathname) && isAuthenticated) {
+  // 2. Redirect already-authenticated members away from /login, /signin, /register
+  if (PUBLIC_AUTH_PATHS.has(pathname) && isMemberAuthenticated) {
     const requestedNext = request.nextUrl.searchParams.get("next");
     const safeTarget =
-      requestedNext?.startsWith("/candidate/") && !/[\\\x00-\x1f]/.test(requestedNext) && new URL(requestedNext, request.url).pathname.startsWith("/candidate/")
+      requestedNext?.startsWith("/candidate/") &&
+      !/[\\\x00-\x1f]/.test(requestedNext) &&
+      new URL(requestedNext, request.url).pathname.startsWith("/candidate/")
         ? requestedNext
         : "/candidate/dashboard";
     return copySupabaseCookies(

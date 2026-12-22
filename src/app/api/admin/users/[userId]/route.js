@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getRequestSessionUser, getSupabaseAdminClient, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, getSupabaseAdminClient, jsonError } from "@/lib/server/authStore";
 
 const idSchema = z.string().uuid();
 
 export async function PATCH(request, { params }) {
-  const sessionUser = await getRequestSessionUser(request);
+  const sessionUser = await getAdminSessionUser(request);
   if (sessionUser?.role !== "admin") return jsonError("Administrator sign-in required.", sessionUser ? 403 : 401);
 
   const { userId } = await params;

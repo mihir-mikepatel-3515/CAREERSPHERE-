@@ -133,6 +133,10 @@ export default function CandidateSettingsPage() {
       return;
     }
 
+    if (member.name !== accountForm.name.trim()) {
+      const profile = getProfileData();
+      saveProfileData({...profile, personalInfo:{...profile.personalInfo,fullName:accountForm.name.trim()}});
+    }
     toast.success("Account details updated.");
   }
 
@@ -328,12 +332,9 @@ export default function CandidateSettingsPage() {
 
   if (!member) return null;
 
-  const memberInitials = (member.name || "Candidate")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
+  const nameParts = (member.name || "Candidate").replace(/\([^)]*\)/g," ").match(/\p{L}+/gu) || ["C"];
+  const memberInitials = [nameParts[0], ...(nameParts.length > 1 ? [nameParts.at(-1)] : [])]
+    .map(part => Array.from(part)[0].toUpperCase()).join("");
 
   const notificationItems = [
     {

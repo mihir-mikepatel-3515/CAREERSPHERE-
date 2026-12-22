@@ -1,3 +1,4 @@
+import { parsePhoneNumberFromString, isSupportedCountry } from "libphonenumber-js/max";
 import { z } from "zod";
 
 export const emailSchema = z
@@ -18,16 +19,21 @@ export const mobileSchema = z.string().trim().regex(/^\+?[1-9]\d{7,14}$/, "Enter
 
 export const registerSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(2, "Full name must be at least 2 characters.")
-      .max(80, "Full name is too long."),
+    firstName: z.string().trim().min(1,"Enter your first name.").max(40),
+    lastName: z.string().trim().min(1,"Enter your last name.").max(39),
+    country: z.string().refine(isSupportedCountry, "Choose a country."),
     email: emailSchema,
     password: passwordSchema,
-    username: usernameSchema,
-    mobile: mobileSchema,
+    mobile: z.string().trim().max(40),
     confirmPassword: z.string().min(1, "Confirm your password."),
+  })
+  .transform((data, ctx) => {
+    const phone = isSupportedCountry(data.country) && parsePhoneNumberFromString(data.mobile,{defaultCountry:data.country,extract:false});
+    if (!phone || phone.ext || !phone.isValid() || phone.country !== data.country) {
+      ctx.addIssue({code:"custom",path:["mobile"],message:"Enter a valid phone number for the selected country."});
+      return z.NEVER;
+    }
+    return {...data,name:data.firstName+" "+data.lastName,mobile:phone.number};
   })
   .refine(
     (data) => data.password === data.confirmPassword,

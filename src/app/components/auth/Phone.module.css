@@ -1,0 +1,66 @@
+.names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.names > div {
+  min-width: 0;
+}
+.line {
+  display: flex;
+  align-items: center;
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--input-bg);
+  min-height: 46px;
+}
+.line:focus-within {
+  outline: 2px solid var(--accent-primary);
+}
+.line input,
+.line button {
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  padding: 11px;
+  min-width: 0;
+}
+.line input {
+  width: 100%;
+}
+.line button {
+  cursor: pointer;
+  flex: none;
+}
+.line .prefix {
+  border-right: 1px solid var(--border-subtle);
+}
+.menu {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 20;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 6px;
+}
+.menu > div {
+  max-height: min(200px, 30dvh);
+  overflow: auto;
+}
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.menu button:is(:hover, [aria-selected="true"]) {
+  background: var(--bg-surface-muted);
+  color: var(--accent-primary);
+}
+@media (max-width: 600px) {
+  .names {
+    grid-template-columns: 1fr;
+  }
+}

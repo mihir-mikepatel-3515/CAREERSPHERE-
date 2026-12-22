@@ -1,0 +1,301 @@
+.intro {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 4%;
+  align-items: center;
+  padding: 20px 0;
+}
+.intro > header {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+.intro > header h1 {
+  font-size: clamp(36px, 4vw, 58px);
+  line-height: 1.06;
+}
+.intro > header p {
+  font-size: 18px;
+}
+.intro > *,
+.editor > *,
+.jobs > * {
+  min-width: 0;
+}
+.demo {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent-primary) 13%, var(--bg-surface)),
+    var(--bg-surface-muted)
+  );
+  border-radius: 22px;
+  border: 1px solid var(--border-subtle);
+  padding: 16px;
+  min-height: 390px;
+}
+.tabs,
+.editor,
+.jobs > div,
+.section,
+.dialog > div:first-child,
+.footer,
+.footer a,
+.journey > div,
+.journey span,
+.journey > div > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tabs {
+  background: var(--bg-surface);
+  border-radius: 12px;
+  padding: 4px;
+}
+.demo button,
+.dialog button,
+.footer button,
+.tile button {
+  cursor: pointer;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  padding: 0;
+}
+.demo .tabs button,
+.editor > div button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  padding: 10px 0;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.demo .tabs button[aria-pressed="true"],
+.editor > div button {
+  background: var(--accent-primary);
+  color: white;
+}
+.editor {
+  padding-top: 16px;
+  gap: 16px;
+}
+.editor > div,
+.jobs {
+  display: grid;
+  gap: 14px;
+  flex: 1;
+}
+.editor label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+.editor > button {
+  flex: 1.16;
+}
+.paper {
+  position: relative;
+  min-height: 0;
+  aspect-ratio: 794/1123;
+  overflow: clip;
+  width: 100%;
+  background: #fff;
+  color: #172134;
+  box-shadow: 0 8px 24px #17213418;
+  text-align: left;
+}
+.paper > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 794px;
+  transform-origin: top left;
+  transform: scale(var(--ratio, 0));
+  font-size: 14px;
+  font-weight: 400;
+  line-height: normal;
+}
+.demo :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+}
+.jobs {
+  padding-top: 12px;
+  gap: 8px;
+}
+.jobs > div {
+  flex-wrap: wrap;
+  padding: 9px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+.jobs small,
+.section a,
+.dialog a {
+  margin-left: auto;
+}
+.dialog {
+  margin: auto;
+  width: min(830px, 96vw);
+  max-height: 94dvh;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 0 12px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+.dialog::backdrop {
+  background: #111827aa;
+}
+.dialog > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: inherit;
+  padding: 16px 0;
+}
+.tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  background: var(--bg-surface);
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+.tile button {
+  display: grid;
+  gap: 12px;
+  text-align: left;
+}
+.tile a,
+.footer button,
+.jobs a {
+  color: var(--accent-primary);
+}
+.tile button > strong {
+  font-size: 18px;
+}
+.journey {
+  text-align: center;
+  display: grid;
+  gap: 22px;
+  justify-items: center;
+  padding-block: 24px;
+}
+.journey > div {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+.journey svg,
+.footer svg {
+  color: var(--accent-primary);
+}
+.journey > div > div svg:last-child {
+  margin-left: 12px;
+}
+.people span {
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.footer {
+  border-top: 1px solid var(--border-subtle);
+  padding: 24px 0;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.footer > div > a {
+  font-weight: 750;
+  font-size: 19px;
+}
+.footer nav {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 14px 22px;
+}
+.footer button {
+  text-align: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tile {
+    transition: transform 0.2s;
+  }
+  .tile:hover {
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 840px) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .demo {
+    width: min(100%, 540px);
+    justify-self: center;
+  }
+  .journey > div:first-of-type,
+  .journey > div > div {
+    flex-direction: column;
+  }
+  .journey > div > div svg:last-child {
+    transform: rotate(90deg);
+    margin: 0;
+  }
+  .footer nav {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor > button {
+    width: 70%;
+    margin: auto;
+  }
+  .tabs {
+    gap: 2px;
+  }
+  .demo {
+    padding: 10px;
+  }
+  .footer nav {
+    gap: 10px;
+  }
+  .intro > header h1 {
+    font-size: 34px;
+  }
+}
+
+@media (max-width: 700px) {
+  .samples.samples {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .samples .tile {
+    padding: 8px;
+    gap: 6px;
+    align-content: start;
+  }
+  .samples .tile strong {
+    font-size: 16px;
+  }
+  .samples .tile a {
+    font-size: 14px;
+  }
+  .samples .tile small {
+    line-height: 1.35;
+  }
+}

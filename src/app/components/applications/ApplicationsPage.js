@@ -288,6 +288,10 @@ export default function ApplicationsPage() {
               </button>
             </div>
 
+            <Link href="/candidate/interview" className={styles.secondaryButton}>
+              Interview Prep
+            </Link>
+
             <button
               type="button"
               className={styles.primaryButton}

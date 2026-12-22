@@ -45,3 +45,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Use only careersphere-codex on codex/testing, localhost:3001, independent Playwright sessions and local Supabase (Colima profile careersphere). Never interrupt localhost:3000 or use Safari.
 - Test migrations locally with synthetic data. Never link to or modify hosted Supabase without explicit approval. No additional charges.
 - Commit verified changes and report tests. Wait for explicit approval before pushing, merging code or databases, or deploying to production.
+
+## Antigravity IDE Development Environment
+
+- **Primary IDE:** Antigravity IDE (replaces Codex for active development).
+- **Active worktree:** `/Users/mihirpatel/.codex/worktrees/testing/careersphere-codex` (`codex/testing`), using local disposable Supabase (`http://127.0.0.1:54321`).
+- **Protected checkout:** `/Users/mihirpatel/codebiz/10december/careersphere_complete_build-1.48` (`careersphere-demo`) connects to hosted Supabase (`https://fxhyeyrorouhrlzlpbzg.supabase.co`) and must NOT be modified or used for automated write testing.
+- **Browser separation:** Antigravity uses Google Chrome for automated testing; Mozilla Firefox is reserved for the user's personal manual testing (do not control, close, or refresh Firefox unless requested).
+- **Port transition note:** Until the user approves stopping the existing `careersphere_complete_build-1.48` server on `localhost:3000`, `localhost:3001` is the active `codex/testing` local-Supabase server. See `docs/antigravity-dev-environment.md` for full setup details, safe dual-server commands, known issues, and changelog.
+- **Autonomous execution (standing approval):** Proceed automatically with routine development, terminal commands, file edits, dependency installations, automated browser testing, debugging, error fixing, verification, and local Git commits within `codex/testing` (local Supabase). Do not pause between development stages for routine approvals. Require explicit user approval only for pushing to GitHub, merging into `CareerSphere Complete Build` / `main`, deploying to production, destructive operations, paid charges, or modifying production/hosted data. Never bypass mandatory security restrictions.

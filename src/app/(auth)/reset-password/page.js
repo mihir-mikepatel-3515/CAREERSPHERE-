@@ -20,12 +20,13 @@ function ResetPasswordContent() {
   const toast = useToast();
 
   const tokenHash = searchParams.get("token_hash") || searchParams.get("token") || "";
+  const isDemoFlow = searchParams.get("demo") === "1";
   const supabaseConfigured = Boolean(getSupabasePublicConfig());
   const [recoveryReady, setRecoveryReady] = useState(
     Boolean(tokenHash) && supabaseConfigured
   );
   const [checkingSession, setCheckingSession] = useState(
-    !tokenHash && supabaseConfigured
+    (!tokenHash && supabaseConfigured) || isDemoFlow
   );
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -37,6 +38,21 @@ function ResetPasswordContent() {
     if (!supabaseConfigured) return undefined;
 
     let cancelled = false;
+    if (isDemoFlow) {
+      fetch("/api/auth/reset-password", { cache: "no-store" })
+        .then((res) => {
+          if (cancelled) return;
+          setRecoveryReady(res.ok);
+          setCheckingSession(false);
+        })
+        .catch(() => {
+          if (!cancelled) setCheckingSession(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const supabase = createClient();
 
     supabase.auth.getUser().then(({ data }) => {
@@ -61,7 +77,7 @@ function ResetPasswordContent() {
       cancelled = true;
       listener?.subscription?.unsubscribe();
     };
-  }, [supabaseConfigured]);
+  }, [supabaseConfigured, isDemoFlow]);
 
   async function handleSubmit(event) {
     event.preventDefault();

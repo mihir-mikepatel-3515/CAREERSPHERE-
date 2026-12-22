@@ -2,7 +2,7 @@ import Link from "next/link";
 import Footer from "@/app/components/layout/Footer";
 
 export const metadata = {
-  title: "About Us | CareerSphere",
+  title: "About Us",
   description:
     "Learn how CareerSphere helps candidates organize their career profile, build resumes, and explore opportunities.",
 };
@@ -17,7 +17,7 @@ export default function AboutPage() {
           <p>
             CareerSphere helps candidates turn scattered work history, projects,
             and skills into an approved Master Career Profile—ready for tailored
-            resumes, portfolios, and job discovery.
+            resumes, CVs and job discovery.
           </p>
         </div>
       </section>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getRequestSessionUser, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 
 const action = z.discriminatedUnion("kind", [
@@ -11,7 +11,7 @@ const action = z.discriminatedUnion("kind", [
 const noStore = { headers: { "Cache-Control": "private, no-store" } };
 
 export async function GET(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator required.", user ? 403 : 401);
   const db = createSupabaseAdminClient();
   const [stats, tickets, updates, log, sync] = await Promise.all([
@@ -26,7 +26,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator required.", user ? 403 : 401);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return jsonError("JSON required.",415);
   const limited = await enforceRateLimit(request, "ops", { limit: 40, userId:user.id });

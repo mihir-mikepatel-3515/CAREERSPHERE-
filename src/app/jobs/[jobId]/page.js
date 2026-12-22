@@ -16,7 +16,7 @@ export async function generateMetadata({ params }) {
     title: `${job.title} at ${job.company}`,
     description: String(job.description || "").slice(0, 160) || `View the ${job.title} opportunity at ${job.company}.`,
     openGraph: { title: `${job.title} at ${job.company}`, description: String(job.description || "").slice(0, 160) },
-  } : { title: "Job not found | CareerSphere" };
+  } : { title: "Job not found" };
 }
 
 async function PublicJobDetailsContent({ params }) {

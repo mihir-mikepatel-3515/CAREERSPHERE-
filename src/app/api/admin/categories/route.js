@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { getRequestSessionUser, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const nameSchema = z.string().trim().min(1).max(100);
 
 async function requireAdmin(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   return user?.role === "admin" ? user : null;
 }
 

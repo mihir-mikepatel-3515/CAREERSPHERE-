@@ -116,12 +116,12 @@ export function upsertSyncedUser(serverUser) {
   return mergedUser;
 }
 
-export async function registerUser({ name, email, username, mobile, password, confirmPassword }) {
+export async function registerUser({ firstName, lastName, email, country, mobile, password, confirmPassword }) {
   if (typeof window === "undefined") {
     return { success: false, message: "Registration is available in the browser only." };
   }
 
-  const trimmedName = String(name || "").trim();
+  const trimmedName = [firstName,lastName].join(" ").trim();
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const rawPassword = String(password || "");
   const rawConfirm = String(confirmPassword ?? rawPassword);
@@ -141,7 +141,7 @@ export async function registerUser({ name, email, username, mobile, password, co
 
   try {
     const result = await postAuthApi("/api/auth/register", {
-      name: trimmedName, username, mobile,
+      firstName,lastName,country,mobile,
       email: normalizedEmail,
       password: rawPassword,
       confirmPassword: rawConfirm,
@@ -224,6 +224,10 @@ export async function verifyResetEmail(email) {
     return {
       success: true,
       email: normalizedEmail,
+      demoMode: Boolean(result.data.demoMode),
+      challengeId: result.data.challengeId || null,
+      expiresAt: result.data.expiresAt || null,
+      resetPath: result.data.resetPath || null,
       message: result.data.message || "If an account exists for this email, a password reset link has been sent.",
     };
   } catch (err) {
@@ -379,7 +383,10 @@ export function findMember(email, mobile) {
 
 export function registerMember(member) {
   return registerUser({
-    name: member?.name,
+    firstName: member?.firstName,
+    lastName: member?.lastName,
+    country: member?.country,
+    mobile: member?.mobile,
     email: member?.email,
     password: member?.password,
     confirmPassword: member?.confirmPassword ?? member?.password,

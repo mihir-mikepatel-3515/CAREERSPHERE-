@@ -95,10 +95,11 @@ export function AuthProvider({ children }) {
 
     async function hydrateAuth() {
       try {
-        const [{ data: supaData }, me] = await Promise.all([
-          supabase.auth.getUser().catch(() => ({ data: { user: null } })),
-          apiJson("/api/auth/me", { method: "GET" }).catch(() => null),
-        ]);
+        const { data: supaData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+        // The admin layout handles its own cookie. Member state only follows Supabase.
+        const me = supaData?.user
+          ? await apiJson("/api/auth/me", { method: "GET" }).catch(() => null)
+          : null;
 
         if (cancelled) return;
 
@@ -151,25 +152,11 @@ export function AuthProvider({ children }) {
           syncFromStorage();
         })();
       } else {
-        apiJson("/api/auth/me", { method: "GET" })
-          .then((me) => {
-            if (cancelled) return;
-            if (!me?.ok || !me.data?.user) {
-              deactivateSupabaseUserData();
-              setDataStoreReady(false);
-              clearSession();
-              setServerAuthenticated(false);
-              syncFromStorage();
-            }
-          })
-          .catch(() => {
-            if (cancelled) return;
-            deactivateSupabaseUserData();
-            setDataStoreReady(false);
-            clearSession();
-            setServerAuthenticated(false);
-            syncFromStorage();
-          });
+        deactivateSupabaseUserData();
+        setDataStoreReady(false);
+        clearSession();
+        setServerAuthenticated(false);
+        syncFromStorage();
       }
     });
 

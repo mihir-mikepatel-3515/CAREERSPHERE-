@@ -329,6 +329,9 @@ function Editor({ kind, params }) {
         const profile = reusable
           ? getProfileData()
           : saved.snapshot || getProfileData();
+        if (reusable && !profile.personalInfo.fullName) {
+          profile.personalInfo = {...profile.personalInfo,fullName:getCurrentMember()?.name || ""};
+        }
         setSkillText(skills(profile));
         setTemplate(saved?.selectedTemplate || "");
         setDoc({ ...saved, snapshot: profile });

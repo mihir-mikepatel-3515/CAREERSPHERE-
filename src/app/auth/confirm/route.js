@@ -25,7 +25,7 @@ export async function GET(request) {
     // Email confirmation establishes a Supabase session. Sign out locally so
     // the user can enter their password on the normal sign-in screen.
     await supabase.auth.signOut({ scope: "local" }).catch(() => null);
-    const params = new URLSearchParams({ verified: "1" });
+    const params = new URLSearchParams({ verified: "1", next });
     if (email) params.set("email", email);
     return NextResponse.redirect(`${origin}/verify-email?${params.toString()}`);
   }

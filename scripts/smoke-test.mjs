@@ -86,7 +86,7 @@ test("registration page exposes the Supabase sign-up form fields", async () => {
   const response = await fetch(new URL("/register", baseUrl));
   assert.equal(response.status, 200);
   const html = await response.text();
-  for (const expected of ['name="name"', 'name="email"', 'name="password"', 'name="confirmPassword"']) {
+  for (const expected of ['name="firstName"', 'name="lastName"', 'name="mobile"', 'name="email"', 'name="password"', 'name="confirmPassword"']) {
     assert.ok(html.includes(expected), `registration page is missing ${expected}`);
   }
 });

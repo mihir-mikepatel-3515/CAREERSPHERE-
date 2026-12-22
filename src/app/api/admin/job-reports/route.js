@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { getRequestSessionUser, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export async function GET(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator sign-in required.", 401);
   const includeResolved = new URL(request.url).searchParams.get("resolved") === "true";
   try {
@@ -22,7 +22,7 @@ export async function GET(request) {
 }
 
 export async function PATCH(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator sign-in required.", 401);
   const parsed = z.object({ id: z.string().uuid(), resolved: z.boolean() }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("Invalid report update.", 400);

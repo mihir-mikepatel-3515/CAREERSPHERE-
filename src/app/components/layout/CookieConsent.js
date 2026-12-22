@@ -15,13 +15,15 @@ export default function CookieConsent() {
 
   useEffect(() => {
     let cancelled = false;
+    const reopen=()=>setOpen(true);
+    window.addEventListener("cs-consent",reopen);
     queueMicrotask(() => {
       if (cancelled) return;
       const current = readConsent();
       setChoice(current);
       setOpen(!current);
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; window.removeEventListener("cs-consent",reopen); };
   }, []);
 
   function saveChoice(nextChoice) {
@@ -31,8 +33,8 @@ export default function CookieConsent() {
     setOpen(false);
   }
 
-  if (choice === null && !open) return null;
-  return open ? (
+  if (!open) return null;
+  return (
     <aside role="dialog" aria-label="Cookie and diagnostics preferences" aria-modal="false" style={{ position: "fixed", zIndex: 2000, inset: "auto 16px 16px", maxWidth: 620, marginLeft: "auto", padding: 18, border: "1px solid var(--border-subtle)", borderRadius: 14, background: "var(--bg-surface)", color: "var(--text-primary)", boxShadow: "0 12px 40px rgba(0,0,0,.18)" }}>
       <h2 style={{ margin: "0 0 7px", fontSize: 17 }}>Your privacy choices</h2>
       <p style={{ margin: "0 0 14px", color: "var(--text-secondary)", fontSize: 13, lineHeight: 1.5 }}>
@@ -43,9 +45,5 @@ export default function CookieConsent() {
         <button type="button" className="cs-secondary-button" onClick={() => saveChoice("necessary")}>Necessary only</button>
       </div>
     </aside>
-  ) : (
-    <button type="button" className="cs-secondary-button" onClick={() => setOpen(true)} style={{ position: "fixed", zIndex: 1900, left: 12, bottom: 12, fontSize: 11 }} aria-label="Privacy settings · Change cookie and diagnostics preferences">
-      Privacy settings
-    </button>
   );
 }

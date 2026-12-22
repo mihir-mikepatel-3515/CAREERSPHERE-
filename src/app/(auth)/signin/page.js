@@ -2,7 +2,7 @@
 import MembershipForm from "@/app/components/auth/MembershipForm";
 
 export const metadata = {
-  title: "Sign In | CareerSphere",
+  title: "Sign In",
   description: "Sign in to your CareerSphere account.",
 };
 

@@ -1,15 +1,17 @@
+import {generateWithProvider} from "@/lib/server/ai/providerRegistry";
+import {getConfiguredModelId} from "@/lib/server/ai/providerConfig";
 import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { getProviderModels } from "@/lib/server/ai/modelRegistry";
 import { getProviderConfig } from "@/lib/server/ai/providerConfig";
-import { getRequestSessionUser } from "@/lib/server/authStore";
+import { getAdminSessionUser, getRequestSessionUser } from "@/lib/server/authStore";
 import { enforceAIReadRateLimit } from "@/lib/server/ai/requestValidator";
 
 export async function POST(request) {
   const rateLimited = await enforceRateLimit(request, "ai-provider-test", { limit: 6, windowSeconds: 600 });
   if (rateLimited) return rateLimited;
-  const user = await getRequestSessionUser(request);
+  const user = (await getAdminSessionUser(request)) || (await getRequestSessionUser(request));
   if (!user || user.role !== "admin") {
     return NextResponse.json(
       { error: "Administrator access is required." },
@@ -49,11 +51,16 @@ export async function POST(request) {
     );
   }
 
+  const started=Date.now();
   const testedAt = new Date().toISOString();
   try {
     const models = await getProviderModels(providerId, { refresh: true });
+    if(providerId==="ollama") {
+      const reply=await generateWithProvider(providerId,{model:getConfiguredModelId(providerId),system:"Answer briefly.",messages:[{role:"user",content:"Say hello."}],maxOutputTokens:32,signal:request.signal});
+      if(!reply.text) throw new Error("Empty response");
+    }
     const result = {
-      testedAt,
+      testedAt, durationMs:Date.now()-started,
       success: true,
       availableModels: models.length,
     };

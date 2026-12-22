@@ -4,7 +4,7 @@ import ApplicationDetailsPage from "@/app/components/applications/ApplicationDet
 export const instant = false;
 
 export const metadata = {
-  title: "Application Details | CareerSphere"
+  title: "Application Details"
 };
 
 async function ApplicationDetailsContent({ params }) {

@@ -18,6 +18,8 @@ function VerifyEmailContent() {
   const tokenType = searchParams.get("type") || "signup";
   const verifiedParam = searchParams.get("verified") === "1";
   const errorParam = searchParams.get("error") || "";
+  const next = searchParams.get("next");
+  const nextQuery = next?.startsWith("/candidate/") ? "&next="+encodeURIComponent(next) : "";
   const confirmedEmail = searchParams.get("email") || "";
   const [redirectCountdown, setRedirectCountdown] = useState(5);
 
@@ -71,14 +73,14 @@ function VerifyEmailContent() {
       ? `&email=${encodeURIComponent(confirmedEmail)}`
       : "";
     const redirect = window.setTimeout(() => {
-      router.replace(`/login?confirmed=1${emailQuery}`);
+      router.replace(`/login?confirmed=1${nextQuery}${emailQuery}`);
     }, 5000);
 
     return () => {
       window.clearInterval(countdown);
       window.clearTimeout(redirect);
     };
-  }, [verifiedParam, confirmedEmail, router]);
+  }, [verifiedParam, confirmedEmail, nextQuery, router]);
 
   async function handleResend(event) {
     event.preventDefault();
@@ -171,7 +173,7 @@ function VerifyEmailContent() {
               <Link
                 href={
                   verifiedParam
-                    ? `/login?confirmed=1${confirmedEmail ? `&email=${encodeURIComponent(confirmedEmail)}` : ""}`
+                    ? `/login?confirmed=1${nextQuery}${confirmedEmail ? `&email=${encodeURIComponent(confirmedEmail)}` : ""}`
                     : currentUser
                       ? "/candidate/dashboard"
                       : "/login"

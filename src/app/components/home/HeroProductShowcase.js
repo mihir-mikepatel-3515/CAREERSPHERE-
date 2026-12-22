@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
-  Check,
   Code2,
   FileText,
   Globe2,
@@ -57,13 +56,6 @@ function ResumePreview() {
           </div>
           <p className="cs-home-muted">Northstar Digital · Ahmedabad</p>
           <p>Led design-system adoption across four squads and shaped web and mobile workflows.</p>
-        </div>
-        <div className="cs-home-experience">
-          <div className="cs-home-document-row">
-            <strong>Product Designer</strong><span>2019 — 2022</span>
-          </div>
-          <p className="cs-home-muted">Meridian Studio · Ahmedabad</p>
-          <p>Designed accessible finance and retail products from research through handoff.</p>
         </div>
       </section>
 
@@ -248,7 +240,6 @@ export default function HeroProductShowcase() {
   }
 
   const activeProduct = PRODUCTS[activeIndex];
-  const ActiveIcon = activeProduct.icon;
 
   return (
     <div
@@ -327,11 +318,6 @@ export default function HeroProductShowcase() {
         >
           <ActivePreview activeId={activeProduct.id} accent={accent} />
         </div>
-      </div>
-
-      <div className="cs-home-showcase-caption" aria-hidden="true">
-        <span><ActiveIcon size={13} /> {activeProduct.label}</span>
-        <span><Check size={12} /> One career profile, connected across CareerSphere</span>
       </div>
     </div>
   );

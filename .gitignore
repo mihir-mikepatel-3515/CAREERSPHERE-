@@ -1,5 +1,7 @@
 node_modules/
 .next/
+.next-*/
+careersphere-qa-artifacts/
 .env*
 !.env.example
 coverage/

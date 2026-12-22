@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { getRequestSessionUser, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { jobInput, toJobRow } from "@/lib/jobs/admin";
 
 export async function POST(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator sign-in required.", 401);
   const body = await request.json().catch(() => null);
   const parsed = z.object({

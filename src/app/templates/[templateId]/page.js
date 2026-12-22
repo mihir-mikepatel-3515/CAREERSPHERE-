@@ -75,7 +75,7 @@ export async function generateMetadata({ params }) {
   const resolvedId = resolveEnhancvTemplateId(templateId);
   const template = RESUME_TEMPLATES.find((item) => item.id === resolvedId);
   return {
-    title: template ? `${template.name} Template | CareerSphere` : "Template Not Found | CareerSphere",
+    title: template ? `${template.name} Template` : "Template Not Found",
   };
 }
 

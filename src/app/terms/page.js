@@ -1,7 +1,7 @@
 import Footer from "@/app/components/layout/Footer";
 
 export const metadata = {
-  title: "Terms of Use | CareerSphere",
+  title: "Terms of Use",
   description: "Terms of use for the CareerSphere web application.",
 };
 

@@ -3,26 +3,14 @@
 import { useMemo, useRef, useState } from "react";
 import { useWebsite } from "@/context/Website";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Award,
-  BriefcaseBusiness,
-  CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Compass,
   FileText,
-  Globe,
-  Layers,
   LogIn,
-  Mail,
-  Search,
   Sparkles,
-  Target,
   UserPlus,
-  Zap,
 } from "lucide-react";
 
 import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
@@ -31,32 +19,6 @@ import { useAuth } from "@/context/AuthContext";
 import Footer from "@/app/components/layout/Footer";
 import DeferredPreview from "@/app/components/resume/DeferredPreview";
 import HeroProductShowcase from "@/app/components/home/HeroProductShowcase";
-import JobAutocompleteInput from "@/app/components/jobs/JobAutocompleteInput";
-import {
-  buildCandidateJobSearchUrl,
-  createPendingJobSearch,
-  PENDING_JOB_SEARCH_KEY,
-} from "@/lib/jobs/pending-search.mjs";
-
-
-
-const REVIEW_QUOTES = [
-  {
-    source: "Product & Ops",
-    quote: "Having one Master Profile saved hours—every tailored resume kept my exact dates, metrics, and projects aligned.",
-    author: "Riya Desai · Operations Supervisor",
-  },
-  {
-    source: "Frontend Engineering",
-    quote: "Nothing updated my CV without approval. Switching across clean templates and exporting A4 PDFs worked right away.",
-    author: "Arjun Mehta · UI Engineer",
-  },
-  {
-    source: "Business Analytics",
-    quote: "Matching cover letters and live online portfolio links gave my applications a cohesive look on desktop and mobile.",
-    author: "Neha Kapoor · Business Analyst",
-  },
-];
 
 
 const HOME_DEMO_PROFILE = {
@@ -97,30 +59,25 @@ const HOME_DEMO_PROFILE = {
   ],
 };
 
-const featureIcons = [Sparkles, Layers, Target, Mail, Globe, BriefcaseBusiness];
-
 export default function SingleScreenHome() {
   const copy = useWebsite();
-  const router = useRouter();
   const { currentUser } = useAuth();
 
   const [templateDotIdx, setTemplateDotIdx] = useState(0);
-  const [jobSearchQuery, setJobSearchQuery] = useState("");
-  const [jobSearchLocation, setJobSearchLocation] = useState("");
-  const [jobSearchSubmitting, setJobSearchSubmitting] = useState(false);
+  const [showcaseTab, setShowcaseTab] = useState("templates");
   const [selectedExampleSlug, setSelectedExampleSlug] = useState(
     RESUME_EXAMPLES[0]?.slug || ""
   );
-  const [openFaqIndex, setOpenFaqIndex] = useState(0);
 
   const templateRailRef = useRef(null);
 
   const previewTemplates = useMemo(() => RESUME_TEMPLATES.slice(0, 10), []);
+  const previewExamples = useMemo(() => RESUME_EXAMPLES.slice(0, 10), []);
   const selectedExample = useMemo(
     () =>
-      RESUME_EXAMPLES.find((ex) => ex.slug === selectedExampleSlug) ||
-      RESUME_EXAMPLES[0],
-    [selectedExampleSlug]
+      previewExamples.find((ex) => ex.slug === selectedExampleSlug) ||
+      previewExamples[0],
+    [previewExamples, selectedExampleSlug]
   );
 
   const activeExampleProfile = useMemo(() => {
@@ -146,43 +103,6 @@ export default function SingleScreenHome() {
     };
   }, [selectedExample]);
 
-  function submitJobSearch(event) {
-    event.preventDefault();
-    if (jobSearchSubmitting) return;
-    setJobSearchSubmitting(true);
-
-    const search = createPendingJobSearch(jobSearchQuery, jobSearchLocation);
-    const candidateUrl = buildCandidateJobSearchUrl(search);
-    const params = new URLSearchParams();
-    if (search.query) params.set("q", search.query);
-    if (search.location) params.set("location", search.location);
-    const publicUrl = `/jobs${params.size ? `?${params.toString()}` : ""}`;
-
-    if (currentUser?.role === "admin") {
-      router.push(publicUrl);
-      return;
-    }
-
-    if (currentUser) {
-      router.push(candidateUrl);
-      return;
-    }
-
-    let storageAvailable = true;
-    try {
-      window.localStorage.setItem(PENDING_JOB_SEARCH_KEY, JSON.stringify(search));
-    } catch {
-      storageAvailable = false;
-    }
-    const registrationParams = new URLSearchParams({
-      next: candidateUrl,
-      jobSearch: "1",
-      jobSearchTimestamp: String(search.timestamp),
-      jobSearchStorage: storageAvailable ? "1" : "0",
-    });
-    router.push(`/register?${registrationParams.toString()}`);
-  }
-
   function scrollTemplateRail(direction) {
     const nextDot =
       (templateDotIdx + direction + previewTemplates.length) %
@@ -202,6 +122,24 @@ export default function SingleScreenHome() {
       behavior: "smooth",
     });
   }
+
+  const workflowSteps = [
+    {
+      step: "01",
+      title: "Add your story",
+      text: "Import from an existing CV, paste a short summary, or fill your Master Profile once.",
+    },
+    {
+      step: "02",
+      title: "Pick a template",
+      text: "Switch between 10 clean, ATS-ready layouts and tailor content to any job description.",
+    },
+    {
+      step: "03",
+      title: "Export & apply",
+      text: "Download A4 PDFs or Word files, publish a live portfolio link, and track applications.",
+    },
+  ];
 
   return (
     <>
@@ -226,10 +164,10 @@ export default function SingleScreenHome() {
                 {currentUser ? (
                   <>
                     <Link href="/candidate/dashboard" className="rb-btn-gradient cs-hero-primary">
-                      <Sparkles size={16} /> Open Your Dashboard
+                      <Sparkles size={16} /> Open Dashboard
                     </Link>
                     <Link href="/candidate/resume" className="rb-btn-outline cs-hero-secondary">
-                      <FileText size={16} /> Resume &amp; CV Studio
+                      <FileText size={16} /> Resume Studio
                     </Link>
                   </>
                 ) : (
@@ -238,366 +176,204 @@ export default function SingleScreenHome() {
                       <UserPlus size={16} /> Get Started Free
                     </Link>
                     <Link href="/login" className="rb-btn-outline cs-hero-secondary">
-                      <LogIn size={16} /> Sign In / Account
+                      <LogIn size={16} /> Sign In
                     </Link>
                   </>
                 )}
               </div>
+            </div>
+          </div>
+        </section>
 
-              <div className="cs-hero-pillars" aria-label="CareerSphere product highlights">
-                <article>
-                  <FileText size={19} aria-hidden="true" />
-                  <div><strong>{copy.pillars[0].title}</strong><span>{copy.pillars[0].text}</span></div>
+        {/* 2. 3-STEP WORKFLOW */}
+        <section className="rb-section">
+          <div className="rb-container">
+            <div className="rb-section-center-head">
+              <h2>How CareerSphere works</h2>
+              <p>One verified profile powering your resumes, cover letters, and job search.</p>
+            </div>
+
+            <div className="rb-value-grid">
+              {workflowSteps.map((item) => (
+                <article className="rb-value-card" key={item.step}>
+                  <span className="rb-eyebrow">{item.step}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
                 </article>
-                <article>
-                  <Mail size={19} aria-hidden="true" />
-                  <div><strong>{copy.pillars[1].title}</strong><span>{copy.pillars[1].text}</span></div>
-                </article>
-                <article>
-                  <Globe size={19} aria-hidden="true" />
-                  <div><strong>{copy.pillars[2].title}</strong><span>{copy.pillars[2].text}</span></div>
-                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 3. UNIFIED TEMPLATES & EXAMPLES SHOWCASE (10 SAMPLES EACH) */}
+        <section id="home-templates" className="rb-section rb-section-soft rb-template-showcase">
+          <div className="rb-container">
+            <div className="rb-section-center-head">
+              <h2>Templates &amp; Role Examples</h2>
+              <p>Explore 10 ATS-friendly templates or inspect 10 real role examples.</p>
+
+              <div style={{ display: "inline-flex", gap: "0.5rem", marginTop: "1rem" }} role="tablist" aria-label="Showcase mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={showcaseTab === "templates"}
+                  className={showcaseTab === "templates" ? "rb-btn-gradient" : "rb-btn-outline"}
+                  onClick={() => setShowcaseTab("templates")}
+                >
+                  Templates (10)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={showcaseTab === "examples"}
+                  className={showcaseTab === "examples" ? "rb-btn-gradient" : "rb-btn-outline"}
+                  onClick={() => setShowcaseTab("examples")}
+                >
+                  Role Examples (10)
+                </button>
               </div>
             </div>
           </div>
-        </section>
 
-        {/* 2. QUICK JOB SEARCH STRIP */}
-        <section className="rb-search-band">
-          <div className="rb-container">
-            <form className="rb-search-form" onSubmit={submitJobSearch}>
-              <JobAutocompleteInput
-                type="keyword"
-                id="home-job-search-query"
-                name="q"
-                placeholder="Job title, skill, or company..."
-                label="Search job title, skill, or company"
-                icon={<Search size={16} />}
-                value={jobSearchQuery}
-                onChange={setJobSearchQuery}
-                fieldClassName="rb-search-input"
-              />
-              <JobAutocompleteInput
-                type="location"
-                id="home-job-search-location"
-                name="location"
-                placeholder="City, India, or Remote..."
-                label="Search location"
-                icon={<Compass size={16} />}
-                value={jobSearchLocation}
-                onChange={setJobSearchLocation}
-                fieldClassName="rb-search-input"
-              />
-              <button type="submit" className="rb-btn-gradient" disabled={jobSearchSubmitting}>
-                {jobSearchSubmitting ? "Opening jobs…" : <>Find Jobs <ArrowRight size={15} /></>}
-              </button>
-            </form>
-          </div>
-        </section>
+          {showcaseTab === "templates" ? (
+            <>
+              <div className="rb-carousel-stage">
+                <div className="rb-carousel-track" ref={templateRailRef}>
+                  {previewTemplates.map((tpl) => (
+                    <Link
+                      href={`/templates/${tpl.id}`}
+                      key={tpl.id}
+                      className="rb-template-slide"
+                    >
+                      <div className="rb-template-thumb">
+                        <div className="resume-miniature-scaler" inert aria-hidden="true">
+                          <DeferredPreview
+                            template={tpl.id}
+                            profile={HOME_DEMO_PROFILE}
+                            customization={{
+                              headline: HOME_DEMO_PROFILE.professionalHeadline,
+                              summary: HOME_DEMO_PROFILE.professionalSummary,
+                              skills: "Leadership, Process Improvement, Reporting",
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div className="rb-template-slide-meta">
+                        <span>{tpl.category}</span>
+                        <strong>{tpl.name}</strong>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
 
-        {/* 3. TEMPLATE CAROUSEL SHOWCASE (Ambient purple radial glow + live ResumeDocumentView cards) */}
-        <section id="home-templates" className="rb-section rb-template-showcase">
-          <div className="rb-container">
-            <div className="rb-section-center-head">
-              <h2>
-                Pick From All ATS-Friendly Resume Templates
-              </h2>
-              <p>
-                Preview real resume designs powered by CareerSphere’s layout engine. Switch templates anytime without losing your saved data.
-              </p>
-            </div>
-          </div>
-
-          <div className="rb-carousel-stage">
-            <div className="rb-carousel-glow" aria-hidden="true" />
-            <div className="rb-carousel-track" ref={templateRailRef}>
-              {previewTemplates.map((tpl) => (
-                <Link
-                  href={`/templates/${tpl.id}`}
-                  key={tpl.id}
-                  className="rb-template-slide"
+              <div className="rb-carousel-controls">
+                <button
+                  type="button"
+                  className="rb-arrow-btn"
+                  aria-label="Previous templates"
+                  onClick={() => scrollTemplateRail(-1)}
                 >
-                  <div className="rb-template-thumb">
-                    <div className="resume-miniature-scaler" inert aria-hidden="true">
+                  <ChevronLeft size={18} />
+                </button>
+
+                <div className="rb-dots" role="group" aria-label="Template slides">
+                  {previewTemplates.map((tpl, idx) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      aria-label={`Show template ${idx + 1}`}
+                      className={`rb-dot ${templateDotIdx === idx ? "is-active" : ""}`}
+                      onClick={() => jumpToTemplateDot(idx)}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="rb-arrow-btn"
+                  aria-label="Next templates"
+                  onClick={() => scrollTemplateRail(1)}
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+
+              <div className="rb-center-cta">
+                <Link href="/templates" className="rb-btn-outline">
+                  Browse Templates <ArrowRight size={15} />
+                </Link>
+              </div>
+            </>
+          ) : (
+            <div className="rb-container">
+              <div className="rb-examples-explorer">
+                <div className="rb-examples-list" role="tablist" aria-label="Sample industries">
+                  {previewExamples.map((ex) => {
+                    const active = ex.slug === selectedExample?.slug;
+                    return (
+                      <button
+                        key={ex.slug}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        className={`rb-example-item ${active ? "is-active" : ""}`}
+                        onClick={() => setSelectedExampleSlug(ex.slug)}
+                      >
+                        <strong>{ex.title}</strong>
+                        <span>{ex.industry}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="rb-examples-preview-pane">
+                  <div className="rb-examples-preview-head">
+                    <div>
+                      <span className="rb-eyebrow">{selectedExample?.industry}</span>
+                      <h3>{selectedExample?.title}</h3>
+                    </div>
+                    {selectedExample && (
+                      <Link
+                        href={`/resume-examples/${selectedExample.slug}`}
+                        className="rb-btn-outline"
+                      >
+                        Inspect Full Example <ArrowRight size={14} />
+                      </Link>
+                    )}
+                  </div>
+
+                  <div className="rb-examples-paper-box">
+                    <div className="rb-examples-paper-scaler" aria-hidden="true" inert>
                       <DeferredPreview
-                        template={tpl.id}
-                        profile={HOME_DEMO_PROFILE}
+                        template={selectedExample?.templateId || "classic"}
+                        profile={activeExampleProfile}
                         customization={{
-                          headline: HOME_DEMO_PROFILE.professionalHeadline,
-                          summary: HOME_DEMO_PROFILE.professionalSummary,
-                          skills: "Leadership, Process Improvement, Reporting",
+                          headline: selectedExample?.headline,
+                          summary: selectedExample?.summary,
+                          skills: (selectedExample?.skills || []).join(", "),
                         }}
                       />
                     </div>
                   </div>
-                  <div className="rb-template-slide-meta">
-                    <span>{tpl.category}</span>
-                    <strong>{tpl.name}</strong>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          <div className="rb-carousel-controls">
-            <button
-              type="button"
-              className="rb-arrow-btn"
-              aria-label="Previous templates"
-              onClick={() => scrollTemplateRail(-1)}
-            >
-              <ChevronLeft size={18} />
-            </button>
-
-            <div className="rb-dots" role="group" aria-label="Template slides">
-              {previewTemplates.map((tpl, idx) => (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  aria-label={`Show template ${idx + 1}`}
-                  className={`rb-dot ${templateDotIdx === idx ? "is-active" : ""}`}
-                  onClick={() => jumpToTemplateDot(idx)}
-                />
-              ))}
-            </div>
-
-            <button
-              type="button"
-              className="rb-arrow-btn"
-              aria-label="Next templates"
-              onClick={() => scrollTemplateRail(1)}
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-
-          <div className="rb-center-cta">
-            <Link href="/templates" className="rb-btn-outline">
-              See All Resume Templates <ArrowRight size={15} />
-            </Link>
-          </div>
-        </section>
-
-        {/* 4. 6-CARD VALUE GRID */}
-        <section className="rb-section rb-section-soft">
-          <div className="rb-container">
-            <div className="rb-section-center-head">
-              <h2>Everything you need to land your next opportunity faster</h2>
-              <p>Built around one verified career profile so every studio stays accurate and synced.</p>
-            </div>
-
-            <div className="rb-value-grid">
-              {copy.features.map((item,index) => {
-                const Icon = featureIcons[index];
-                return (
-                  <article className="rb-value-card" key={index}>
-                    <div className="rb-value-icon">
-                      <Icon size={20} />
-                    </div>
-                    <h3>{item.title}</h3>
-                    <p>{item.text}</p>
-                  </article>
-                );
-              })}
-            </div>
-
-            <div className="rb-center-cta">
-              <Link href="/register" className="rb-btn-gradient">
-                Build My Resume Now <ArrowRight size={15} />
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* 5. PARALLAX / FEATURE SPLIT BLOCKS */}
-        <section className="rb-section">
-          <div className="rb-container rb-parallax-stack">
-            {copy.products.map((block, index) => (
-              <div
-                className={`rb-feature-split ${index % 2 === 1 ? "is-reversed" : ""}`}
-                key={index}
-              >
-                <div className="rb-feature-copy">
-                  <span className="rb-eyebrow">{block.kicker}</span>
-                  <h2>{block.title}</h2>
-                  <p>{block.text}</p>
-                  <ul className="rb-feature-list">
-                    {block.highlights.map((pt) => (
-                      <li key={pt}>
-                        <CheckCircle2 size={15} /> {pt}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href={block.href} className="rb-btn-outline">
-                    {block.cta} <ArrowRight size={15} />
-                  </Link>
-                </div>
-
-                <div className={`rb-feature-visual is-${block.tone}`}>
-                  <div className="rb-feature-float-card">
-                    <div className="rb-float-head">
-                      <Zap size={16} />
-                      <span>CareerSphere Interactive Workflow</span>
-                    </div>
-                    <div className="rb-float-rows">
-                      <div>
-                        <strong>Step 1 · Parse &amp; Review</strong>
-                        <span>Verify extracted career suggestions cleanly</span>
-                      </div>
-                      <div>
-                        <strong>Step 2 · Customize Live</strong>
-                        <span>Fonts, colors, sections &amp; A4 layout</span>
-                      </div>
-                      <div>
-                        <strong>Step 3 · Share or Export</strong>
-                        <span>Print PDF, Word (.doc) &amp; live web URL</span>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
 
-        {/* 6. INTERACTIVE RESUME EXAMPLES EXPLORER (2-Col Frosted Sidebar + Live Full Preview) */}
-        <section id="home-examples" className="rb-section rb-section-soft">
-          <div className="rb-container">
-            <div className="rb-section-center-head">
-              <h2>Get Inspired by Real CareerSphere Resume Examples</h2>
-              <p>Select any role on the left to inspect its structured layout, summary, and skills right away.</p>
-            </div>
-
-            <div className="rb-examples-explorer">
-              <div className="rb-examples-list" role="tablist" aria-label="Sample industries">
-                {RESUME_EXAMPLES.slice(0, 8).map((ex) => {
-                  const active = ex.slug === selectedExample?.slug;
-                  return (
-                    <button
-                      key={ex.slug}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      className={`rb-example-item ${active ? "is-active" : ""}`}
-                      onClick={() => setSelectedExampleSlug(ex.slug)}
-                    >
-                      <strong>{ex.title}</strong>
-                      <span>{ex.industry}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="rb-examples-preview-pane">
-                <div className="rb-examples-preview-head">
-                  <div>
-                    <span className="rb-eyebrow">{selectedExample?.industry}</span>
-                    <h3>{selectedExample?.title}</h3>
-                  </div>
-                  {selectedExample && (
-                    <Link
-                      href={`/resume-examples/${selectedExample.slug}`}
-                      className="rb-btn-outline"
-                    >
-                      Inspect Full Example <ArrowRight size={14} />
-                    </Link>
-                  )}
-                </div>
-
-                <div className="rb-examples-paper-box">
-                  <div className="rb-examples-paper-scaler" aria-hidden="true" inert>
-                    <DeferredPreview
-                      template={selectedExample?.templateId || "classic"}
-                      profile={activeExampleProfile}
-                      customization={{
-                        headline: selectedExample?.headline,
-                        summary: selectedExample?.summary,
-                        skills: (selectedExample?.skills || []).join(", "),
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rb-center-cta">
-              <Link href="/resume-examples" className="rb-btn-outline">
-                See All Resume Examples <ArrowRight size={15} />
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* 7. BENTO PROOF CARD (#EDF1FF) + FAQ ACCORDION */}
-        <section className="rb-section">
-          <div className="rb-container rb-proof-faq-stack">
-            <div className="rb-bento-proof">
-              <div className="rb-bento-proof-left">
-                <span className="rb-eyebrow">CANDIDATE FEEDBACK</span>
-                <h2>Designed around clarity, control, and speed</h2>
-                <p>Built for job seekers creating tailored applications without sacrificing accuracy.</p>
-              </div>
-              <div className="rb-bento-proof-cards">
-                {REVIEW_QUOTES.map((q) => (
-                  <blockquote key={q.author} className="rb-proof-card">
-                    <span className="rb-proof-tag">
-                      <Award size={13} /> {q.source}
-                    </span>
-                    <p>“{q.quote}”</p>
-                    <footer>{q.author}</footer>
-                  </blockquote>
-                ))}
-              </div>
-            </div>
-
-            <div className="rb-faq-split">
-              <div className="rb-faq-left">
-                <span className="rb-eyebrow">FREQUENTLY ASKED QUESTIONS</span>
-                <h2>Quick answers before you begin</h2>
-                <p>Everything about how CareerSphere saves data, handles AI suggestions, and exports files.</p>
-                <Link href="/resources" className="rb-btn-outline">
-                  <FileText size={15} /> Explore Career Resources
+              <div className="rb-center-cta">
+                <Link href="/resume-examples" className="rb-btn-outline">
+                  Browse Role Examples <ArrowRight size={15} />
                 </Link>
               </div>
-
-              <div className="rb-faq-list">
-                {copy.faqs.map((faq, idx) => {
-                  const isOpen = openFaqIndex === idx;
-                  return (
-                    <div
-                      key={idx}
-                      className={`rb-faq-item ${isOpen ? "is-open" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className="rb-faq-trigger"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
-                      >
-                        <span>{faq.q}</span>
-                        <ChevronDown size={17} />
-                      </button>
-                      {isOpen && (
-                        <div className="rb-faq-body">
-                          <p>{faq.a}</p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
             </div>
-          </div>
+          )}
         </section>
 
-        {/* 8. FULL-WIDTH GRADIENT CTA BANNER */}
+        {/* 4. COMPACT FINAL CTA BANNER */}
         <section className="rb-bottom-banner">
-          <div className="rb-banner-orb rb-banner-orb-a" aria-hidden="true" />
-          <div className="rb-banner-orb rb-banner-orb-b" aria-hidden="true" />
           <div className="rb-container rb-banner-content">
-            <h2>Let&apos;s Land Your Dream Job Together</h2>
+            <h2>Ready to build your next application?</h2>
             <p>
-              Create your CareerSphere account in seconds and organize every resume, cover letter, portfolio, and job target in one place.
+              Create your account in seconds and keep your profile, resumes, cover letters, and job applications in one place.
             </p>
             <div className="rb-banner-ctas">
               {currentUser ? (
@@ -615,7 +391,7 @@ export default function SingleScreenHome() {
                     Start Your Resume Now <ArrowRight size={16} />
                   </Link>
                   <Link href="/login" className="rb-btn-white-outline">
-                    Sign In to Account
+                    Sign In
                   </Link>
                 </>
               )}

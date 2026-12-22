@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Page Not Found | CareerSphere",
+  title: "Page Not Found",
   description: "The page you requested could not be found.",
 };
 

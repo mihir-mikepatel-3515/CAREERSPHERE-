@@ -106,64 +106,22 @@ function CandidateSidebarNav({
   const activeGroup = navigation.find((group) =>
     group.items.some((item) => isNavigationActive(item.href))
   );
-  const routeKey = pathname;
-  const [openGroupId, setOpenGroupId] = useState(activeGroup?.title ?? null);
-  const [previousRouteKey, setPreviousRouteKey] = useState(routeKey);
-  const [filter, setFilter] = useState("");
-  const filterRef = useRef(null);
-  const query = collapsed ? "" : filter.trim().toLowerCase();
-  if (previousRouteKey !== routeKey) {
-    setPreviousRouteKey(routeKey);
-    setOpenGroupId(activeGroup?.title ?? null);
-    setFilter("");
-    setActiveTooltip(null);
-  }
+  const [openGroups, setOpenGroups] = useState(() =>
+    Object.fromEntries(navigation.map((group) => [group.title, true]))
+  );
 
   function toggleGroup(title) {
     hideTooltip();
     if (collapsed) onExpandSidebar();
-    setFilter("");
-    setOpenGroupId(!collapsed && openGroupId === title ? null : title);
+    setOpenGroups((prev) => ({ ...prev, [title]: !prev[title] }));
   }
-
-  const alertLabel = `Notifications (${notifications.items.length})`;
-  const groups = navigation.map(group => ({
-    ...group,
-    items: group.items.filter(item => (group.title + " " + item.label).toLowerCase().includes(query)),
-  })).filter(group => group.items.length);
 
   return (
     <>
     <nav className="cs-sidebar-nav" aria-label="Candidate workspace" onScroll={hideTooltip}>
-      {collapsed ? (
-        <button type="button" className="cs-filter-icon" aria-label="Filter menu" title="Filter menu"
-          onClick={() => { onExpandSidebar(); requestAnimationFrame(() => filterRef.current?.focus()); }}>
-          <Search size={17} />
-        </button>
-      ) : (
-        <div className="cs-menu-filter">
-          <Search size={15} />
-          <input ref={filterRef} aria-label="Filter menu" placeholder="Filter menu..." value={filter}
-            onChange={event => setFilter(event.target.value)}
-            onKeyDown={event => { if (event.key === "Escape") setFilter(""); }} />
-          {filter && <button type="button" aria-label="Clear filter" onClick={() => {
-            setFilter(""); filterRef.current?.focus();
-          }}><X size={15} /></button>}
-        </div>
-      )}
-      {collapsed && openGroupId !== "Overview" && (
-        <Link href="/candidate/notifications" className="cs-nav-link" aria-label={alertLabel}
-          onMouseEnter={event => showTooltip(event, alertLabel)} onMouseLeave={hideTooltip}
-          onFocus={event => showTooltip(event, alertLabel)} onBlur={hideTooltip}
-          onClick={() => { hideTooltip(); closeSidebar(); }}>
-          <Bell size={19} aria-hidden="true" />
-          <b className="cs-alert-count">{notifications.items.length}</b>
-        </Link>
-      )}
-      {!groups.length && <small role="status">No matching items</small>}
-      {groups.map((group) => {
+      {navigation.map((group) => {
         const GroupIcon = group.icon;
-        const isExpanded = Boolean(query) || openGroupId === group.title;
+        const isExpanded = collapsed ? false : openGroups[group.title] !== false;
         const isGroupActive = activeGroup?.title === group.title;
         const groupId = `cs-nav-group-${group.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
@@ -197,11 +155,10 @@ function CandidateSidebarNav({
             >
               <div className="cs-nav-group-items">
                 {group.items.map((item) => {
-                  const alerts = item.href === "/candidate/notifications";
-                  if (alerts && collapsed && !isExpanded) return null;
-                  const label = alerts ? alertLabel : item.label;
+                  const label = item.label;
                   const Icon = item.icon;
                   const isActive = isNavigationActive(item.href);
+                  const alerts = item.href === "/candidate/notifications" && (notifications?.items?.length || 0) > 0;
                   return (
                     <Link
                       key={item.href}
@@ -725,6 +682,14 @@ const requiredCompletion = resumeThreshold;
                       >
                         <Settings size={17} />
                         Account Settings
+                      </Link>
+
+                      <Link
+                        href="/contact"
+                        onClick={() => setProfileMenuOpen(false)}
+                      >
+                        <Home size={17} />
+                        Contact Support
                       </Link>
 
                       <button

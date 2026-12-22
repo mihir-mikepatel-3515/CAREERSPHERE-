@@ -4,7 +4,7 @@ import AggregatedJobBoard from "@/app/components/jobs/AggregatedJobBoard";
 export const instant = false;
 
 export const metadata = {
-  title: "Find Jobs | CareerSphere",
+  title: "Find Jobs",
   description: "Search job opportunities by title, location, skills and work preference.",
 };
 

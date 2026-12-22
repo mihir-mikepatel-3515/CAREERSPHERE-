@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { NextResponse } from "next/server";
-import { getRequestSessionUser, getSupabaseAdminClient, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, getSupabaseAdminClient, jsonError } from "@/lib/server/authStore";
 import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 import { readSupabaseProfileRow } from "@/lib/server/authStore";
 
 export async function GET(request) {
-  const sessionUser = await getRequestSessionUser(request);
+  const sessionUser = await getAdminSessionUser(request);
   if (sessionUser?.role !== "admin") return jsonError("Administrator sign-in required.", sessionUser ? 403 : 401);
 
   const adminClient = getSupabaseAdminClient();

@@ -1,9 +1,9 @@
-import { getRequestSessionUser, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { mapAdminJob } from "@/lib/jobs/admin";
 
 export async function GET(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator sign-in required.", 401);
   try {
     const supabase = createSupabaseAdminClient();

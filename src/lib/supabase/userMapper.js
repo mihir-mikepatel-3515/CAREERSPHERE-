@@ -19,7 +19,7 @@ export function mapSupabaseUser(supabaseUser, profileRow = null) {
 
   const meta = supabaseUser.user_metadata || {};
   const email = String(supabaseUser.app_metadata?.demo_email || supabaseUser.email || profileRow?.email || "").trim().toLowerCase();
-  const fallbackName = email ? email.split("@")[0] : "CareerSphere Member";
+  const fallbackName = [meta.first_name, meta.last_name].filter(Boolean).join(" ") || "CareerSphere Member";
 
   return {
     id: String(supabaseUser.id),

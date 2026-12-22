@@ -32,7 +32,9 @@ export async function POST(request) {
       return jsonError(formatZodError(parsed.error), 400);
     }
 
-    const { name, email, password, username, mobile } = parsed.data;
+    const next = typeof body.next === "string" && body.next.startsWith("/candidate/") && !/[\\\x00-\x1f]/.test(body.next)
+      ? body.next : "/candidate/dashboard";
+    const { name, email, password, firstName, lastName, mobile } = parsed.data;
     const taken = await createSupabaseAdminClient().rpc("registration_taken",{candidate:email});
     if (taken.error) {
       console.error("Registration availability check failed:", {
@@ -47,13 +49,13 @@ export async function POST(request) {
       email,
       password,
       options: {
-        data: { full_name: name, username, mobile },
-        emailRedirectTo: `${new URL(request.url).origin}/auth/confirm?flow=signup&next=/candidate/dashboard`,
+        data: { full_name: name, first_name: firstName, last_name: lastName, mobile },
+        emailRedirectTo: `${new URL(request.url).origin}/auth/confirm?flow=signup&next=${encodeURIComponent(next)}`,
       },
     });
 
     if (error) {
-      return jsonError("Unable to register. Check your username, mobile and email for duplicates.", 400);
+      return jsonError("Unable to register. Check your mobile and email for duplicates.", 400);
     }
 
     const user = mapSupabaseUser(data?.user);

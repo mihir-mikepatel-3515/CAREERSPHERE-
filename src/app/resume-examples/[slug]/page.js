@@ -12,7 +12,7 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const example = RESUME_EXAMPLES.find((item) => item.slug === slug);
   return {
-    title: example ? `${example.title} Resume Example | CareerSphere` : "Example Not Found | CareerSphere",
+    title: example ? `${example.title} Resume Example` : "Example Not Found",
   };
 }
 

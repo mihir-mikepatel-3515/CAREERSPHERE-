@@ -5,7 +5,7 @@ import { COVER_LETTER_EXAMPLES } from "@/data/examplesData";
 import Footer from "@/app/components/layout/Footer";
 
 export const metadata = {
-  title: "Cover Letter Examples | CareerSphere",
+  title: "Cover Letter Examples",
   description:
     "Browse role-specific cover letter examples and writing guidance, then customize yours in Cover Letter Studio.",
 };

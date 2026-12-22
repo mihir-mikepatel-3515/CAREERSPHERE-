@@ -9,8 +9,9 @@ async function findCandidateJobAndSimilar(jobId) {
 }
 
 // Private workspace details load behind MemberGuard. Avoid a second job lookup for metadata.
+export const instant=false;
 export const metadata = {
-  title: "Job details | CareerSphere",
+  title: "Job details",
   robots: { index: false, follow: false },
 };
 

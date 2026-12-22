@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   BriefcaseBusiness,
   Users,
-  FolderOpen,
   FilePenLine,
   Settings,
   LogOut,
@@ -15,21 +14,17 @@ import {
   X,
   ChevronDown,
   RefreshCw,
-  Flag,
 } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 
 const links = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+  { label: "Manage Jobs", href: "/admin/jobs", icon: BriefcaseBusiness },
+  { label: "Users", href: "/admin/users", icon: Users },
   { label: "Website content", href: "/admin/content", icon: FilePenLine },
   { label: "Operations", href: "/admin/operations", icon: RefreshCw },
-  { label: "Manage Jobs", href: "/admin/jobs", icon: BriefcaseBusiness },
-  { label: "Reported Jobs", href: "/admin/jobs/reports", icon: Flag },
-  { label: "Job Sync", href: "/admin/jobs/sync", icon: RefreshCw },
-  { label: "Users", href: "/admin/users", icon: Users },
-  { label: "Categories", href: "/admin/categories", icon: FolderOpen },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
@@ -75,7 +70,7 @@ function AdminShellContent({ children, initialSession }) {
 
     let cancelled = false;
 
-    fetch("/api/auth/me", { cache: "no-store" })
+    fetch("/api/auth/me?scope=admin", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
@@ -115,13 +110,8 @@ function AdminShellContent({ children, initialSession }) {
   }, []);
 
   async function handleLogout() {
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore client signOut errors
-    }
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    const result=await fetch("/api/auth/logout?scope=admin",{method:"POST"}).catch(()=>null);
+    if(!result?.ok){window.alert("Sign out failed. Please try again.");return;}
     setAccountOpen(false);
     setSession(null);
     window.location.replace("/admin/login");

@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   Eye,
   Globe,
@@ -568,6 +569,52 @@ export default function PortfolioPage() {
     return <main className="cs-studio-page">Loading Portfolio Studio...</main>;
   }
 
+  function handleExportPortfolioJson() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      title: portfolioTitle || activeTemplateObj?.name || "CareerSphere Portfolio",
+      templateId: selectedTemplate,
+      accentColor,
+      themeMode,
+      publicSlug: publicSlug || null,
+      customizations,
+      profile: {
+        personalInfo: profile?.personalInfo || {},
+        professionalHeadline: profile?.professionalHeadline || "",
+        professionalSummary: profile?.professionalSummary || "",
+        projects: profile?.projects || [],
+        workExperience: profile?.workExperience || [],
+        education: profile?.education || [],
+        technicalSkills: profile?.technicalSkills || [],
+        softSkills: profile?.softSkills || [],
+        certifications: profile?.certifications || [],
+      },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(publicSlug || "portfolio").replace(/[^a-z0-9-_]/gi, "-")}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast?.success?.("Portfolio JSON exported.");
+  }
+
+  function handleExportPortfolioHtml() {
+    const previewEl = document.querySelector(".wx-preview-stage") || document.querySelector(".wx-live-portfolio");
+    const bodyHtml = previewEl ? previewEl.innerHTML : `<pre>${JSON.stringify(customizations, null, 2)}</pre>`;
+    const styles = Array.from(document.querySelectorAll("style")).map((s) => s.textContent || "").join("\n");
+    const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${(portfolioTitle || "CareerSphere Portfolio").replace(/</g, "&lt;")}</title><style>${styles}</style></head><body>${bodyHtml}</body></html>`;
+    const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(publicSlug || "portfolio").replace(/[^a-z0-9-_]/gi, "-")}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast?.success?.("Portable HTML portfolio exported.");
+  }
+
   const activeTemplateObj =
     PORTFOLIO_TEMPLATES.find((item) => item.id === resolvePortfolioTemplateId(selectedTemplate)) ||
     PORTFOLIO_TEMPLATES[0];
@@ -631,6 +678,24 @@ export default function PortfolioPage() {
               {saveError}
             </span>
           )}
+
+          <button
+            type="button"
+            className="cs-studio-secondary"
+            onClick={handleExportPortfolioHtml}
+            title="Download standalone HTML portfolio"
+          >
+            <Download size={15} /> Export HTML
+          </button>
+
+          <button
+            type="button"
+            className="cs-studio-secondary"
+            onClick={handleExportPortfolioJson}
+            title="Download structured JSON portfolio"
+          >
+            <Download size={15} /> Export JSON
+          </button>
 
           <button
             type="button"

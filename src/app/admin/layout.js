@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getRequestSessionUser } from "@/lib/server/authStore";
+import { getAdminSessionUser } from "@/lib/server/authStore";
 import AdminShell from "../components/admin/AdminShell";
 
 export const metadata = {
@@ -20,7 +20,7 @@ export default function AdminLayout({ children }) {
 
 async function AuthorizedAdmin({ children }) {
   await connection();
-  const user = await getRequestSessionUser();
+  const user = await getAdminSessionUser();
   if (!user) redirect("/admin/login");
   if (user.role !== "admin") redirect("/candidate/dashboard");
   return <AdminShell initialSession={{id:user.id,email:user.email}}>{children}</AdminShell>;

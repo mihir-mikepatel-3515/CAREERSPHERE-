@@ -1,7 +1,7 @@
 import Footer from "@/app/components/layout/Footer";
 
 export const metadata = {
-  title: "Privacy Policy | CareerSphere",
+  title: "Privacy Policy",
   description: "How CareerSphere uses account, profile, job-search, cookie, AI, and uploaded-file data.",
 };
 

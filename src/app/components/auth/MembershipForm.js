@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
 
+import Phone from "./Phone";
+import phoneStyles from "./Phone.module.css";
 import Verification from "./Verification";
 import { registerSchema, formatZodError } from "@/lib/authValidation";
 import { useAuth } from "@/context/AuthContext";
@@ -92,7 +94,7 @@ function MembershipFormContent({ mode = "register" }) {
   }, [isJobSearchFlow, jobSearchStorage, jobSearchTimestamp, redirectTarget]);
 
   const [form, setForm] = useState({
-    name: "", username:"", mobile:"",
+    firstName:"",lastName:"",country:"IN", mobile:"",
     email: confirmedEmail,
     password: "",
     confirmPassword: "",
@@ -122,7 +124,7 @@ function MembershipFormContent({ mode = "register" }) {
     setLoading(true);
     setError("");
     try {
-      const payload = !action || action==="start" ? {...form,action} :
+      const payload = !action || action==="start" ? {...form,action,next:redirectTarget} :
         action==="create" ? {action,password:form.password,confirmPassword:form.confirmPassword} : {action,code};
       const response = await fetch("/api/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const data = await response.json();
@@ -130,7 +132,7 @@ function MembershipFormContent({ mode = "register" }) {
         if (response.status===410) setStage({demo:true});
         setError(data.message);
       } else if (data.success) {
-        setForm({name:"",username:"",mobile:"",email:"",password:"",confirmPassword:""});
+        setForm({firstName:"",lastName:"",country:"IN",mobile:"",email:"",password:"",confirmPassword:""});
         if (data.needsEmailConfirmation) setConfirmationEmail(form.email);
         else {
           setStage({step:"done"});
@@ -173,8 +175,8 @@ function MembershipFormContent({ mode = "register" }) {
     }
 
     if (isRegister) {
-      if (form.name.trim().length < 2) {
-        setError("Please enter your full name.");
+      if (!form.firstName.trim() || !form.lastName.trim()) {
+        setError("Please enter your first and last names.");
         return;
       }
       if (form.password.length < 8) {
@@ -286,7 +288,7 @@ function MembershipFormContent({ mode = "register" }) {
               <p>
                 {isRegister
                   ? "Save your resumes, CVs and favorite jobs."
-                  : "Use your email or username and password."}
+                  : "Use your email address and password."}
               </p>
             </div>
 
@@ -300,32 +302,11 @@ function MembershipFormContent({ mode = "register" }) {
             <form className="auth-form" onSubmit={handleSubmit} noValidate>
               {isRegister && <>
                 <small>{stage?.demo ? "1 of 4 · Details → Email → Mobile → Create" : "Account details · Confirm by email"}</small>
-                {["username","mobile"].map(field => <div className="auth-field" key={field}>
-                  <label htmlFor={field}>{field==="username"?"Username":"Mobile with country code"}</label>
-                  <div className="auth-input-wrap"><UserRound size={16}/><input id={field} name={field} type={field==="mobile"?"tel":"text"} value={form[field]} onChange={updateField} required /></div>
-                </div>)}
+                <div className={phoneStyles.names}>{["firstName","lastName"].map((field,i)=><div className="auth-field" key={field}><label htmlFor={field}>{i?"Last Name":"First Name"}</label><div className="auth-input-wrap"><UserRound size={16}/><input id={field} name={field} autoComplete={i?"family-name":"given-name"} value={form[field]} onChange={updateField} required /></div></div>)}</div>
+                <Phone form={form} setForm={setForm}/>
               </>}
-              {isRegister && (
-                <div className="auth-field">
-                  <label htmlFor="auth-name">Full Name</label>
-                  <div className="auth-input-wrap">
-                    <UserRound size={16} />
-                    <input
-                      id="auth-name"
-                      type="text"
-                      name="name"
-                      value={form.name}
-                      onChange={updateField}
-                      placeholder="Alex Morgan"
-                      autoComplete="name"
-                      required
-                    />
-                  </div>
-                </div>
-              )}
-
               <div className="auth-field">
-                <label htmlFor="auth-email">{isRegister ? "Email Address" : "Email or username"}</label>
+                <label htmlFor="auth-email">Email Address</label>
                 <div className="auth-input-wrap">
                   <Mail size={16} />
                   <input
@@ -434,7 +415,7 @@ function MembershipFormContent({ mode = "register" }) {
                     ? "Creating account..."
                     : "Signing in..."
                   : isRegister
-                    ? stage?.demo ? "Verify email" : "Create Account"
+                    ? "Create Account"
                     : "Sign In"}
               </button>
             </form>}

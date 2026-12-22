@@ -1,39 +1,78 @@
 import { NextResponse } from "next/server";
+import { createClient as createStatelessSupabaseClient } from "@supabase/supabase-js";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { formatZodError, loginSchema } from "@/lib/authValidation";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
 import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 import {
+  getSupabaseAdminClient,
   jsonError,
   readSupabaseProfileRow,
+  sanitizeServerUser,
 } from "@/lib/server/authStore";
-
-import { demoEnabled, demoAddress } from "@/lib/server/demoRegistration";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { demoEnabled, demoMisconfigured, demoAddress } from "@/lib/server/demoRegistration";
+import { setAdminSessionCookie, signAdminSessionToken } from "@/lib/server/adminSession";
 
 export async function POST(request) {
-  const rateLimited = await enforceRateLimit(request, "auth-login", { limit: 10, windowSeconds: 600 });
+  if (demoMisconfigured()) {
+    return jsonError("Insecure demo authentication mode is not permitted in this environment.", 403);
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) {
+    return jsonError(formatZodError(parsed.error), 400);
+  }
+
+  const { email, password, role } = parsed.data;
+  const scope = role === "admin" ? "admin-login" : "auth-login";
+  const rateLimited = await enforceRateLimit(request, scope, { limit: 10, windowSeconds: 600 });
   if (rateLimited) return rateLimited;
+
   try {
-    const body = await request.json().catch(() => null);
-    const parsed = loginSchema.safeParse(body);
-    if (!parsed.success) {
-      return jsonError(formatZodError(parsed.error), 400);
-    }
-
-    const { email, password, role } = parsed.data;
-
     let address = email;
+    const adminClient = getSupabaseAdminClient();
     if (!email.includes("@")) {
-      const admin = createSupabaseAdminClient();
-      const {data: profile} = await admin.from("profiles").select("id").eq("username",email).maybeSingle();
-      if (!profile) return jsonError("Invalid username or password.",401);
-      const {data: account} = await admin.auth.admin.getUserById(profile.id);
+      if (!adminClient) return jsonError("Authentication service unavailable.", 503);
+      const { data: profile } = await adminClient.from("profiles").select("id").eq("username", email).maybeSingle();
+      if (!profile) return jsonError("Invalid username or password.", 401);
+      const { data: account } = await adminClient.auth.admin.getUserById(profile.id);
       address = account?.user?.email;
-      if (!address) return jsonError("Invalid username or password.",401);
+      if (!address) return jsonError("Invalid username or password.", 401);
     } else if (demoEnabled() && role !== "admin") {
       address = demoAddress(email);
     }
+
+    if (role === "admin") {
+      const publicConfig = getSupabasePublicConfig();
+      if (!publicConfig || !adminClient) {
+        return jsonError("Administrator authentication is not configured.", 503);
+      }
+      const stateless = createStatelessSupabaseClient(publicConfig.url, publicConfig.key, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await stateless.auth.signInWithPassword({
+        email: address,
+        password,
+      });
+      if (error || !data?.user) {
+        return jsonError("Invalid administrator credentials.", 401);
+      }
+      const profileRow = await readSupabaseProfileRow(adminClient, data.user.id);
+      const mapped = mapSupabaseUser(data.user, profileRow);
+      if (!mapped || mapped.role !== "admin") {
+        return jsonError("Administrator privileges are required.", 403);
+      }
+      const token = await signAdminSessionToken({ userId: mapped.id, email: mapped.email });
+      const response = NextResponse.json({
+        success: true,
+        user: sanitizeServerUser(mapped),
+      });
+      return setAdminSessionCookie(response, token);
+    }
+
+    // Normal member login: isolated Supabase SSR session cookie (never touches cs_admin_session)
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.signInWithPassword({
       email: address,
@@ -44,9 +83,7 @@ export async function POST(request) {
       return jsonError(
         error?.message === "Email not confirmed"
           ? "Please confirm your email address before signing in."
-          : role === "admin"
-            ? "Invalid administrator credentials."
-            : "Invalid email or password.",
+          : "Invalid email or password.",
         401
       );
     }
@@ -54,23 +91,19 @@ export async function POST(request) {
     const profileRow = await readSupabaseProfileRow(supabase, data.user.id);
     const mapped = mapSupabaseUser(data.user, profileRow);
 
-    const roleMismatch = mapped.role !== role;
-    if (roleMismatch || (data.user.app_metadata?.demo_email && !demoEnabled())) {
-      await supabase.auth.signOut({scope:"local"}).catch(() => null);
-      if (roleMismatch) {
-        return jsonError(
-          role === "admin"
-            ? "Administrator privileges are required."
-            : "Please use the administrator sign-in page for this account.",
-          403
-        );
-      }
-      return jsonError("Administrator privileges are required.", 403);
+    if (mapped.role === "admin" || (data.user.app_metadata?.demo_email && !demoEnabled())) {
+      await supabase.auth.signOut({ scope: "local" }).catch(() => null);
+      return jsonError(
+        mapped.role === "admin"
+          ? "Please use the Administrator portal to sign in."
+          : "Demo accounts cannot sign in in this environment.",
+        403
+      );
     }
 
     return NextResponse.json({
       success: true,
-      user: mapped,
+      user: sanitizeServerUser(mapped),
     });
   } catch (err) {
     console.error("Auth login error:", err);

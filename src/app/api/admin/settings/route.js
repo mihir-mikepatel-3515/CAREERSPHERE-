@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getRequestSessionUser, getSupabaseAdminClient, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, getSupabaseAdminClient, jsonError } from "@/lib/server/authStore";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 
 const schema = z.object({
@@ -9,7 +9,7 @@ const schema = z.object({
 }).strict();
 
 export async function PUT(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator required.", user ? 403 : 401);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return jsonError("JSON required.",415);
   const limited = await enforceRateLimit(request, "contact-settings", { limit: 20, userId: user.id });

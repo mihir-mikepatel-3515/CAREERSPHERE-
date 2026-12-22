@@ -1,6 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
-import { getRequestSessionUser, jsonError } from "@/lib/server/authStore";
+import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { documentSchema } from "@/lib/server/website";
 import { defaults } from "@/lib/siteDefaults";
@@ -10,7 +10,7 @@ const privateResponse = {headers:{"Cache-Control":"private, no-store"}};
 const input = z.object({expected:z.number().int().nonnegative(),publish:z.boolean(),content:documentSchema}).strict();
 
 export async function GET(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator required.",user ? 403 : 401);
   const db = createSupabaseAdminClient();
   const revision = new URL(request.url).searchParams.get("revision");
@@ -29,7 +29,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const user = await getRequestSessionUser(request);
+  const user = await getAdminSessionUser(request);
   if (user?.role !== "admin") return jsonError("Administrator required.",user ? 403 : 401);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return jsonError("JSON required.",415);
   const limited = await enforceRateLimit(request,"site-content",{userId:user.id,limit:30});

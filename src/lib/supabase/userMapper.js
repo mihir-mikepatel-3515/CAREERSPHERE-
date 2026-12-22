@@ -32,7 +32,7 @@ export function mapSupabaseUser(supabaseUser, profileRow = null) {
     email,
     mobile: String(profileRow?.mobile || meta.mobile || supabaseUser.phone || "").trim(),
     role: resolveSupabaseRole(supabaseUser, profileRow),
-    emailVerified: !supabaseUser.app_metadata?.demo_email && Boolean(
+    emailVerified: Boolean(
       supabaseUser.email_confirmed_at ||
         supabaseUser.confirmed_at ||
         profileRow?.email_verified

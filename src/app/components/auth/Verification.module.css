@@ -3,6 +3,7 @@
 .panel small {color:var(--text-secondary)}
 .panel button[type=button] {background:transparent;color:var(--accent-primary);border:0;padding:6px;cursor:pointer}
 .panel button:disabled {opacity:.65}
+.panel button:focus-visible {outline:2px solid var(--accent-primary);outline-offset:2px}
 .panel input {width:100%;min-width:0;background:var(--input-bg);color:var(--text-primary);border:1px solid var(--border-subtle);border-radius:12px;padding:12px}
 .digits {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .digits input {font-size:24px;text-align:center;padding:14px 0}

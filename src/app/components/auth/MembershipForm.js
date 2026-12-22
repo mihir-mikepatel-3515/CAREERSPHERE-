@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
@@ -103,6 +103,7 @@ function MembershipFormContent({ mode = "register" }) {
   const [confirmationEmail, setConfirmationEmail] = useState("");
   const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
+  const registrationInProgress = useRef(false);
 
   const [stage,setStage] = useState(null);
   useEffect(() => {
@@ -116,7 +117,8 @@ function MembershipFormContent({ mode = "register" }) {
   },[isRegister]);
 
   async function submitRegistration(action,code) {
-    if (loading) return;
+    if (registrationInProgress.current) return;
+    registrationInProgress.current = true;
     setLoading(true);
     setError("");
     try {
@@ -136,7 +138,10 @@ function MembershipFormContent({ mode = "register" }) {
         }
       } else setStage(data);
     } catch { setError("Unable to reach registration. Please retry."); }
-    finally { setLoading(false); }
+    finally {
+      registrationInProgress.current = false;
+      setLoading(false);
+    }
   }
 
   // Route Guard: redirect logged-in users once server cookie session is active (prevents proxy loops)

@@ -3,6 +3,7 @@ import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { formatZodError, forgotPasswordSchema } from "@/lib/authValidation";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { jsonError } from "@/lib/server/authStore";
+import { demoAddress, demoEnabled } from "@/lib/server/demoRegistration";
 
 export async function POST(request) {
   const rateLimited = await enforceRateLimit(request, "auth-forgot-password", { limit: 5, windowSeconds: 3600 });
@@ -14,7 +15,10 @@ export async function POST(request) {
     }
 
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    const recoveryEmail = demoEnabled()
+      ? demoAddress(parsed.data.email)
+      : parsed.data.email;
+    const { error } = await supabase.auth.resetPasswordForEmail(recoveryEmail, {
       redirectTo: `${new URL(request.url).origin}/auth/confirm?type=recovery&next=/reset-password`,
     });
     if (error) {

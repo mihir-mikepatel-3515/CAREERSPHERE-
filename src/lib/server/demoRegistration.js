@@ -41,7 +41,13 @@ export async function demoRegistration(request, body) {
     const {name,email,username,mobile} = result.data;
     const db = createSupabaseAdminClient();
     const taken = await db.rpc("registration_taken",{candidate:email});
-    if (taken.error) return jsonError("Registration database unavailable.",503);
+    if (taken.error) {
+      console.error("Demo registration availability check failed:", {
+        code: taken.error.code,
+        message: taken.error.message,
+      });
+      return jsonError("Registration database unavailable.",503);
+    }
     if (taken.data) return jsonError("This email is already registered.",409);
     if (sessions.size >= 1000) return jsonError("Please try later.",429);
     const key = randomBytes(32).toString("hex");
@@ -78,7 +84,7 @@ export async function demoRegistration(request, body) {
   try {
     const {name,email,mobile,username,password} = result.data;
     const {error} = await createSupabaseAdminClient().auth.admin.createUser({
-      email:demoAddress(email), email_confirm:true, password,
+      email:demoAddress(email), email_confirm:true, phone:mobile, phone_confirm:true, password,
       app_metadata:{demo_email:email,role:"member"}, user_metadata:{full_name:name,username,mobile}
     });
     if (error) return jsonError("Unable to create account. Check for a duplicate username, email or mobile.",409);

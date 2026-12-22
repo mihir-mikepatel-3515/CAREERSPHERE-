@@ -34,7 +34,13 @@ export async function POST(request) {
 
     const { name, email, password, username, mobile } = parsed.data;
     const taken = await createSupabaseAdminClient().rpc("registration_taken",{candidate:email});
-    if (taken.error) return jsonError("Registration is temporarily unavailable.",503);
+    if (taken.error) {
+      console.error("Registration availability check failed:", {
+        code: taken.error.code,
+        message: taken.error.message,
+      });
+      return jsonError("Registration is temporarily unavailable.",503);
+    }
     if (taken.data) return jsonError("This email is already registered.",409);
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.auth.signUp({

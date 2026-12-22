@@ -2,31 +2,42 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
-  Files,
   FileText,
   GraduationCap,
   BriefcaseBusiness,
   Bookmark,
   Settings,
+  Eye,
+  Pencil,
+  Download,
+  Trash2,
 } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
-import { getSavedJobs } from "@/lib/storage";
-import { listResumes } from "@/services/resumeService";
+import DeferredPreview from "../components/resume/DeferredPreview";
+import { deleteResumeVersion, listResumes } from "@/services/resumeService";
+import { getProfileData } from "@/lib/profileManager";
 import { getCurrentMember } from "@/lib/memberAuth";
+import DashboardChat from "./DashboardChat";
 import s from "./Focus.module.css";
 
 const navigation = [
   ["dashboard", "Dashboard", LayoutDashboard],
-  ["documents", "My Documents", Files],
   ["resume", "Resume Builder", FileText],
   ["cv", "CV Builder", GraduationCap],
   ["jobs", "Jobs", BriefcaseBusiness],
   ["saved-jobs", "Saved Jobs", Bookmark],
   ["settings", "Settings", Settings],
 ];
+
+function formatDate(value) {
+  if (!value) return "Recently saved";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "Recently saved";
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
 
 export function Workspace({ children }) {
   const path = usePathname();
@@ -44,9 +55,7 @@ export function Workspace({ children }) {
           Go to
           <select
             value={path.split("/")[2]}
-            onChange={(event) =>
-              router.push("/candidate/" + event.target.value)
-            }
+            onChange={(event) => router.push("/candidate/" + event.target.value)}
           >
             {!navigation.some(([id]) => id === path.split("/")[2]) && (
               <option value={path.split("/")[2]}>Current page</option>
@@ -78,137 +87,238 @@ export function Workspace({ children }) {
   );
 }
 
-export default function Library({ all = false }) {
-  const [data, setData] = useState(null);
-  useEffect(() => {
-    const refresh = () => {
-      if (getCurrentMember()?.id)
-        setData({
-          docs: listResumes()
-            .slice()
-            .sort((a, b) => String(b.updatedAt).localeCompare(a.updatedAt)),
-          jobs: getSavedJobs(),
-        });
-    };
-    queueMicrotask(refresh);
-    const cancel = new AbortController();
-    if (!all)
-      fetch("/api/jobs/saved", { cache: "no-store", signal: cancel.signal })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((payload) => {
-          if (Array.isArray(payload?.jobs))
-            setData(
-              (current) =>
-                current && {
-                  ...current,
-                  jobs: [
-                    ...new Map(
-                      [...payload.jobs, ...current.jobs].map((j) => [
-                        String(j.id),
-                        j,
-                      ]),
-                    ).values(),
-                  ],
-                },
-            );
-        })
-        .catch(() => {});
+export default function Library() {
+  const [docs, setDocs] = useState(null);
+  const [displayName, setDisplayName] = useState("");
+  const [profile, setProfile] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const dialogRef = useRef(null);
 
+  const refresh = useCallback(() => {
+    const member = getCurrentMember();
+    const p = getProfileData();
+    setProfile(p);
+    setDisplayName(p?.personalInfo?.fullName || member?.name || "Candidate");
+    if (member?.id) {
+      setDocs(
+        listResumes()
+          .slice()
+          .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
+      );
+    } else {
+      setDocs([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(refresh);
     window.addEventListener("storage", refresh);
+    window.addEventListener("careersphere-profile-updated", refresh);
     return () => {
-      cancel.abort();
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("careersphere-profile-updated", refresh);
     };
-  }, [all]);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (previewDoc && dialogRef.current && !dialogRef.current.open) {
+      dialogRef.current.showModal();
+    }
+  }, [previewDoc]);
+
+  function docHref(doc, extra = "") {
+    const isCv = doc.kind === "cv" || doc.resumeFormat === "academic-cv";
+    return `/candidate/${isCv ? "cv" : "resume"}?id=${encodeURIComponent(doc.id)}${extra}`;
+  }
+
+  function handleDelete(id) {
+    deleteResumeVersion(id);
+    setConfirmDeleteId("");
+    refresh();
+  }
+
   return (
     <div className={s.wrap}>
-      <h1>{all ? "My Documents" : "What would you like to do?"}</h1>
-      <div className={s.actions}>
-        {[
-          ["resume", "Create Resume"],
-          ["cv", "Create CV"],
-          ["jobs", "Find Jobs"],
-          ["documents", "My Documents"],
-        ]
-          .slice(0, all ? 2 : 4)
-          .map(([key, title]) => {
-            const Icon = navigation.find((item) => item[0] === key)[2];
-            return (
-              <Link key={key} href={"/candidate/" + key}>
-                <Icon size={23} />
-                {title} →
-              </Link>
-            );
-          })}
+      <div>
+        <h1>Welcome back{displayName ? `, ${displayName}` : ""}</h1>
+        <p style={{ marginTop: 4 }}>
+          Use the AI assistant to update your details, create a Resume or CV, and manage your saved documents below.
+        </p>
       </div>
-      <section className={s.box}>
-        <h2>{all ? "Saved on this browser" : "Recent documents"}</h2>
-        {!data ? (
-          <p>Loading documents…</p>
-        ) : !data.docs.length ? (
-          <p>Start a resume or CV above. Your drafts will appear here.</p>
-        ) : (
-          data.docs.slice(0, all ? undefined : 3).map((d) => (
-            <Link
-              className={s.line}
-              key={d.id}
-              href={
-                "/candidate/" +
-                (d.kind === "cv" || d.resumeFormat === "academic-cv"
-                  ? "cv"
-                  : "resume") +
-                "?id=" +
-                encodeURIComponent(d.id)
-              }
-            >
-              {d.title}{" "}
-              <span>
-                {d.kind === "cv" || d.resumeFormat === "academic-cv"
-                  ? "CV"
-                  : "Resume"}{" "}
-                →
-              </span>
+
+      <div className={s.actions} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+        <Link href="/candidate/resume" className={s.primary}>
+          <FileText size={20} /> Create Resume →
+        </Link>
+        <Link href="/candidate/cv">
+          <GraduationCap size={20} /> Create CV →
+        </Link>
+        <Link href="/candidate/jobs">
+          <BriefcaseBusiness size={20} /> Find Jobs →
+        </Link>
+      </div>
+
+      <DashboardChat onProfileUpdated={refresh} />
+
+      <section id="my-documents" className={s.box} aria-label="My Documents">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <h2 style={{ margin: 0, fontSize: 18 }}>My Documents</h2>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Link href="/candidate/resume" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
+              + New Resume
             </Link>
-          ))
+            <Link href="/candidate/cv" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
+              + New CV
+            </Link>
+          </div>
+        </div>
+
+        {!docs ? (
+          <p>Loading documents…</p>
+        ) : !docs.length ? (
+          <div style={{ display: "grid", gap: 10, padding: "8px 0" }}>
+            <p>You have no saved resumes or CVs yet. Create your first document below.</p>
+            <div className={s.row}>
+              <Link href="/candidate/resume" className={s.primary}>Create Resume</Link>
+              <Link href="/candidate/cv">Create CV</Link>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "grid", gap: 10 }}>
+            {docs.map((doc) => {
+              const isCv = doc.kind === "cv" || doc.resumeFormat === "academic-cv";
+              return (
+                <article
+                  key={doc.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: 12,
+                    padding: "12px 14px",
+                    borderRadius: 10,
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--bg-app)",
+                  }}
+                >
+                  <div style={{ display: "grid", gap: 3 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <strong>{doc.title || (isCv ? "Untitled CV" : "Untitled Resume")}</strong>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          padding: "2px 8px",
+                          borderRadius: 999,
+                          background: "color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface))",
+                          color: "var(--accent-primary)",
+                        }}
+                      >
+                        {isCv ? "CV" : "Resume"}
+                      </span>
+                    </div>
+                    <small style={{ color: "var(--text-secondary)" }}>
+                      Last modified: {formatDate(doc.updatedAt)}
+                    </small>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className={s.line}
+                      style={{ padding: "6px 10px", fontSize: 13 }}
+                      onClick={() => setPreviewDoc(doc)}
+                    >
+                      <Eye size={14} /> Preview
+                    </button>
+                    <Link
+                      href={docHref(doc)}
+                      className={s.line}
+                      style={{ padding: "6px 10px", fontSize: 13 }}
+                    >
+                      <Pencil size={14} /> Edit
+                    </Link>
+                    <Link
+                      href={docHref(doc, "&print=1")}
+                      className={s.line}
+                      style={{ padding: "6px 10px", fontSize: 13 }}
+                    >
+                      <Download size={14} /> Download PDF
+                    </Link>
+                    {confirmDeleteId === doc.id ? (
+                      <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                        <button
+                          type="button"
+                          className={s.primary}
+                          style={{ padding: "6px 10px", fontSize: 12, background: "#dc2626", borderColor: "#dc2626" }}
+                          onClick={() => handleDelete(doc.id)}
+                        >
+                          Confirm Delete
+                        </button>
+                        <button
+                          type="button"
+                          style={{ padding: "6px 8px", fontSize: 12 }}
+                          onClick={() => setConfirmDeleteId("")}
+                        >
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={s.line}
+                        style={{ padding: "6px 10px", fontSize: 13 }}
+                        onClick={() => setConfirmDeleteId(doc.id)}
+                      >
+                        <Trash2 size={14} /> Delete
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         )}
       </section>
-      {all ? (
-        <details className={s.box}>
-          <summary>Earlier documents and exports</summary>
-          <p>Open your original tools to print or export previous work.</p>
-          <div className={s.row}>
-            {[
-              ["resume", "Resume"],
-              ["cv", "CV"],
-              ["portfolio", "Portfolio"],
-              ["cover-letters", "Letters"],
-              ["profile", "Profile history"],
-            ].map(([key, title]) => (
-              <Link key={key} href={"/candidate/" + key + "?archive=1"}>
-                {title}
+
+      {previewDoc && (
+        <dialog
+          ref={dialogRef}
+          onClose={() => setPreviewDoc(null)}
+          aria-label="Document preview"
+          style={{
+            margin: "auto",
+            width: "min(840px, 95vw)",
+            maxHeight: "92dvh",
+            borderRadius: 12,
+            border: "1px solid var(--border-subtle)",
+            background: "var(--bg-surface)",
+            color: "var(--text-primary)",
+            padding: 16,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+            <strong>{previewDoc.title || "Document Preview"}</strong>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Link href={docHref(previewDoc)} className={s.primary} style={{ padding: "6px 12px" }}>
+                Edit Document
               </Link>
-            ))}
+              <button type="button" onClick={() => dialogRef.current?.close()}>
+                Close
+              </button>
+            </div>
           </div>
-        </details>
-      ) : (
-        <section className={s.box}>
-          <h2>Saved jobs</h2>
-          {data && !data.jobs.length ? (
-            <Link href="/candidate/jobs">Find jobs to save →</Link>
-          ) : (
-            data?.jobs.slice(0, 3).map((j) => (
-              <Link
-                key={j.id}
-                className={s.line}
-                href={"/candidate/jobs/" + encodeURIComponent(j.id)}
-              >
-                {j.title} <span>{j.company} →</span>
-              </Link>
-            ))
-          )}
-        </section>
+          <div style={{ overflow: "auto", background: "#fff", borderRadius: 8 }}>
+            <DeferredPreview
+              template={previewDoc.templateId || "enhancv-classic-slate"}
+              profile={profile || {}}
+              customization={previewDoc.customization || {}}
+            />
+          </div>
+        </dialog>
       )}
-      <Link href="/candidate/profile">Edit reusable profile →</Link>
     </div>
   );
 }

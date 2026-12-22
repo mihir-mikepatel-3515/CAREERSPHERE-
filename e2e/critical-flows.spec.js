@@ -23,7 +23,7 @@ test.describe("CareerSphere public and protected flows", () => {
     await page.goto("/");
     await expect(page.getByRole("heading",{name:"Build Your Professional Resume & CV"})).toBeVisible();
     for(const [name,route] of [["Create My Resume","/candidate/resume"],["Create CV","/candidate/cv"],["Find Jobs","/jobs"]]){
-      await expect(page.getByRole("link",{name,exact:true})).toHaveAttribute("href",route);
+      await expect(page.getByRole("main").getByRole("link",{name,exact:true})).toHaveAttribute("href",route);
     }
     await page.goto("/templates");
     await expect(page.locator('main a[href*="?template="]')).toHaveCount(12);

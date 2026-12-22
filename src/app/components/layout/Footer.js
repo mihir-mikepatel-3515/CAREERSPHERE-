@@ -1,14 +1,30 @@
 "use client";
 
-import { useWebsite } from "@/context/Website";
 import Link from "next/link";
 
-const currentYear = 2026;
+const QUICK_LINKS = [
+  { label: "Home", href: "/" },
+  { label: "Resume Builder", href: "/candidate/resume" },
+  { label: "CV Builder", href: "/candidate/cv" },
+  { label: "Find Jobs", href: "/jobs" },
+  { label: "Templates", href: "/templates" },
+];
+
+const SUPPORT_LINKS = [
+  { label: "About Us", href: "/about" },
+  { label: "Contact Us", href: "/contact" },
+  { label: "Help & Support", href: "/help" },
+  { label: "FAQ", href: "/faq" },
+];
+
+const LEGAL_LINKS = [
+  { label: "Privacy Policy", href: "/privacy" },
+  { label: "Terms and Conditions", href: "/terms" },
+];
 
 export default function Footer() {
-  const content=useWebsite();
-  const copy={...content,links:content.links.filter(item=>!/^\/(?:cover-letter|resources|candidate\/(?:ats|cover-letters|portfolio|interview|applications|ai-chat|career-development))/.test(item.href))};
-  const groups = [...new Set(copy.links.map(item => item.group))];
+  const currentYear = new Date().getFullYear();
+
   return (
     <footer className="footer cs-compact-footer">
       <div className="footer-container cs-compact-footer-grid">
@@ -17,30 +33,53 @@ export default function Footer() {
             Career<span>Sphere</span>
           </Link>
 
-          <p>{copy.footer}</p>
-          {copy.support && <p>{copy.support}</p>}
-
-          <Link href="/register" className="cs-footer-cta">
-            Build My Resume
-          </Link>
+          <p>
+            Build ATS-friendly resumes and CVs in minutes, and discover your
+            next job opportunity.
+          </p>
         </div>
 
-        {groups.map(group => (
-          <div key={group} className="footer-links">
-            <h3>{group}</h3>
-            {copy.links.filter(link => link.group === group).map(({label,href},index) =>
-              href.startsWith("/") ? <Link key={index} href={href}>{label}</Link> :
-                <a key={index} href={href} target="_blank" rel="noopener noreferrer">{label}</a>
-            )}
-          </div>
-        ))}
+        <div className="footer-links">
+          <h3>Quick Links</h3>
+          {QUICK_LINKS.map((item) => (
+            <Link key={item.href} href={item.href}>
+              {item.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="footer-links">
+          <h3>Support &amp; Company</h3>
+          {SUPPORT_LINKS.map((item) => (
+            <Link key={item.href} href={item.href}>
+              {item.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="footer-links">
+          <h3>Legal</h3>
+          {LEGAL_LINKS.map((item) => (
+            <Link key={item.href} href={item.href}>
+              {item.label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            className="cs-footer-pref-btn"
+            aria-label="Change cookie and diagnostics preferences"
+            onClick={() => window.dispatchEvent(new Event("cs-consent"))}
+          >
+            Cookie Preferences
+          </button>
+        </div>
       </div>
 
       <div className="footer-bottom cs-compact-footer-bottom">
         <p>© {currentYear} CareerSphere. All rights reserved.</p>
         <div className="cs-compact-footer-legal">
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/terms">Terms and Conditions</Link>
         </div>
       </div>
     </footer>

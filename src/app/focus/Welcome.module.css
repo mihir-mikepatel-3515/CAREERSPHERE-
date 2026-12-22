@@ -165,16 +165,27 @@
 .tile {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 6px;
   background: var(--bg-surface);
-  padding: 14px;
+  padding: 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 12px;
+  align-content: start;
 }
 .tile button {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   text-align: left;
+  justify-items: center;
+}
+.samples .paper {
+  max-width: 162px;
+  margin: 0 auto;
+}
+.tile small {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
 }
 .tile a,
 .footer button,
@@ -182,7 +193,8 @@
   color: var(--accent-primary);
 }
 .tile button > strong {
-  font-size: 18px;
+  font-size: 15px;
+  justify-self: start;
 }
 .journey {
   text-align: center;

@@ -1,3 +1,7 @@
-import Library from "../../focus/Workspace";
-export const instant=false;
-export default function Documents(){return <Library all/>;}
+import { redirect } from "next/navigation";
+
+export const instant = false;
+
+export default function DocumentsRedirectPage() {
+  redirect("/candidate/dashboard#my-documents");
+}

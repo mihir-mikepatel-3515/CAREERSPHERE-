@@ -17,6 +17,7 @@ import {
 import v from "./Welcome.module.css";
 import { useWebsite } from "@/context/Website";
 import Link from "next/link";
+import Footer from "@/app/components/layout/Footer";
 import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
 import DeferredPreview from "../components/resume/DeferredPreview";
 import s from "./Focus.module.css";
@@ -181,9 +182,7 @@ export function Landing({ all = false }) {
         <Gallery small={!all} />
         {!all && <Journey />}
       </main>
-      <div className={s.wrap}>
-        <Footer />
-      </div>
+      <Footer />
     </div>
   );
 }
@@ -400,39 +399,5 @@ function Journey() {
         Start a resume →
       </Link>
     </section>
-  );
-}
-function Footer() {
-  return (
-    <footer className={v.footer}>
-      <div>
-        <Link href="/">
-          <FileText /> CareerSphere
-        </Link>
-        <p>Build documents and find work.</p>
-        <small>© {new Date().getFullYear()} CareerSphere</small>
-      </div>
-      <nav aria-label="Footer">
-        {[
-          ["Resume Builder", "/candidate/resume"],
-          ["CV Builder", "/candidate/cv"],
-          ["Find Jobs", "/jobs"],
-          ["About Us", "/about"],
-          ["Contact Us", "/contact"],
-          ["Privacy Policy", "/privacy"],
-          ["Terms and Conditions", "/terms"],
-        ].map(([title, path]) => (
-          <Link key={path} aria-label={title + " · footer"} href={path}>
-            {title}
-          </Link>
-        ))}
-        <button
-          aria-label="Change cookie and diagnostics preferences"
-          onClick={() => window.dispatchEvent(new Event("cs-consent"))}
-        >
-          Cookie preferences
-        </button>
-      </nav>
-    </footer>
   );
 }

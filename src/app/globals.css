@@ -22195,7 +22195,7 @@ body:has(.cs-home-viewport.cs-marketing-home) {
 .cs-compact-footer .cs-compact-footer-grid {
   max-width: 1200px;
   padding-bottom: 20px;
-  grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
   gap: 24px;
 }
 
@@ -22229,12 +22229,20 @@ body:has(.cs-home-viewport.cs-marketing-home) {
   color: #ffffff;
 }
 
-.cs-compact-footer .footer-links a {
+.cs-compact-footer .footer-links a,
+.cs-footer-pref-btn {
   font-size: 12px;
   color: #cbd5e1;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
 }
 
-.cs-compact-footer .footer-links a:hover {
+.cs-compact-footer .footer-links a:hover,
+.cs-footer-pref-btn:hover {
   color: #60a5fa;
 }
 

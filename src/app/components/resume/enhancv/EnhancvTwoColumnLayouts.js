@@ -194,7 +194,7 @@ export function EnhancvDoubleContour({ d }) {
                     <strong>{l.name}</strong>
                     <span>{l.levelText}</span>
                   </div>
-                  <LanguageMeter score={l.score} variant="bar" />
+                  {l.score > 0 && <LanguageMeter score={l.score} variant="bar" />}
                 </div>
               ))}
             </section>
@@ -312,7 +312,7 @@ export function EnhancvHighPerformerPhoto({ d }) {
                     <strong>{l.name}</strong>
                     <span>{l.levelText}</span>
                   </div>
-                  <LanguageMeter score={l.score} variant="bar" />
+                  {l.score > 0 && <LanguageMeter score={l.score} variant="bar" />}
                 </div>
               ))}
             </section>
@@ -404,7 +404,7 @@ export function EnhancvExecutiveNavySidebar({ d }) {
               <div key={l.id} className="ecv-lang-inline-row is-inverse">
                 <strong>{l.name}</strong>
                 <span>{l.levelText}</span>
-                <LanguageMeter score={l.score} variant="stripes" inverse />
+                {l.score > 0 && <LanguageMeter score={l.score} variant="stripes" inverse />}
               </div>
             ))}
           </section>
@@ -492,7 +492,7 @@ export function EnhancvModernCyanBanner({ d }) {
                       <strong>{l.name}</strong>
                       <span>{l.levelText}</span>
                     </div>
-                    <LanguageMeter score={l.score} variant="dots" />
+                    {l.score > 0 && <LanguageMeter score={l.score} variant="dots" />}
                   </div>
                 ))}
               </div>
@@ -985,7 +985,7 @@ export function EnhancvBotanicalEditorial({ d }) {
                 <div key={l.id} className="ecv-lang-dots-row">
                   <strong>{l.name}</strong>
                   <span>{l.levelText}</span>
-                  <LanguageMeter score={l.score} variant="pills" />
+                  {l.score > 0 && <LanguageMeter score={l.score} variant="pills" />}
                 </div>
               ))}
             </section>
@@ -1306,6 +1306,7 @@ export function EnhancvSwissRules({ d }) {
           </div>
         </div>
       )}
+      <CustomBlocks d={d} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { getProviderModels } from "@/lib/server/ai/modelRegistry";
-import { getProviderConfig, getProviderApiKey } from "@/lib/server/ai/providerConfig";
+import { getProviderConfig, isAvailable } from "@/lib/server/ai/providerConfig";
 import {
   getRequestSessionUser,
   readSupabaseProfileRow,
@@ -59,7 +59,7 @@ export async function PUT(request) {
 
   const providerId = typeof body?.provider === "string" ? body.provider.trim() : "";
   const modelId = typeof body?.model === "string" ? body.model.trim() : "";
-  if (providerId && (!getProviderConfig(providerId) || !getProviderApiKey(providerId))) {
+  if (providerId && (!getProviderConfig(providerId) || !isAvailable(providerId))) {
     return NextResponse.json(
       { error: "That AI provider is not configured for this account." },
       { status: 400 }

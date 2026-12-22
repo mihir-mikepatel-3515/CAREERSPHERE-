@@ -1,4 +1,7 @@
+import { policy, localDevelopment } from "./localPolicy";
 export const AI_PROVIDERS = [
+  { id:"ollama", name:"Ollama · local AI", adapter:"local", freeTierLabel:"On this Mac" },
+  { id:"rules", name:"Templates & rules", adapter:"rules", freeTierLabel:"No AI" },
   {
     id: "openai",
     name: "OpenAI",
@@ -59,74 +62,29 @@ export function getProviderConfig(providerId) {
 
 export function getProviderApiKey(providerId) {
   const provider = getProviderConfig(providerId);
-  return provider ? process.env[provider.envKey] || "" : "";
+  return provider?.envKey ? process.env[provider.envKey]?.trim() || "" : "";
 }
 
-function featureKey(feature, suffix) {
-  const normalized = String(feature || "")
-    .trim()
-    .replace(/[^a-z0-9]+/gi, "_")
-    .toUpperCase();
-  return normalized ? `AI_${normalized}_${suffix}` : "";
+// Only on-device models and deterministic templates have an enforceable zero-cost guarantee.
+// A server credential alone never authorizes sharing candidate data.
+export function isAvailable(id) {
+  return id==="rules" || (id==="ollama" && localDevelopment && policy().enabled);
 }
 
-export function getDefaultProviderId(feature = "") {
-  const featureDefault = featureKey(feature, "PROVIDER");
-  const featureChoice = featureDefault ? process.env[featureDefault] : "";
-  const globalChoice = process.env.AI_DEFAULT_PROVIDER;
-  const explicitChoice = featureChoice || globalChoice;
-
-  if (explicitChoice) {
-    const provider = getProviderConfig(String(explicitChoice).trim().toLowerCase());
-    return provider && getProviderApiKey(provider.id) ? provider.id : "";
-  }
-
-  return AI_PROVIDERS.find((item) => getProviderApiKey(item.id))?.id || "";
+export function getDefaultProviderId() {
+  const settings=policy();
+  return settings.enabled ? settings.preferred : "rules";
 }
 
 export function getConfiguredProviderStatuses(lastTests = {}) {
-  const defaultProvider = getDefaultProviderId();
-
-  return AI_PROVIDERS.map(({ id, name, envKey, freeTierLabel }) => ({
-    id,
-    name,
-    configured: Boolean(getProviderApiKey(id)),
-    credentialVariable: envKey,
-    freeTierLabel: freeTierLabel || "",
-    isDefault: id === defaultProvider,
-    lastTest: lastTests[id] || null,
+  const current=getDefaultProviderId();
+  return AI_PROVIDERS.map(({id,name,envKey,freeTierLabel})=>({
+    id,name,configured:isAvailable(id),hasCredential:Boolean(getProviderApiKey(id)),
+    credentialVariable:envKey || "",freeTierLabel:freeTierLabel || "",
+    isDefault:id===current,lastTest:lastTests[id] || null,
   }));
 }
 
-export function getConfiguredModelId(providerId, feature = "") {
-  const featureProvider = featureKey(feature, "PROVIDER");
-  const featureModel = featureKey(feature, "MODEL");
-  const featureDefaultProvider =
-    featureProvider && process.env[featureProvider]
-      ? String(process.env[featureProvider]).trim().toLowerCase()
-      : "";
-  const modelForFeature =
-    featureModel && process.env[featureModel]
-      ? String(process.env[featureModel]).trim()
-      : "";
-  const providerModel =
-    providerId === "gemini" ? process.env.GEMINI_MODEL : "";
-  const defaultModel = String(process.env.AI_DEFAULT_MODEL || "").trim();
-
-  const isFeatureDefault =
-    featureDefaultProvider === providerId ||
-    (!featureDefaultProvider && providerId === getDefaultProviderId(feature));
-  if (isFeatureDefault && modelForFeature) {
-    return modelForFeature;
-  }
-  if (providerModel) return providerModel.trim();
-  if (
-    !featureDefaultProvider &&
-    !modelForFeature &&
-    providerId === getDefaultProviderId() &&
-    defaultModel
-  ) {
-    return defaultModel;
-  }
-  return "";
+export function getConfiguredModelId(id) {
+  return id==="ollama" ? policy().model : id==="rules" ? "templates" : "";
 }

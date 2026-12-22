@@ -1,4 +1,24 @@
-export async function generateCareerSphereAI({
+export async function generateCareerSphereAI(options) {
+  const controller = new AbortController();
+  const signal = options.signal ? AbortSignal.any([controller.signal,options.signal]) : controller.signal;
+  const notify = message => window.dispatchEvent(new CustomEvent("career-generation",{
+    detail:{controller,message},
+  }));
+  notify("");
+  try {
+    const result = await generate({...options, signal});
+    notify(result.provider === "rules"
+      ? (result.fallbackUsed ? "AI unavailable · Local template used (no AI)" : "Local template · No AI")
+      : "On-device AI · Review before using");
+    return result;
+  } catch(error) {
+    notify(signal.aborted?"Cancelled":"Generation failed · Please retry");
+    if(signal.aborted) throw new Error("Generation cancelled.");
+    throw error;
+  }
+}
+
+async function generate({
   feature,
   selection = {},
   system,

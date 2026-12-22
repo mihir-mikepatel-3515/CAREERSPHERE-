@@ -105,10 +105,13 @@ export default function ResumeDocumentView({
     }
 
     getProfilePhoto(profilePhotoKey)
-      .then((blob) => {
-        if (cancelled) return;
-        if (blob) {
-          objectUrl = URL.createObjectURL(blob);
+      .then((url) => {
+        if (cancelled) {
+          if (url) URL.revokeObjectURL(url);
+          return;
+        }
+        if (url) {
+          objectUrl = url;
           setStoredPhotoUrl(objectUrl);
         } else {
           setStoredPhotoUrl("");

@@ -16,6 +16,7 @@ const destination = plain(350).refine(value => {
 });
 const description = z.object({title:plain(110),text:plain(450)}).strict();
 export const documentSchema = z.object({
+  hiddenTemplates:z.array(z.string().regex(/^enhancv-[a-z-]+$/)).max(10).optional(),
   eyebrow:plain(80),title:plain(75),accent:plain(110),description:plain(450),
   notice:plain(220,0),support:plain(220,0),footer:plain(350),
   pillars:z.array(description).length(3),features:z.array(description).length(6),

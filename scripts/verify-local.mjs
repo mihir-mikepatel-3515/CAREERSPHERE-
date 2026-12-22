@@ -35,7 +35,18 @@ async function account(role, signIn = true) {
   return {id,page,r,email,password};
 }
 try {
-  if (process.argv.includes("--engines") && !process.argv.includes("--suite")) {
+  if(process.argv.includes("--paths")){
+    const {checkPaths}=await import("./focus-paths.mjs");
+    await checkPaths({account,expect,browser,users,baseURL});
+  } else if(process.argv.includes("--focus-suite")){
+    const admin=await account("admin",false);
+    process.env.E2E_ADMIN_EMAIL=admin.email;
+    process.env.E2E_ADMIN_PASSWORD=admin.password;
+    runBrowserSuite(await account("member",false));
+  } else if(process.argv.includes("--focus")){
+    const {focus}=await import("./focus-check.mjs");
+    await focus({account,expect,errors,baseURL,db});
+  } else if (process.argv.includes("--engines") && !process.argv.includes("--suite")) {
     runBrowserSuite(await account("member", false));
   } else if (process.argv.includes("--matrix")) {
     const { matrix } = await import("./local-matrix.mjs");

@@ -39,6 +39,7 @@ export async function POST(request) {
 
   try {
     const result = await generateAI({
+      signal: request.signal,
       userId: user.id,
       feature: input.feature,
       provider: typeof input.provider === "string" ? input.provider : "",

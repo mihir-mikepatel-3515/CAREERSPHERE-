@@ -15,7 +15,7 @@ export async function getProviderModels(providerId, { refresh = false } = {}) {
   const cache = getModelCache();
   const cached = cache.get(providerId);
 
-  if (!refresh && cached && Date.now() - cached.loadedAt < MODEL_CACHE_MS) {
+  if (providerId !== "ollama" && !refresh && cached && Date.now() - cached.loadedAt < MODEL_CACHE_MS) {
     return cached.models;
   }
 

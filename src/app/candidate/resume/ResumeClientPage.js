@@ -1257,6 +1257,14 @@ function ResumeStudioContent() {
               Save Version
             </button>
 
+            <Link href="/candidate/cv" className="resume-view-button">
+              Academic CV
+            </Link>
+
+            <Link href="/candidate/ats" className="resume-view-button">
+              ATS Check
+            </Link>
+
             <Link href="/candidate/profile" className="resume-view-button">
               <UserRound size={15} />
               Master Profile

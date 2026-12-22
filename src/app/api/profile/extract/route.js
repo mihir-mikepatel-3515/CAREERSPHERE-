@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { inflateRawSync } from "node:zlib";
 import { generateAI } from "@/lib/server/ai/aiRouter";
-import { getDefaultProviderId } from "@/lib/server/ai/providerConfig";
+import { localDevelopment } from "@/lib/server/ai/localPolicy";
+import { execFile } from "node:child_process";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { getRequestSessionUser } from "@/lib/server/authStore";
 
@@ -25,6 +26,7 @@ class CareerSphereError extends Error {
 
 
 const ALLOWED_PATHS = new Set([
+  "personalInfo.city", "personalInfo.country", "personalInfo.nationality", "personalInfo.gender",
   "personalInfo.fullName",
   "personalInfo.email",
   "personalInfo.mobile",
@@ -317,9 +319,10 @@ async function analyzeCareerParts(userParts, options) {
     .map((part) => (typeof part.text === "string" ? part.text : ""))
     .filter(Boolean)
     .join("\n\n");
-  const provider = String(options.provider || getDefaultProviderId()).toLowerCase();
+  const provider = String(options.provider || "").toLowerCase();
   const hasInlineData = userParts.some((part) => part.inlineData);
   const response = await generateAI({
+    signal: options.signal,
     userId: options.userId,
     feature: "profile-extract",
     provider,
@@ -376,20 +379,23 @@ async function analyzeCareerText(description, options) {
 }
 
 async function analyzeCareerPdf(buffer, options) {
-  return analyzeCareerParts(
-    [
-      {
-        text: "Read the attached CV PDF and extract factual career profile suggestions. Follow the system rules exactly.",
-      },
-      {
-        inlineData: {
-          mimeType: "application/pdf",
-          data: buffer.toString("base64"),
-        },
-      },
-    ],
-    options
-  );
+  const failure = new CareerSphereError("Unable to read this PDF locally. Paste its text or upload a DOCX file.", 422);
+  if (!localDevelopment || process.platform !== "darwin") throw failure;
+  // PDFKit reads bytes on stdin. No user-supplied paths or shell arguments.
+  const program = `import PDFKit
+import Foundation
+let data = FileHandle.standardInput.readDataToEndOfFile()
+guard let doc = PDFDocument(data: data), doc.pageCount <= 35 else { exit(1) }
+for i in 0..<doc.pageCount { print(doc.page(at:i)?.string ?? "") }`;
+  const text = await new Promise((resolve,reject) => {
+    const child = execFile("/usr/bin/swift", ["-e",program],
+      { timeout: 25000, maxBuffer: 100000, signal: options.signal },
+      (error, stdout) => error ? reject(failure) : resolve(stdout.trim()));
+    child.stdin.on("error", () => reject(failure));
+    child.stdin.end(buffer);
+  });
+  if (!text || text.length > MAX_TEXT_LENGTH) throw failure;
+  return analyzeCareerText(text, options);
 }
 
 function extractDocxText(buffer) {
@@ -607,7 +613,7 @@ export async function POST(request) {
 
       const fileBuffer = Buffer.from(await file.arrayBuffer());
       const aiOptions = {
-        userId: user.id,
+        signal: request.signal, userId: user.id,
         provider:
           typeof formData.get("provider") === "string"
             ? formData.get("provider")
@@ -708,7 +714,7 @@ export async function POST(request) {
     }
 
     const aiResult = await analyzeCareerText(description, {
-      userId: user.id,
+      signal: request.signal, userId: user.id,
       provider: typeof body.provider === "string" ? body.provider : "",
       model: typeof body.model === "string" ? body.model : "",
     });

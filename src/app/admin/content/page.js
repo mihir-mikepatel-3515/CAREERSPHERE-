@@ -1,5 +1,6 @@
 "use client";
 
+import { designs } from "../../focus/Gallery";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin/apiClient";
@@ -8,11 +9,10 @@ import styles from "./editor.module.css";
 
 const endpoint = "/api/admin/content";
 const sections = {
-  home:"Hero & notices",pillars:"Product overview",features:"Features",
-  products:"Product stories",faqs:"FAQs",links:"Footer & social links",footer:"Support",
+  home:"Hero & notices",templates:"Templates",links:"Footer & social links",footer:"Support",
 };
 const fields = {
-  home:["eyebrow","title","accent","description","notice"],
+  home:["title","accent","description","notice"],
   footer:["footer","support"], pillars:["title","text"],features:["title","text"],
   products:["kicker","title","text","cta","href"],faqs:["q","a"],links:["group","label","href"],
 };
@@ -121,7 +121,13 @@ export default function ContentEditor() {
       <fieldset disabled={busy}>
         <legend>{sections[section]}</legend>
         {section==="links" && <p>Use a website path or an HTTPS address. Matching group names appear together.</p>}
-        {items.map((item,index)=><section key={section+index}>
+        {section==="templates"?designs.map(d=>{
+          const hidden=copy.hiddenTemplates||[];
+          const active=!hidden.includes(d.id);
+          const last=active&&!designs.some(t=>t.type===d.type&&t.id!==d.id&&!hidden.includes(t.id));
+          return <label key={d.id}><input type="checkbox" checked={active} disabled={last}
+            onChange={()=>edit({...copy,hiddenTemplates:active?[...hidden,d.id]:hidden.filter(id=>id!==d.id)})}/>{d.name}</label>;
+        }):items.map((item,index)=><section key={section+index}>
           {list && <strong>{sections[section]} · {index+1}</strong>}
           {fields[section].map(key=>{
             const props={value:item[key],onChange:e=>replace(index,{[key]:e.target.value})};
@@ -146,9 +152,9 @@ export default function ContentEditor() {
       <aside>
         <article className={styles.preview} aria-label="Content preview">
           <small>Preview · {sections[section]}</small>
-          {section==="home" ? <>
+          {section==="templates"?<p>Visible in new documents · {designs.filter(d=>!copy.hiddenTemplates?.includes(d.id)).length}. Existing documents keep their original design.</p>:section==="home" ? <>
             {copy.notice && <p className="site-notice">{copy.notice}</p>}
-            <strong>{copy.eyebrow}</strong><h2>{copy.title} <span>{copy.accent}</span></h2><p>{copy.description}</p>
+            <h2>{copy.title} <span>{copy.accent}</span></h2><p>{copy.description}</p>
           </> : section==="footer" ? <><p>{copy.footer}</p><p>{copy.support}</p></> :
           items.map((item,index)=><section key={index}>
             <small>{item.kicker || item.group}</small>

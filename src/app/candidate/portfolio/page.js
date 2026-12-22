@@ -1,3 +1,4 @@
+import {redirect} from "next/navigation";
 import CandidatePortfolioClient from "./PortfolioClientPage";
 
 export const metadata = {
@@ -8,6 +9,7 @@ export const metadata = {
 // Portfolio data is browser-local and must stay behind the member check.
 export const instant = false;
 
-export default function CandidatePortfolioPage() {
+export default async function CandidatePortfolioPage({searchParams}) {
+  if ((await searchParams).archive !== "1") redirect("/candidate/documents");
   return <CandidatePortfolioClient />;
 }

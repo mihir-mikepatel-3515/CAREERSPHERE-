@@ -10,8 +10,6 @@ import {
   ShieldCheck,
   Bell,
   BriefcaseBusiness,
-  FileText,
-  Sparkles,
   LogOut,
   Save,
   ArrowLeft,
@@ -349,18 +347,6 @@ export default function CandidateSettingsPage() {
       title: "Job alerts",
       description: "Updates about job opportunities and saved searches.",
       icon: BriefcaseBusiness,
-    },
-    {
-      key: "applicationUpdates",
-      title: "Application updates",
-      description: "Reminders and updates related to your application records.",
-      icon: FileText,
-    },
-    {
-      key: "profileReminders",
-      title: "Profile reminders",
-      description: "Reminders to complete your profile and career information.",
-      icon: Sparkles,
     },
   ];
 

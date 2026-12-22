@@ -231,17 +231,16 @@ function MembershipFormContent({ mode = "register" }) {
             <span className="auth-eyebrow">YOUR CAREER. YOUR FUTURE.</span>
             <h1>Build your professional identity with confidence.</h1>
             <p>
-              Create one Master Profile, generate ATS-aware resumes and cover
-              letters, and publish your live online portfolio website.
+              Create a resume or CV, save your drafts and find your next job.
             </p>
 
             <div className="auth-benefits">
               <div>
                 <span className="auth-benefit-icon">✦</span>
                 <div>
-                  <strong>Master Profile + AI Review</strong>
+                  <strong>Three ways to start</strong>
                   <p>
-                    Paste career notes or upload PDF/DOCX CVs—you review and approve every update.
+                    Start fresh, use a saved profile or paste resume text.
                   </p>
                 </div>
               </div>
@@ -249,16 +248,16 @@ function MembershipFormContent({ mode = "register" }) {
               <div>
                 <span className="auth-benefit-icon">▤</span>
                 <div>
-                  <strong>All Resume Templates</strong>
-                  <p>Switch layouts live and export clean A4 PDF or Word (.doc).</p>
+                  <strong>Flexible templates</strong>
+                  <p>Change designs and print or save as PDF.</p>
                 </div>
               </div>
 
               <div>
                 <span className="auth-benefit-icon">◈</span>
                 <div>
-                  <strong>All Live Portfolio Designs</strong>
-                  <p>Publish a shareable online portfolio straight from your profile.</p>
+                  <strong>Job search</strong>
+                  <p>Save jobs and apply on the original listing site.</p>
                 </div>
               </div>
             </div>
@@ -286,7 +285,7 @@ function MembershipFormContent({ mode = "register" }) {
               <h2>{isRegister ? "Create your account" : "Welcome back"}</h2>
               <p>
                 {isRegister
-                  ? "Register once to save your Master Profile, resumes, and portfolios in this browser."
+                  ? "Save your resumes, CVs and favorite jobs."
                   : "Use your email or username and password."}
               </p>
             </div>

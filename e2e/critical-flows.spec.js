@@ -19,55 +19,17 @@ test.describe("CareerSphere public and protected flows", () => {
     await expect(page.getByLabel(/^password/i)).toBeVisible();
   });
 
-  test("landing hero previews products and preserves guest job search through registration", async ({ page }) => {
+  test("landing offers both builders, the curated gallery and guest job search",async ({page})=>{
     await page.goto("/");
-    await page.getByRole("button", { name: /necessary only/i }).click();
-
-    await expect(page.getByText("CAREERSPHERE ALL-IN-ONE CAREER STUDIO")).toBeVisible();
-    await expect(page.getByRole("heading", {
-      name: "Build Your Resume, Cover Letter & Live Portfolio",
-    })).toBeVisible();
-
-    const resumeTab = page.getByRole("tab", { name: "Resume & CV Studio" });
-    const coverLetterTab = page.getByRole("tab", { name: "Cover Letter Studio" });
-    const portfolioTab = page.getByRole("tab", { name: "Online Portfolio" });
-    await expect(resumeTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tabpanel")).toContainText("Professional Summary");
-    await coverLetterTab.click();
-    await expect(page.getByRole("tabpanel")).toContainText("Atlas Health");
-    await portfolioTab.click();
-    await expect(page.getByRole("tabpanel")).toContainText("DEMO · NOT PUBLISHED");
-
-    const query = page.locator("#home-job-search-query");
-    await query.fill("Reac developer");
-    const keywordSuggestion = page.locator("#home-job-search-query-suggestions [role=option]")
-      .filter({ hasText: "React Developer" });
-    await expect(keywordSuggestion).toBeVisible({ timeout: 20000 });
-    await query.press("ArrowDown");
-    await query.press("Enter");
-    await expect(query).toHaveValue("React Developer");
-
-    const location = page.locator("#home-job-search-location");
-    await location.fill("Sura");
-    const locationSuggestion = page.locator("#home-job-search-location-suggestions [role=option]")
-      .filter({ hasText: "Surat, Gujarat" });
-    await expect(locationSuggestion).toBeVisible({ timeout: 20000 });
-    await locationSuggestion.click();
-    await expect(location).toHaveValue("Surat, Gujarat");
-
-    await page.locator(".rb-search-form button[type=submit]").click();
-    await expect(page).toHaveURL(/\/register\?/);
-    const pending = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("careersphere_pending_job_search"))
-    );
-    expect(pending).toMatchObject({
-      query: "React Developer",
-      location: "Surat, Gujarat",
-      redirectAfterAuth: true,
-    });
-    const signInHref = await page.getByRole("link", { name: /^Sign In$/ }).getAttribute("href");
-    expect(signInHref).toContain("jobSearch=1");
-    expect(signInHref).toContain("candidate%2Fjobs");
+    await expect(page.getByRole("heading",{name:"Build Your Professional Resume & CV"})).toBeVisible();
+    for(const [name,route] of [["Create My Resume","/candidate/resume"],["Create CV","/candidate/cv"],["Find Jobs","/jobs"]]){
+      await expect(page.getByRole("link",{name,exact:true})).toHaveAttribute("href",route);
+    }
+    await page.goto("/templates");
+    await expect(page.locator('main a[href*="?template="]')).toHaveCount(12);
+    await page.goto("/jobs");
+    await expect(page.locator("#board-q")).toBeVisible();
+    await expect(page.locator("#board-location")).toBeVisible();
   });
 
   test("candidate and admin pages redirect anonymous visitors to sign in", async ({ page }) => {

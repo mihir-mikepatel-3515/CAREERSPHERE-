@@ -1,11 +1,3 @@
-import SingleScreenHome from "./components/home/SingleScreenHome";
-
-export const metadata = {
-  title: "CareerSphere | AI Career Management, Resume Builder & Job Finder",
-  description:
-    "Create your Master Profile, generate ATS-friendly resumes and cover letters, publish live portfolios, and explore global jobs.",
-};
-
-export default function HomePage() {
-  return <SingleScreenHome />;
-}
+import { Landing } from "./focus/Gallery";
+export const metadata={title:"CareerSphere | Resume Builder, CV Builder and Jobs",description:"Choose a template, build a resume or CV and find jobs."};
+export default function HomePage(){return <Landing/>;}

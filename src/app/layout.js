@@ -9,11 +9,11 @@ import { MotionProvider } from "@/app/components/common/MotionPrimitives";
 
 export const metadata = {
   title: {
-    default: "CareerSphere | AI Career Management & Resume Builder",
+    default: "CareerSphere | Resume Builder, CV Builder & Jobs",
     template: "%s | CareerSphere",
   },
   description:
-    "Build your Master Career Profile, create ATS-friendly resumes and cover letters, publish live portfolios, and explore global jobs.",
+    "Build a resume or CV, save documents and explore jobs worldwide.",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("cs_theme");if(t==="dark"){document.documentElement.setAttribute("data-theme","dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.setAttribute("data-theme","light");document.documentElement.style.colorScheme="light";}}catch(e){}})();`;

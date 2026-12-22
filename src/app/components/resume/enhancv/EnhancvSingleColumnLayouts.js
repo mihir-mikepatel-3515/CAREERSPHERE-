@@ -141,7 +141,7 @@ export function EnhancvClassicSlate({ d }) {
             {d.languages.map((l) => (
               <div key={l.id}>
                 <strong className="ecv-accent-text">{l.name}</strong>{" "}
-                <span className="ecv-muted">({l.levelText})</span>
+                {l.levelText && <span className="ecv-muted">({l.levelText})</span>}
               </div>
             ))}
           </div>

@@ -1,3 +1,4 @@
+import {redirect} from "next/navigation";
 import CoverLettersClientPage from "./CoverLettersClientPage";
 
 export const metadata = {
@@ -7,6 +8,7 @@ export const metadata = {
 
 export const instant = false;
 
-export default function CoverLettersPage() {
+export default async function CoverLettersPage({searchParams}) {
+  if ((await searchParams).archive !== "1") redirect("/candidate/documents");
   return <CoverLettersClientPage />;
 }

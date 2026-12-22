@@ -265,11 +265,11 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
     .filter((item) => !hiddenIds.has(item?.id))
     .map((item, idx) => {
       if (typeof item === "string") {
-        return { id: `lang-${idx}`, name: item.trim(), levelText: "Proficient", score: 4 };
+        return { id: `lang-${idx}`, name: item.trim(), levelText: "", score: 0 };
       }
       const name = getText(item?.language, item?.name);
-      const levelText = getText(item?.overallProficiency, item?.proficiency, item?.level) || "Proficient";
-      return name ? { id: item?.id || `lang-${idx}`, name, levelText, score: parseProficiencyScore(levelText) } : null;
+      const levelText = getText(item?.overallProficiency, item?.proficiency, item?.level);
+      return name ? { id: item?.id || `lang-${idx}`, name, levelText, score: levelText ? parseProficiencyScore(levelText) : 0 } : null;
     })
     .filter(Boolean);
 

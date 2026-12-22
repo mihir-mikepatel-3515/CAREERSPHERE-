@@ -172,11 +172,6 @@ export default function AIChatClientPage() {
   async function sendMessage(value = draft) {
     const content = String(value || "").trim();
     if (!content || loading) return;
-    if (!selection.provider) {
-      setError("Choose a configured free-tier AI provider before sending a message.");
-      return;
-    }
-
     const userMessage = createMessage("user", content);
     const conversation = [...messages, userMessage].slice(-20);
     updateThread(activeAgent.id, [...messages, userMessage]);
@@ -204,6 +199,8 @@ export default function AIChatClientPage() {
         }),
       ]);
     } catch (sendError) {
+      updateThread(activeAgent.id, messages);
+      setDraft(content);
       setError(sendError.message || "The AI assistant could not reply.");
     } finally {
       setLoading(false);

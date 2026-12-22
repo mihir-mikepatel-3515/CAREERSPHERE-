@@ -1,3 +1,5 @@
+import {localModels,localChat} from "./providers/ollama";
+import {isAvailable} from "./providerConfig";
 import { AIServiceError } from "./aiErrors";
 import { getProviderApiKey, getProviderConfig } from "./providerConfig";
 import * as anthropic from "./providers/anthropic";
@@ -6,7 +8,10 @@ import * as openai from "./providers/openai";
 import * as openaiCompatible from "./providers/openaiCompatible";
 
 export async function listProviderModels(providerId) {
+  if (!isAvailable(providerId)) throw new AIServiceError("Provider disabled by data policy.",{code:"not_configured",status:503});
   const provider = getProviderConfig(providerId);
+  if (providerId==="ollama") return localModels();
+  if (providerId==="rules") return [{id:"templates",name:"Local rules · no AI"}];
   const apiKey = getProviderApiKey(providerId);
 
   if (!provider) {
@@ -37,7 +42,9 @@ export async function listProviderModels(providerId) {
 }
 
 export async function generateWithProvider(providerId, options) {
+  if (!isAvailable(providerId)) throw new AIServiceError("Provider disabled by data policy.",{code:"not_configured",status:503});
   const provider = getProviderConfig(providerId);
+  if (providerId==="ollama") return localChat(options);
   const apiKey = getProviderApiKey(providerId);
 
   if (!provider) {

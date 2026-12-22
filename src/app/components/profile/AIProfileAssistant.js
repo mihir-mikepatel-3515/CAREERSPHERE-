@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { getCurrentMember } from "@/lib/memberAuth";
+import { useRef, useState } from "react";
 import {
   Sparkles,
   Send,
@@ -15,10 +16,12 @@ import { extractProfileFromText } from "@/lib/profileExtraction";
 import styles from "./AIProfileAssistant.module.css";
 
 export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToolbar, providerStatus, placeholder }) {
+  const controller = useRef(null);
+  const draftKey = "careersphere-ai-draft-text-" + (getCurrentMember()?.id || "anonymous");
   const [description, setDescription] = useState(() => {
     if (typeof window === "undefined") return "";
     try {
-      return sessionStorage.getItem("careersphere-ai-draft-text") || "";
+      return sessionStorage.getItem(draftKey) || "";
     } catch {
       return "";
     }
@@ -38,7 +41,8 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToo
     try {
       setLoading(true);
 
-      const extraction = await extractProfileFromText(description, aiSelection);
+      controller.current = new AbortController();
+      const extraction = await extractProfileFromText(description, aiSelection, controller.current.signal);
       const proposals = extraction.proposals;
 
       if (!proposals.length) {
@@ -54,20 +58,20 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToo
 
       setSuccess(
         `${proposals.length} suggestions are ready for your review.${
-          extraction.fallbackUsed
+          extraction.provider === "rules" ? " Local rules only (no AI)." : extraction.fallbackUsed
             ? ` Generated with ${extraction.provider} fallback.`
             : ""
         }`
       );
       setDescription("");
       try {
-        sessionStorage.removeItem("careersphere-ai-draft-text");
+        sessionStorage.removeItem(draftKey);
       } catch {
         // Ignore
       }
     } 
     catch (error) {
-      const msg = error?.message || "Unable to analyze your information.";
+      const msg = error.name === "AbortError" ? "Analysis cancelled." : error?.message || "Unable to analyze your information.";
       setError(`${msg} Your entered text is preserved so you can retry without retyping.`);
     } 
     finally {
@@ -113,7 +117,7 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToo
               setError("");
               setSuccess("");
               try {
-                sessionStorage.setItem("careersphere-ai-draft-text", nextVal);
+                sessionStorage.setItem(draftKey, nextVal);
               } catch {
                 // Ignore
               }
@@ -123,6 +127,7 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToo
             maxLength={15000}
             disabled={loading}
           />
+          {loading && <button type="button" className="cs-ai-hub-refresh" onClick={() => controller.current?.abort()}>Cancel analysis</button>}
 
           <div className={styles.toolbar}>
             <div className={styles.pickers}>{composerToolbar}</div>
@@ -141,7 +146,7 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToo
                 ) : (
                   <>
                     <Sparkles size={17} />
-                    Analyze My Information
+                    {error ? "Retry analysis" : "Analyze My Information"}
                     <Send size={15} />
                   </>
                 )}

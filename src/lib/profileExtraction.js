@@ -21,13 +21,13 @@ const EXTRACTION_API = "/api/profile/extract";
  * }
  */
 
-export async function extractProfileFromText(description, aiSelection = {}) {
+export async function extractProfileFromText(description, aiSelection = {}, signal) {
   if (!description || !description.trim()) {
     throw new Error("Please enter your career information.");
   }
 
   const response = await fetch(EXTRACTION_API, {
-    method: "POST",
+    method: "POST", signal,
     headers: {
       "Content-Type": "application/json",
     },
@@ -66,7 +66,7 @@ export async function extractProfileFromText(description, aiSelection = {}) {
  * and return structured profile proposals.
  */
 
-export async function extractProfileFromDocument(file, aiSelection = {}) {
+export async function extractProfileFromDocument(file, aiSelection = {}, signal) {
   if (!file) {
     throw new Error("Please select a document first.");
   }
@@ -79,7 +79,7 @@ export async function extractProfileFromDocument(file, aiSelection = {}) {
   if (aiSelection.model) formData.append("model", aiSelection.model);
 
   const response = await fetch(EXTRACTION_API, {
-    method: "POST",
+    method: "POST", signal,
     body: formData,
   });
 

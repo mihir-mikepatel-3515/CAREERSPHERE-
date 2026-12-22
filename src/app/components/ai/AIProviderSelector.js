@@ -156,8 +156,8 @@ export default function AIProviderSelector({
 
   const configuredCount = providers.filter((item) => item.configured).length;
   const statusMessage = error || (configuredCount
-    ? "Provider credentials stay on the CareerSphere server."
-    : "AI is unavailable until an administrator configures a provider API key.");
+    ? provider === "rules" ? "Local templates and rules · No AI" : "Local AI · Runs on this Mac"
+    : "Loading local options…");
 
   useEffect(() => {
     onStatusChange?.({ message: statusMessage, error: Boolean(error) });

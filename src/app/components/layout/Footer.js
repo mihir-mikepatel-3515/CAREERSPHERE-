@@ -6,7 +6,8 @@ import Link from "next/link";
 const currentYear = 2026;
 
 export default function Footer() {
-  const copy = useWebsite();
+  const content=useWebsite();
+  const copy={...content,links:content.links.filter(item=>!/^\/(?:cover-letter|resources|candidate\/(?:ats|cover-letters|portfolio|interview|applications|ai-chat|career-development))/.test(item.href))};
   const groups = [...new Set(copy.links.map(item => item.group))];
   return (
     <footer className="footer cs-compact-footer">

@@ -67,18 +67,16 @@ test("root shortcuts redirect to their intended dashboards", async () => {
   }
 });
 
-test("homepage keeps CareerSphere tools and job markets in separate sections", async () => {
+test("homepage links directly to each product and the template gallery", async () => {
   const response = await fetch(new URL("/", baseUrl));
   assert.equal(response.status, 200);
   const html = await response.text();
   for (const expected of [
-    'id="home-templates"',
-    'id="home-examples"',
-    "CAREERSPHERE ALL-IN-ONE CAREER STUDIO",
-    "Resume, Cover Letter &amp; Live Portfolio",
-    "Get Inspired by Real CareerSphere Resume Examples",
-    "Get Started Free",
-    'id="home-job-search-query"',
+    "Build Your Professional Resume &amp; CV",
+    'href="/candidate/resume"',
+    'href="/candidate/cv"',
+    'href="/jobs"',
+    'href="/templates"',
   ]) {
     assert.ok(html.includes(expected), `homepage is missing ${expected}`);
   }

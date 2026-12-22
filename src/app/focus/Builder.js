@@ -1,0 +1,815 @@
+"use client";
+
+import { Suspense, useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { softDeleteMasterProfileRecord } from "@/lib/masterProfileSchema";
+import { getProfileData, saveProfileData } from "@/lib/profileManager";
+import { getCurrentMember } from "@/lib/memberAuth";
+import { saveProfilePhoto } from "@/lib/profilePhotoStorage";
+import {
+  getResumeCollection,
+  saveResumeCollection,
+  createResumeId,
+} from "@/services/resumeService";
+import { readCachedJobFromSession } from "@/lib/sanitizeText";
+import { getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
+import {
+  steps,
+  groups,
+  documentProfile,
+  forPrint,
+  compare,
+} from "./document.mjs";
+import { Gallery, designs } from "./Gallery";
+import s from "./Focus.module.css";
+
+const Paper = dynamic(() => import("../components/resume/ResumeDocumentView"), {
+  ssr: false,
+});
+const archives = {
+  resume: dynamic(() => import("../candidate/resume/ResumeClientPage")),
+  cv: dynamic(() => import("../candidate/cv/CvClientPage")),
+  profile: dynamic(() => import("../candidate/profile/ProfilePageClient")),
+};
+const readable = (k) =>
+  k
+    .replace(/[A-Z]/g, (c) => " " + c.toLowerCase())
+    .replace(/^./, (c) => c.toUpperCase());
+const skills = (p) =>
+  p.technicalSkills
+    .map((x) => (typeof x === "string" ? x : x.skillName))
+    .join(", ");
+function Fields({ section, profile, change }) {
+  const [name, ...keys] = groups[section];
+  const rows = profile[section];
+  function replace(i, update) {
+    change({
+      [section]: rows.map((x, n) => (n === i ? { ...x, ...update } : x)),
+    });
+  }
+  return (
+    <section className={s.box}>
+      <strong>{name}</strong>
+      {rows.map((item, i) => (
+        <fieldset className={s.fields} key={item.id || i}>
+          <legend>
+            {name} {i + 1}
+          </legend>
+          {keys.map((key) => {
+            const label =
+              section === "education" && key === "endDate"
+                ? "Graduation year"
+                : key === "grade"
+                  ? "Grade or CGPA"
+                  : key === "isCurrent"
+                    ? "Currently working here"
+                    : readable(key);
+            if (key === "isCurrent")
+              return (
+                <label key={key} className={s.check}>
+                  <input
+                    type="checkbox"
+                    checked={!!item[key]}
+                    onChange={(e) =>
+                      replace(i, { isCurrent: e.target.checked })
+                    }
+                  />
+                  {label}
+                </label>
+              );
+            if (key === "endDate" && item.isCurrent) return null;
+            const long = [
+              "responsibilities",
+              "achievements",
+              "description",
+              "content",
+              "details",
+            ].includes(key);
+            const Control = long ? "textarea" : "input";
+            return (
+              <label key={key} className={long ? s.wide : undefined}>
+                {label}
+                <Control
+                  value={item[key] ?? ""}
+                  onChange={(e) => replace(i, { [key]: e.target.value })}
+                />
+              </label>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm("Remove this entry?"))
+                change({ [section]: rows.filter((_, n) => n !== i) });
+            }}
+          >
+            Remove entry
+          </button>
+        </fieldset>
+      ))}
+      <button
+        type="button"
+        onClick={() =>
+          change({ [section]: [...rows, { id: crypto.randomUUID() }] })
+        }
+      >
+        + Add {name.toLowerCase()}
+      </button>
+    </section>
+  );
+}
+
+function ImportText({ start }) {
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState("");
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef(null);
+  async function analyze() {
+    setBusy(true);
+    setStatus("");
+    setDraft(null);
+    ref.current = new AbortController();
+    try {
+      const res = await fetch("/api/profile/extract", {
+        method: "POST",
+        signal: ref.current.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description: text, source: "AI_TEXT" }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw Error(result.message);
+      const p = documentProfile();
+      for (const { path, proposedValue: value, action } of result.proposals) {
+        if (action !== "ADD") continue;
+        if (path.startsWith("personalInfo."))
+          p.personalInfo[path.slice(13)] = value;
+        else if (Array.isArray(p[path])) p[path].push(value);
+        else if (["professionalHeadline", "professionalSummary"].includes(path))
+          p[path] = value;
+      }
+      const usable = result.proposals.filter(
+        (x) =>
+          x.action === "ADD" &&
+          ![
+            "softSkills",
+            "careerGapsTransitions",
+            "careerPreferences",
+            "references",
+            "supportingDocuments",
+          ].includes(x.path),
+      );
+      if (!usable.length)
+        throw Error(
+          "No clear matches. Try Name, Skills and Summary on separate lines.",
+        );
+      setDraft(p);
+      setStatus(
+        result.provider === "rules"
+          ? "Local rules only · No AI"
+          : "On-device suggestions",
+      );
+    } catch (e) {
+      setStatus(e.name === "AbortError" ? "Cancelled" : e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details className={s.box}>
+      <summary>Import existing resume text</summary>
+      <label>
+        Paste your details for local analysis
+        <textarea
+          disabled={busy}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setDraft(null);
+          }}
+        />
+      </label>
+      {busy ? (
+        <button onClick={() => ref.current.abort()}>Cancel analysis</button>
+      ) : (
+        <button disabled={!text.trim()} onClick={analyze}>
+          Analyze text
+        </button>
+      )}
+      <p role="status">{status}</p>
+      {draft && (
+        <button onClick={() => start(draft)}>Review in a new draft →</button>
+      )}
+    </details>
+  );
+}
+
+function Summary({ p, change }) {
+  const [suggest, setSuggest] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const controller = useRef(null);
+  async function help() {
+    controller.current = new AbortController();
+    setBusy(true);
+    setSuggest("");
+    try {
+      const res = await fetch("/api/resume/assist", {
+        method: "POST",
+        signal: controller.current.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          summary: p.professionalSummary,
+          headline: p.professionalHeadline,
+          skills: p.technicalSkills.map((x) => x.skillName),
+          experience: p.workExperience.map((x) => ({
+            title: x.jobTitle,
+            details: x.responsibilities,
+          })),
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw Error(result.error);
+      setMessage(
+        (result.provider === "rules"
+          ? "Local template · No AI"
+          : "Local AI draft") + " · Verify each detail before using.",
+      );
+      setSuggest(result.suggestion);
+    } catch (e) {
+      setMessage(e.name === "AbortError" ? "Cancelled" : e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={s.box}>
+      <label>
+        Professional summary
+        <textarea
+          value={p.professionalSummary}
+          onChange={(e) => change({ professionalSummary: e.target.value })}
+        />
+      </label>
+      <button onClick={() => (busy ? controller.current.abort() : help())}>
+        {busy ? "Cancel suggestion" : "Suggest wording locally"}
+      </button>
+      <p role="status">{message}</p>
+      {suggest && (
+        <>
+          <label>
+            Review suggestion
+            <textarea
+              value={suggest}
+              onChange={(e) => setSuggest(e.target.value)}
+            />
+          </label>
+          <button
+            onClick={() => {
+              change({ professionalSummary: suggest });
+              setSuggest("");
+            }}
+          >
+            Use suggestion
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Editor({ kind, params }) {
+  const reusable = kind === "profile";
+  const academic = kind === "cv";
+  const label = academic ? "CV" : reusable ? "Profile" : "Resume";
+  const [doc, setDoc] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [step, setStep] = useState(0);
+  const [mode, setMode] = useState("loading");
+  const [template, setTemplate] = useState("");
+  const [status, setStatus] = useState("");
+  const [job, setJob] = useState(null);
+  const [target, setTarget] = useState("");
+  const [width, setWidth] = useState(794);
+  const owner = useRef(null);
+  const last = useRef(null);
+  const [skillText, setSkillText] = useState("");
+  useEffect(() => {
+    const resize = () =>
+      setWidth(
+        Math.min(
+          794,
+          window.innerWidth - (window.innerWidth >= 768 ? 305 : 42),
+        ),
+      );
+    window.addEventListener("resize", resize);
+    queueMicrotask(() => {
+      resize();
+      owner.current = getCurrentMember()?.id;
+      if (!owner.current) {
+        setMode("error");
+        return;
+      }
+      const id = params.get("id");
+      const saved =
+        id && getResumeCollection().resumes.find((x) => x.id === id);
+      const selected = designs.find(
+        (t) => t.id === params.get("template") && t.type === kind,
+      );
+      const listing = readCachedJobFromSession(params.get("jobId"));
+      setJob(listing);
+      setTarget(listing?.description || "");
+      if (id && !saved) {
+        setMode("error");
+        return;
+      }
+      if (reusable || saved) {
+        const profile = reusable
+          ? getProfileData()
+          : saved.snapshot || getProfileData();
+        setSkillText(skills(profile));
+        setTemplate(saved?.selectedTemplate || "");
+        setDoc({ ...saved, snapshot: profile });
+        setMode(reusable || saved.snapshot ? "edit" : "legacy");
+        last.current = reusable ? profile.updatedAt : saved?.updatedAt;
+      } else {
+        setTemplate(selected?.id || "");
+        setMode(selected ? "start" : "gallery");
+      }
+    });
+    return () => window.removeEventListener("resize", resize);
+  }, [params, reusable, kind]);
+
+  function save(next) {
+    setDoc(next);
+    if (!owner.current || owner.current !== getCurrentMember()?.id) {
+      setStatus("Session changed. Sign in again.");
+      return;
+    }
+    if (reusable) {
+      const current = getProfileData();
+      if (last.current && current.updatedAt !== last.current) {
+        setStatus("Profile changed in another tab. Reopen before editing.");
+        return;
+      }
+      const result = saveProfileData(next.snapshot);
+      if (result.success) last.current = result.profile.updatedAt;
+      const ok = result.success;
+      setStatus(ok ? "Profile saved" : "Profile could not be saved");
+      return;
+    }
+    const collection = getResumeCollection();
+    const previous = collection.resumes.find((x) => x.id === next.id);
+    if (last.current && previous?.updatedAt !== last.current) {
+      setStatus("This draft changed elsewhere. Reopen it before editing.");
+      return;
+    }
+    const now = new Date().toISOString();
+    const data = { ...next, updatedAt: now };
+    const resumes = previous
+      ? collection.resumes.map((x) => (x.id === next.id ? data : x))
+      : [data, ...collection.resumes];
+    if (
+      !saveResumeCollection({ ...collection, activeResumeId: next.id, resumes })
+    ) {
+      setStatus("Unable to save. Check browser storage.");
+      return;
+    }
+    last.current = now;
+    setStatus("Saved on this browser");
+  }
+  function start(source) {
+    const snapshot = documentProfile(source, academic);
+    setSkillText(skills(snapshot));
+    save({
+      kind,
+      id: createResumeId(),
+      title: job?.title || "My " + label,
+      selectedTemplate: template,
+      snapshot,
+      createdAt: new Date().toISOString(),
+      customization: {},
+      status: "DRAFT",
+    });
+    setMode("edit");
+  }
+  const p = doc?.snapshot;
+  function change(patch) {
+    let snapshot = p;
+    if (reusable) {
+      for (const [key, next] of Object.entries(patch)) {
+        if (!Array.isArray(next) || next.length >= p[key].length) continue;
+        for (const row of p[key]) {
+          if (row.id && !next.some((x) => x.id === row.id))
+            snapshot = softDeleteMasterProfileRecord(snapshot, key, row.id);
+        }
+      }
+    }
+    save({ ...doc, snapshot: { ...snapshot, ...patch } });
+  }
+  const record = (key) => (
+    <Fields key={key} section={key} profile={p} change={change} />
+  );
+  const warning =
+    p &&
+    [
+      p.personalInfo.email &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.personalInfo.email) &&
+        "Check the email address.",
+      p.personalInfo.mobile &&
+        !/^\+?[\d ()-]{6,24}$/.test(p.personalInfo.mobile) &&
+        "Check your phone number.",
+      Object.values(p.socialLinks || {}).some(
+        (link) => link && !getSafeHttpUrl(link),
+      ) && "Include https:// in professional links.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  const employer =
+    getSafeHttpUrl(job?.applyUrl) || getSafeHttpUrl(job?.sourceUrl);
+  if (mode === "loading") return <div className={s.wrap}>Opening editor…</div>;
+  if (mode === "error")
+    return (
+      <div className={s.wrap}>
+        Draft unavailable in this session.
+        <Link href="/candidate/documents">My Documents</Link>
+      </div>
+    );
+  if (mode === "gallery")
+    return (
+      <div className={s.wrap}>
+        <h1>Choose a {label} template</h1>
+        <div className={s.row}>
+          {doc ? (
+            <button onClick={() => setMode("edit")}>Back to editing</button>
+          ) : (
+            <Link href={academic ? "/candidate/resume" : "/candidate/cv"}>
+              Switch to {academic ? "Resume" : "CV"} Builder
+            </Link>
+          )}
+        </div>
+        <Gallery
+          type={kind}
+          profile={p}
+          choose={(id) => {
+            setTemplate(id);
+            if (doc) save({ ...doc, selectedTemplate: id });
+            setMode(doc ? "edit" : "start");
+          }}
+        />
+      </div>
+    );
+  if (mode === "start")
+    return (
+      <div className={s.wrap}>
+        <h1>Start your {label}</h1>
+        <div className={s.row}>
+          <button className={s.primary} onClick={() => start()}>
+            Start from scratch
+          </button>
+          <button onClick={() => start(getProfileData())}>
+            Use saved profile
+          </button>
+          <button onClick={() => setMode("gallery")}>Change template</button>
+        </div>
+        <ImportText start={start} />
+      </div>
+    );
+  if (mode === "preview" || mode === "legacy") {
+    const paper = (
+      <Paper
+        template={template}
+        profile={mode === "legacy" ? p : forPrint(p, template)}
+        customization={doc.customization}
+      />
+    );
+    return (
+      <>
+        <div className={s.wrap}>
+          <h1>{doc.title}</h1>
+          <div className={s.row}>
+            {mode === "legacy" ? (
+              <button
+                onClick={() => {
+                  last.current = null;
+                  start(p);
+                }}
+              >
+                Edit a new copy
+              </button>
+            ) : (
+              <button onClick={() => setMode("edit")}>Back to editing</button>
+            )}
+            <button
+              className={s.primary}
+              onClick={async () => {
+                await document.fonts.ready;
+                window.print();
+              }}
+            >
+              Print / Save as PDF
+            </button>
+            {employer && (
+              <a href={employer} target="_blank" rel="noopener noreferrer">
+                Continue to application ↗
+              </a>
+            )}
+          </div>
+          <p>
+            Choose Save as PDF in the print dialog. Review the full document
+            before sharing.
+          </p>
+          <div className={s.preview}>
+            <div className={s.paper} style={{ zoom: width / 794 }}>
+              {paper}
+            </div>
+          </div>
+        </div>
+        <div className="resume-print-sheet" aria-hidden="true">
+          {paper}
+        </div>
+      </>
+    );
+  }
+  function move(index) {
+    setStep(index);
+    requestAnimationFrame(() => {
+      document
+        .querySelector('[aria-current="step"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      document.querySelector("main")?.scrollTo(0, 0);
+    });
+  }
+  const more = [
+    "certifications",
+    "languages",
+    "achievements",
+    "additionalInformation",
+    ...(academic || reusable
+      ? ["publicationsResearch", "customResumeSections"]
+      : []),
+  ];
+  return (
+    <div className={s.wrap}>
+      <div inert={uploading} className={s.row}>
+        <h1>
+          {label}
+          {!reusable && " Builder"}
+        </h1>
+        {!reusable && (
+          <>
+            <button onClick={() => setMode("gallery")}>Change template</button>
+            <button className={s.primary} onClick={() => setMode("preview")}>
+              Preview
+            </button>
+          </>
+        )}
+        <small role="status">{status}</small>
+      </div>
+      <label className={s.mobileNav}>
+        Section
+        <select
+          value={step}
+          disabled={uploading}
+          onChange={(e) => move(Number(e.target.value))}
+        >
+          {steps.map((name, i) => (
+            <option key={name} value={i}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <nav inert={uploading} className={s.steps} aria-label="Document sections">
+        {steps.map((title, i) => (
+          <button
+            key={title}
+            onClick={() => move(i)}
+            aria-current={step === i ? "step" : undefined}
+          >
+            {title}
+          </button>
+        ))}
+      </nav>
+      {warning && <p role="status">{warning}</p>}
+      <h2>
+        {step + 1} / {steps.length} · {steps[step]}
+      </h2>
+      {uploading && <p role="status">Saving photo…</p>}
+      {step === 0 && (
+        <section className={s.box} inert={uploading}>
+          <div className={s.fields}>
+            {!reusable && (
+              <label>
+                Document name
+                <input
+                  value={doc.title}
+                  onChange={(e) => save({ ...doc, title: e.target.value })}
+                />
+              </label>
+            )}
+            {Object.entries({
+              fullName: "Full name",
+              email: "Email",
+              mobile: "Phone",
+              city: "City",
+              country: "Country",
+            }).map(([key, title]) => (
+              <label key={key}>
+                {title}
+                <input
+                  type={
+                    key === "email"
+                      ? "email"
+                      : key === "mobile"
+                        ? "tel"
+                        : "text"
+                  }
+                  value={p.personalInfo[key] || ""}
+                  onChange={(e) =>
+                    change({
+                      personalInfo: {
+                        ...p.personalInfo,
+                        [key]: e.target.value,
+                      },
+                    })
+                  }
+                />
+              </label>
+            ))}
+            <label>
+              Professional title
+              <input
+                value={p.professionalHeadline}
+                onChange={(e) =>
+                  change({ professionalHeadline: e.target.value })
+                }
+              />
+            </label>
+          </div>
+          <details>
+            <summary>Professional links and optional photo</summary>
+            {["linkedin", "github", "website"].map((key) => (
+              <label key={key}>
+                {key === "linkedin"
+                  ? "LinkedIn"
+                  : key === "github"
+                    ? "GitHub"
+                    : "Website"}
+                <input
+                  type="url"
+                  value={p.socialLinks?.[key] || ""}
+                  onChange={(e) =>
+                    change({
+                      socialLinks: { ...p.socialLinks, [key]: e.target.value },
+                    })
+                  }
+                />
+              </label>
+            ))}
+            <label>
+              Photo for compatible designs
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setUploading(true);
+                  try {
+                    const profilePhoto = await saveProfilePhoto(file);
+                    change({
+                      personalInfo: { ...p.personalInfo, profilePhoto },
+                    });
+                  } catch (error) {
+                    setStatus(error.message);
+                  } finally {
+                    setUploading(false);
+                  }
+                }}
+              />
+            </label>
+            {p.personalInfo.profilePhoto && (
+              <button
+                onClick={() =>
+                  change({
+                    personalInfo: { ...p.personalInfo, profilePhoto: "" },
+                  })
+                }
+              >
+                Remove photo from draft
+              </button>
+            )}
+          </details>
+        </section>
+      )}
+      {step === 1 && <Summary p={p} change={change} />}
+      {step === 2 && (
+        <>
+          <p>
+            Include work, internships, industry or leadership roles here. Skip
+            this section if you are starting out.
+          </p>
+          {record("workExperience")}
+        </>
+      )}
+      {step === 3 && record("education")}
+      {step === 4 && (
+        <section className={s.box}>
+          <label>
+            Technical skills, separated by commas
+            <textarea
+              value={skillText}
+              onChange={(e) => {
+                setSkillText(e.target.value);
+                change({
+                  technicalSkills: e.target.value
+                    .split(",")
+                    .map((v) => v.trim())
+                    .filter(Boolean)
+                    .map(
+                      (skillName) =>
+                        p.technicalSkills.find(
+                          (x) => x.skillName === skillName,
+                        ) || { skillName },
+                    ),
+                });
+              }}
+            />
+          </label>
+        </section>
+      )}
+      {step === 5 && record("projects")}
+      {step === 6 &&
+        more.map((key) => (
+          <details key={key} className={s.box}>
+            <summary>
+              {groups[key][0]} ({p[key].length})
+            </summary>
+            {record(key)}
+          </details>
+        ))}
+      <div className={s.row} inert={uploading}>
+        <button disabled={!step} onClick={() => move(step - 1)}>
+          Previous
+        </button>
+        {step < steps.length - 1 ? (
+          <button className={s.primary} onClick={() => move(step + 1)}>
+            Continue
+          </button>
+        ) : reusable ? (
+          <Link href="/candidate/dashboard">Done</Link>
+        ) : (
+          <button className={s.primary} onClick={() => setMode("preview")}>
+            Review document
+          </button>
+        )}
+        {step < steps.length - 1 && (
+          <button onClick={() => move(step + 1)}>Skip section</button>
+        )}
+      </div>
+      {!reusable && (
+        <details className={s.box} open={!!job}>
+          <summary>Job keywords and formatting</summary>
+          <p>
+            Use clear section titles and text-based contact details. For a
+            simpler reading order, choose Classic. Only add skills you can
+            demonstrate.
+          </p>
+          <label>
+            Job description
+            <textarea
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            />
+          </label>
+          {target && (
+            <p>
+              Words to review (local comparison) ·{" "}
+              {compare(p, target).join(", ") || "No additional terms found"}
+            </p>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Route({ kind }) {
+  const params = useSearchParams();
+  const Legacy = archives[kind];
+  return params.get("archive") === "1" ? (
+    <Legacy />
+  ) : (
+    <Editor key={kind + params.toString()} params={params} kind={kind} />
+  );
+}
+export default function Builder({ kind }) {
+  return (
+    <Suspense fallback={<p>Opening…</p>}>
+      <Route kind={kind} />
+    </Suspense>
+  );
+}

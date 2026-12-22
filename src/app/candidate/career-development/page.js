@@ -1,12 +1,3 @@
-import CareerDevelopmentClientPage from "./CareerDevelopmentClientPage";
-
-export const metadata = {
-  title: "Career Development",
-  description: "Analyze target skill gaps and track 30/60/90-day career goals.",
-};
-
-export const instant = false;
-
-export default function CareerDevelopmentPage() {
-  return <CareerDevelopmentClientPage />;
-}
+import {redirect} from "next/navigation";
+export const instant=false;
+export default function Page(){redirect("/candidate/dashboard");}

@@ -1,0 +1,44 @@
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
+.panel strong {
+  flex-basis: 100%;
+}
+.panel label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.panel select,
+.panel button {
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.panel button:hover,
+.panel :focus-visible {
+  outline: 2px solid var(--accent-primary);
+}
+.status {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  z-index: 9999;
+  max-width: calc(100vw - 32px);
+}
+.status progress {
+  width: 60px;
+  accent-color: var(--accent-primary);
+}

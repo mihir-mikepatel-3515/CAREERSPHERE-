@@ -1,12 +1,4 @@
-import CvClientPage from "./CvClientPage";
-
-export const metadata = {
-  title: "CV Builder",
-  description: "Create and export a CV using your saved Master Profile.",
-};
-
-export const instant = false;
-
-export default function CandidateCvPage() {
-  return <CvClientPage />;
-}
+import Builder from "../../focus/Builder";
+export const instant=false;
+export const metadata={title:"CV Builder"};
+export default function Page(){return <Builder kind="cv"/>;}

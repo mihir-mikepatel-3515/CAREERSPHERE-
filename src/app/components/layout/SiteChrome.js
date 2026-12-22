@@ -6,6 +6,7 @@ import { SiteNotice } from "@/context/Website";
 import Navbar from "./Navbar";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 import { scrollAndFocusTarget } from "@/lib/scrollToField";
+import GenerationStatus from "../ai/GenerationStatus";
 import CookieConsent from "./CookieConsent";
 
 function SiteChromeContent({ children }) {
@@ -57,6 +58,7 @@ function SiteChromeContent({ children }) {
       {!hideNavbar && <><Navbar /><SiteNotice /></>}
       {isBareAuthOrPublicRoute && <ThemeToggle className="cs-global-theme-toggle" />}
       {children}
+      <GenerationStatus />
       <CookieConsent />
     </>
   );

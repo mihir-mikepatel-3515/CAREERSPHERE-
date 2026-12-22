@@ -1,4 +1,4 @@
-import CandidateShell from "../components/dashboard/CandidateShell";
+import { Workspace as CandidateShell } from "../focus/Workspace";
 import MemberGuard from "../components/auth/MemberGuard";
 
 export const instant = false;

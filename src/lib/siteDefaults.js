@@ -1,10 +1,10 @@
 export const defaults = {
   eyebrow:"CAREERSPHERE ALL-IN-ONE CAREER STUDIO",
-  title:"Build Your",
-  accent:"Resume, Cover Letter & Live Portfolio",
-  description:"Create ATS-ready resumes and CVs, generate matching cover letters in seconds, and publish your own live online portfolio website—all powered by one smart career profile.",
+  title:"Build Your Professional",
+  accent:"Resume & CV",
+  description:"Create a resume or CV in minutes, choose a template and discover your next job opportunity.",
   notice:"",
-  footer:"One verified Master Profile powering resumes, cover letters, live portfolios, and focused job applications.",
+  footer:"Create your resume or CV and find jobs.",
   support:"",
   pillars: [{"title": "ATS Resumes & CVs", "text": "Tailored layouts for industry & academia"}, {"title": "Smart Cover Letters", "text": "Role-matched letters in seconds"}, {"title": "Live Online Portfolios", "text": "Publish your personal career website"}],
   features: [

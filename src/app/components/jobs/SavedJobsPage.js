@@ -203,7 +203,7 @@ export default function SavedJobsPage() {
                       className={styles.tailorLink}
                       onClick={() => cacheJobForSession(job)}
                     >
-                      <FileText size={14} /> Make CV
+                      <FileText size={14} /> Tailor resume
                     </Link>
 
                     <Link

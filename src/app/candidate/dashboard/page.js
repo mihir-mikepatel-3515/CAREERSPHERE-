@@ -1,8 +1,8 @@
-import CandidateDashboardClient from "./DashboardClientPage";
+import CandidateDashboardClient from "../../focus/Workspace";
 
 export const metadata = {
   title: "Dashboard",
-  description: "Candidate workspace overview, profile completion, and quick career tools.",
+  description: "Create documents, find jobs and reopen saved work.",
 };
 
 // Member sessions live in browser storage, so this route cannot produce a

@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 import { fetchJson, makeNormalizedJob, normalizeJobType } from "./provider-utils";
-import type { NormalizedJob } from "../types";
+import type { JobSyncPage, JobSyncUnit, NormalizedJob } from "../types";
 
 // https://himalayas.app/terms section 113. Keep the supplied application link intact.
-export async function fetchJobs(): Promise<NormalizedJob[]> {
-  const payload = await fetchJson("https://himalayas.app/jobs/api?limit=20", {}, "Himalayas");
+export async function fetchJobs(unit?: JobSyncUnit): Promise<JobSyncPage> {
+  const cursor = unit?.cursor?.nextCursor;
+  const url = new URL("https://himalayas.app/jobs/api?limit=20");
+  if (typeof cursor === "string" && cursor) url.searchParams.set("cursor", cursor);
+  const payload = await fetchJson(url.href, {}, "Himalayas");
   if (!Array.isArray(payload?.jobs)) throw new Error("Invalid Himalayas response");
   const jobs: NormalizedJob[] = [];
   for (const row of payload.jobs) {
@@ -25,5 +28,11 @@ export async function fetchJobs(): Promise<NormalizedJob[]> {
     });
     if (job) jobs.push(job);
   }
-  return jobs;
+  const nextCursor = payload.nextCursor;
+  if (nextCursor && (typeof nextCursor !== "string" || nextCursor === cursor)) {
+    throw new Error("Invalid Himalayas pagination cursor");
+  }
+  return nextCursor && payload.jobs.length
+    ? { jobs, hasMore: true, cursor: { nextCursor } }
+    : { jobs, hasMore: false };
 }

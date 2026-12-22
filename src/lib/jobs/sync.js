@@ -72,6 +72,8 @@ async function processUnit(supabase, queueItem, provider) {
     updated = persisted.updated;
     const hasMore = !Array.isArray(response) && Boolean(response.hasMore);
     const { error } = await supabase.from("sync_queue").update({
+      // A successful page starts a fresh retry budget for the next cursor.
+      ...(hasMore ? { attempts: 0 } : {}),
       status: hasMore ? "queued" : "complete",
       cursor: hasMore ? response.cursor || {} : queueItem.cursor || {},
       last_error: null,

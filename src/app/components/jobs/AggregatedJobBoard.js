@@ -1,5 +1,6 @@
 "use client";
 
+import listing from "./ListingGrid.module.css";
 import JobAutocompleteInput from "./JobAutocompleteInput";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -433,7 +434,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       )}
 
       {loading ? (
-        <div aria-label="Loading jobs" style={{ display: "grid", gap: 12 }}>
+        <div aria-label="Loading jobs" className={listing.grid}>
           {Array.from({ length: 5 }, (_, i) => (
             <div key={i} className="cs-panel cs-skeleton-shimmer" style={{ height: 144 }} />
           ))}
@@ -454,7 +455,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       ) : activeTab === "recommended" && visibleRows.length === 0 ? (
         <section className="cs-panel"><h2>No profile matches on this page</h2><p>Try another search or add skills and role history to your Master Profile.</p></section>
       ) : (
-        <div style={{ display: "grid", gap: 14 }}>
+        <div className={listing.grid}>
           {visibleRows.map(({ job, matchScore }) => {
             const jobId = String(job._id || job.id);
             const applicationStatus = applicationStatusByJob[jobId];
@@ -462,7 +463,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
             const isApplied = Boolean(applicationStatus && !isStarted);
             const isSaved = saved.includes(jobId);
             return (
-              <article key={jobId} className="cs-panel" style={{ padding: 20 }}>
+              <article key={jobId} className={`cs-panel ${listing.card}`}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 14 }}>
                   <div style={{ display: "flex", gap: 14, alignItems: "flex-start", minWidth: 0 }}>
                     <div
@@ -549,11 +550,18 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                   </div>
                 )}
 
-                <footer style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
-                  <small style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text-muted)" }}>
-                    <Clock3 size={13} /> {formatRelativeDate(job.postedAt)} · via {job.source === "himalayas" ? <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Himalayas</a> : job.sourceName || job.source || "CareerSphere"}
+                <footer>
+                  <small>
+                    <Clock3 size={13} /> {formatRelativeDate(job.postedAt)} · via{" "}
+                    {job.source === "himalayas" ? <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Himalayas</a> : job.sourceName || job.source || "CareerSphere"}
+                    {/^https?:\/\//i.test(job.sourceUrl || "") && (
+                      <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer"
+                        aria-label={`Original listing for ${job.title} at ${job.company} (opens in new tab)`}>
+                        Original listing <ExternalLink size={12} />
+                      </a>
+                    )}
                   </small>
-                  <div style={{ display: "flex", gap: 10 }}>
+                  <div>
                     <Link className="cs-secondary-button" href={getJobHref(jobId)}>
                       View Details
                     </Link>

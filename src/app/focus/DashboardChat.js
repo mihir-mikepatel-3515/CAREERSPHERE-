@@ -1,29 +1,55 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bot, Check, LoaderCircle, Pencil, Send, Sparkles, X } from "lucide-react";
+import {
+  Bot,
+  BriefcaseBusiness,
+  Check,
+  LoaderCircle,
+  Pencil,
+  Send,
+  Sparkles,
+  Upload,
+  X,
+} from "lucide-react";
 import {
   approveProfileProposal,
   createProfileProposals,
   getProfileCompletionDetails,
   getProfileData,
+  saveProfileData,
 } from "@/lib/profileManager";
-import { extractProfileFromText } from "@/lib/profileExtraction";
+import { extractProfileFromDocument, extractProfileFromText } from "@/lib/profileExtraction";
+import {
+  canonicalSkill,
+  detectRemovalProposals,
+  filterAndClassifyProposals,
+} from "@/lib/profileSemantic";
 import { getCurrentMember } from "@/lib/memberAuth";
 import s from "./Focus.module.css";
 
-function createMsg(role, text) {
-  return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, role, text };
+function createMsg(role, text, jobs = null) {
+  return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, role, text, jobs };
 }
 
 function summarizeMissing(profile) {
   const details = getProfileCompletionDetails(profile);
   const missing = Array.isArray(details?.incompleteSections) ? details.incompleteSections : [];
   if (!missing.length) {
-    return "Your profile has the core sections needed for a Resume or CV. You can still share new projects, roles, or skills to add them.";
+    return "Your profile has the core sections needed for a Resume or CV. You can share new projects, roles, skills, or ask me to find jobs.";
   }
-  return `Missing or incomplete sections: ${missing.slice(0, 5).map((m) => m.label || m.title || m).join(", ")}. Paste any details below and I will organize them for your review.`;
+  return `Missing or incomplete sections: ${missing.slice(0, 5).map((m) => m.label || m.title || m).join(", ")}.`;
+}
+
+function parseJobSearchIntent(text) {
+  const clean = String(text || "").trim();
+  const match = clean.match(/^(?:find|search|show|get|look for)\s+(.+?)\s+jobs?(?:\s+in\s+(.+))?$/i);
+  if (!match) return null;
+  return {
+    q: match[1].replace(/\bmatching my experience\b/i, "").trim(),
+    location: (match[2] || "").trim(),
+  };
 }
 
 export default function DashboardChat({ onProfileUpdated }) {
@@ -35,6 +61,7 @@ export default function DashboardChat({ onProfileUpdated }) {
   const [editingIdx, setEditingIdx] = useState(-1);
   const [editValue, setEditValue] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +73,7 @@ export default function DashboardChat({ onProfileUpdated }) {
       setMessages([
         createMsg(
           "assistant",
-          `Hi ${displayName}. Share your work history, education, skills, or projects below—or ask what is missing for your Resume or CV. Nothing is saved until you approve it.`
+          `Hi ${displayName}. Share career details, upload a Resume/CV, or ask e.g. "Find React Developer jobs in Gujarat". Only approved changes are saved.`
         ),
       ]);
     });
@@ -54,6 +81,54 @@ export default function DashboardChat({ onProfileUpdated }) {
       cancelled = true;
     };
   }, []);
+
+  function applyDiffResult(rawProposals, profile, hadExplicitInput = true) {
+    const classified = filterAndClassifyProposals(rawProposals, profile);
+    if (classified.length > 0) {
+      setProposals(classified.map((p, idx) => ({ ...p, _uid: `${Date.now()}-${idx}`, selected: true })));
+      setMessages((prev) => [
+        ...prev,
+        createMsg(
+          "assistant",
+          `Found ${classified.length} meaningful change(s) compared to your Master Profile. Review, edit, or approve below.`
+        ),
+      ]);
+      return;
+    }
+
+    if (rawProposals.length > 0 && hadExplicitInput) {
+      setMessages((prev) => [
+        ...prev,
+        createMsg("assistant", "Your profile is already up to date. No changes are required."),
+      ]);
+      return;
+    }
+
+    const existingSkills = new Set(
+      [...(profile?.technicalSkills || []), ...(profile?.softSkills || [])]
+        .map(canonicalSkill)
+        .filter(Boolean)
+    );
+    const mentionedTokens = String(hadExplicitInput === true ? "" : hadExplicitInput || "")
+      .split(/[\s,.;:!?]+/)
+      .map(canonicalSkill)
+      .filter(Boolean);
+    if (mentionedTokens.length > 0 && mentionedTokens.some((t) => existingSkills.has(t))) {
+      setMessages((prev) => [
+        ...prev,
+        createMsg("assistant", "Your profile is already up to date. No changes are required."),
+      ]);
+      return;
+    }
+
+    setMessages((prev) => [
+      ...prev,
+      createMsg(
+        "assistant",
+        `${summarizeMissing(profile)} Try: "I am a Full Stack Developer at Acme with React and TypeScript" or "Find Remote React jobs".`
+      ),
+    ]);
+  }
 
   async function handleSend(event) {
     event.preventDefault();
@@ -68,40 +143,74 @@ export default function DashboardChat({ onProfileUpdated }) {
 
     try {
       const profile = getProfileData();
-      const lower = text.toLowerCase();
-      if (/^(what('?s| is) missing|check( my)? profile|missing|status)\b/i.test(lower) && text.length < 60) {
-        setMessages((prev) => [...prev, createMsg("assistant", summarizeMissing(profile))]);
-        setLoading(false);
+
+      // 1. Job search intent inside AI chat
+      const jobIntent = parseJobSearchIntent(text);
+      if (jobIntent) {
+        const params = new URLSearchParams();
+        if (jobIntent.q) params.set("q", jobIntent.q);
+        if (jobIntent.location) params.set("location", jobIntent.location);
+        params.set("limit", "4");
+        const res = await fetch(`/api/job-board?${params.toString()}`, { cache: "no-store" });
+        const payload = await res.json().catch(() => ({}));
+        const jobs = Array.isArray(payload?.jobs) ? payload.jobs.slice(0, 4) : [];
+        setMessages((prev) => [
+          ...prev,
+          createMsg(
+            "assistant",
+            jobs.length
+              ? `Found ${jobs.length} live job(s)${jobIntent.location ? ` in ${jobIntent.location}` : ""}. Click any job to inspect match & tailor your Resume/CV:`
+              : `No live jobs matched "${jobIntent.q}"${jobIntent.location ? ` in ${jobIntent.location}` : ""}. Try broader terms on Find Jobs.`,
+            jobs
+          ),
+        ]);
         return;
       }
 
+      // 2. Missing info check
+      if (/^(what('?s| is) missing|check( my)? profile|missing|status)\b/i.test(text) && text.length < 60) {
+        setMessages((prev) => [...prev, createMsg("assistant", summarizeMissing(profile))]);
+        return;
+      }
+
+      // 3. Explicit removal intent (e.g. "Remove PHP from my skills")
+      const removals = detectRemovalProposals(text, profile);
+      if (removals.length > 0) {
+        applyDiffResult(removals, profile, true);
+        return;
+      }
+
+      // 4. AI / structured extraction + semantic comparison against Master Profile
       const extraction = await extractProfileFromText(text, {});
       const extracted = Array.isArray(extraction?.proposals) ? extraction.proposals : [];
-
-      if (extracted.length > 0) {
-        setProposals(extracted.map((p) => ({ ...p, selected: true })));
-        setMessages((prev) => [
-          ...prev,
-          createMsg(
-            "assistant",
-            `I organized ${extracted.length} profile update(s) below. Review, edit, or approve them to save to your profile.`
-          ),
-        ]);
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          createMsg(
-            "assistant",
-            `${summarizeMissing(profile)} Try sharing specific details like: "Worked as Frontend Developer at Acme (2022–2025), skills: React, TypeScript."`
-          ),
-        ]);
-      }
+      applyDiffResult(extracted, profile, text);
     } catch (err) {
       setError(err?.message || "Unable to analyze your message right now.");
       setMessages((prev) => [
         ...prev,
-        createMsg("assistant", "I could not extract structured fields from that message. Please try again with your role, education, or skills."),
+        createMsg("assistant", "I could not process that request. Please try again with your career details or job search query."),
       ]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleFileUpload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || loading) return;
+
+    setError("");
+    setSavedNotice("");
+    setMessages((prev) => [...prev, createMsg("user", `Uploaded document: ${file.name}`)]);
+    setLoading(true);
+    try {
+      const profile = getProfileData();
+      const extraction = await extractProfileFromDocument(file, {});
+      const extracted = Array.isArray(extraction?.proposals) ? extraction.proposals : [];
+      applyDiffResult(extracted, profile, true);
+    } catch (err) {
+      setError(err?.message || "Unable to parse this document.");
     } finally {
       setLoading(false);
     }
@@ -134,27 +243,55 @@ export default function DashboardChat({ onProfileUpdated }) {
     setEditValue("");
   }
 
-  async function handleApproveSelected() {
-    const selected = proposals.filter((p) => p.selected);
-    if (!selected.length) return;
+  async function applyProposals(list) {
+    if (!list.length) return;
     setError("");
     try {
-      const createdRes = createProfileProposals(selected, "AI_TEXT");
-      const createdList = Array.isArray(createdRes?.proposals) ? createdRes.proposals : [];
-      if (!createdList.length && createdRes?.message) {
-        throw new Error(createdRes.message);
-      }
-      for (const item of createdList) {
-        const res = approveProfileProposal(item.id);
-        if (res && !res.success) {
-          throw new Error(res.message || "Unable to apply approved update.");
+      const regular = [];
+      let currentProfile = getProfileData();
+      let deletedDirect = 0;
+
+      for (const item of list) {
+        if (item.action === "NEEDS_CLARIFICATION" || item.action === "UNCHANGED") continue;
+        if (item.action === "DELETE" && !item.recordId && (item.path === "technicalSkills" || item.path === "softSkills")) {
+          const target = String(item.oldValue || item.proposedValue || "").trim().toLowerCase();
+          if (Array.isArray(currentProfile[item.path])) {
+            currentProfile[item.path] = currentProfile[item.path].filter((s) => {
+              const name = (typeof s === "string" ? s : s?.skillName || s?.name || "").trim().toLowerCase();
+              return name !== target;
+            });
+            deletedDirect += 1;
+          }
+        } else {
+          regular.push(item);
         }
       }
-      setProposals([]);
-      setSavedNotice("Approved details saved to your profile.");
+
+      if (deletedDirect > 0) {
+        await saveProfileData(currentProfile);
+      }
+
+      if (regular.length > 0) {
+        const createdRes = createProfileProposals(regular, "AI_TEXT");
+        const createdList = Array.isArray(createdRes?.proposals) ? createdRes.proposals : [];
+        if (!createdList.length && createdRes?.message) {
+          throw new Error(createdRes.message);
+        }
+        for (const item of createdList) {
+          if (item.action === "NEEDS_CLARIFICATION" || item.action === "UNCHANGED") continue;
+          const res = approveProfileProposal(item.id);
+          if (res && !res.success) {
+            throw new Error(res.message || "Unable to apply approved update.");
+          }
+        }
+      }
+
+      const appliedIds = new Set(list.map((i) => i._uid));
+      setProposals((prev) => prev.filter((p) => !appliedIds.has(p._uid)));
+      setSavedNotice("Approved details saved to your Master Profile.");
       setMessages((prev) => [
         ...prev,
-        createMsg("assistant", `Saved ${selected.length} approved update(s) to your profile. You can now create or update your Resume or CV.`),
+        createMsg("assistant", `Saved ${list.length} approved change(s) to your Master Profile.`),
       ]);
       onProfileUpdated?.();
     } catch (err) {
@@ -162,12 +299,16 @@ export default function DashboardChat({ onProfileUpdated }) {
     }
   }
 
+  function handleRejectOne(uid) {
+    setProposals((prev) => prev.filter((p) => p._uid !== uid));
+  }
+
   function handleRejectAll() {
     setProposals([]);
     setEditingIdx(-1);
     setMessages((prev) => [
       ...prev,
-      createMsg("assistant", "Discarded those suggestions. Your saved profile was not changed."),
+      createMsg("assistant", "Discarded those suggestions. Your saved Master Profile was not changed."),
     ]);
   }
 
@@ -176,19 +317,37 @@ export default function DashboardChat({ onProfileUpdated }) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Sparkles size={18} />
-          <h2 style={{ margin: 0, fontSize: 18 }}>AI Profile &amp; Resume Assistant</h2>
+          <h2 style={{ margin: 0, fontSize: 18 }}>AI Profile &amp; Career Assistant</h2>
         </div>
-        <button
-          type="button"
-          className={s.line}
-          style={{ padding: "6px 12px", fontSize: 13 }}
-          onClick={() => {
-            const p = getProfileData();
-            setMessages((prev) => [...prev, createMsg("assistant", summarizeMissing(p))]);
-          }}
-        >
-          Check missing info
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx,.txt"
+            style={{ display: "none" }}
+            onChange={handleFileUpload}
+          />
+          <button
+            type="button"
+            className={s.line}
+            style={{ padding: "6px 12px", fontSize: 13 }}
+            onClick={() => fileInputRef.current?.click()}
+            disabled={loading}
+          >
+            <Upload size={14} /> Upload Resume/CV
+          </button>
+          <button
+            type="button"
+            className={s.line}
+            style={{ padding: "6px 12px", fontSize: 13 }}
+            onClick={() => {
+              const p = getProfileData();
+              setMessages((prev) => [...prev, createMsg("assistant", summarizeMissing(p))]);
+            }}
+          >
+            Check missing info
+          </button>
+        </div>
       </div>
 
       <div
@@ -197,7 +356,7 @@ export default function DashboardChat({ onProfileUpdated }) {
         style={{
           display: "grid",
           gap: 10,
-          maxHeight: 240,
+          maxHeight: 260,
           overflowY: "auto",
           padding: 12,
           borderRadius: 10,
@@ -210,7 +369,7 @@ export default function DashboardChat({ onProfileUpdated }) {
             key={m.id}
             style={{
               justifySelf: m.role === "user" ? "end" : "start",
-              maxWidth: "85%",
+              maxWidth: "88%",
               padding: "9px 12px",
               borderRadius: 10,
               fontSize: 14,
@@ -226,11 +385,29 @@ export default function DashboardChat({ onProfileUpdated }) {
               </span>
             )}
             <span>{m.text}</span>
+            {Array.isArray(m.jobs) && m.jobs.length > 0 && (
+              <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+                {m.jobs.map((job) => (
+                  <Link
+                    key={job.id}
+                    href={`/candidate/jobs/${encodeURIComponent(job.id)}`}
+                    className={s.line}
+                    style={{ padding: "8px 10px", fontSize: 13 }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <BriefcaseBusiness size={14} />
+                      <strong>{job.title}</strong> · {job.company} ({job.location || "Remote"})
+                    </span>
+                    <span>View &amp; Tailor →</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         ))}
         {loading && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-secondary)" }}>
-            <LoaderCircle size={14} /> Organizing your details…
+            <LoaderCircle size={14} /> Analyzing against your Master Profile…
           </div>
         )}
       </div>
@@ -247,67 +424,80 @@ export default function DashboardChat({ onProfileUpdated }) {
             background: "color-mix(in srgb, var(--accent-primary) 6%, var(--bg-surface))",
           }}
         >
-          <strong style={{ fontSize: 14 }}>Review before saving (not saved yet)</strong>
+          <strong style={{ fontSize: 14 }}>Proposed Master Profile Changes ({proposals.length})</strong>
           {proposals.map((p, idx) => (
             <div
-              key={p.id || idx}
+              key={p._uid || idx}
               style={{
                 display: "grid",
                 gap: 6,
-                padding: 8,
+                padding: 10,
                 borderRadius: 8,
                 background: "var(--bg-surface)",
                 border: "1px solid var(--border-subtle)",
                 fontSize: 13,
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                <label className={s.check} style={{ margin: 0, cursor: "pointer" }}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(p.selected)}
-                    onChange={() =>
-                      setProposals((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, selected: !item.selected } : item))
-                      )
-                    }
-                  />
-                  <strong>{p.label || p.fieldPath || "Profile update"}</strong>
-                </label>
-                <button
-                  type="button"
-                  style={{ padding: "4px 8px", fontSize: 12 }}
-                  onClick={() => handleStartEdit(idx, p)}
-                >
-                  <Pencil size={12} /> Edit
-                </button>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: "2px 7px",
+                      borderRadius: 999,
+                      background: p.action === "DELETE" ? "#fee2e2" : "color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface))",
+                      color: p.action === "DELETE" ? "#b91c1c" : "var(--accent-primary)",
+                    }}
+                  >
+                    {p.action || "ADD"}
+                  </span>
+                  <strong>{p.fieldLabel || p.label || p.path || "Profile update"}</strong>
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button type="button" style={{ padding: "4px 8px", fontSize: 12 }} onClick={() => applyProposals([p])}>
+                    <Check size={12} /> Approve
+                  </button>
+                  {p.action !== "DELETE" && (
+                    <button type="button" style={{ padding: "4px 8px", fontSize: 12 }} onClick={() => handleStartEdit(idx, p)}>
+                      <Pencil size={12} /> Edit
+                    </button>
+                  )}
+                  <button type="button" style={{ padding: "4px 8px", fontSize: 12 }} onClick={() => handleRejectOne(p._uid)}>
+                    <X size={12} /> Reject
+                  </button>
+                </div>
               </div>
+              {p.oldValue && (
+                <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                  Existing: <em>{typeof p.oldValue === "string" ? p.oldValue : JSON.stringify(p.oldValue)}</em>
+                </div>
+              )}
               {editingIdx === idx ? (
                 <div style={{ display: "grid", gap: 6 }}>
-                  <textarea
-                    rows={3}
-                    value={editValue}
-                    onChange={(e) => setEditValue(e.target.value)}
-                  />
+                  <textarea rows={3} value={editValue} onChange={(e) => setEditValue(e.target.value)} />
                   <button type="button" className={s.primary} style={{ justifySelf: "start", padding: "6px 12px" }} onClick={() => handleSaveEdit(idx)}>
                     Apply Edit
                   </button>
                 </div>
               ) : (
-                <div style={{ color: "var(--text-secondary)" }}>
-                  {typeof p.proposedValue === "string"
-                    ? p.proposedValue
-                    : JSON.stringify(p.proposedValue)}
+                <div>
+                  {p.action === "DELETE" ? "Remove: " : "Proposed: "}
+                  <strong>
+                    {typeof p.proposedValue === "string"
+                      ? p.proposedValue
+                      : JSON.stringify(p.proposedValue)}
+                  </strong>
                 </div>
               )}
             </div>
           ))}
           <div className={s.row}>
-            <button type="button" className={s.primary} onClick={handleApproveSelected}>
-              <Check size={15} /> Approve &amp; Save
+            <button type="button" className={s.primary} onClick={() => applyProposals(proposals)}>
+              <Check size={15} /> Approve All
             </button>
             <button type="button" onClick={handleRejectAll}>
-              <X size={15} /> Reject
+              <X size={15} /> Reject All
             </button>
           </div>
         </div>
@@ -332,7 +522,7 @@ export default function DashboardChat({ onProfileUpdated }) {
       <form onSubmit={handleSend} style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <input
           aria-label="Message AI assistant"
-          placeholder="Paste experience, education, skills, or ask what's missing…"
+          placeholder="Share experience, remove skills, or ask e.g. 'Find React jobs in Gujarat'…"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}

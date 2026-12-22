@@ -18,6 +18,7 @@ import {
 import Navbar from "../components/layout/Navbar";
 import DeferredPreview from "../components/resume/DeferredPreview";
 import { deleteResumeVersion, listResumes } from "@/services/resumeService";
+import { getApplications, updateApplicationStatus } from "@/lib/storage";
 import { getProfileData } from "@/lib/profileManager";
 import { getCurrentMember } from "@/lib/memberAuth";
 import DashboardChat from "./DashboardChat";
@@ -87,8 +88,19 @@ export function Workspace({ children }) {
   );
 }
 
+const APPLICATION_STATUS_OPTIONS = [
+  "Saved",
+  "Documents prepared",
+  "Application website opened",
+  "Applied — user confirmed",
+  "Interview — user updated",
+  "Rejected — user updated",
+  "Offer received — user updated",
+];
+
 export default function Library() {
   const [docs, setDocs] = useState(null);
+  const [apps, setApps] = useState([]);
   const [displayName, setDisplayName] = useState("");
   const [profile, setProfile] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
@@ -106,8 +118,10 @@ export default function Library() {
           .slice()
           .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
       );
+      setApps(getApplications().slice(0, 10));
     } else {
       setDocs([]);
+      setApps([]);
     }
   }, []);
 
@@ -279,6 +293,80 @@ export default function Library() {
                 </article>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      <section id="application-history" className={s.box} aria-label="Application History">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Application History</h2>
+          <Link href="/candidate/jobs" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
+            Find &amp; Tailor Jobs →
+          </Link>
+        </div>
+
+        {!apps.length ? (
+          <p>
+            No job applications prepared yet. Open any listing in Find Jobs to check your profile match and generate a tailored Resume or CV.
+          </p>
+        ) : (
+          <div style={{ display: "grid", gap: 10 }}>
+            {apps.map((app) => (
+              <article
+                key={app.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  padding: "10px 14px",
+                  borderRadius: 10,
+                  border: "1px solid var(--border-subtle)",
+                  background: "var(--bg-app)",
+                }}
+              >
+                <div style={{ display: "grid", gap: 2 }}>
+                  <strong>{app.jobTitle || "Job Application"}</strong>
+                  <small style={{ color: "var(--text-secondary)" }}>
+                    {app.company || "Employer"}{app.location ? ` · ${app.location}` : ""} · Updated {formatDate(app.updatedAt)}
+                  </small>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <select
+                    aria-label={`Application status for ${app.jobTitle || "job"}`}
+                    value={app.status || "Saved"}
+                    onChange={(e) => {
+                      updateApplicationStatus(app.id, e.target.value);
+                      refresh();
+                    }}
+                    style={{ width: "auto", padding: "6px 10px", fontSize: 13 }}
+                  >
+                    {APPLICATION_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                  {app.resumeId && (
+                    <Link
+                      href={`/candidate/${app.documentType === "CV" ? "cv" : "resume"}?id=${encodeURIComponent(app.resumeId)}`}
+                      className={s.line}
+                      style={{ padding: "6px 10px", fontSize: 13 }}
+                    >
+                      Open Document
+                    </Link>
+                  )}
+                  {app.jobId && !String(app.jobId).startsWith("EXT-") && (
+                    <Link
+                      href={`/candidate/jobs/${encodeURIComponent(app.jobId)}`}
+                      className={s.line}
+                      style={{ padding: "6px 10px", fontSize: 13 }}
+                    >
+                      View Job
+                    </Link>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>

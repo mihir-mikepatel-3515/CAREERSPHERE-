@@ -27,6 +27,7 @@ import { getCurrentMember } from "@/lib/memberAuth";
 import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import { createJobPostingJsonLd, serializeJsonLd } from "@/lib/jobs/seo.mjs";
 import { getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
+import JobTailoringPanel from "./JobTailoringPanel";
 import {
   cacheJobForSession,
   readCachedJobFromSession,
@@ -264,8 +265,10 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
               Tailor a resume
 
             </Link>
-            <Link className={styles.secondaryButton} href="/candidate/documents">My Documents</Link>
+            <Link className={styles.secondaryButton} href="/candidate/dashboard#my-documents">My Documents</Link>
           </div>
+
+          {basePath === "/candidate/jobs" && <JobTailoringPanel job={job} />}
 
           {message && (
             <p className={styles.applicationMessage} role="status">

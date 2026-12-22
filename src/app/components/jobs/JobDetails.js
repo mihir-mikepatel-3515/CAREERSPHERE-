@@ -652,14 +652,18 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
         </Link>
 
         <article className={styles.detailsCard}>
-          <span className={styles.demoBadge}>{job.isLive ? `LIVE · ${job.source || "Job provider"}` : "DEMO LISTING"}</span>
+          <span className={styles.demoBadge}>{job.isLive ? `Listed by ${job.sourceName || job.source || "Job provider"}` : "DEMO LISTING"}</span>
 
           <div className={styles.detailsCompanyLogo}>
             {job.company?.charAt(0)?.toUpperCase() || "C"}
           </div>
 
           <h1 className={styles.detailsTitle}>{job.title}</h1>
-          {job.sourceName === "Himalayas" && <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">Source · Himalayas</a>}
+          {getSafeHttpUrl(job.sourceUrl) && (
+            <a href={getSafeHttpUrl(job.sourceUrl)} target="_blank" rel="noopener noreferrer">
+              Original listing · {job.sourceName || job.source || job.company}
+            </a>
+          )}
           <h2 className={styles.detailsCompany}>{job.company}</h2>
 
           <div className={styles.detailsMeta}>

@@ -366,6 +366,19 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                 <option value="true">Remote</option>
                 <option value="false">On-site / hybrid</option>
               </select>
+            ) : key === "source" ? (
+              <>
+                <input type="search" list="job-sources" placeholder="All sources" value={values.source}
+                  onChange={(e) => setValues((previous) => ({ ...previous, source: e.target.value }))} />
+                <datalist id="job-sources">
+                  <option value="jobicy">Jobicy</option>
+                  <option value="jobtech">Arbetsförmedlingen</option>
+                  <option value="himalayas">Himalayas</option>
+                  <option value="arbeitnow">Arbeitnow</option>
+                  <option value="remoteok">Remote OK</option>
+                  <option value="remotive">Remotive</option>
+                </datalist>
+              </>
             ) : key === "jobType" ? (
               <select
                 value={values[key]}

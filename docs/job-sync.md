@@ -75,3 +75,12 @@ select cron.schedule(
   $$
 );
 ```
+
+## Additional public feeds
+
+- [Jobicy](https://jobicy.com/jobs-rss-feed) supplies remote vacancies. Keep the provider name and public Jobicy job URL on the card and detail view. Use the server-side cursor for sequential batches of 50 listings. Jobicy cursors expire after 24 hours. A paused test queue can require a fresh traversal after expiry.
+- [Arbetsförmedlingen JobSearch](https://data.jobtechdev.se/dataservice/) supplies Swedish public employment listings under CC0. The adapter reads the first 2,000 search results in pages of 100 within the [API offset bounds](https://jobsearch.api.jobtechdev.se/swagger.json). Moving offsets can overlap or skip records during updates. This is a recent window, not a full JobStream snapshot. Only records with supported working hours and a matching official Platsbanken ID and URL are imported.
+
+Both feeds use source and external ID for upserts. Search groups records by normalized job title, employer and location. Separate source rows preserve original links. Reworded postings can escape grouping, and different vacancies with identical attributes can share one result. Counts in the UI come from the searchable index. Never total provider inventories to estimate unique vacancies.
+
+With the isolated server and local inventory running, use `node scripts/check-job-sources.mjs` to verify the source filters and card-to-detail links without visiting an employer or submitting an application.

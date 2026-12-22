@@ -1,3 +1,5 @@
+import * as jobicy from "./jobicy";
+import * as jobtech from "./jobtech";
 import * as himalayas from "./himalayas";
 import { employer } from "./employer";
 import * as adzuna from "./adzuna";
@@ -13,6 +15,8 @@ import * as upwork from "./upwork";
 import * as naukri from "./naukri";
 
 export const JOB_PROVIDERS = [
+  { id: "jobicy", name: "Jobicy", fetchJobs: jobicy.fetchJobs },
+  { id: "jobtech", name: "Arbetsförmedlingen", fetchJobs: jobtech.fetchJobs },
   employer("greenhouse", "Greenhouse"), employer("lever", "Lever"), employer("ashby", "Ashby"),
   { id: "adzuna", name: "Adzuna", fetchJobs: adzuna.fetchJobs, buildUnits: adzuna.buildUnits, configured: adzuna.configured },
   { id: "jooble", name: "Jooble", fetchJobs: jooble.fetchJobs, buildUnits: jooble.buildUnits, configured: jooble.configured },

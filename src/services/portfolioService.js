@@ -225,8 +225,7 @@ export function updatePortfolioVersion(portfolioId, patch) {
     activePortfolioId: portfolioId,
     portfolios,
   };
-  savePortfolioCollection(next);
-  return next;
+  return savePortfolioCollection(next)?next:null;
 }
 
 export function duplicatePortfolioVersion(portfolioId) {

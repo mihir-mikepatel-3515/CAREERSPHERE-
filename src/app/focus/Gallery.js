@@ -1,22 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  FileText,
-  GraduationCap,
-  BriefcaseBusiness,
-  Search,
-  Download,
-  ChevronDown,
-} from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import Workflow from "./Workflow";
+import HeroDemo from "./HeroDemo";
+import TemplateCarousel from "./TemplateCarousel";
+import PortfolioHeroDemo from "./PortfolioHeroDemo";
+import PortfolioCarousel from "./PortfolioCarousel";
+import { PORTFOLIO_TEMPLATES } from "@/data/portfolioTemplates";
+import PortfolioPreview from "@/app/components/portfolio/PortfolioPreview";
 import v from "./Welcome.module.css";
 import { useWebsite } from "@/context/Website";
 import Link from "next/link";
 import Footer from "@/app/components/layout/Footer";
 import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
-import DeferredPreview from "../components/resume/DeferredPreview";
+import StudioPaper from "./StudioPaper";
+import {palette} from "./StudioTools";
 import s from "./Focus.module.css";
 
 const choices = [
@@ -43,7 +43,10 @@ export const designs = choices.map(([key, name, description]) => ({
   description,
   type: name.endsWith("CV") ? "cv" : "resume",
 }));
-const sample = {
+for(const template of RESUME_TEMPLATES){
+  if(!designs.some(x=>x.id===template.id))designs.push({...template,type:/serif|pulse|editorial-quad|sky-sidebar/.test(template.id)?"cv":"resume"});
+}
+export const sample = {
   personalInfo: {
     fullName: "Alex Morgan",
     email: "alex@example.org",
@@ -74,65 +77,36 @@ const sample = {
   ],
 };
 
-export function Gallery({ type, choose, small = false, profile }) {
-  const [preview, setPreview] = useState(null);
-  const { hiddenTemplates = [] } = useWebsite();
-  const active = designs.filter(
-    (d) => !hiddenTemplates.includes(d.id) && (!type || type === d.type),
-  );
-  const options = small
-    ? [
-        ...active.filter((d) => d.type === "resume").slice(0, 4),
-        ...active.filter((d) => d.type === "cv").slice(0, 2),
-      ]
-    : active;
-  return (
-    <div className={choose ? s.gallery : s.gallery+" "+v.samples}>
-      {options.map((d) => {
-        const label = (
-          <>
-            <div className={s.thumb} inert aria-hidden="true">
-              <div>
-                <DeferredPreview
-                  template={d.id}
-                  profile={profile?.personalInfo?.fullName ? profile : sample}
-                />
-              </div>
-            </div>
-            <strong>{d.name}</strong>
-            <span>{d.description}</span>
-            <b>
-              {choose ? "Select" : "Create"} {d.type === "cv" ? "CV" : "resume"}{" "}
-              →
-            </b>
-          </>
-        );
-        return choose ? (
-          <button
-            type="button"
-            className={s.tile}
-            key={d.id}
-            onClick={() => choose(d.id)}
-          >
-            {label}
-          </button>
-        ) : (
-          <article key={d.id} className={v.tile}>
-            <button
-              onClick={() => setPreview(d)}
-              aria-label={"Preview " + d.name}
-            >
-              <Sheet design={d} />
-              <strong>{d.name}</strong>
-            </button>
-            <small>{d.description}</small>
-            <Link href={url(d)}>Use Template →</Link>
-          </article>
-        );
-      })}
-      {preview && <Preview design={preview} close={() => setPreview(null)} />}
+export function Gallery({ type, choose, small = false, profile,selected }) {
+  const [preview,setPreview]=useState(null);
+  const [filter,setFilter]=useState("All styles");
+  const [colors,setColors]=useState({});
+  const { hiddenTemplates=[] }=useWebsite();
+  const active=designs.filter(d=>!hiddenTemplates.includes(d.id)&&(!type||type===d.type));
+  const options=small?[...active.filter(d=>d.type==="resume").slice(0,4),...active.filter(d=>d.type==="cv").slice(0,2)]:
+    active.filter(d=>filter==="All styles"||filter===d.category||filter===(d.twoColumn?"Double Column":"Single Column")||(filter==="ATS-Friendly"&&!d.twoColumn));
+  const source=profile?.personalInfo?.fullName?profile:sample;
+  return <>
+    {!small&&<div className={s.row}>{["All styles","Single Column","Double Column","Modern","Minimal","Technical","Executive","Academic","Creative","Professional","ATS-Friendly"].map(t=>
+      <button key={t} aria-pressed={filter===t} onClick={()=>setFilter(t)}>{t}</button>)}</div>}
+    <div className={s.gallery+" "+v.samples}>
+    {options.map(d=>{
+      const design={...d,accent:colors[d.id]};
+      return <article key={d.id} className={v.tile}>
+        <button onClick={()=>setPreview(design)} aria-label={"Preview "+d.name}>
+          <Sheet design={design} profile={source}/>
+          <strong>{selected===d.id?"✓ ":""}{d.name}</strong>
+        </button>
+        <small>{d.category} · {d.twoColumn?"Double":"Single"} column</small>
+        {!small&&<div className={s.row}>{palette(d.id).map(color=>
+          <button key={color} style={{background:color,width:22,height:22,padding:0,borderRadius:"50%"}} aria-label={d.name+" "+color} onClick={()=>setColors({...colors,[d.id]:color})}/>)}</div>}
+        {choose?<button className={s.line} onClick={()=>choose(d.id,design.accent)} aria-label={"Use "+d.name}>Use This Template →</button>:<Link href={url(design)}>Use This Template →</Link>}
+      </article>
+    })}
+    {!options.length&&<button className={s.line} onClick={()=>setFilter("All styles")}>No matching designs · Clear style filter</button>}
     </div>
-  );
+    {preview&&<Preview design={preview} profile={source} choose={choose} close={()=>setPreview(null)}/>}
+  </>;
 }
 const LANDING_FAQS = [
   {
@@ -207,20 +181,43 @@ function FaqAccordion() {
 
 export function Landing({ all = false, demos }) {
   const { currentUser } = useAuth();
-  const primaryHref = currentUser ? "/candidate/dashboard" : "/register";
-  const [templateFilter, setTemplateFilter] = useState("all");
+  const buildHref =
+    currentUser?.role === "admin"
+      ? "/admin/dashboard"
+      : currentUser
+        ? "/candidate/resume"
+        : "/register?next=%2Fcandidate%2Fresume";
+  const importHref =
+    currentUser?.role === "admin"
+      ? "/admin/dashboard"
+      : currentUser
+        ? "/candidate/dashboard?mode=upload"
+        : "/register?next=%2Fcandidate%2Fdashboard";
+  const portfolioHref =
+    currentUser?.role === "admin"
+      ? "/admin/dashboard"
+      : currentUser
+        ? "/candidate/portfolio"
+        : "/register?next=%2Fcandidate%2Fportfolio";
+  const [templateFilter, setTemplateFilter] = useState(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("type") === "portfolio") {
+      return "portfolio";
+    }
+    return "all";
+  });
   return (
     <div className={s.public}>
       <main className={s.wrap}>
         {all ? (
           <>
-            <h1>Resume and CV templates</h1>
+            <h1>Resume, CV and Portfolio templates</h1>
             <p>Choose a design to get started. You can change it later.</p>
             <div className={s.row} role="group" aria-label="Filter templates by document type">
               {[
                 ["all", "All"],
                 ["resume", "Resume"],
                 ["cv", "CV"],
+                ["portfolio", "Portfolio"],
               ].map(([key, text]) => (
                 <button
                   key={key}
@@ -233,33 +230,79 @@ export function Landing({ all = false, demos }) {
                 </button>
               ))}
             </div>
-            <Gallery type={templateFilter === "all" ? undefined : templateFilter} />
+            {templateFilter === "portfolio" ? (
+              <div className={s.gallery + " " + v.samples}>
+                {PORTFOLIO_TEMPLATES.slice(0, 12).map((tpl) => (
+                  <article key={tpl.id} className={v.tile}>
+                    <div className={v.portfolioMiniFrame} aria-hidden="true">
+                      <PortfolioPreview profile={sample} template={tpl.id} isMiniature />
+                    </div>
+                    <strong>{tpl.name}</strong>
+                    <small>{tpl.description}</small>
+                    <Link href={`/candidate/portfolio?template=${encodeURIComponent(tpl.id)}`}>
+                      Use This Template →
+                    </Link>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <Gallery type={templateFilter === "all" ? undefined : templateFilter} />
+            )}
           </>
         ) : (
           <>
             <div className={v.intro}>
               <header>
-                <h1>One Profile, Complete Career Kit</h1>
+                <h1>Build your career. Not just your resume.</h1>
                 <p>
-                  Build your Master Profile once and create ATS-ready resumes, academic CVs, professional cover letters, and a live online portfolio. Discover matching job opportunities and manage your entire career journey in one place.
+                  One profile. Professional resumes, CVs, cover letters, portfolios and career opportunities.
                 </p>
                 <div className={s.row}>
-                  <Link className={s.primary} href={primaryHref}>
-                    Get Started Free →
+                  <Link className={s.primary} href={buildHref}>
+                    Build My Resume →
                   </Link>
-                  <Link href="/templates">Explore Templates →</Link>
-                  <Link href="/jobs">Find Jobs</Link>
+                  <Link href={importHref}>Import Existing Resume</Link>
                 </div>
               </header>
-              <Demo />
+              <HeroDemo />
             </div>
             <Workflow steps={demos} />
-            <section aria-label="ATS-Ready Resume and CV Templates">
+            <section aria-label="Resume Templates">
               <div className={v.section}>
-                <h2>ATS-Ready Resume &amp; CV Templates</h2>
+                <h2>Resume Templates</h2>
                 <Link href="/templates">Explore All Templates →</Link>
               </div>
-              <Gallery small />
+              <TemplateCarousel />
+            </section>
+            <div className={v.intro} aria-label="Online Portfolio Builder">
+              <header>
+                <h2>Your resume deserves its own website.</h2>
+                <p>
+                  Transform your professional experience into a beautiful, shareable online portfolio. No coding required.
+                </p>
+                <div className={s.row}>
+                  <Link className={s.primary} href={portfolioHref}>
+                    Create My Portfolio →
+                  </Link>
+                  <Link href="/templates?type=portfolio">Explore Portfolio Templates →</Link>
+                </div>
+              </header>
+              <PortfolioHeroDemo />
+            </div>
+            <section aria-label="Portfolio Templates">
+              <div className={v.section}>
+                <h2>Portfolio Templates</h2>
+                <Link href="/templates?type=portfolio">Explore All Templates →</Link>
+              </div>
+              <PortfolioCarousel />
+            </section>
+            <section className={v.paths} aria-label="Explore career tools">
+              {[
+                ["Check your resume","Review wording, formatting and job keywords.","/candidate/ats"],
+                ["Write a cover letter","Match your resume and address the hiring team.","/candidate/cover-letters"],
+                ["Publish your work","Turn approved projects into a shareable site.","/candidate/portfolio"],
+                ["Explore job openings","Search by role, location and remote options.","/jobs"]
+              ].map(([title,detail,href])=><Link key={href} href={href}><strong>{title} →</strong><span>{detail}</span></Link>)}
             </section>
             <FaqAccordion />
           </>
@@ -269,10 +312,10 @@ export function Landing({ all = false, demos }) {
     </div>
   );
 }
-function url(d) {
-  return "/candidate/" + d.type + "?template=" + d.id;
+export function url(d) {
+  return "/candidate/" + d.type + "?template=" + d.id+(d.accent?"&accent="+encodeURIComponent(d.accent):"");
 }
-function Sheet({ design, profile = sample }) {
+export function Sheet({ design, profile = sample }) {
   const ref = useRef(null);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) =>
@@ -287,12 +330,12 @@ function Sheet({ design, profile = sample }) {
   return (
     <div ref={ref} className={v.paper} inert aria-hidden="true">
       <div>
-        <DeferredPreview template={design.id} profile={profile} />
+        <StudioPaper thumbnail template={design.id} profile={profile} customization={design.accent?{accentColor:design.accent}:{}} />
       </div>
     </div>
   );
 }
-function Preview({ design, profile, close }) {
+export function Preview({ design, profile, close,choose }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current.showModal();
@@ -307,143 +350,12 @@ function Preview({ design, profile, close }) {
     >
       <div>
         <strong>{design.name}</strong>
-        <Link href={url(design)}>Use Template</Link>
+        {choose?<button onClick={()=>choose(design.id,design.accent)}>Use This Template</button>:<Link href={url(design)}>Use Template</Link>}
         <button type="button" onClick={() => ref.current.close()}>
           Close
         </button>
       </div>
-      <Sheet design={design} profile={profile} />
+      <div style={{overflow:"auto"}}><StudioPaper template={design.id} profile={profile} customization={design.accent?{accentColor:design.accent}:{}} /></div>
     </dialog>
-  );
-}
-const jobs = [
-  ["Frontend Developer", "Ahmedabad, India"],
-  ["Product Designer", "London, UK"],
-  ["Data Analyst", "Remote"],
-];
-function Demo() {
-  const { hiddenTemplates = [] } = useWebsite();
-  const [tab, switchTab] = useState("resume"),
-    [id, select] = useState(""),
-    [name, rename] = useState(sample.personalInfo.fullName),
-    [query, search] = useState(""),
-    [place, filter] = useState(""),
-    [preview, show] = useState(false);
-  const available = designs.filter(
-    (d) => d.type === tab && !hiddenTemplates.includes(d.id),
-  );
-  const design = available.find((d) => d.id === id) || available[0];
-  const profile = {
-    ...sample,
-    personalInfo: { ...sample.personalInfo, fullName: name || "Your name" },
-    ...(tab === "cv"
-      ? {
-          professionalHeadline: "Design Researcher",
-          education: [
-            {
-              degree: "MSc Human Computer Interaction",
-              institution: "Institute of Design",
-              endDate: "2024",
-            },
-            ...sample.education,
-          ],
-        }
-      : {}),
-  };
-  const matches = jobs.filter(
-    ([role, city]) =>
-      (!place || city === place) &&
-      role.toLowerCase().includes(query.trim().toLowerCase()),
-  );
-  return (
-    <section className={v.demo} aria-label="Interactive product samples">
-      <div className={v.tabs}>
-        {[
-          ["resume", FileText, "Resume"],
-          ["cv", GraduationCap, "CV"],
-          ["jobs", Search, "Jobs"],
-        ].map(([key, Icon, label]) => (
-          <button
-            key={key}
-            onClick={() => switchTab(key)}
-            aria-pressed={tab === key}
-          >
-            <Icon size={16} />
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === "jobs" ? (
-        <div className={v.jobs}>
-          <strong>Sample jobs · illustrative only</strong>
-          <input
-            aria-label="Sample job title"
-            placeholder="Search by job title"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-          <select
-            aria-label="Sample job location"
-            value={place}
-            onChange={(e) => filter(e.target.value)}
-          >
-            <option value="">All locations</option>
-            {jobs.map(([, city]) => (
-              <option key={city}>{city}</option>
-            ))}
-          </select>
-          {matches.map(([role, city]) => (
-            <div key={role}>
-              <BriefcaseBusiness size={18} /> <strong>{role}</strong>{" "}
-              <small>{city}</small>
-            </div>
-          ))}
-          {!matches.length && <p>No sample matches</p>}
-          <Link href="/jobs">Browse live jobs →</Link>
-        </div>
-      ) : design ? (
-        <div className={v.editor}>
-          <div>
-            <small>Try a sample · unsaved</small>
-            <label>
-              Full name
-              <input
-                maxLength={40}
-                value={name}
-                onChange={(e) => rename(e.target.value)}
-              />
-            </label>
-            <label>
-              Template
-              <select aria-label="Template"
-                value={design.id}
-                onChange={(e) => select(e.target.value)}
-              >
-                {available.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button onClick={() => show(true)}>
-              <Download size={16} /> PDF preview
-            </button>
-          </div>
-          <button aria-label="Enlarge sample" onClick={() => show(true)}>
-            <Sheet design={design} profile={profile} />
-          </button>
-          {preview && (
-            <Preview
-              design={design}
-              profile={profile}
-              close={() => show(false)}
-            />
-          )}
-        </div>
-      ) : (
-        <p>No designs available</p>
-      )}
-    </section>
   );
 }

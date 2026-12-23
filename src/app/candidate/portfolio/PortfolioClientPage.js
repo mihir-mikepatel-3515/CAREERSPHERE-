@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback,useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import s from "../../focus/Focus.module.css";
@@ -26,7 +26,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { downloadPortfolioHtml } from "@/lib/portfolioExport";
+import { confirmDocumentSave } from '@/lib/supabase/userDataSync';
+import { resolveEmbeddedPhoto, downloadPortfolioHtml } from "@/lib/portfolioExport";
 
 import {
   getProfileData,
@@ -43,7 +44,7 @@ import {
   getPortfolioCollection,
   getPublicPortfolioBySlug,
   getShareablePortfolioUrl,
-  publishPublicPortfolio,
+
   updatePortfolioVersion,
 } from "@/services/portfolioService";
 
@@ -196,73 +197,59 @@ export default function PortfolioPage() {
     });
   }, [activeFilter, templateQuery]);
 
-  function handleSave() {
-    if (!activePortfolioId) return;
+  const [publishing,setPublishing]=useState(false);
+  const revision=useRef(0);
+  const autosave=useRef(null);
+  const handleSave=useCallback(async()=>{
+    if(!activePortfolioId||!currentUser?.id)return false;
+    clearTimeout(autosave.current);
+    const version=++revision.current;
     setSaving(true);
     setSaveError("");
-
-    updatePortfolioVersion(activePortfolioId, {
-      title: customizations.title || "My Professional Portfolio",
-      selectedTemplate,
-      customizations,
+    const saved=updatePortfolioVersion(activePortfolioId,{
+      title: customizations.title || "My Professional Portfolio",selectedTemplate,customizations
     });
-
-    const latest = getPortfolioCollection();
-    setPortfolios(latest.portfolios);
-    setSaving(false);
-    setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-  }
-
-  function handlePublish() {
-    if (!canAccessPortfolio(profile)) {
-      setSaveError("Complete 50% of your profile before publishing.");
-      return;
-    }
-    setSaveError("");
-    if (activePortfolioId) {
-      updatePortfolioVersion(activePortfolioId, {
-        title: customizations.title || "My Professional Portfolio",
-        selectedTemplate,
-        customizations,
-      });
-    }
-
-    const result = publishPublicPortfolio({
-      portfolioId: activePortfolioId,
-      profile,
-      selectedTemplate,
-      customizations,
-    });
-
-    if (result.success) {
-      setPublicSlug(result.slug);
-      setSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
-      const next = getPortfolioCollection();
-      setPortfolios(next.portfolios);
-
-      const liveTargetUrl = getShareablePortfolioUrl(
-        { slug: result.slug, profile, template: selectedTemplate, customizations },
-        typeof window !== "undefined" ? window.location.origin : ""
-      );
-      toast?.success?.("Portfolio published!");
-      if (typeof window !== "undefined" && liveTargetUrl) {
-        window.open(liveTargetUrl, "_blank", "noopener,noreferrer");
-      }
-    } else {
-      setSaveError(result.message || "Unable to publish live portfolio link.");
-    }
-  }
-
-  function handleUnpublish() {
-    if (!activePortfolioId) return;
-    updatePortfolioVersion(activePortfolioId, {
-      publicSlug: "",
-      publishedAt: null,
-    });
-    setPublicSlug("");
+    const ok=saved&&await confirmDocumentSave(currentUser.id,"portfolios");
+    if(version!==revision.current)return false;
     setPortfolios(getPortfolioCollection().portfolios);
-    toast?.success?.("Portfolio unpublished.");
+    setSaving(false);
+    if(ok)setSavedAt(new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
+    else {setSavedAt("");setSaveError("Portfolio not synced. Check storage and connection before publishing.")}
+    return !!ok;
+  },[activePortfolioId,currentUser,customizations,selectedTemplate]);
+
+  useEffect(()=>{
+    if(!activePortfolioId)return;
+    if(publishing)return;
+    autosave.current=setTimeout(handleSave,500);
+    return ()=>clearTimeout(autosave.current);
+  },[activePortfolioId,handleSave,publishing]);
+
+  async function publish(remove=false){
+    if(publishing||!activePortfolioId)return false;
+    setPublishing(true);
+    try{
+      if(!remove&&!await handleSave())return false;
+      const ref=profile.personalInfo?.profilePhoto;
+      const photo=!remove&&customizations.showPhoto!==false&&ref?await resolveEmbeddedPhoto(ref):"";
+      if(!remove&&ref&&customizations.showPhoto!==false&&!photo)throw Error("Restore your photo or hide it before publishing.");
+      const response=await fetch("/api/portfolio",{method:remove?"DELETE":"POST",signal:AbortSignal.timeout(100000),
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({id:activePortfolioId,photo})});
+      const result=await response.json();
+      if(!response.ok)throw Error(result.message||"Publication failed.");
+      updatePortfolioVersion(activePortfolioId,{publicSlug:result.slug||"",publishedAt:result.publishedAt||null});
+      setPublicSlug(result.slug||"");
+      setPortfolios(getPortfolioCollection().portfolios);
+      toast?.success?.(remove?"Portfolio unpublished.":"Portfolio published.");
+      return true;
+    }catch(error){setSaveError(error.message);return false}
+    finally{setPublishing(false)}
   }
+  function handlePublish(){
+    if(!canAccessPortfolio(profile))return setSaveError("Complete 50% of your profile before publishing.");
+    if(window.confirm("Publish visible sections, including any enabled contact details and photo, to anyone with the link?"))return publish();
+  }
+  function handleUnpublish(){return publish(true)}
 
   async function handleAIImprove(field, project, projectKey = "") {
     if (aiLoading) return;
@@ -421,12 +408,13 @@ export default function PortfolioPage() {
     loadVersion(res.portfolio);
   }
 
-  function handleDeleteVersion() {
+  async function handleDeleteVersion() {
     if (!activePortfolioId || portfolios.length <= 1) {
       setSaveError("Keep at least one saved portfolio.");
       return;
     }
     if (!window.confirm("Delete this saved portfolio?")) return;
+    if(publicSlug&&!await handleUnpublish())return;
     const next = deletePortfolioVersion(activePortfolioId);
     const active =
       next.portfolios.find((p) => p.id === next.activePortfolioId) ||
@@ -467,8 +455,8 @@ export default function PortfolioPage() {
   function copyLiveUrl(slugToCopy = publicSlug) {
     if (!slugToCopy || typeof window === "undefined") return;
     const entry = getPublicPortfolioBySlug(slugToCopy);
-    if (!entry) return setSaveError("Publish this version to create a link on this device.");
-    const url = getShareablePortfolioUrl(entry, window.location.origin);
+    if (!entry&&!slugToCopy.startsWith("site-")) return setSaveError("Publish this version to create a link on this device.");
+    const url = slugToCopy.startsWith("site-")?window.location.origin+"/p/"+slugToCopy:getShareablePortfolioUrl(entry, window.location.origin);
     copyTextSafely(url).then((ok) => {
       if (ok) {
         setLinkCopied(true);
@@ -479,8 +467,8 @@ export default function PortfolioPage() {
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const cleanLiveUrl = publicSlug ? `${origin}/p/${publicSlug}` : "";
-  const published = getPublicPortfolioBySlug(publicSlug);
-  const liveHref = published ? getShareablePortfolioUrl(published, origin) : "";
+  const published = publicSlug.startsWith("site-")||getPublicPortfolioBySlug(publicSlug);
+  const liveHref = published===true?cleanLiveUrl:published ? getShareablePortfolioUrl(published, origin) : "";
 
   function handleSelectTemplate(id) {
     const resolvedId = resolvePortfolioTemplateId(id);
@@ -771,6 +759,22 @@ export default function PortfolioPage() {
                   >
                     <ExternalLink size={14} /> Preview Live Site
                   </a>
+                  <a
+                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(cleanLiveUrl || liveHref)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    role="menuitem"
+                    onClick={() => setMoreMenuOpen(false)}
+                  >
+                    <ExternalLink size={14} /> Share on LinkedIn
+                  </a>
+                  <a
+                    href={`mailto:?subject=${encodeURIComponent(customizations.title || "My Online Portfolio")}&body=${encodeURIComponent(`View my portfolio: ${cleanLiveUrl || liveHref}`)}`}
+                    role="menuitem"
+                    onClick={() => setMoreMenuOpen(false)}
+                  >
+                    <ExternalLink size={14} /> Share via Email
+                  </a>
                   <button
                     type="button"
                     role="menuitem"
@@ -789,10 +793,10 @@ export default function PortfolioPage() {
           <button
             type="button"
             className="cs-studio-primary"
-            onClick={handlePublish}
+            disabled={publishing||saving} onClick={handlePublish}
           >
             <Globe size={15} />
-            {published ? "Update" : "Publish"}
+            {publishing?"Working…":published ? "Update" : "Publish"}
           </button>
         </div>
       </header>
@@ -885,7 +889,10 @@ export default function PortfolioPage() {
             </div>
             <PortfolioEditor
               value={customizations}
-              onChange={setCustomizations}
+              onChange={value=>{
+                setCustomizations(value);
+                if(activePortfolioId)updatePortfolioVersion(activePortfolioId,{customizations:value,title:value.title,selectedTemplate});
+              }}
               projects={Array.isArray(profile?.projects) ? profile.projects : []}
               onAISelectionChange={setAISelection}
               onAIImprove={handleAIImprove}
@@ -928,6 +935,7 @@ export default function PortfolioPage() {
               )}
             </div>
 
+            {published&&<Link className="cs-text-link" href="/candidate/jobs?view=recommended">Portfolio live · Find &amp; apply to jobs →</Link>}
             <div className="wx-studio-preview-scroll">
               <div
                 className={`wx-studio-preview-frame ${

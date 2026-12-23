@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useEffectEvent, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -37,6 +37,8 @@ import { profileProgress } from "@/lib/profileProgress.mjs";
 import DocumentJobs from "./DocumentJobs";
 import DownloadPdf from "./DownloadPdf";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
+import StudioPaper from "./StudioPaper";
+import StudioTools, { Writer } from "./StudioTools";
 import Paper from "../components/resume/ResumeDocumentView";
 
 const archives = {
@@ -52,7 +54,7 @@ const skills = (p) =>
   p.technicalSkills
     .map((x) => (typeof x === "string" ? x : x.skillName))
     .join(", ");
-function Fields({ section, profile, change }) {
+function Fields({ section, profile, change, studio }) {
   const [name, ...keys] = groups[section];
   const rows = profile[section];
   function replace(i, update) {
@@ -64,10 +66,15 @@ function Fields({ section, profile, change }) {
     <section className={s.box}>
       <strong>{name}</strong>
       {rows.map((item, i) => (
-        <fieldset className={s.fields} key={item.id || i}>
+        <fieldset data-record={i} className={s.fields} key={item.id || i}>
           <legend>
             {name} {i + 1}
           </legend>
+          {studio && <div className={s.row}>
+            {[-1,1].map(delta=><button key={delta} disabled={!rows[i+delta]} onClick={()=>{
+              const next=rows.slice();next.splice(i,1);next.splice(i+delta,0,item);change({[section]:next});
+            }}>{delta<0?"Move up":"Move down"}</button>)}
+          </div>}
           {keys.map((key) => {
             const label =
               section === "education" && key === "endDate"
@@ -109,6 +116,10 @@ function Fields({ section, profile, change }) {
               </label>
             );
           })}
+          {studio && ["projects","workExperience","customResumeSections"].includes(section)&&(()=>{
+            const field=section==="projects"?"description":section==="workExperience"?"responsibilities":"content";
+            return <Writer profile={profile} value={item[field]} task={item.sectionTitle==="Career objective"?"Write a career objective":"Improve wording"} apply={v=>replace(i,{[field]:v})}/>;
+          })()}
           <button
             type="button"
             onClick={() => {
@@ -242,6 +253,7 @@ function ImportText({ start }) {
 
 function Summary({ p, change, targetRole }) {
   const [provider, setProvider] = useState({});
+  const [undo,remember]=useState(null);
   const [suggest, setSuggest] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -293,6 +305,7 @@ function Summary({ p, change, targetRole }) {
       </label>
       <details>
         <summary>AI writing settings</summary>
+        {undo&&undo.after===p.professionalSummary&&<button onClick={()=>{change({professionalSummary:undo.before});remember(null)}}>Undo</button>}
         <AIProviderSelector onChange={setProvider} disabled={busy} freeTierOnly />
       </details>
       <button onClick={() => (busy ? controller.current.abort() : help())}>
@@ -311,6 +324,7 @@ function Summary({ p, change, targetRole }) {
           <button onClick={() => setSuggest("")}>Discard suggestion</button>
           <button
             onClick={() => {
+              remember({before:p.professionalSummary,after:suggest});
               change({ professionalSummary: suggest });
               setSuggest("");
             }}
@@ -350,6 +364,7 @@ function Editor({ kind, params }) {
   const label = academic ? "CV" : reusable ? "Profile" : "Resume";
   const [doc, setDoc] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [panel,setPanel]=useState(params.get("review")==="ats"?"ATS Check":"");
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState("loading");
   const [template, setTemplate] = useState("");
@@ -361,6 +376,7 @@ function Editor({ kind, params }) {
   const fields = useRef(null);
   const owner = useRef(null);
   const last = useRef(null);
+  const saveInitial = useEffectEvent(next=>save(next));
   const [skillText, setSkillText] = useState("");
   useEffect(() => {
     const resize = () =>
@@ -371,7 +387,9 @@ function Editor({ kind, params }) {
         ),
       );
     window.addEventListener("resize", resize);
+    let cancelled=false;
     queueMicrotask(() => {
+      if(cancelled)return;
       resize();
       owner.current = getCurrentMember()?.id;
       if (!owner.current) {
@@ -387,7 +405,7 @@ function Editor({ kind, params }) {
           : params.get("kind") === "cv"
             ? "cv"
             : kind;
-      if (!reusable && effectiveKind !== docKind) setDocKind(effectiveKind);
+      if (!reusable) setDocKind(effectiveKind);
       const selected = designs.find(
         (t) =>
           t.id === params.get("template") &&
@@ -395,7 +413,7 @@ function Editor({ kind, params }) {
       );
       const listing = readCachedJobFromSession(params.get("jobId") || saved?.jobTarget?.jobId);
       setJob(listing || saved?.jobTarget || null);
-      setTarget(listing?.description || saved?.jobTarget?.description || "");
+      setTarget(saved?.targetText ?? (listing?.description || saved?.jobTarget?.description || ""));
       if (id && !saved) {
         setMode("error");
         return;
@@ -413,33 +431,51 @@ function Editor({ kind, params }) {
         setMode(reusable ? "edit" : !saved.snapshot ? "legacy" : params.get("print") === "1" ? "preview" : "edit");
         last.current = reusable ? profile.updatedAt : saved?.updatedAt;
       } else {
+        if(params.get("review")==="ats"){
+          const existing=getResumeCollection().resumes.find(x=>x.snapshot);
+          if(existing){
+            setTemplate(existing.selectedTemplate);
+            setDoc(existing);
+            setDocKind(existing.kind||"resume");
+            setTarget(listing?.description||existing.targetText||existing.jobTarget?.description||"");
+            setSkillText(skills(existing.snapshot));
+            last.current=existing.updatedAt;
+            setMode("edit");
+            return;
+          }
+        }
         const chosenTemplate = selected?.id || "";
         setTemplate(chosenTemplate);
         const existingProfile = getProfileData();
         if (chosenTemplate && hasMeaningfulProfile(existingProfile)) {
-          const draft = documentProfile(existingProfile, academic);
-          const snapshot = job ? tailorDocument(draft, job) : draft;
+          const draft = documentProfile(existingProfile, effectiveKind==="cv");
+          const snapshot = listing ? tailorDocument(draft, listing) : draft;
           setSkillText(skills(snapshot));
           const createdId = createResumeId();
           const newDoc = {
-            kind,
+            kind: effectiveKind,
             id: createdId,
-            title: job?.title || "My " + label,
-            jobTarget: job ? { id: job.id, jobId: job.id, title: job.title, company: job.company, description: job.description, sourceUrl: job.sourceUrl, applyUrl: job.applyUrl } : null,
+            title: listing?.title || (effectiveKind==="cv"?"My CV":"My Resume"),
+            jobTarget: null,
             selectedTemplate: chosenTemplate,
             snapshot,
             createdAt: new Date().toISOString(),
-            customization: {},
+            customization: {studio:true,...(/^#[0-9a-f]{6}$/i.test(params.get('accent'))?{accentColor:params.get('accent')}:{})},
             status: "DRAFT",
           };
-          save(newDoc);
+          if(listing)newDoc.jobTarget={id:listing.id,jobId:listing.id,title:listing.title,company:listing.company,description:listing.description};
+          if(!saveInitial(newDoc))return setMode("error");
+          const location=new URL(window.location.href);
+          location.searchParams.set("id",createdId);
+          location.searchParams.delete("template");
+          window.history.replaceState(null,"",location);
           setMode("edit");
         } else {
           setMode(chosenTemplate ? "start" : "gallery");
         }
       }
     });
-    return () => window.removeEventListener("resize", resize);
+    return () => {cancelled=true;window.removeEventListener("resize", resize)};
   }, [params, reusable, kind]);
 
   function save(next) {
@@ -495,7 +531,7 @@ function Editor({ kind, params }) {
     });
     return true;
   }
-  function start(source, overrideTemplate = "", overrideKind = "") {
+  function start(source, overrideTemplate = "", overrideKind = "",accent) {
     const activeKind = overrideKind || docKind;
     const isAcademic = activeKind === "cv";
     const draft = documentProfile(source, isAcademic);
@@ -510,7 +546,7 @@ function Editor({ kind, params }) {
       selectedTemplate: overrideTemplate || template,
       snapshot,
       createdAt: new Date().toISOString(),
-      customization: {},
+      customization: {studio:true,...(accent?{accentColor:accent}:{})},
       status: "DRAFT",
     });
     if (!created) return;
@@ -532,10 +568,22 @@ function Editor({ kind, params }) {
         }
       }
     }
-    save({ ...doc, snapshot: { ...snapshot, ...patch } });
+    let customization=doc.customization;
+    if(!reusable&&patch.customResumeSections&&patch.customResumeSections.length!==p.customResumeSections.length+1){
+      const remap=k=>{
+        if(!k.startsWith("custom:"))return k;
+        const item=p.customResumeSections[Number(k.split(":")[1])];
+        const i=patch.customResumeSections.findIndex(x=>x===item||(x.id&&x.id===item?.id));
+        return i<0?null:"custom:"+i;
+      };
+      customization={...customization};
+      for(const key of ["order","hidden"])if(customization[key])customization[key]=customization[key].map(remap).filter(Boolean);
+      for(const key of ["titles","columns"])if(customization[key])customization[key]=Object.fromEntries(Object.entries(customization[key]).map(([k,v])=>[remap(k),v]).filter(([k])=>k));
+    }
+    save({ ...doc, customization,snapshot: { ...snapshot, ...patch } });
   }
   const record = (key) => (
-    <Fields key={key} section={key} profile={p} change={change} />
+    <Fields studio={!reusable} key={key} section={key} profile={p} change={change} />
   );
   const warning =
     p &&
@@ -585,7 +633,7 @@ function Editor({ kind, params }) {
               aria-pressed={galleryFilter === key}
               onClick={() => {
                 setGalleryFilter(key);
-                if (key === "resume" || key === "cv") setDocKind(key);
+                if (!doc && (key === "resume" || key === "cv")) setDocKind(key);
               }}
             >
               {text}
@@ -594,19 +642,19 @@ function Editor({ kind, params }) {
         </div>
         <Gallery
           type={galleryFilter === "all" ? undefined : galleryFilter}
-          profile={p}
-          choose={(id) => {
+          profile={p||getProfileData()} selected={template}
+          choose={(id,accent) => {
             const chosenDesign = designs.find((d) => d.id === id);
-            const nextKind = chosenDesign?.type === "cv" ? "cv" : "resume";
+            const nextKind = doc?.kind || (chosenDesign?.type === "cv" ? "cv" : "resume");
             setDocKind(nextKind);
             setTemplate(id);
             if (doc) {
-              save({ ...doc, kind: nextKind, selectedTemplate: id });
+              save({ ...doc, kind: nextKind, selectedTemplate: id,customization:{...doc.customization,studio:true,...(accent?{accentColor:accent}:{})} });
               setMode("edit");
             } else {
               const existingProfile = getProfileData();
               if (hasMeaningfulProfile(existingProfile)) {
-                start(existingProfile, id, nextKind);
+                start(existingProfile, id, nextKind,accent);
               } else {
                 setMode("start");
               }
@@ -645,7 +693,7 @@ function Editor({ kind, params }) {
     );
   }
   if (mode === "preview" || mode === "legacy") {
-    const paper = (
+    const paper = mode!=="legacy"&&doc.customization?.studio?<StudioPaper template={template} profile={p} customization={doc.customization}/>:(
       <Paper
         template={template}
         profile={mode === "legacy" ? p : forPrint(p, template)}
@@ -699,12 +747,12 @@ function Editor({ kind, params }) {
             )}
           </div>
           <p>
-            Print preview · A4
+            Print preview · {doc.customization?.paperSize==="letter"?"Letter":"A4"}
           </p>
           {status === "Saved" && <NextStep message={label + " saved"} href={letterHref} action="Create a matching cover letter" />}
           {!job && <DocumentJobs snapshot={p} />}
           <div className={s.preview}>
-            <div className={s.paper} style={{ zoom: width / 794 }}>
+            <div className={s.paper} style={{ zoom: width / (doc.customization?.paperSize==="letter"?816:794) }}>
               {paper}
             </div>
           </div>
@@ -715,7 +763,24 @@ function Editor({ kind, params }) {
       </>
     );
   }
+  function edit(key,i=0){
+    if(key==="design")return setPanel("Design");
+    const custom=key.startsWith("custom:");
+    if(custom){i=Number(key.split(":")[1]);key="customResumeSections"}
+    const index=["personalInfo","professionalSummary","workExperience","education","technicalSkills","projects"].indexOf(key);
+    move(index<0?6:index);
+    requestAnimationFrame(()=>{
+      const container=fields.current;
+      const details=container?.querySelector('[data-section="'+key+'"]');
+      if(details)details.open=true;
+      const scope=details||container;
+      const row=scope?.querySelector('[data-record="'+i+'"]')||scope;
+      const input=row?.querySelector("input,textarea,button");
+      input?.focus();input?.scrollIntoView({block:"nearest"});
+    });
+  }
   function move(index) {
+    setPanel("");
     setStep(index);
     requestAnimationFrame(() => {
       document
@@ -729,9 +794,7 @@ function Editor({ kind, params }) {
     "languages",
     "achievements",
     "additionalInformation",
-    ...(academic || reusable
-      ? ["publicationsResearch", "customResumeSections"]
-      : []),
+    "publicationsResearch", "customResumeSections",
   ];
   const progress = profileProgress(p);
   const gap = progress.incompleteSections[0];
@@ -780,7 +843,12 @@ function Editor({ kind, params }) {
         {!reusable && (
           <>
             <button onClick={() => setMode("gallery")}>Change template</button>
-            <button onClick={() => move(1)}>AI summary</button>
+            <button onClick={() => move(1)}>AI Improve</button>
+            <DownloadPdf doc={doc}/>
+            <button aria-pressed={doc.customization?.showPhoto!==false} onClick={()=>{
+              if(!p.personalInfo.profilePhoto){move(0);requestAnimationFrame(()=>{const file=fields.current?.querySelector('input[type=file]');if(file){file.closest('details').open=true;file.focus()}});return}
+              save({...doc,customization:{...doc.customization,studio:true,showPhoto:doc.customization?.showPhoto===false}})
+            }}>{!p.personalInfo.profilePhoto?"Add photo":doc.customization?.showPhoto===false?"No Photo · Enable":"With Photo · Hide"}</button>
             <ProfileUpdate apply={(before, after) => {
               const snapshot = applyDocumentChanges(p, before, after, academic);
               setSkillText(skills(snapshot));
@@ -794,8 +862,10 @@ function Editor({ kind, params }) {
 
       </div>
       <Strength label={label + " strength"} percent={progress.percentage} hint={hint && hint[1]} onHint={followHint} />
-      <div className={s.split}>
+      <div className={s.split+" "+(reusable?"":s.studio)}>
       <div className={s.editPane}>
+      {!reusable&&<div className={s.row}>{["Edit","Add Section","Rearrange","Design","Content Check","ATS Check"].map(t=><button key={t} aria-pressed={(panel||"Edit")===t} onClick={()=>setPanel(t==="Edit"?"":t)}>{t}</button>)}</div>}
+      {panel?<StudioTools panel={panel} doc={doc} edit={edit} save={next=>save({...next,customization:{...next.customization,studio:true}})} target={target} onTarget={v=>{setTarget(v);save({...doc,targetText:v})}}/>:<>
       <nav inert={uploading} className={s.steps} aria-label="Document sections">
         {steps.map((title, i) => (
           <button
@@ -951,6 +1021,7 @@ function Editor({ kind, params }) {
       {step === 3 && record("education")}
       {step === 4 && (
         <section className={s.box}>
+          {!reusable&&<Writer task="Suggest supported skills" value={skillText} profile={p} apply={v=>{setSkillText(v);change({technicalSkills:[...new Set(v.split(",").map(x=>x.trim()).filter(Boolean))].map(skillName=>p.technicalSkills.find(x=>x.skillName===skillName)||{skillName})})}}/>}
           <label>
             Technical skills, separated by commas
             <textarea
@@ -977,7 +1048,7 @@ function Editor({ kind, params }) {
       {step === 5 && record("projects")}
       {step === 6 &&
         more.map((key) => (
-          <details key={key} className={s.box}>
+          <details data-section={key} key={key} className={s.box}>
             <summary>
               {groups[key][0]} ({p[key].length})
             </summary>
@@ -998,6 +1069,7 @@ function Editor({ kind, params }) {
           </Link>
         ) : <button className={s.primary} onClick={expand}>Review &amp; Export →</button>}
       </div>
+      </>}
       {reusable && status === "Profile saved" && progress.resumeUnlocked &&
         <NextStep message="Your profile is ready" href="/candidate/resume" action="Create an ATS resume" />}
       {!reusable && status === "Saved" && <NextStep message={label + " saved"}
@@ -1014,7 +1086,7 @@ function Editor({ kind, params }) {
             Job description
             <textarea
               value={target}
-              onChange={(e) => setTarget(e.target.value)}
+              onChange={(e) => {setTarget(e.target.value);save({...doc,targetText:e.target.value})}}
             />
           </label>
           {target && (
@@ -1026,7 +1098,7 @@ function Editor({ kind, params }) {
         </details>
       )}
       </div>
-      <LivePreview profile={p} template={template} customization={doc.customization} label={label} expand={expand} />
+      <LivePreview onEdit={edit} profile={p} template={template} customization={doc.customization} label={label} expand={expand} />
       </div>
       <button className={s.floatPreview} onClick={expand}>Preview</button>
       {reusable && <dialog ref={previewDialog} className={s.gate + " " + s.updateDialog}>

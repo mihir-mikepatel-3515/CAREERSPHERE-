@@ -140,6 +140,9 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
   }
 
   useEffect(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "upload") {
+      queueMicrotask(() => setEntryMode("upload"));
+    }
     if (!reviewing) {
       queueMicrotask(() =>
         loadApproved().catch(() => setError("Could not refresh your profile. Please reconnect."))
@@ -462,10 +465,10 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
         setMessages([]);
         setInput("");
         setError("");
-        setSavedNotice("");
+        setSavedNotice(embedded ? "Approved details saved to your Master Profile." : "");
         setEditingIdx(-1);
         setEditValue("");
-        if (!reviewing) {
+        if (!reviewing && !embedded) {
           router.push("/candidate/profile");
         }
       }

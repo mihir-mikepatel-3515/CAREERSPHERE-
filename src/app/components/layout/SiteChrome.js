@@ -35,6 +35,7 @@ function SiteChromeContent({ children }) {
     pathname.startsWith("/p/") ||
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/resume/") ||
+    pathname === "/document-print" ||
     pathname === "/login" ||
     pathname === "/signin" ||
     pathname === "/register" ||
@@ -42,6 +43,7 @@ function SiteChromeContent({ children }) {
     pathname === "/reset-password";
 
   const isBareAuthOrPublicRoute =
+    pathname === "/document-print" ||
     pathname === "/login" ||
     pathname === "/signin" ||
     pathname === "/register" ||
@@ -58,8 +60,7 @@ function SiteChromeContent({ children }) {
       {!hideNavbar && <><Navbar /><SiteNotice /></>}
       {isBareAuthOrPublicRoute && <ThemeToggle className="cs-global-theme-toggle" />}
       {children}
-      <GenerationStatus />
-      <CookieConsent />
+      {pathname!=="/document-print"&&<><GenerationStatus /><CookieConsent /></>}
     </>
   );
 }

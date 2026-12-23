@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { createServerClient } from "@supabase/ssr";
+import { getSupabaseConfigError, getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
 import { createEmptyMasterProfile } from "@/lib/masterProfileSchema";
 
 function getSafeRedirectPath(candidate) {
@@ -13,8 +14,12 @@ function getSafeRedirectPath(candidate) {
   return "/candidate/dashboard";
 }
 
+function noStoreRedirect(url) {
+  return NextResponse.redirect(url, { headers: { "Cache-Control": "private, no-store" } });
+}
+
 function loginErrorRedirect(origin, message) {
-  return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(message)}`);
+  return noStoreRedirect(`${origin}/login?error=${encodeURIComponent(message)}`);
 }
 
 async function syncCandidateProfile(supabase, user) {
@@ -41,7 +46,7 @@ async function syncCandidateProfile(supabase, user) {
   const safeFullName = existingProfile?.full_name || fullName || "CareerSphere Member";
   const safeRole = existingProfile?.role === "admin" ? "admin" : "member";
 
-  await supabase.from("profiles").upsert(
+  const { error: profileUpsertError } = await supabase.from("profiles").upsert(
     {
       id: user.id,
       email: existingProfile?.email || email,
@@ -52,6 +57,9 @@ async function syncCandidateProfile(supabase, user) {
     },
     { onConflict: "id" }
   );
+  if (profileUpsertError) {
+    console.error("OAuth profiles upsert warning:", profileUpsertError.message);
+  }
 
   // 2. Idempotently create or backfill Master Profile in public.user_data without overwriting manual edits.
   const profileKey = `careersphere-profile-${user.id}`;
@@ -80,7 +88,7 @@ async function syncCandidateProfile(supabase, user) {
     updatedAt: baseProfile.updatedAt || now,
   };
 
-  await supabase.from("user_data").upsert(
+  const { error: userDataUpsertError } = await supabase.from("user_data").upsert(
     {
       user_id: user.id,
       data_key: profileKey,
@@ -89,6 +97,9 @@ async function syncCandidateProfile(supabase, user) {
     },
     { onConflict: "user_id,data_key" }
   );
+  if (userDataUpsertError) {
+    console.error("OAuth user_data upsert warning:", userDataUpsertError.message);
+  }
 }
 
 export async function GET(request) {
@@ -107,15 +118,36 @@ export async function GET(request) {
     );
   }
 
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
+  const config = getSupabasePublicConfig();
+  if (!config) {
+    console.error("OAuth callback error:", getSupabaseConfigError());
     return loginErrorRedirect(origin, "Authentication service is not configured.");
+  }
+
+  const pendingCookies = [];
+  const supabase = createServerClient(config.url, config.key, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        pendingCookies.push(...cookiesToSet);
+      },
+    },
+  });
+
+  function redirectWithCookies(url) {
+    const response = noStoreRedirect(url);
+    for (const { name, value, options } of pendingCookies) {
+      response.cookies.set(name, value, options);
+    }
+    return response;
   }
 
   if (!code) {
     const { data: existing } = await supabase.auth.getUser().catch(() => ({ data: null }));
     if (existing?.user) {
-      return NextResponse.redirect(`${origin}${next}`);
+      return redirectWithCookies(`${origin}${next}`);
     }
     return loginErrorRedirect(origin, "Missing authorization code. Please try signing in again.");
   }
@@ -133,7 +165,7 @@ export async function GET(request) {
       console.error("OAuth profile sync warning:", err?.message || "sync_failed");
     });
 
-    return NextResponse.redirect(`${origin}${next}`);
+    return redirectWithCookies(`${origin}${next}`);
   } catch {
     return loginErrorRedirect(origin, "Unable to complete Google sign-in. Please try again.");
   }

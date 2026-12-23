@@ -139,6 +139,15 @@ export function documentProfile(
       description: item.impact,
     });
   }
+  for (const [key, sectionTitle, fields] of [
+    ["softSkills","Professional skills",["skillName"]],
+    ["professionalMemberships","Professional memberships",["organization","role","startDate","endDate","description"]],
+    ["volunteerExperience","Volunteer experience",["role","organization","startDate","endDate","description"]]
+  ]) {
+    const content=(source[key]||[]).filter(x=>x&&!x.isDeleted&&x.includeInResume!==false)
+      .map(x=>typeof x==="string"?x:fields.map(f=>x[f]).filter(Boolean).join(" · ")).filter(Boolean).join("\n");
+    if(content)draft.customResumeSections.push({id:"profile-"+key,sectionTitle,content});
+  }
   return draft;
 }
 

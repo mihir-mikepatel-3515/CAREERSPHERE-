@@ -4,6 +4,9 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { NextStep, Strength } from "../../focus/Guidance";
+import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
+import {getCurrentMember} from "@/lib/memberAuth";
+import CoverLetterSheet from "../../focus/CoverLetterSheet";
 import DownloadPdf from "@/app/focus/DownloadPdf";
 import s from "../../focus/Focus.module.css";
 import { useSearchParams } from "next/navigation";
@@ -81,50 +84,8 @@ function buildStarterDraft(profile, job) {
   };
 }
 
-function CoverLetterSheet({ letter, profile, todayStr }) {
-  const personal = profile?.personalInfo || {};
-  const fullName = personal.fullName || "Your Name";
-  const contactLine = [personal.email, personal.mobile, personal.location]
-    .filter(Boolean)
-    .join(" · ");
-  const tplClass = `cs-letter-tpl-${letter.template || "classic"}`;
-
-  return (
-    <div
-      className={`resume-paper resume-sheet cover-letter-sheet cs-letter-paper ${tplClass}`}
-      style={{ "--letter-accent": letter.accentColor || "#2563eb" }}
-    >
-      <header className="cs-letter-header">
-        <div>
-          <h2>{fullName}</h2>
-          <p>{profile?.professionalHeadline || letter.jobTitle || "Professional"}</p>
-          {contactLine && <div className="resume-contact">{contactLine}</div>}
-        </div>
-        <span className="cs-letter-date">{todayStr}</span>
-      </header>
-
-      <div className="cs-letter-recipient">
-        <strong>{letter.recipientName || "Hiring Manager"}</strong>
-        {letter.companyName && <p>{letter.companyName}</p>}
-        {letter.jobTitle && <p className="cs-letter-subject">Re: Application for {letter.jobTitle}</p>}
-      </div>
-
-      <div className="cs-letter-body">
-        <p>{letter.salutation || "Dear Hiring Manager,"}</p>
-        {letter.opening && <p>{letter.opening}</p>}
-        {letter.body && <p style={{ whiteSpace: "pre-line" }}>{letter.body}</p>}
-        {letter.closing && <p>{letter.closing}</p>}
-      </div>
-
-      <footer className="cs-letter-signoff">
-        <p>{letter.signOff || "Sincerely,"}</p>
-        <strong>{fullName}</strong>
-      </footer>
-    </div>
-  );
-}
-
 function CoverLetterStudioContent() {
+  const [proposal,propose]=useState(null);
   const searchParams = useSearchParams();
   const targetId = searchParams.get("jobId");
   const resumeId = searchParams.get("resumeId");
@@ -340,11 +301,11 @@ function CoverLetterStudioContent() {
         throw new Error("The AI returned incomplete letter content. Your draft was left unchanged.");
       }
 
-      patchActive({
+      propose({id:activeLetter.id,patch:{
         opening: parsed.opening.trim(),
         body: parsed.body.trim(),
         closing: parsed.closing.trim(),
-      });
+      }});
       setMessage(
         result.fallbackUsed
           ? `Letter content generated using ${result.provider} fallback. Review the content.`
@@ -398,13 +359,18 @@ function CoverLetterStudioContent() {
     setMessage(`Matched design and role context from "${target.title}".`);
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!activeLetter) return;
     const next = updateCoverLetter(activeLetter.id, activeLetter);
     setLetters(next);
+    if(!await confirmDocumentSave(getCurrentMember()?.id,"cover-letters")){
+      setMessage("Unable to sync your letter. Check the connection before continuing.");
+      return false;
+    }
     const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setSavedAt(`Saved at ${now}`);
     setMessage(`Cover letter "${activeLetter.title || "Untitled"}" saved.`);
+    return true;
   }
 
   function handleDownloadDoc() {
@@ -529,7 +495,7 @@ function CoverLetterStudioContent() {
                 {savedAt}
               </div>
             )}
-            <button type="button" className="resume-secondary-button" onClick={() => { handleSave(); setFinished(activeLetter.id); }}>
+            <button type="button" className="resume-secondary-button" onClick={async() => { if(await handleSave())setFinished(activeLetter.id); }}>
               <Save size={15} /> Save Letter
             </button>
             <Link href="/candidate/profile" className="resume-view-button">
@@ -601,7 +567,7 @@ function CoverLetterStudioContent() {
         </nav>
         <Strength label="Letter strength" percent={Math.round(100 * (1 - missing.length / checks.length))}
           hint={missing[0]?.[3]} onHint={() => go(missing[0][2], missing[0][1])} />
-        {finished === activeLetter.id && <NextStep message="Cover letter saved" href="/candidate/jobs?view=recommended" action="Explore matching jobs" />}
+        {finished === activeLetter.id && <NextStep message="Cover letter saved" href="/candidate/portfolio" action="Publish your portfolio" />}
         <button className={s.floatPreview} onClick={() => setPreviewFullscreen(true)}>Preview</button>
         <section className="resume-split-editor">
           <div className="resume-editor-panel">
@@ -664,6 +630,7 @@ function CoverLetterStudioContent() {
                       }`}
                       onClick={() => patchActive({ template: tpl.id })}
                     >
+                      <span className="letter-mini" aria-hidden="true"><CoverLetterSheet letter={{...activeLetter,template:tpl.id}} profile={profile} todayStr={todayStr}/></span>
                       {tpl.label}
                     </button>
                   ))}
@@ -744,6 +711,12 @@ function CoverLetterStudioContent() {
 
               <div className="resume-editor-field">
                 <label>AI-assisted cover letter</label>
+                {proposal?.id===activeLetter.id&&<div className={s.box}>
+                  <strong>Review before replacing your draft</strong>
+                  {Object.entries(proposal.patch).map(([key,value])=><label key={key}>{key}<textarea value={value} onChange={e=>propose({...proposal,patch:{...proposal.patch,[key]:e.target.value}})}/></label>)}
+                  <button onClick={()=>{patchActive(proposal.patch);propose(null)}}>Use suggestion</button>
+                  <button onClick={()=>propose(null)}>Discard</button>
+                </div>}
                 <AIProviderSelector
                   onChange={setAISelection}
                   disabled={aiGenerating}
@@ -812,8 +785,8 @@ function CoverLetterStudioContent() {
               </>}
               <div className={s.actionBar}>
                 <button disabled={!step || aiGenerating} onClick={() => go(step - 1)}>← Previous</button>
-                <button disabled={aiGenerating} className={s.primary} onClick={() => {
-                  handleSave();
+                <button disabled={aiGenerating} className={s.primary} onClick={async() => {
+                  if(!await handleSave())return;
                   if (step === 3) setFinished(activeLetter.id);
                   else go(step + 1);
                 }}>{step === 3 ? "Save letter" : "Save & Continue: " + steps[step + 1] + " →"}</button>

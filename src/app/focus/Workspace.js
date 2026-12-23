@@ -38,6 +38,7 @@ const navigation = [
   ["resume", "Resume / CV Builder", FileText],
   ["cover-letters", "Cover Letters", Mail],
   ["portfolio", "Online Portfolio", Globe],
+  ["documents","Saved Documents",FileText],
   ["jobs", "Jobs", BriefcaseBusiness],
   ["settings", "Settings", Settings],
 ];
@@ -322,7 +323,7 @@ function MemberWorkspace({ children }) {
   const path = usePathname();
   const current = path.split("/")[2];
   const mappedCurrent = current === "cv" ? "resume" : current;
-  const group = ["saved-jobs", "applications"].includes(mappedCurrent) ? "jobs" : mappedCurrent;
+  const group = current==="profile"?"dashboard":["saved-jobs", "applications"].includes(mappedCurrent) ? "jobs" : mappedCurrent;
   const router = useRouter();
   useEffect(() => {
     document

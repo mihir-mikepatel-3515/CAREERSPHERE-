@@ -27579,3 +27579,32 @@ html[data-theme] body .auth-mobile-brand {
   .resume-print-sheet .ecv-sec-title { break-after: avoid-page; }
   .resume-print-sheet .ecv-sec { break-inside: auto; }
 }
+
+/* Navigation, public pages and shared workspace controls */
+.career-nav {position:relative}
+.career-nav button {font:inherit;font-weight:600;color:var(--text-primary);background:transparent;border:0;cursor:pointer;padding:10px}
+.career-nav button[aria-expanded=true]{color:var(--accent-primary)}
+.career-nav > div:not([hidden]){position:absolute;z-index:100;top:100%;left:0;width:240px;display:grid;padding:10px;border:1px solid var(--border-subtle);border-radius:16px;background:var(--bg-surface);box-shadow:0 18px 42px color-mix(in srgb,var(--text-primary) 12%,transparent)}
+.navbar .career-nav a{display:block;padding:12px 14px;line-height:1.3;border-radius:10px;font-size:14px;color:var(--text-primary)}
+.navbar .career-nav a:is(:hover,:focus-visible,[aria-current]){background:var(--bg-app);color:var(--accent-primary)}
+:where(.cs-public-card,.cs-admin-card,.cs-auth-card,.cs-studio-card,.cs-dashboard-card){border-radius:16px;border:1px solid var(--border-subtle);background:var(--bg-surface);color:var(--text-primary)}
+@media(max-width:960px){
+ .navbar-right.is-mobile-open{max-height:calc(100dvh - 80px);overflow:auto}
+ .career-nav > div:not([hidden]){position:static;box-shadow:none;width:100%}
+ .career-nav{width:100%}
+}
+@media print{
+ body:has(.resume-print-sheet) .resume-print-sheet .resume-sheet.cs-letter-paper {overflow:visible!important;display:block!important;height:auto!important;max-height:none!important}
+ .cs-letter-body p {orphans:3;widows:3;overflow-wrap:anywhere}
+ .cs-letter-signoff{break-inside:avoid}
+}
+.letter-mini{display:block;width:84px;height:110px;margin:0 auto 8px;overflow:hidden;pointer-events:none;background:#fff;position:relative}
+.letter-mini .cs-letter-paper{position:absolute;top:0;left:0;width:794px!important;transform-origin:top left;transform:scale(.104);text-align:left}
+.resume-segment-btn:has(.letter-mini){display:grid;align-items:center;justify-content:center}
+.cs-auth-page :is(input,select):focus-visible,.cs-admin-page :is(input,select):focus-visible{outline:2px solid var(--accent-primary);outline-offset:3px}
+.cs-admin-page :is(table,form),.cs-auth-page form{border-radius:16px}
+.cs-admin-page th{color:var(--text-secondary);font-weight:600;text-align:start}
+.cs-admin-page tr:hover td{background:color-mix(in srgb,var(--accent-primary) 4%,var(--bg-surface))}
+@media(prefers-reduced-motion:no-preference){
+ .cs-public-card,.cs-admin-card,.cs-auth-page button,.career-nav a{transition:border-color .18s,background-color .18s,box-shadow .18s}
+}

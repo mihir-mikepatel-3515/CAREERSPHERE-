@@ -41,14 +41,14 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   const sidebar = page.getByRole("navigation", { name: "Candidate workspace" });
   await expect(sidebar.getByRole("link", { name: "Jobs", exact: true })).toHaveCount(1);
   await expect(sidebar.getByRole("link", { name: /Master Profile|Saved Jobs|Applications/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Continue: Build Master Profile/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Complete Master Profile/ }).first()).toBeVisible();
   const input = page.getByLabel("Career information");
   await expect(input).toBeVisible();
   await expect(page.getByText(/Share career details/)).toHaveCount(0);
   const missing = page.getByText("Check Missing Info", { exact: true });
   await expect(missing).toHaveCount(0);
   await input.fill("Professional headline: Software Engineer\nSkills: Python, JavaScript, SQL\nI work as a Software Engineer at Example Labs since 2022.");
-  await page.getByText("Extract Information", { exact: true }).click();
+  await page.getByRole("button", { name: "Extract Information", exact: true }).click();
   await expect(page.getByText("Work Experience — Add", { exact: true })).toBeVisible({ timeout: 45000 });
   await expect(page.locator("main")).not.toContainText(/jobTitle|skillName|[{}]/);
   const approve = page.getByRole("button", { name: "Approve All", exact: true });
@@ -75,15 +75,14 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     })),
   });
   expect((await api.put("/api/user-data", { data: { key: profileKey, value: profile } })).status()).toBe(200);
-  for (const [kind, first, next] of [["resume", /Classic/, /Modern/], ["cv", /Academic CV/, /Professional CV/]]) {
+  for (const [kind, first, next] of [["resume", "Use Classic", "Use Modern"], ["cv", "Use Academic CV", "Use Professional CV"]]) {
     await page.goto("/candidate/" + kind);
-    await page.getByRole("button", { name: first }).first().click();
-    await page.getByText("Use saved profile", { exact: true }).click();
+    await page.getByRole("button", { name: first, exact: true }).click();
     const title = page.getByLabel("Document name");
     const name = page.getByLabel("Full name", { exact: true });
     await expect(name).toHaveValue("Test Candidate");
     await expect(page.getByRole("progressbar")).toBeVisible();
-    await expect(page.getByRole("button", { name: "AI summary", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "AI Improve", exact: true })).toBeVisible();
     await title.fill("Synthetic " + kind);
     await name.fill("Edited Candidate");
     await expect(page.getByLabel("Live preview", { exact: true })).toContainText(/Edited\s*Candidate/i);
@@ -93,7 +92,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
       await dialog.getByText("Maximize", { exact: true }).click();
       await dialog.getByText("Restore", { exact: true }).click();
       await dialog.getByLabel("Career information").fill("Skills: Python, SQL, TypeScript");
-      await dialog.getByText("Extract Information", { exact: true }).click();
+      await dialog.getByRole("button", { name: "Extract Information", exact: true }).click();
       await expect(dialog.locator("article")).toHaveCount(1, { timeout: 30000 });
       await dialog.getByText("Approve All", { exact: true }).click();
       await expect(dialog.getByText(/Approved details saved/)).toBeVisible({ timeout: 15000 });
@@ -103,7 +102,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByText("Saved", { exact: true }).waitFor();
     await page.getByText("Change template", { exact: true }).click();
-    await page.getByRole("button", { name: next }).first().click();
+    await page.getByRole("button", { name: next, exact: true }).click();
     await page.getByText("Saved", { exact: true }).waitFor();
     await page.reload();
     await expect(title).toHaveValue("Synthetic " + kind);
@@ -132,7 +131,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   const documents = (await read("careersphere-resumes-" + id)).resumes;
   expect(documents).toHaveLength(2);
   await page.goto("/candidate/dashboard");
-  await expect(page.getByRole("link", { name: /Continue: Create Cover Letter/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /New Tailored Resume|Create Cover Letter/ }).first()).toBeVisible();
   await sidebar.getByRole("link", { name: "Jobs", exact: true }).click();
   const jobs = page.getByRole("navigation", { name: "Jobs", exact: true });
   await expect(jobs.getByRole("link")).toHaveCount(3);

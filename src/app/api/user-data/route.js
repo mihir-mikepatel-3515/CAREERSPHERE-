@@ -43,14 +43,14 @@ export async function PUT(request) {
     const { supabase, user } = await getAuthenticatedClient();
     if (!user) return jsonError("Please sign in.", 401);
 
-    const collection = key.match(/^careersphere-(resumes|portfolios)-(.+)$/);
+    const collection = key.match(/^careersphere-(resumes|portfolios|cover-letters)-(.+)$/);
     if (collection) {
       if (collection[2] !== user.id) return jsonError("Invalid document owner.", 403);
       const { data, error } = await supabase.from("user_data").select("data")
         .eq("user_id", user.id).eq("data_key", `careersphere-profile-${user.id}`).maybeSingle();
       if (error) return jsonError("Could not check profile completion.", 503);
       const progress = profileProgress(data?.data);
-      if (collection[1] === "resumes" ? !progress.resumeUnlocked : !progress.portfolioUnlocked) {
+      if (collection[1] !== "portfolios" ? !progress.resumeUnlocked : !progress.portfolioUnlocked) {
         return jsonError("Complete your profile before saving this document.", 403);
       }
     }

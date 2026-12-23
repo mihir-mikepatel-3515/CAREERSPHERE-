@@ -6,6 +6,9 @@ const QUICK_LINKS = [
   { label: "Home", href: "/" },
   { label: "Resume / CV Builder", href: "/candidate/resume" },
   { label: "Find Jobs", href: "/jobs" },
+  { label:"Cover letters", href:"/candidate/cover-letters" },
+  { label:"Online portfolio", href:"/candidate/portfolio" },
+  { label:"Career resources", href:"/resources" },
   { label: "Templates", href: "/templates" },
 ];
 

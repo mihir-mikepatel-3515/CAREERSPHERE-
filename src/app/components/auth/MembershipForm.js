@@ -117,6 +117,7 @@ function MembershipFormContent({ mode = "register" }) {
     try {
       const supabase = createSupabaseBrowserClient();
       if (!supabase) {
+        console.warn("Google OAuth unavailable: Supabase public auth configuration is missing.");
         throw new Error("Google sign-in is not configured in this environment.");
       }
       const target = getPostAuthTarget();

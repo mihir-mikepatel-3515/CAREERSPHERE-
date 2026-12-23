@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import StudioPaper from "./StudioPaper";
 import Paper from "../components/resume/ResumeDocumentView";
 import { forPrint } from "./document.mjs";
 import s from "./Focus.module.css";
@@ -26,22 +27,24 @@ function ProfileSummary({ profile: p }) {
   </div>;
 }
 
-export default function LivePreview({ profile, template, customization, label, expand }) {
+export default function LivePreview({ profile, template, customization, label, expand,onEdit }) {
+  const [scale,resize]=useState(1);
   const paper = useRef(null);
   const [zoom, setZoom] = useState(.52);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
-      if (entry.contentRect.width) setZoom(Math.min(1, entry.contentRect.width / 794));
+      if (entry.contentRect.width) setZoom(Math.min(1, entry.contentRect.width / (customization?.paperSize==="letter"?816:794)));
     });
     observer.observe(paper.current);
     return () => observer.disconnect();
-  }, []);
+  }, [customization?.paperSize]);
   return <aside className={s.live} aria-label="Live preview">
     <div className={s.row}><strong>Live {label.toLowerCase()} preview</strong>
-      <button onClick={expand}>Expand</button>
+      {label!=="Profile"&&<><button aria-label="Zoom out" onClick={()=>resize(Math.max(.6,scale-.1))}>−</button><button onClick={()=>resize(1)}>Fit</button><button aria-label="Zoom in" onClick={()=>resize(Math.min(2,scale+.1))}>+</button></>}<button onClick={expand}>Expand</button>
     </div>
     <div ref={paper}>
       {label === "Profile" ? <ProfileSummary profile={profile} /> :
+        customization?.studio?<div style={{transform:"scale("+zoom*scale+")",transformOrigin:"top left"}}><StudioPaper profile={profile} template={template} customization={customization} onEdit={onEdit}/></div>:
         <div className={s.paper} style={{ zoom }}>
           <Paper template={template} profile={forPrint(profile, template)} customization={customization} />
         </div>}

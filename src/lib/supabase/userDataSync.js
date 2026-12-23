@@ -188,7 +188,9 @@ export async function hydrateSupabaseUserData(userId) {
       if (readOutbox(activeUserId).some(entry => entry.key === row.data_key) || pendingWrites.has(row.data_key)) continue;
       const local = window.localStorage.getItem(row.data_key);
       if (local !== null && row.data_key !== "careersphere-profile-" + activeUserId &&
-          row.data_key !== "careersphere-resumes-" + activeUserId) continue;
+          row.data_key !== "careersphere-resumes-" + activeUserId &&
+          row.data_key !== "careersphere-cover-letters-" + activeUserId &&
+          row.data_key !== "careersphere-portfolios-" + activeUserId) continue;
       nativeSetItem.call(
         window.localStorage,
         row.data_key,
@@ -245,8 +247,8 @@ export async function latestProfileState(userId) {
   return Boolean(rows.find(row => row.data_key === "member-login-state")?.data?.returning);
 }
 
-export async function confirmDocumentSave(userId) {
-  const key = "careersphere-resumes-" + userId;
+export async function confirmDocumentSave(userId,kind="resumes") {
+  const key = "careersphere-"+kind+"-" + userId;
   const result = await pendingWrites.get(key);
   return activeUserId === userId && result !== false && !readOutbox(userId).some(item => item.key === key);
 }

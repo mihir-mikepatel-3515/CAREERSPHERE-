@@ -11,7 +11,7 @@ export async function migrateLegacyAdminData() {
   try { overlay = JSON.parse(localStorage.getItem(OVERLAY_KEY) || "{}"); } catch { overlay = {}; }
   try { categories = JSON.parse(localStorage.getItem(CATEGORIES_KEY) || "[]"); } catch { categories = []; }
   const jobs = Array.isArray(overlay?.added) ? overlay.added : [];
-  if (!jobs.length && !Array.isArray(categories)) {
+  if (!jobs.length && (!Array.isArray(categories) || !categories.length)) {
     localStorage.setItem(IMPORTED_KEY, "done");
     return;
   }

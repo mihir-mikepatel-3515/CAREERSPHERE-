@@ -337,3 +337,145 @@
 .faqPanel p {
   margin: 0;
 }
+.samples .tile .paper {max-width:100%}
+.samples .tile button:first-child {grid-template-columns:minmax(0,1fr)}
+.paths {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}
+.paths a {display:grid;align-content:start;gap:9px;border:1px solid var(--border-subtle);padding:22px;color:var(--text-secondary);background:var(--bg-surface);border-radius:16px;text-decoration:none;transition:transform .2s}
+.paths strong{color:var(--accent-primary)}
+.paths a:hover{transform:translateY(-3px)}
+
+
+.carouselShell {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.carouselViewport {
+  overflow: hidden;
+  width: 100%;
+  min-width: 0;
+}
+
+.carouselTrack {
+  display: flex;
+  gap: 16px;
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.carouselCard {
+  flex: 0 0 calc((100% - (var(--vis, 3) - 1) * 16px) / var(--vis, 3));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.carouselCard .paper {
+  max-width: 150px;
+  margin: 0 auto;
+}
+
+.carouselCard a {
+  margin-top: auto;
+  font-weight: 600;
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.carouselControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.carouselRightControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.carouselNavBtn,
+.carouselPauseBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.carouselNavBtn {
+  width: 36px;
+  padding: 0;
+}
+
+.carouselNavBtn:hover,
+.carouselPauseBtn:hover {
+  border-color: var(--accent-primary) !important;
+  color: var(--accent-primary) !important;
+}
+
+.carouselDots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.carouselDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--border-subtle) !important;
+  transition: width 220ms ease, background-color 220ms ease;
+}
+
+.carouselDotActive {
+  width: 24px;
+  background: var(--accent-primary) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carouselTrack,
+  .carouselDot {
+    transition: none !important;
+  }
+}
+
+
+.portfolioMiniFrame {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+}
+
+.intro > header h2 {
+  font-size: clamp(28px, 3.2vw, 44px);
+  line-height: 1.1;
+  margin: 0;
+}
+
+.carouselPreviewBtn {
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.carouselPreviewBtn > strong {
+  font-size: 15px;
+}

@@ -1,3 +1,3 @@
 import {redirect} from "next/navigation";
 export const instant=false;
-export default function Page(){redirect("/candidate/resume");}
+export default function Page(){redirect("/candidate/resume?review=ats");}

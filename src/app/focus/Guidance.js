@@ -47,6 +47,9 @@ export function Journey({
   return (
     <section className={s.box} aria-label="Career journey">
       <h2>Your Career Journey</h2>
+      {unlocked&&<NextStep message="Continue your journey"
+        href={!latestDoc?"/candidate/resume":!latestLetter?"/candidate/cover-letters?resumeId="+encodeURIComponent(latestDoc.id):!publishedPortfolio?"/candidate/portfolio":"/candidate/jobs"}
+        action={!latestDoc?"Create a resume or CV":!latestLetter?"Match a cover letter":!publishedPortfolio?"Publish your portfolio":"Find jobs"}/>}
 
       {/* Stage 1 — Build Master Profile */}
       <div className={s.stageCard}>
@@ -78,20 +81,22 @@ export function Journey({
       </div>
 
       {/* Stage 2 — Your Career Kit */}
-      <div style={{ display: "grid", gap: 10 }}>
-        <small className={s.stageEyebrow}>STAGE 2 — YOUR CAREER KIT</small>
+      <div style={{ display: "grid", gap: 12 }}>
+        <small className={s.stageEyebrow}>STAGE 2 — CREATE YOUR CAREER KIT</small>
         <div className={s.kitGrid}>
           {/* Resume / CV Card */}
           <article className={s.kitCard} data-disabled={!unlocked ? "true" : undefined}>
-            <div className={s.kitTop}>
-              <FileText size={20} aria-hidden="true" />
-              <span className={unlocked ? (latestDoc ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>
-                {!unlocked && <Lock size={12} aria-hidden="true" />}
-                {!unlocked ? "Locked" : latestDoc ? "Saved" : "Ready"}
-              </span>
+            <div className={s.kitBody}>
+              <div className={s.kitTop}>
+                <FileText size={20} aria-hidden="true" />
+                <span className={unlocked ? (latestDoc ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>
+                  {!unlocked && <Lock size={12} aria-hidden="true" />}
+                  {!unlocked ? "Locked" : latestDoc ? "Saved" : "Ready"}
+                </span>
+              </div>
+              <strong>Resume / CV</strong>
+              <p>Create ATS-ready resumes and academic CVs from your Master Profile.</p>
             </div>
-            <strong>Resume / CV</strong>
-            <p>Create ATS-ready resumes and academic CVs from your Master Profile.</p>
             <div className={s.kitActions}>
               {unlocked ? (
                 <>
@@ -108,19 +113,21 @@ export function Journey({
 
           {/* Cover Letter Card */}
           <article className={s.kitCard} data-disabled={!unlocked ? "true" : undefined}>
-            <div className={s.kitTop}>
-              <Mail size={20} aria-hidden="true" />
-              <span className={unlocked ? (latestLetter ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>
-                {!unlocked && <Lock size={12} aria-hidden="true" />}
-                {!unlocked ? "Locked" : latestLetter ? "Saved" : "Ready"}
-              </span>
+            <div className={s.kitBody}>
+              <div className={s.kitTop}>
+                <Mail size={20} aria-hidden="true" />
+                <span className={unlocked ? (latestLetter ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>
+                  {!unlocked && <Lock size={12} aria-hidden="true" />}
+                  {!unlocked ? "Locked" : latestLetter ? "Saved" : "Ready"}
+                </span>
+              </div>
+              <strong>Cover Letter</strong>
+              <p>Write tailored cover letters aligned with your target roles.</p>
             </div>
-            <strong>Cover Letter</strong>
-            <p>Write tailored cover letters aligned with your target roles.</p>
             <div className={s.kitActions}>
               {unlocked ? (
                 <>
-                  <Link className={s.line} href="/candidate/cover-letters">Open Builder</Link>
+                  <Link className={s.line} href={latestDoc&&!latestLetter?"/candidate/cover-letters?resumeId="+encodeURIComponent(latestDoc.id):"/candidate/cover-letters"}>Open Builder</Link>
                   {latestLetter && (
                     <DownloadPdf
                       doc={latestLetter}
@@ -138,15 +145,17 @@ export function Journey({
 
           {/* Online Portfolio Card */}
           <article className={s.kitCard} data-disabled={!unlocked ? "true" : undefined}>
-            <div className={s.kitTop}>
-              <Globe size={20} aria-hidden="true" />
-              <span className={unlocked ? (publishedPortfolio ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>
-                {!unlocked && <Lock size={12} aria-hidden="true" />}
-                {!unlocked ? "Locked" : publishedPortfolio ? "Live" : "Ready"}
-              </span>
+            <div className={s.kitBody}>
+              <div className={s.kitTop}>
+                <Globe size={20} aria-hidden="true" />
+                <span className={unlocked ? (publishedPortfolio ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>
+                  {!unlocked && <Lock size={12} aria-hidden="true" />}
+                  {!unlocked ? "Locked" : publishedPortfolio ? "Live" : "Ready"}
+                </span>
+              </div>
+              <strong>Online Portfolio</strong>
+              <p>Showcase your projects, skills, and experience on a shareable site.</p>
             </div>
-            <strong>Online Portfolio</strong>
-            <p>Showcase your projects, skills, and experience on a shareable site.</p>
             <div className={s.kitActions}>
               {unlocked ? (
                 <>
@@ -170,7 +179,7 @@ export function Journey({
       {/* Stage 3 — Find & Apply */}
       <div className={s.stageBanner}>
         <div>
-          <small className={s.stageEyebrow}>STAGE 3 — FIND &amp; APPLY</small>
+          <small className={s.stageEyebrow}>STAGE 3 — FIND &amp; APPLY TO JOBS</small>
           <p style={{ margin: "4px 0 0", fontWeight: 600 }}>Ready to apply? Explore matching jobs.</p>
         </div>
         <Link className={s.primary} href="/candidate/jobs">

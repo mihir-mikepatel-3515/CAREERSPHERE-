@@ -360,6 +360,15 @@ export const PORTFOLIO_TEMPLATES = [
       "Clean distraction-free single-screen bento layout centered on bio, selected projects, and direct contact.",
   },
   {
+    id:"folio-bento",name:"Bento Index",category:"Personal Branding",architecture:"folio-bento",layoutStyle:"folio-index",defaultTheme:"light",defaultAccent:"#2850a4",badge:"Index",description:"A compact index of work, skills and education in a modular grid."
+  },
+  {
+    id:"folio-aurora",name:"Aurora",category:"Personal Branding",architecture:"folio-aurora",layoutStyle:"folio-glow",defaultTheme:"light",defaultAccent:"#6242c8",badge:"Editorial",description:"A broad editorial introduction and a sequence of project stories."
+  },
+  {
+    id:"folio-arcade",name:"Terminal Arcade",category:"Personal Branding",architecture:"folio-arcade",layoutStyle:"folio-terminal",defaultTheme:"dark",defaultAccent:"#5ce7b0",badge:"Developer",description:"Monospace project log with a persistent command index."
+  },
+  {
     id: "r2p-creative-playful",
     name: "Creative & Playful",
     category: "Personal Branding",

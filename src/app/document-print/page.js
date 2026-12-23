@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import CoverLetterSheet from "../focus/CoverLetterSheet";
+import StudioPaper from "../focus/StudioPaper";
 import Paper from "../components/resume/ResumeDocumentView";
 import { forPrint } from "../focus/document.mjs";
 
@@ -17,8 +19,9 @@ export default function DocumentPrint() {
     };
   }, []);
   if (!doc) return <p>Preparing document…</p>;
+  if(doc.letter)return <div className="resume-print-sheet"><CoverLetterSheet letter={doc.letter} profile={doc.legacyProfile} todayStr={new Date().toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})}/></div>;
   return <div className="resume-print-sheet">
-    <Paper template={doc.selectedTemplate} customization={doc.customization}
-      profile={doc.snapshot ? forPrint(doc.snapshot, doc.selectedTemplate) : doc.legacyProfile} />
+    {doc.snapshot&&doc.customization?.studio?<StudioPaper template={doc.selectedTemplate} profile={doc.snapshot} customization={doc.customization}/>:<Paper template={doc.selectedTemplate} customization={doc.customization}
+      profile={doc.snapshot ? forPrint(doc.snapshot, doc.selectedTemplate) : doc.legacyProfile} />}
   </div>;
 }

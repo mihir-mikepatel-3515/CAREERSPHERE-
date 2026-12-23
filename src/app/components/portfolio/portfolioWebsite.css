@@ -2065,3 +2065,30 @@
     grid-template-columns: 1fr;
   }
 }
+
+.wx-pf-body > #portfolio-work{order:var(--order-work)}
+.wx-pf-body > #portfolio-skills{order:var(--order-skills)}
+.wx-pf-body > #portfolio-experience{order:var(--order-experience)}
+.wx-pf-body > #portfolio-contact{order:var(--order-contact)}
+.wx-pf-body > #portfolio-impact{order:var(--order-impact)}
+.wx-pf-body > #portfolio-about{order:var(--order-about)}
+.wx-pf-body > #portfolio-services{order:var(--order-services)}
+.wx-pf-body > #portfolio-credentials{order:var(--order-credentials)}
+.folio-project-image{width:100%;max-height:320px;object-fit:cover}
+.folio-project-image + .wx-pf-case-visual{display:none}
+.folio-web,.folio-extra{padding:clamp(18px,4vw,56px);overflow-wrap:anywhere}
+.folio-extra p{white-space:pre-line}
+.folio-web header{display:grid;gap:18px;align-content:start;padding:30px 0}
+.folio-web header>:first-child{max-width:130px;max-height:130px;object-fit:cover}
+.folio-web nav{display:flex;gap:16px;flex-wrap:wrap}
+.folio-web h1{font-size:clamp(32px,4vw,74px);line-height:1.04;letter-spacing:-.04em}
+.folio-web .wx-pf-body{display:grid;gap:20px}
+.wx-arch-folio-bento .folio-web .wx-pf-body{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.wx-arch-folio-bento .folio-web section{border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:22px;padding:24px;min-width:0}
+.wx-arch-folio-bento #portfolio-work{grid-column:1/-1}
+.wx-arch-folio-aurora .folio-web header{padding:8% 5%;background:radial-gradient(ellipse at 80% 20%,color-mix(in srgb,var(--wx-accent) 25%,transparent),transparent 65%);font-family:Georgia,serif}
+.wx-arch-folio-aurora nav{order:-1;justify-content:flex-end}
+.wx-arch-folio-arcade .folio-web{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr));gap:30px;font-family:monospace}
+.wx-arch-folio-arcade .folio-web nav{flex-direction:column}
+.wx-arch-folio-arcade .folio-web nav a:before{content:"> ";color:var(--wx-accent)}
+.wx-arch-folio-arcade .folio-web section{border-top:1px dashed var(--wx-accent);padding-block:20px;min-width:0}

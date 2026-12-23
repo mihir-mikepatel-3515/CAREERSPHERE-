@@ -1,5 +1,6 @@
 "use client";
 
+import {resolveEmbeddedPhoto} from "@/lib/portfolioExport";
 import { useState } from "react";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
 import { getCurrentMember } from "@/lib/memberAuth";
@@ -28,11 +29,17 @@ export default function DownloadPdf({ doc, type = "resume", candidateName = "", 
     setBusy(true);
     setError("");
     try {
-      if (!await confirmDocumentSave(getCurrentMember()?.id)) throw new Error("Wait for your changes to sync and retry.");
+      if (!await confirmDocumentSave(getCurrentMember()?.id,type==="cover-letter"?"cover-letters":"resumes")) throw new Error("Wait for your changes to sync and retry.");
+      let photoData="";
+      const photo=doc.snapshot?.personalInfo?.profilePhoto;
+      if(photo && doc.customization?.studio && doc.customization.showPhoto!==false){
+        photoData=await resolveEmbeddedPhoto(photo);
+        if(!photoData)throw Error("Photo unavailable on this device. Upload it again or select No Photo.");
+      }
       const response = await fetch("/api/documents/pdf", {
-        method: "POST",
+        method: "POST",signal:AbortSignal.timeout(120000),
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: doc.id, type }),
+        body: JSON.stringify({ id: doc.id, type,photoData }),
       });
       if (!response.ok || !response.headers.get("content-type")?.startsWith("application/pdf")) {
         const result = await response.json().catch(() => ({}));

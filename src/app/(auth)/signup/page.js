@@ -1,0 +1,10 @@
+import MembershipForm from "@/app/components/auth/MembershipForm";
+
+export const metadata = {
+  title: "Create Account",
+  description: "Create your CareerSphere candidate account.",
+};
+
+export default function SignupPage() {
+  return <MembershipForm mode="register" />;
+}

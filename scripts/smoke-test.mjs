@@ -72,9 +72,8 @@ test("homepage links directly to each product and the template gallery", async (
   assert.equal(response.status, 200);
   const html = await response.text();
   for (const expected of [
-    "Build Your Professional Resume &amp; CV",
+    "One Profile, Complete Career Kit",
     'href="/candidate/resume"',
-    'href="/candidate/cv"',
     'href="/jobs"',
     'href="/templates"',
   ]) {

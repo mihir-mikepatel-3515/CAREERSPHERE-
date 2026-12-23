@@ -21,12 +21,12 @@ test.describe("CareerSphere public and protected flows", () => {
 
   test("landing offers both builders, the curated gallery and guest job search",async ({page})=>{
     await page.goto("/");
-    await expect(page.getByRole("heading",{name:"Build Your Professional Resume & CV"})).toBeVisible();
-    for(const [name,route] of [["Create My Resume","/candidate/resume"],["Create CV","/candidate/cv"],["Find Jobs","/jobs"]]){
-      await expect(page.getByRole("main").getByRole("link",{name,exact:true})).toHaveAttribute("href",route);
+    await expect(page.getByRole("heading",{name:"One Profile, Complete Career Kit",exact:true})).toBeVisible();
+    for(const [name,route] of [["Get Started Free →","/register"],["Explore Templates →","/templates"],["Find Jobs","/jobs"]]){
+      await expect(page.getByRole("main").getByRole("link",{name,exact:true}).first()).toHaveAttribute("href",route);
     }
     await page.goto("/templates");
-    await expect(page.locator('main a[href*="?template="]')).toHaveCount(12);
+    expect(await page.locator('main a[href*="?template="]').count()).toBeGreaterThanOrEqual(24);
     await page.goto("/jobs");
     await expect(page.locator("#board-q")).toBeVisible();
     await expect(page.locator("#board-location")).toBeVisible();

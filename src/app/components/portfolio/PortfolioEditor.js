@@ -30,6 +30,7 @@ export default function PortfolioEditor({
   onAcceptAISuggestion,
   onDiscardAISuggestion,
 }) {
+  const [mediaError,report]=useState("");
   const [activePanel, setActivePanel] = useState("content");
   const [selectedProjectKey, setSelectedProjectKey] = useState("");
 
@@ -314,6 +315,8 @@ export default function PortfolioEditor({
             <strong>Show, hide &amp; reorder sections</strong>
           </div>
 
+          <label>Custom heading<input value={value.extraTitle||""} onChange={e=>update("extraTitle",e.target.value)}/></label>
+          <label>Custom content<textarea value={value.extraBody||""} onChange={e=>update("extraBody",e.target.value)}/></label>
           {sectionOrder.map((key, idx) => {
             const visible = visibleSections.includes(key);
             const label = SECTION_LABELS[key] || key;
@@ -371,6 +374,25 @@ export default function PortfolioEditor({
           <p style={{ fontSize: 12.5, color: "var(--text-secondary)", margin: 0 }}>
             Your Master Profile photo appears in the portfolio hero when enabled, or falls back to your initials.
           </p>
+          {mediaError&&<small role="alert">{mediaError}</small>}
+          {projectOptions.map(({key,label})=><div key={key}>
+            <label>{label} image<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{
+              const file=e.target.files[0];if(!file)return;
+              report("");
+              try{
+                if(file.size>5000000)throw Error("Choose an image smaller than 5 MB.");
+                const image=await createImageBitmap(file);
+                const canvas=document.createElement("canvas");
+                const scale=Math.min(1,780/Math.max(image.width,image.height));
+                canvas.width=image.width*scale;canvas.height=image.height*scale;
+                canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);image.close();
+                const images={...value.projectImages,[key]:canvas.toDataURL("image/jpeg",.76)};
+                if(JSON.stringify(images).length>600000)throw Error("Choose smaller images to keep your portfolio easy to load.");
+                update("projectImages",images);
+              }catch(err){report(err.message)}
+            }}/></label>
+            {value.projectImages?.[key]&&<button onClick={()=>update("projectImages",{...value.projectImages,[key]:""})}>Remove image</button>}
+          </div>)}
         </div>
       )}
 

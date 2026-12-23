@@ -611,6 +611,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
             )}
           </small>
           <div>
+            {basePath==="/candidate/jobs"&&<Link className="cs-secondary-button"
+              onClick={()=>cacheJobForSession({...job,id:jobId})}
+              href={"/candidate/resume?review=ats&jobId="+encodeURIComponent(jobId)}>Check ATS match</Link>}
             <Link className="cs-secondary-button" href={getJobHref(jobId)}>
               View Details
             </Link>

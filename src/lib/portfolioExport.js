@@ -22,7 +22,7 @@ function safeUrl(value) {
   }
 }
 
-async function resolveEmbeddedPhoto(photoRef) {
+export async function resolveEmbeddedPhoto(photoRef) {
   if (!photoRef || typeof photoRef !== "string") return "";
   try {
     let targetUrl = photoRef;
@@ -60,7 +60,7 @@ export async function downloadPortfolioHtml(portfolio, profile) {
   const visible = new Set(Array.isArray(custom.visibleSections) ? custom.visibleSections : ["about", "experience", "education", "skills", "projects", "contact"]);
   const isDark = custom.themeMode === "dark";
   const accent = /^#[0-9a-f]{3,8}$/i.test(custom.accentColor || "") ? custom.accentColor : "#2563eb";
-  const radius = custom.cardRadius || "14px";
+  const radius = /^\d{1,2}px$/.test(custom.cardRadius)?custom.cardRadius:"14px";
   const fontStack = custom.fontStyle === "serif"
     ? 'Georgia, "Times New Roman", serif'
     : custom.fontStyle === "mono"
@@ -117,18 +117,19 @@ export async function downloadPortfolioHtml(portfolio, profile) {
       <h1>${escapeHtml(name)}</h1>
       ${headline ? `<p class="headline">${escapeHtml(headline)}</p>` : ""}
       <div class="meta">
-        ${location ? `<span>${escapeHtml(location)}</span>` : ""}
-        ${info.email ? `<span>${escapeHtml(info.email)}</span>` : ""}
+        ${visible.has("contact")&&location ? `<span>${escapeHtml(location)}</span>` : ""}
+        ${visible.has("contact")&&info.email ? `<span>${escapeHtml(info.email)}</span>` : ""}
       </div>
-      ${links.length ? `<div class="links">${links.map(([label, href]) => `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`).join("")}</div>` : ""}
+      ${visible.has("contact")&&links.length ? `<div class="links">${links.map(([label, href]) => `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`).join("")}</div>` : ""}
     </div>
   </header>
-  ${summary ? `<section><h2>About</h2><p style="margin:0;">${escapeHtml(summary)}</p></section>` : ""}
-  ${skills.length ? `<section><h2>Skills</h2><div class="chips">${skills.map((s) => `<span class="chip">${escapeHtml(s)}</span>`).join("")}</div></section>` : ""}
-  ${projects.length ? `<section><h2>Projects</h2><div class="grid">${projects.map((p) => `<article class="card"><h3>${escapeHtml(p.projectName)}</h3>${p.role ? `<small>${escapeHtml(p.role)}</small>` : ""}<p style="margin:0;font-size:14px;">${escapeHtml(p.description || "")}</p></article>`).join("")}</div></section>` : ""}
-  ${experience.length ? `<section><h2>Experience</h2><div class="grid">${experience.map((w) => `<article class="card"><h3>${escapeHtml(w.jobTitle)}</h3><small>${escapeHtml(w.company || "")}${w.startDate ? ` · ${escapeHtml(w.startDate)} – ${w.isCurrent ? "Present" : escapeHtml(w.endDate || "")}` : ""}</small><p style="margin:0;font-size:14px;">${escapeHtml(w.responsibilities || "")}</p></article>`).join("")}</div></section>` : ""}
-  ${education.length ? `<section><h2>Education</h2><div class="grid">${education.map((e) => `<article class="card"><h3>${escapeHtml(e.degree)}</h3><small>${escapeHtml(e.institution || "")}${e.endDate ? ` · ${escapeHtml(e.endDate)}` : ""}</small></article>`).join("")}</div></section>` : ""}
+  ${visible.has("about")&&summary ? `<section><h2>About</h2><p style="margin:0;">${escapeHtml(summary)}</p></section>` : ""}
+  ${visible.has("skills")&&skills.length ? `<section><h2>Skills</h2><div class="chips">${skills.map((s) => `<span class="chip">${escapeHtml(s)}</span>`).join("")}</div></section>` : ""}
+  ${visible.has("projects")&&projects.length ? `<section><h2>Projects</h2><div class="grid">${projects.map((p) => `<article class="card">${/^data:image\/(jpeg|png|webp);base64,/.test(custom.projectImages?.[p.id||p.projectName])?`<img width="100%" alt="" src="${escapeHtml(custom.projectImages[p.id||p.projectName])}">`:""}<h3>${escapeHtml(p.projectName)}</h3>${p.role ? `<small>${escapeHtml(p.role)}</small>` : ""}<p style="margin:0;font-size:14px;">${escapeHtml(p.description || "")}</p></article>`).join("")}</div></section>` : ""}
+  ${visible.has("experience")&&experience.length ? `<section><h2>Experience</h2><div class="grid">${experience.map((w) => `<article class="card"><h3>${escapeHtml(w.jobTitle)}</h3><small>${escapeHtml(w.company || "")}${w.startDate ? ` · ${escapeHtml(w.startDate)} – ${w.isCurrent ? "Present" : escapeHtml(w.endDate || "")}` : ""}</small><p style="margin:0;font-size:14px;">${escapeHtml(w.responsibilities || "")}</p></article>`).join("")}</div></section>` : ""}
+  ${visible.has("education")&&education.length ? `<section><h2>Education</h2><div class="grid">${education.map((e) => `<article class="card"><h3>${escapeHtml(e.degree)}</h3><small>${escapeHtml(e.institution || "")}${e.endDate ? ` · ${escapeHtml(e.endDate)}` : ""}</small></article>`).join("")}</div></section>` : ""}
 </div>
+${custom.extraBody?`<section><h2>${escapeHtml(custom.extraTitle)}</h2><p>${escapeHtml(custom.extraBody)}</p></section>`:""}
 </body>
 </html>`;
 

@@ -28,7 +28,7 @@ test("projection preserves original, excludes retired fields and separates resea
     city: "Surat",
     country: "India",
   });
-  p.softSkills.push({ skillName: "hidden" });
+  p.softSkills.push({ skillName: "Communication" });
   p.technicalSkills.push({ skillName: "SQL" });
   p.careerPreferences.expectedSalary = "hidden";
   p.workExperience.push({
@@ -50,6 +50,7 @@ test("projection preserves original, excludes retired fields and separates resea
   const resume = documentProfile(p);
   assert.deepEqual(p, original);
   assert.equal(JSON.stringify(resume).includes("hidden"), false);
+  assert.equal(resume.customResumeSections.some((s) => s.sectionTitle === "Professional skills" && s.content.includes("Communication")), true);
   assert.equal(resume.workExperience.length, 3);
   assert.equal(resume.additionalInformation.length, 1);
   assert.equal(resume.publicationsResearch.length, 0);

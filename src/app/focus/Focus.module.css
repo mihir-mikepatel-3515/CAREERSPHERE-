@@ -952,16 +952,25 @@
 .kitGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
+  align-items: stretch;
 }
 .kitCard {
-  display: grid;
-  align-content: start;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  height: 100%;
+  min-width: 0;
   padding: 16px;
   border-radius: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-app);
+}
+.kitBody {
+  display: grid;
+  align-content: start;
+  gap: 10px;
 }
 .kitCard[data-disabled="true"] {
   opacity: 0.78;
@@ -1011,14 +1020,9 @@
   padding: 6px 11px;
   font-size: 12.5px;
 }
-@media (max-width: 900px) {
+@media (max-width: 767px) {
   .kitGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 620px) {
-  .kitGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1106,3 +1110,15 @@
   color: var(--text-primary);
   font-weight: 700;
 }
+.row button[aria-pressed=true] {border-color:var(--accent-primary); color:var(--accent-primary)}
+.studio .fields {grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}
+.studio .row {gap:5px}
+.studio button {padding:7px 10px;font-size:13px}
+.studio select {max-width:100%;padding:8px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--input-bg);color:var(--text-primary)}
+.studio .live {background:var(--bg-app)}
+.studio .live .row {position:sticky;top:0;z-index:2;background:var(--bg-surface);padding:8px}
+@media(min-width:1001px){
+ .studio {grid-template-columns:minmax(315px,.72fr) minmax(0,1.28fr)}
+ .studio .editPane {overflow:auto;max-height:calc(100dvh - 130px);padding-right:6px}
+}
+

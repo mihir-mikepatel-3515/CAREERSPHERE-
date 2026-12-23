@@ -116,10 +116,10 @@ export default function PortfolioPreview({
 
   const headline =
     text(profile.professionalHeadline || info.headline) ||
-    `${tplMeta.category} Specialist`;
+    "";
   const tagline =
     text(customizations.tagline) ||
-    "Designing thoughtful work, executing end-to-end projects, and turning strategy into measurable outcomes.";
+    "";
   const about = text(customizations.about) || text(profile.professionalSummary);
 
   const visible = useMemo(
@@ -327,6 +327,13 @@ export default function PortfolioPreview({
     </>
   );
 
+  function projectImage(item){
+    const image=customizations.projectImages?.[portfolioProjectKey(item)]||item.image;
+    if(!/^data:image\/(jpeg|png|webp);base64,/.test(image))return null;
+    // User-provided, compressed local data URL.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="folio-project-image" src={image} alt={item.projectName||"Project"}/>;
+  }
   const renderProjectsSection = (sectionNumber = "01", headingTitle = "Projects & Case Studies") => {
     if (!show("projects") || baseProjects.length === 0) return null;
 
@@ -362,7 +369,7 @@ export default function PortfolioPreview({
 
               return (
                 <article className="wx-brutalist-row" key={item.id || index}>
-                  <div className="wx-brutalist-idx">{String(index + 1).padStart(2, "0")}</div>
+                  {projectImage(item)}<div className="wx-brutalist-idx">{String(index + 1).padStart(2, "0")}</div>
                   <div className="wx-brutalist-main">
                     <h3>{title}</h3>
                     {description && <p>{description}</p>}
@@ -440,7 +447,7 @@ export default function PortfolioPreview({
                 }`}
                 key={item.id || index}
               >
-                <div className={`wx-pf-case-visual tone-${(index % 3) + 1}`}>
+                {projectImage(item)}<div className={`wx-pf-case-visual tone-${(index % 3) + 1}`}>
                   <div className="wx-pf-case-visual-top">
                     <span>
                       {arch === "cinema-stage" && (
@@ -508,24 +515,8 @@ export default function PortfolioPreview({
   };
 
   const renderServicesMatrixSection = (sectionNumber = "01") => {
-    if (!show("skills") && skills.length === 0) return null;
-    const pillars = [
-      {
-        title: `${tplMeta.category} Strategy`,
-        detail: tagline,
-        tags: skills.slice(0, 3),
-      },
-      {
-        title: "End-to-End Execution",
-        detail: about || `Structured project delivery across ${baseProjects.length || 1} core initiatives.`,
-        tags: skills.slice(3, 6),
-      },
-      {
-        title: "Client Collaboration",
-        detail: "Direct communication, agile iteration, and verified CareerSphere credentials.",
-        tags: skills.slice(6, 9),
-      },
-    ];
+    if (!show("skills") || !skills.length) return null;
+    const pillars = skills.map((skill)=>({title:skill,detail:"",tags:[]}));
 
     return (
       <section id="portfolio-services">
@@ -737,7 +728,7 @@ export default function PortfolioPreview({
           <span className="wx-pf-kicker">{sectionNumber} / GET IN TOUCH</span>
           <h2 style={{ margin: "4px 0 8px" }}>Let&apos;s Collaborate</h2>
           <p style={{ margin: 0, fontSize: 13.5, color: "var(--wx-muted)" }}>
-            Available for projects, full-time opportunities, and creative consulting.
+            Get in touch about my work.
           </p>
 
           <div className="wx-pf-contact-links">
@@ -828,7 +819,7 @@ export default function PortfolioPreview({
             </nav>
 
             <div className="wx-pf-metrics-strip" style={{ marginTop: "auto" }}>
-              <div><strong>{experience.length || 1}</strong><span>Roles</span></div>
+              <div><strong>{experience.length}</strong><span>Roles</span></div>
               <div><strong>{baseProjects.length}</strong><span>Works</span></div>
               <div><strong>{skills.length}</strong><span>Skills</span></div>
             </div>
@@ -894,7 +885,7 @@ export default function PortfolioPreview({
             </div>
 
             <div className="wx-bento-cell wx-bento-stats-cell">
-              <div><strong>{experience.length || 1}</strong><span>Years / Roles</span></div>
+              <div><strong>{experience.length}</strong><span>Years / Roles</span></div>
               <div><strong>{baseProjects.length}</strong><span>Projects</span></div>
               <div><strong>{skills.length}</strong><span>Tools</span></div>
             </div>
@@ -987,6 +978,29 @@ export default function PortfolioPreview({
   }
 
   function renderFullLayout() {
+    if(arch.startsWith("folio-")){
+      return <div className="folio-web">
+        <header>
+          {portraitElement}
+          <div>
+            <small>{arch==="folio-arcade"?"$ whoami":tplMeta.badge}</small>
+            <h1>{name}</h1>
+            <h2>{headline}</h2>
+            <p>{tagline}</p>
+          </div>
+          <nav>{navItems}</nav>
+        </header>
+        <div className="wx-pf-body">
+          {renderAboutSection("01")}
+          {renderProjectsSection("02")}
+          {renderSkillsSection("03")}
+          {renderTimelineSection("04")}
+          {renderImpactSection("05")}
+          {renderCredentialsSection()}
+          {renderContactSection("06")}
+        </div>
+      </div>
+    }
     if (arch === "split-sidebar" || arch === "bento-dashboard" || arch === "lookbook-split") {
       return renderArchitecture();
     }
@@ -1066,7 +1080,7 @@ export default function PortfolioPreview({
                 {portraitElement}
                 <div className="wx-pf-metrics-strip" style={{ width: "100%" }}>
                   <div><strong>{baseProjects.length}</strong><span>Reels</span></div>
-                  <div><strong>{experience.length || 1}</strong><span>Credits</span></div>
+                  <div><strong>{experience.length}</strong><span>Credits</span></div>
                   <div><strong>{skills.length}</strong><span>Tools</span></div>
                 </div>
               </div>
@@ -1175,7 +1189,7 @@ export default function PortfolioPreview({
               <div className="wx-pf-hero-card">
                 {portraitElement}
                 <div className="wx-pf-metrics-strip">
-                  <div><strong>{experience.length || 1}</strong><span>Roles</span></div>
+                  <div><strong>{experience.length}</strong><span>Roles</span></div>
                   <div><strong>{measurable.length + testimonials.length || baseProjects.length}</strong><span>Outcomes</span></div>
                   <div><strong>{certifications.length}</strong><span>Credentials</span></div>
                 </div>
@@ -1211,7 +1225,7 @@ export default function PortfolioPreview({
         <header id="portfolio-top" className="wx-pf-hero">
           <div className="wx-pf-hero-inner">
             <div>
-              <span className="wx-pf-kicker"><Sparkles size={12} /> {tplMeta.badge} · Available for New Projects</span>
+              <span className="wx-pf-kicker"><Sparkles size={12} /> {tplMeta.badge}</span>
               <h1>{name}</h1>
               <p className="wx-pf-hero-role">{headline}</p>
               <p className="wx-pf-hero-intro">{tagline}</p>
@@ -1238,7 +1252,7 @@ export default function PortfolioPreview({
               <div className="wx-pf-metrics-strip">
                 <div><strong>{baseProjects.length}</strong><span>Client Works</span></div>
                 <div><strong>{skills.length}</strong><span>Capabilities</span></div>
-                <div><strong>{experience.length || 1}</strong><span>Roles</span></div>
+                <div><strong>{experience.length}</strong><span>Roles</span></div>
               </div>
             </div>
           </div>
@@ -1257,6 +1271,9 @@ export default function PortfolioPreview({
     );
   }
 
+  const sectionKeys={work:"projects",about:"about",services:"skills",skills:"skills",experience:"experience",impact:"testimonials",credentials:"education",contact:"contact"};
+  const order=customizations.sectionOrder||[];
+  function position(key){const n=order.indexOf(sectionKeys[key]);return n<0?order.length:n}
   return (
     <article
       className={`wx-pf-site wx-arch-${arch} wx-style-${tplMeta.layoutStyle} ${
@@ -1266,6 +1283,7 @@ export default function PortfolioPreview({
       } ${viewport === "mobile" ? "is-mobile-forced" : ""}`}
       data-animations={customizations.animations === false ? "off" : "on"}
       style={{
+        ...Object.fromEntries(Object.keys(sectionKeys).map(key=>["--order-"+key,position(key)])),
         "--wx-accent": accentColor,
         "--wx-radius": customizations.cardRadius || "14px",
         fontFamily:
@@ -1277,6 +1295,7 @@ export default function PortfolioPreview({
       }}
     >
       {renderFullLayout()}
+      {customizations.extraBody&&<section className="folio-extra"><h2>{customizations.extraTitle}</h2><p>{customizations.extraBody}</p></section>}
 
       {/* Lightbox / Case Study Modal */}
       {selectedCaseStudy && (
@@ -1348,7 +1367,7 @@ export default function PortfolioPreview({
                   <p>
                     {text(selectedCaseStudy.item?.role)
                       ? `Led execution as ${text(selectedCaseStudy.item.role)}.`
-                      : `End-to-end delivery showcased in ${tplMeta.name}.`}
+                      : ""}
                   </p>
                   {text(selectedCaseStudy.item?.outcome || selectedCaseStudy.item?.impact) && (
                     <p style={{ marginTop: 8, fontWeight: 600, color: "var(--wx-accent)" }}>

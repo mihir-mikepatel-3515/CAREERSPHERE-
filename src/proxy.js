@@ -3,7 +3,7 @@ import { refreshSupabaseSession } from "@/lib/supabase/proxy";
 import { resolveSupabaseRole } from "@/lib/supabase/userMapper";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/server/adminSession";
 
-const PUBLIC_AUTH_PATHS = new Set(["/login", "/signin", "/register"]);
+const PUBLIC_AUTH_PATHS = new Set(["/login", "/signin", "/register", "/signup"]);
 
 function copySupabaseCookies(sourceResponse, targetResponse) {
   targetResponse.headers.set("Cache-Control", "private, no-store");

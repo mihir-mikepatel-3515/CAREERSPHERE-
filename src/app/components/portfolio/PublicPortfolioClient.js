@@ -22,7 +22,12 @@ function PublicPortfolioContent() {
 
   useEffect(() => {
     let cancelled = false;
-    queueMicrotask(() => {
+    queueMicrotask(async() => {
+      if(/^site-[a-f0-9-]{36}$/.test(slug)){
+        const entry=await fetch("/api/portfolio?slug="+encodeURIComponent(slug),{cache:"no-store",signal:AbortSignal.timeout(15000)}).then(r=>r.ok?r.json():null).catch(()=>null);
+        if(!cancelled){setEntry(entry);setLoaded(true)}
+        return;
+      }
       if (cancelled) return;
       const localEntry = getPublicPortfolioBySlug(slug);
       if (localEntry) {
@@ -62,8 +67,7 @@ function PublicPortfolioContent() {
               <Globe size={34} style={{ color: "#2563eb", margin: "0 auto 12px" }} />
               <h2>Public portfolio not found</h2>
               <p style={{ marginTop: 10 }}>
-                Open this URL using the shared live link from Portfolio Studio,
-                or publish your portfolio in this browser first.
+                Check the shared link. This portfolio may have been unpublished.
               </p>
               <div
                 className="cs-public-cta-actions"

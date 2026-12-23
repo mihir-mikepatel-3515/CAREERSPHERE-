@@ -479,3 +479,109 @@
 .carouselPreviewBtn > strong {
   font-size: 15px;
 }
+
+.home.home {
+  max-width: 1220px;
+  gap: clamp(40px, 6vw, 88px);
+}
+.showcase {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 936px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  padding-top: clamp(14px, 3vw, 46px);
+}
+.showcase::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -8% calc(50% - 50vw) -5%;
+  background:
+    radial-gradient(ellipse 54% 36% at 6% 72%, color-mix(in srgb, var(--accent-primary) 17%, transparent), transparent),
+    radial-gradient(ellipse 52% 43% at 95% 57%, color-mix(in srgb, var(--accent-primary) 23%, transparent), transparent);
+}
+.showcase > header {
+  display: grid;
+  gap: 19px;
+  justify-items: center;
+  text-align: center;
+}
+.home .showcase h1 {
+  font-size: clamp(32px, 4.1vw, 58px);
+  font-weight: 650;
+  line-height: 1.09;
+  text-wrap: balance;
+}
+.home .showcase p {
+  max-width: 630px;
+  font-size: clamp(16px, 1.3vw, 18px);
+  text-wrap: pretty;
+}
+.showcase header > div {
+  justify-content: center;
+}
+.showcase header a {
+  padding: 14px 22px;
+  justify-content: center;
+}
+.home .showcase h2, .home .collection h2, .home .faqSection h2 {
+  font-size: clamp(25px, 2.65vw, 38px);
+  letter-spacing: -.032em;
+  line-height: 1.17;
+  text-wrap: balance;
+}
+.collection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.collection h2 { text-align: center; }
+.collection > a {
+  justify-self: center;
+  font-weight: 650;
+  color: var(--accent-primary);
+  text-underline-offset: 4px;
+}
+.benefits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: 20px;
+  padding: 0;
+  margin: 0;
+}
+.benefits li {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  color: var(--text-secondary);
+}
+.benefits svg { color: var(--accent-primary); }
+@media (min-width: 768px) {
+  .home .faqSection {
+    grid-template-columns: 1fr 2fr;
+    gap: 5%;
+    padding-bottom: 50px;
+  }
+}
+@media (max-width: 600px) {
+  .showcase h1 br { display: none; }
+  .showcase > header { gap: 14px; }
+  .showcase header a { width: 100%; }
+  .benefits { display: grid; justify-content: center; gap: 12px; }
+  .benefits li { display: flex; align-items: center; }
+}
+.home .showcase > header {
+  background: transparent !important;
+}
+.home .showcase header a:first-child {
+  background: var(--accent-primary);
+  color: var(--text-inverse) !important;
+  text-decoration: none;
+}
+.home .showcase header a:first-child:hover {
+  background: var(--accent-hover);
+}

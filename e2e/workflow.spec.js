@@ -33,9 +33,9 @@ test("landing page hero, templates strip, and FAQ accordion order and accessibil
   await page.goto("/");
   await page.getByRole("button", { name: /necessary only/i }).click();
   const h1 = page.locator("h1").first();
-  await expect(h1).toHaveText("One Profile, Complete Career Kit");
+  await expect(h1).toHaveText("Land more interviews with CareerSphere’s AI Resume Builder");
   const workflowHeading = page.getByRole("heading", { name: /How CareerSphere Works/i });
-  const templatesHeading = page.getByRole("heading", { name: /ATS-Ready Resume & CV Templates/i });
+  const templatesHeading = page.getByRole("heading", { name: /Pick a template and build your resume in minutes/i });
   const faqHeading = page.getByRole("heading", { name: /Frequently Asked Questions/i });
   await expect(workflowHeading).toBeVisible();
   await expect(templatesHeading).toBeVisible();
@@ -44,12 +44,12 @@ test("landing page hero, templates strip, and FAQ accordion order and accessibil
   const positions = await page.evaluate(() => ({
     h1Top: document.querySelector("h1")?.getBoundingClientRect().top ?? 0,
     workflowTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("How CareerSphere Works"))?.getBoundingClientRect().top ?? 0,
-    templatesTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("ATS-Ready Resume & CV Templates"))?.getBoundingClientRect().top ?? 0,
+    templatesTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("Pick a template and build your resume in minutes"))?.getBoundingClientRect().top ?? 0,
     faqTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("Frequently Asked Questions"))?.getBoundingClientRect().top ?? 0,
   }));
-  expect(positions.h1Top).toBeLessThan(positions.workflowTop);
-  expect(positions.workflowTop).toBeLessThan(positions.templatesTop);
-  expect(positions.templatesTop).toBeLessThan(positions.faqTop);
+  expect(positions.h1Top).toBeLessThan(positions.templatesTop);
+  expect(positions.templatesTop).toBeLessThan(positions.workflowTop);
+  expect(positions.workflowTop).toBeLessThan(positions.faqTop);
 
   const faqButtons = page.locator("section[aria-labelledby=\"landing-faq-title\"] button");
   await expect(faqButtons).toHaveCount(6);
@@ -70,5 +70,15 @@ test("mobile walkthrough respects reduced motion and stays within the viewport",
     await step.click();
     await expect(step).toHaveAttribute("aria-pressed", "true");
     expect(await tour.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+});
+
+test("portfolio gallery opens directly and preserves the selected design", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /necessary only/i }).click();
+  await page.getByRole("link", { name: "Browse Portfolio Templates →" }).click();
+  await expect(page.getByRole("button", { name: "Portfolio", exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const id of ["folio-bento", "folio-aurora", "folio-arcade", "r2p-dark-elegance"]) {
+    await expect(page.getByRole('main').locator('article > a[href="/candidate/portfolio?template=' + id + '"]')).toBeVisible();
   }
 });

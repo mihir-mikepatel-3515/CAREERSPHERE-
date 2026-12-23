@@ -9,12 +9,12 @@ import { sample } from "./Gallery";
 import v from "./Welcome.module.css";
 
 const FEATURED_PORTFOLIO_IDS = [
-  ["wix-ux-product", "Bento Grid", "Modular card-based grid for product designers and developers."],
-  ["wix-ai-engineer", "Aurora", "Modern dark gradient dashboard for technology and AI roles."],
-  ["wix-web-dev", "Terminal Arcade", "Developer terminal rail with command prompt and stack matrix."],
-  ["wix-saas-architect", "Classic Professional", "Structured corporate layout with clean architectural lines."],
-  ["wix-brand-identity", "Fresh Minimal", "Content-focused minimal grid with crisp typography."],
-  ["wix-photography", "Dark Elegance", "Premium dark gallery layout with widescreen project plates."],
+  ["folio-bento", "Bento Grid", "Modular card-based grid for product designers and developers."],
+  ["folio-aurora", "Aurora", "Modern dark gradient dashboard for technology and AI roles."],
+  ["folio-arcade", "Terminal Arcade", "Developer terminal rail with command prompt and stack matrix."],
+  ["r2p-classic-pro", "Classic Professional", "Structured corporate layout with clean architectural lines."],
+  ["r2p-fresh-minimal", "Fresh Minimal", "Content-focused minimal grid with crisp typography."],
+  ["r2p-dark-elegance", "Dark Elegance", "Premium dark gallery layout with widescreen project plates."],
 ];
 
 const INTERVAL_MS = 3800;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { CheckCircle2, Columns2, Palette, ChevronDown } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import Workflow from "./Workflow";
 import HeroDemo from "./HeroDemo";
@@ -179,7 +179,7 @@ function FaqAccordion() {
   );
 }
 
-export function Landing({ all = false, demos }) {
+export function Landing({ all = false, demos, initialFilter = "all" }) {
   const { currentUser } = useAuth();
   const buildHref =
     currentUser?.role === "admin"
@@ -192,22 +192,17 @@ export function Landing({ all = false, demos }) {
       ? "/admin/dashboard"
       : currentUser
         ? "/candidate/dashboard?mode=upload"
-        : "/register?next=%2Fcandidate%2Fdashboard";
+        : "/register?next=%2Fcandidate%2Fdashboard%3Fmode%3Dupload";
   const portfolioHref =
     currentUser?.role === "admin"
       ? "/admin/dashboard"
       : currentUser
         ? "/candidate/portfolio"
         : "/register?next=%2Fcandidate%2Fportfolio";
-  const [templateFilter, setTemplateFilter] = useState(() => {
-    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("type") === "portfolio") {
-      return "portfolio";
-    }
-    return "all";
-  });
+  const [templateFilter, setTemplateFilter] = useState(initialFilter);
   return (
     <div className={s.public}>
-      <main className={s.wrap}>
+      <main className={all ? s.wrap : s.wrap + " " + v.home}>
         {all ? (
           <>
             <h1>Resume, CV and Portfolio templates</h1>
@@ -232,7 +227,7 @@ export function Landing({ all = false, demos }) {
             </div>
             {templateFilter === "portfolio" ? (
               <div className={s.gallery + " " + v.samples}>
-                {PORTFOLIO_TEMPLATES.slice(0, 12).map((tpl) => (
+                {PORTFOLIO_TEMPLATES.map((tpl) => (
                   <article key={tpl.id} className={v.tile}>
                     <div className={v.portfolioMiniFrame} aria-hidden="true">
                       <PortfolioPreview profile={sample} template={tpl.id} isMiniature />
@@ -251,11 +246,11 @@ export function Landing({ all = false, demos }) {
           </>
         ) : (
           <>
-            <div className={v.intro}>
+            <div className={v.showcase}>
               <header>
-                <h1>Build your career. Not just your resume.</h1>
+                <h1>Land more interviews with <br />CareerSphere’s AI Resume Builder</h1>
                 <p>
-                  One profile. Professional resumes, CVs, cover letters, portfolios and career opportunities.
+                  Build an ATS-ready resume from your Master Profile. Tailor it to a job, create a matching cover letter and publish your portfolio.
                 </p>
                 <div className={s.row}>
                   <Link className={s.primary} href={buildHref}>
@@ -263,18 +258,22 @@ export function Landing({ all = false, demos }) {
                   </Link>
                   <Link href={importHref}>Import Existing Resume</Link>
                 </div>
+                <small>✓ Review every AI suggestion　 ✓ Download as PDF</small>
               </header>
               <HeroDemo />
             </div>
-            <Workflow steps={demos} />
-            <section aria-label="Resume Templates">
-              <div className={v.section}>
-                <h2>Resume Templates</h2>
-                <Link href="/templates">Explore All Templates →</Link>
-              </div>
+            <section className={v.collection} aria-label="Resume Templates">
+              <h2>Pick a template and build your resume in minutes</h2>
               <TemplateCarousel />
+              <ul className={v.benefits}>
+                <li><CheckCircle2 />ATS-friendly layouts</li>
+                <li><Palette />Custom fonts and colors</li>
+                <li><Columns2 />One or two columns</li>
+              </ul>
+              <Link href="/templates">Browse Resume &amp; CV Templates →</Link>
             </section>
-            <div className={v.intro} aria-label="Online Portfolio Builder">
+            <Workflow steps={demos} />
+            <div className={v.showcase} aria-label="Online Portfolio Builder">
               <header>
                 <h2>Your resume deserves its own website.</h2>
                 <p>
@@ -284,17 +283,15 @@ export function Landing({ all = false, demos }) {
                   <Link className={s.primary} href={portfolioHref}>
                     Create My Portfolio →
                   </Link>
-                  <Link href="/templates?type=portfolio">Explore Portfolio Templates →</Link>
+
                 </div>
               </header>
               <PortfolioHeroDemo />
             </div>
-            <section aria-label="Portfolio Templates">
-              <div className={v.section}>
-                <h2>Portfolio Templates</h2>
-                <Link href="/templates?type=portfolio">Explore All Templates →</Link>
-              </div>
+            <section className={v.collection} aria-label="Portfolio Templates">
+              <h2>Choose a style for your portfolio</h2>
               <PortfolioCarousel />
+              <Link href="/templates?type=portfolio">Browse Portfolio Templates →</Link>
             </section>
             <section className={v.paths} aria-label="Explore career tools">
               {[

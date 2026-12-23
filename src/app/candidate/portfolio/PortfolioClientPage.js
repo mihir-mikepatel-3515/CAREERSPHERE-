@@ -91,6 +91,7 @@ export default function PortfolioPage() {
 
   const [selectedTemplate, setSelectedTemplate] = useState("wix-web-dev");
   const [activeFilter, setActiveFilter] = useState("All");
+  const [requestedDesign, setRequestedDesign] = useState(null);
   const [templateQuery, setTemplateQuery] = useState("");
   const [viewportMode, setViewportMode] = useState("desktop");
   const [customizations, setCustomizations] = useState(DEFAULT_CUSTOMIZATIONS);
@@ -154,6 +155,8 @@ export default function PortfolioPage() {
     queueMicrotask(() => {
       if (cancelled) return;
       try {
+        const requestedId = new URLSearchParams(window.location.search).get("template");
+        const design = PORTFOLIO_TEMPLATES.find(item => item.id === requestedId);
         const approvedProfile = getProfileData();
         setProfile(approvedProfile);
 
@@ -163,7 +166,7 @@ export default function PortfolioPage() {
         if (!active && approvedProfile && canAccessPortfolio(approvedProfile)) {
           const created = createPortfolioVersion({
             title: `${approvedProfile?.personalInfo?.fullName || "My"} Portfolio`.trim(),
-            selectedTemplate: "wix-web-dev",
+            selectedTemplate: design?.id || "wix-web-dev",
             customizations: DEFAULT_CUSTOMIZATIONS,
           });
           if (created?.portfolio) {
@@ -173,6 +176,9 @@ export default function PortfolioPage() {
         }
         setPortfolios(list);
         loadVersion(active);
+        if (active && design && active.selectedTemplate !== design.id) {
+          setRequestedDesign(design);
+        }
       } finally {
         setReady(true);
       }
@@ -560,6 +566,15 @@ export default function PortfolioPage() {
     <main className="wx-studio-shell wx-minimal-shell">
       {/* Single Streamlined Toolbar */}
       <header className="wx-minimal-topbar">
+        {requestedDesign && (
+          <div className={s.row}>
+            <button type="button" className={s.primary} onClick={() => {
+              handleSelectTemplate(requestedDesign.id);
+              setRequestedDesign(null);
+            }}>Use {requestedDesign.name}</button>
+            <button type="button" onClick={() => setRequestedDesign(null)}>Keep current design</button>
+          </div>
+        )}
         {/* Left: Portfolio Selector Dropdown */}
         <div className="wx-minimal-group" ref={portfolioMenuRef} style={{ position: "relative" }}>
           <button

@@ -5,6 +5,7 @@
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.08);
   overflow: hidden;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   min-width: 0;
 }
@@ -59,6 +60,7 @@
 }
 
 .stage {
+  grid-template-columns: minmax(0, 1fr);
   position: relative;
   padding: 16px;
   min-height: 292px;
@@ -71,6 +73,7 @@
 }
 
 .scene {
+  grid-template-columns: minmax(0, 1fr);
   position: relative;
   display: grid;
   align-content: start;
@@ -415,7 +418,7 @@
 
 .deviceActive {
   background: var(--accent-primary);
-  color: #ffffff;
+  color: var(--text-inverse);
   border-color: var(--accent-primary);
 }
 
@@ -555,6 +558,9 @@
 }
 
 @media (max-width: 640px) {
+  .timeline { flex-wrap: wrap; }
+  .chrome { padding-inline: 9px; }
+  .dots, .playBtn { flex-shrink: 0; }
   .sourceGrid,
   .sectionGrid,
   .siteCards,

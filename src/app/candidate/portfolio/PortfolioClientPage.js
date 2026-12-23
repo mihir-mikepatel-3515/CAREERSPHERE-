@@ -189,7 +189,7 @@ export default function PortfolioPage() {
 
   function handlePublish() {
     if (!canAccessPortfolio(profile)) {
-      setSaveError("Complete 80% of your profile before publishing.");
+      setSaveError("Complete 50% of your profile before publishing.");
       return;
     }
     setSaveError("");
@@ -640,7 +640,7 @@ export default function PortfolioPage() {
             onClick={handleExportPortfolioHtml}
             title="Download standalone HTML portfolio"
           >
-            <Download size={15} /> Export HTML
+            <Download size={15} /> Download Portfolio
           </button>
 
           <button

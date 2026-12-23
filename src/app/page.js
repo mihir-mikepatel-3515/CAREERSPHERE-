@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { Landing } from "./focus/Gallery";
 
 export const metadata = {
-  title: "CareerSphere | Resume Builder, CV Builder and Jobs",
-  description: "Choose a template, build a resume or CV and find jobs.",
+  title: "CareerSphere | One Profile, Complete Career Kit",
+  description:
+    "Build your Master Profile once and create ATS-ready resumes, academic CVs, professional cover letters, a live online portfolio, and discover matching jobs.",
 };
 
 // Discover local clips during rendering so visitors never request missing media.

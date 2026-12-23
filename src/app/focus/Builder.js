@@ -323,6 +323,21 @@ function Summary({ p, change, targetRole }) {
   );
 }
 
+function hasMeaningfulProfile(profile) {
+  if (!profile) return false;
+  const info = profile.personalInfo || {};
+  return Boolean(
+    String(profile.professionalHeadline || "").trim() ||
+    String(profile.professionalSummary || "").trim() ||
+    String(info.mobile || "").trim() ||
+    String(info.city || "").trim() ||
+    (Array.isArray(profile.workExperience) && profile.workExperience.length > 0) ||
+    (Array.isArray(profile.education) && profile.education.length > 0) ||
+    (Array.isArray(profile.technicalSkills) && profile.technicalSkills.length > 0) ||
+    (Array.isArray(profile.projects) && profile.projects.length > 0)
+  );
+}
+
 function Editor({ kind, params }) {
   const reusable = kind === "profile";
   const academic = kind === "cv";
@@ -383,8 +398,30 @@ function Editor({ kind, params }) {
         setMode(reusable ? "edit" : !saved.snapshot ? "legacy" : params.get("print") === "1" ? "preview" : "edit");
         last.current = reusable ? profile.updatedAt : saved?.updatedAt;
       } else {
-        setTemplate(selected?.id || "");
-        setMode(selected ? "start" : "gallery");
+        const chosenTemplate = selected?.id || "";
+        setTemplate(chosenTemplate);
+        const existingProfile = getProfileData();
+        if (chosenTemplate && hasMeaningfulProfile(existingProfile)) {
+          const draft = documentProfile(existingProfile, academic);
+          const snapshot = job ? tailorDocument(draft, job) : draft;
+          setSkillText(skills(snapshot));
+          const createdId = createResumeId();
+          const newDoc = {
+            kind,
+            id: createdId,
+            title: job?.title || "My " + label,
+            jobTarget: job ? { id: job.id, jobId: job.id, title: job.title, company: job.company, description: job.description, sourceUrl: job.sourceUrl, applyUrl: job.applyUrl } : null,
+            selectedTemplate: chosenTemplate,
+            snapshot,
+            createdAt: new Date().toISOString(),
+            customization: {},
+            status: "DRAFT",
+          };
+          save(newDoc);
+          setMode("edit");
+        } else {
+          setMode(chosenTemplate ? "start" : "gallery");
+        }
       }
     });
     return () => window.removeEventListener("resize", resize);
@@ -443,7 +480,7 @@ function Editor({ kind, params }) {
     });
     return true;
   }
-  function start(source) {
+  function start(source, overrideTemplate = "") {
     const draft = documentProfile(source, academic);
     const snapshot = job && source ? tailorDocument(draft, job) : draft;
     setSkillText(skills(snapshot));
@@ -453,7 +490,7 @@ function Editor({ kind, params }) {
       id,
       title: job?.title || "My " + label,
       jobTarget: job ? { id: job.id, jobId: job.id, title: job.title, company: job.company, description: job.description, sourceUrl: job.sourceUrl, applyUrl: job.applyUrl } : null,
-      selectedTemplate: template,
+      selectedTemplate: overrideTemplate || template,
       snapshot,
       createdAt: new Date().toISOString(),
       customization: {},
@@ -531,30 +568,50 @@ function Editor({ kind, params }) {
           profile={p}
           choose={(id) => {
             setTemplate(id);
-            if (doc) save({ ...doc, selectedTemplate: id });
-            setMode(doc ? "edit" : "start");
+            if (doc) {
+              save({ ...doc, selectedTemplate: id });
+              setMode("edit");
+            } else {
+              const existingProfile = getProfileData();
+              if (hasMeaningfulProfile(existingProfile)) {
+                start(existingProfile, id);
+              } else {
+                setMode("start");
+              }
+            }
           }}
         />
       </div>
     );
-  if (mode === "start")
+  if (mode === "start") {
+    const existingProfile = getProfileData();
+    const hasProfile = hasMeaningfulProfile(existingProfile);
     return (
       <div className={s.wrap}>
         <h1>Start your {label}</h1>
         <div className={s.row}>
-          <button className={s.primary} onClick={() => start()}>
-            Start from scratch
-          </button>
-          <button onClick={() => start(getProfileData())}>
-            Use saved profile
-          </button>
+          {hasProfile ? (
+            <button className={s.primary} onClick={() => start(existingProfile)}>
+              Continue with Master Profile →
+            </button>
+          ) : (
+            <>
+              <Link className={s.primary} href="/candidate/profile">
+                Complete Master Profile →
+              </Link>
+              <button onClick={() => start()}>
+                Start from scratch
+              </button>
+            </>
+          )}
           <button onClick={() => setMode("gallery")}>Change template</button>
         </div>
-        <p>Use your approved profile, then choose AI summary or Update from chat to refine your draft. You review every suggestion.</p>
+        <p>Your approved Master Profile automatically populates your {label} sections. You can customize every detail before downloading.</p>
         {status && <p role="status">{status}</p>}
         <ImportText start={start} />
       </div>
     );
+  }
   if (mode === "preview" || mode === "legacy") {
     const paper = (
       <Paper
@@ -818,15 +875,33 @@ function Editor({ kind, params }) {
               />
             </label>
             {p.personalInfo.profilePhoto && (
-              <button
-                onClick={() =>
-                  change({
-                    personalInfo: { ...p.personalInfo, profilePhoto: "" },
-                  })
-                }
-              >
-                Remove photo from draft
-              </button>
+              <>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={doc.customization?.showPhoto !== false}
+                    onChange={(e) =>
+                      save({
+                        ...doc,
+                        customization: {
+                          ...doc.customization,
+                          showPhoto: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  Show Profile Photo
+                </label>
+                <button
+                  onClick={() =>
+                    change({
+                      personalInfo: { ...p.personalInfo, profilePhoto: "" },
+                    })
+                  }
+                >
+                  Remove photo from draft
+                </button>
+              </>
             )}
           </details>
         </section>
@@ -881,12 +956,15 @@ function Editor({ kind, params }) {
       <div className={s.row + " " + s.actionBar} inert={uploading}>
         <button disabled={!step} onClick={() => move(step - 1)}>← Previous</button>
         {step < steps.length - 1 ? (
-          <button className={s.primary} onClick={advance}>Save &amp; Continue: {steps[step + 1]} →</button>
+          <>
+            <button type="button" onClick={() => move(step + 1)}>Skip section</button>
+            <button className={s.primary} onClick={advance}>Save &amp; Continue: {steps[step + 1]} →</button>
+          </>
         ) : reusable ? (
           <Link className={s.primary} href={progress.resumeUnlocked ? "/candidate/resume" : "/candidate/dashboard"}>
             {progress.resumeUnlocked ? "Create resume" : "Back to dashboard"} →
           </Link>
-        ) : <button className={s.primary} onClick={expand}>Review document →</button>}
+        ) : <button className={s.primary} onClick={expand}>Review &amp; Export →</button>}
       </div>
       {reusable && status === "Profile saved" && progress.resumeUnlocked &&
         <NextStep message="Your profile is ready" href="/candidate/resume" action="Create an ATS resume" />}

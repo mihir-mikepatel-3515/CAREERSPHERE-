@@ -14,6 +14,7 @@ import {
   Eye,
   Pencil,
   Trash2,
+  PlusCircle,
 } from "lucide-react";
 import { completedCount } from "@/lib/jobs/completion.mjs";
 import { Journey, Empty } from "./Guidance";
@@ -55,7 +56,6 @@ function formatDate(value) {
 
 function BuilderGate({ section, children }) {
   const [details, setDetails] = useState(null);
-  const dialog = useRef(null);
   useEffect(() => {
     function refresh() { setDetails(getProfileCompletionDetails()); }
     refresh();
@@ -71,22 +71,39 @@ function BuilderGate({ section, children }) {
   const thresholds = getUnlockThresholds();
   const minimum = section === "portfolio" ? thresholds.portfolio : thresholds.resume;
   const locked = details && details.percentage < minimum;
-  useEffect(() => {
-    if (locked) dialog.current?.showModal();
-  }, [locked]);
   if (!details) return <p role="status">Checking profile completion…</p>;
   if (!locked) return children;
+  const pct = Math.min(100, Math.max(0, Number(details.percentage) || 0));
   return (
-    <>
-      <button className={s.primary} onClick={() => dialog.current.showModal()}>View profile requirements</button>
-      <dialog ref={dialog} className={s.gate} aria-labelledby="completion-title">
-        <h2 id="completion-title">Please complete at least {minimum}% of your profile to continue.</h2>
-        <p>Your profile is {details.percentage}% complete. You can add the following details.</p>
-        <ul>{details.incompleteSections.slice(0, 4).map(({ label }) => <li key={label}>{label}</li>)}</ul>
-        <Link className={s.primary} href="/candidate/profile">Complete Profile</Link>{" "}
-        <Link href="/candidate/dashboard">Dashboard</Link>
-      </dialog>
-    </>
+    <section className={s.gateCard} aria-labelledby="completion-title">
+      <h2 id="completion-title">Please complete at least {minimum}% of your profile to continue.</h2>
+      <p style={{ color: "var(--text-secondary)", margin: 0 }}>
+        Your profile is currently {pct}% complete. Add a few more details to reach the {minimum}% target.
+      </p>
+      <div className={s.gateProgress}>
+        <div className={s.gateProgressHead}>
+          <span className={s.gateBadge}>{pct}% complete</span>
+          <small style={{ color: "var(--text-secondary)" }}>Target: {minimum}%</small>
+        </div>
+        <div className={s.gateBar} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <div className={s.gateFill} style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      {details.incompleteSections.length > 0 && (
+        <ul className={s.gateList}>
+          {details.incompleteSections.slice(0, 5).map(({ label }) => (
+            <li key={label}>
+              <PlusCircle size={15} aria-hidden="true" />
+              <span>{label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={s.gateActions}>
+        <Link className={s.gatePrimary} href="/candidate/profile">Complete Profile</Link>
+        <Link className={s.gateSecondary} href="/candidate/dashboard">Dashboard</Link>
+      </div>
+    </section>
   );
 }
 
@@ -165,7 +182,7 @@ function MemberWorkspace({ children }) {
           <ReviewContext.Provider value={[...review, ...conversation]}>
             {path === "/candidate/profile" ? (
               <ProfileReview pending={proposals.length > 0}>{children}</ProfileReview>
-            ) : ["resume", "cv", "portfolio"].includes(path.split("/")[2]) ? (
+            ) : ["resume", "cv", "cover-letters", "portfolio"].includes(path.split("/")[2]) ? (
               <BuilderGate section={path.split("/")[2]}>{children}</BuilderGate>
             ) : children}
           </ReviewContext.Provider>
@@ -208,8 +225,8 @@ export default function Library() {
       );
       setApps(getApplications());
       setMaterials({
-        letter: listCoverLetters().some(item => item.body?.trim()),
-        published: getPortfolioCollection().portfolios.some(item => item.publicSlug && item.publishedAt),
+        coverLetters: listCoverLetters(),
+        portfolios: getPortfolioCollection().portfolios || [],
       });
     } else {
       setDocs([]);
@@ -252,8 +269,15 @@ export default function Library() {
       <div>
         <h1>Welcome back{displayName ? `, ${displayName}` : ""}</h1>
       </div>
-      {progress && docs && <Journey progress={progress}
-        documentReady={docs.length > 0} applied={completedCount(apps) > 0} {...materials} />}
+      {progress && docs && (
+        <Journey
+          progress={progress}
+          profile={profile}
+          docs={docs}
+          coverLetters={materials.coverLetters || []}
+          portfolios={materials.portfolios || []}
+        />
+      )}
       <DashboardChat onProfileUpdated={refresh} returning={Boolean(progress?.percentage || profile?.updatedAt)} />
 
       <section id="my-documents" className={s.box} aria-label="My Documents">

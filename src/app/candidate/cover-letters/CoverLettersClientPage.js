@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { NextStep, Strength } from "../../focus/Guidance";
+import DownloadPdf from "@/app/focus/DownloadPdf";
 import s from "../../focus/Focus.module.css";
 import { useSearchParams } from "next/navigation";
 import {
@@ -545,13 +546,13 @@ function CoverLetterStudioContent() {
             >
               <Download size={15} /> Word (.doc)
             </button>
-            <button
-              type="button"
+            <DownloadPdf
+              doc={activeLetter}
+              type="cover-letter"
+              candidateName={profile?.personalInfo?.fullName || activeLetter?.senderName || ""}
+              label="Download PDF"
               className="resume-secondary-button"
-              onClick={() => window.print()}
-            >
-              <Printer size={15} /> PDF
-            </button>
+            />
           </div>
         </header>
 
@@ -871,13 +872,13 @@ function CoverLetterStudioContent() {
               >
                 <Download size={14} /> Word (.doc)
               </button>
-              <button
-                type="button"
+              <DownloadPdf
+                doc={activeLetter}
+                type="cover-letter"
+                candidateName={profile?.personalInfo?.fullName || activeLetter?.senderName || ""}
+                label="Download PDF"
                 className="resume-secondary-button"
-                onClick={() => window.print()}
-              >
-                <Printer size={14} /> PDF
-              </button>
+              />
               <button
                 type="button"
                 className="cs-wizard-modal-close"

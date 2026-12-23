@@ -29,6 +29,36 @@ test("homepage walkthrough advances, pauses, wraps and routes visitors to regist
   await expect(steps.nth(2)).toHaveAttribute("aria-pressed", "true");
 });
 
+test("landing page hero, templates strip, and FAQ accordion order and accessibility", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /necessary only/i }).click();
+  const h1 = page.locator("h1");
+  await expect(h1).toHaveText("One Profile, Complete Career Kit");
+  const workflowHeading = page.getByRole("heading", { name: /How CareerSphere Works/i });
+  const templatesHeading = page.getByRole("heading", { name: /ATS-Ready Resume & CV Templates/i });
+  const faqHeading = page.getByRole("heading", { name: /Frequently Asked Questions/i });
+  await expect(workflowHeading).toBeVisible();
+  await expect(templatesHeading).toBeVisible();
+  await expect(faqHeading).toBeVisible();
+
+  const positions = await page.evaluate(() => ({
+    h1Top: document.querySelector("h1")?.getBoundingClientRect().top ?? 0,
+    workflowTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("How CareerSphere Works"))?.getBoundingClientRect().top ?? 0,
+    templatesTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("ATS-Ready Resume & CV Templates"))?.getBoundingClientRect().top ?? 0,
+    faqTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("Frequently Asked Questions"))?.getBoundingClientRect().top ?? 0,
+  }));
+  expect(positions.h1Top).toBeLessThan(positions.workflowTop);
+  expect(positions.workflowTop).toBeLessThan(positions.templatesTop);
+  expect(positions.templatesTop).toBeLessThan(positions.faqTop);
+
+  const faqButtons = page.locator("section[aria-labelledby=\"landing-faq-title\"] button");
+  await expect(faqButtons).toHaveCount(6);
+  await expect(faqButtons.nth(0)).toHaveAttribute("aria-expanded", "true");
+  await faqButtons.nth(1).click();
+  await expect(faqButtons.nth(1)).toHaveAttribute("aria-expanded", "true");
+  await expect(faqButtons.nth(0)).toHaveAttribute("aria-expanded", "false");
+});
+
 test("mobile walkthrough respects reduced motion and stays within the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: "reduce" });

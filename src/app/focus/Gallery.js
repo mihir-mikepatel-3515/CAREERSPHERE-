@@ -7,7 +7,9 @@ import {
   BriefcaseBusiness,
   Search,
   Download,
+  ChevronDown,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import Workflow from "./Workflow";
 import v from "./Welcome.module.css";
 import { useWebsite } from "@/context/Website";
@@ -132,9 +134,80 @@ export function Gallery({ type, choose, small = false, profile }) {
     </div>
   );
 }
+const LANDING_FAQS = [
+  {
+    q: "Is CareerSphere free to use?",
+    a: "Yes. You can build your Master Profile, create ATS-ready resumes, academic CVs, and cover letters, publish an online portfolio, and search jobs on CareerSphere without paid plans.",
+  },
+  {
+    q: "How does the Master Profile work?",
+    a: "You enter or extract your career details once into your Master Profile and approve every change before saving. Your approved profile then populates your resumes, CVs, cover letters, and portfolio automatically.",
+  },
+  {
+    q: "Are CareerSphere resumes ATS-friendly?",
+    a: "CareerSphere formats resumes and CVs with clean semantic headings, selectable text, and structured sections designed for standard Applicant Tracking Systems.",
+  },
+  {
+    q: "Can I download my resume, CV, and cover letter as a PDF?",
+    a: "Yes. Once your Master Profile reaches 50% completion, you can export your saved resumes, CVs, and cover letters as downloadable PDF files.",
+  },
+  {
+    q: "Can I publish my own online portfolio?",
+    a: "Yes. After reaching 50% Master Profile completion, you can customize your Online Portfolio, publish a shareable link, or download a self-contained HTML copy.",
+  },
+  {
+    q: "How much of my Master Profile must I complete before using the Career Kit?",
+    a: "You need at least 50% Master Profile completion to unlock the Resume Builder, CV Builder, Cover Letter Builder, and Online Portfolio. Job search is always open.",
+  },
+];
+
+function FaqAccordion() {
+  const [openIndex, setOpenIndex] = useState(0);
+  return (
+    <section className={v.faqSection} aria-labelledby="landing-faq-title">
+      <h2 id="landing-faq-title">Frequently Asked Questions</h2>
+      <div className={v.faqList}>
+        {LANDING_FAQS.map((item, index) => {
+          const isOpen = openIndex === index;
+          const panelId = `landing-faq-panel-${index}`;
+          const btnId = `landing-faq-btn-${index}`;
+          return (
+            <div key={item.q} className={v.faqItem}>
+              <button
+                id={btnId}
+                type="button"
+                className={v.faqTrigger}
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => setOpenIndex(isOpen ? -1 : index)}
+              >
+                <span>{item.q}</span>
+                <ChevronDown
+                  size={18}
+                  aria-hidden="true"
+                  className={isOpen ? v.faqChevronOpen : v.faqChevron}
+                />
+              </button>
+              <div
+                id={panelId}
+                role="region"
+                aria-labelledby={btnId}
+                hidden={!isOpen}
+                className={v.faqPanel}
+              >
+                <p>{item.a}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function Landing({ all = false, demos }) {
-  const copy = useWebsite();
-  const legacy = /portfolio|cover letter/i.test(copy.accent + copy.description);
+  const { currentUser } = useAuth();
+  const primaryHref = currentUser ? "/candidate/dashboard" : "/register";
   return (
     <div className={s.public}>
       <main className={s.wrap}>
@@ -142,40 +215,37 @@ export function Landing({ all = false, demos }) {
           <>
             <h1>Resume and CV templates</h1>
             <p>Choose a design to get started. You can change it later.</p>
+            <Gallery />
           </>
         ) : (
-          <div className={v.intro}>
-            <header>
-              <h1>
-                {legacy
-                  ? "Build Your Professional Resume & CV"
-                  : copy.title + " " + copy.accent}
-              </h1>
-              <p>
-                {legacy
-                  ? "Create a resume or CV in minutes, choose a template and discover your next job opportunity."
-                  : copy.description}
-              </p>
-              <div className={s.row}>
-                <Link className={s.primary} href="/candidate/resume">
-                  Create My Resume
-                </Link>
-                <Link href="/candidate/cv">Create CV</Link>
-                <Link href="/jobs">Find Jobs</Link>
+          <>
+            <div className={v.intro}>
+              <header>
+                <h1>One Profile, Complete Career Kit</h1>
+                <p>
+                  Build your Master Profile once and create ATS-ready resumes, academic CVs, professional cover letters, and a live online portfolio. Discover matching job opportunities and manage your entire career journey in one place.
+                </p>
+                <div className={s.row}>
+                  <Link className={s.primary} href={primaryHref}>
+                    Get Started Free →
+                  </Link>
+                  <Link href="/templates">Explore Templates →</Link>
+                  <Link href="/jobs">Find Jobs</Link>
+                </div>
+              </header>
+              <Demo />
+            </div>
+            <Workflow steps={demos} />
+            <section aria-label="ATS-Ready Resume and CV Templates">
+              <div className={v.section}>
+                <h2>ATS-Ready Resume &amp; CV Templates</h2>
+                <Link href="/templates">Explore All Templates →</Link>
               </div>
-              <Link href="/templates">Explore Templates →</Link>
-            </header>
-            <Demo />
-          </div>
+              <Gallery small />
+            </section>
+            <FaqAccordion />
+          </>
         )}
-        {!all && (
-          <div className={v.section}>
-            <h2>Resume & CV templates</h2>
-            <Link href="/templates">View all templates →</Link>
-          </div>
-        )}
-        <Gallery small={!all} />
-        {!all && <Workflow steps={demos} />}
       </main>
       <Footer />
     </div>

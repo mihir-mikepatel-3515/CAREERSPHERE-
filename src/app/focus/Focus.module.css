@@ -444,7 +444,7 @@
   color: var(--accent-primary);
   border-color: currentColor;
 }
-.journey { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; }
+.journey { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 0; }
 .journey a {
   position: relative;
   display: grid;
@@ -583,10 +583,436 @@
 .wrap .journey a, .wrap .nextStep a, .wrap .empty a { text-decoration: none; }
 .wrap .nextStep a, .wrap .empty a { color: var(--accent-primary); }
 .wrap .assistant { padding: 16px; gap: 12px; }
-.assistant form textarea { min-height: 68px; }
-.assistant form button[type=submit] { color: var(--accent-primary); justify-content: center; }
-@media (min-width: 1001px) {
-  .assistant form { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.entryOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.entryOptions .line,
+.entryOptions a {
+  padding: 7px 12px;
+  font-size: 13px;
+  border-radius: 9999px;
+}
+.entryTabActive {
+  background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-surface)) !important;
+  border-color: var(--accent-primary) !important;
+  color: var(--accent-primary) !important;
+}
+.composer {
+  display: grid;
+  gap: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--input-bg, var(--bg-app));
+  padding: 12px 14px 10px;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.composer:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 16%, transparent);
+}
+.box .composer .composerTextarea {
+  width: 100%;
+  min-height: 54px;
+  max-height: 240px;
+  resize: none;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 0;
+  outline: none;
+}
+.box .composer .composerTextarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.box .composer .composerTextarea::placeholder {
+  color: color-mix(in srgb, var(--text-secondary) 72%, transparent);
+}
+.composerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent);
+}
+.composerLeft,
+.composerRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.attachWrap {
+  position: relative;
+}
+.iconBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+}
+.iconBtn:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+.iconBtn[data-active="true"] {
+  border-color: #dc2626;
+  color: #dc2626;
+}
+.attachMenu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  min-width: 196px;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+}
+.attachMenu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.attachMenu button:hover {
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-surface));
+}
+.box .composer .agentSelectWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+  border-radius: 9999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.box .composer .agentSelectWrap select {
+  appearance: none;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 20px 0 0;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+}
+.agentChevron {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+  color: var(--text-secondary);
+}
+.wordCounter {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.wordCounter[data-tone="amber"] {
+  color: #d97706;
+  font-weight: 600;
+}
+.wordCounter[data-tone="red"] {
+  color: #dc2626;
+  font-weight: 700;
+}
+.extractBtn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--accent-primary, #2563eb);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.extractBtn:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+.extractBtn:disabled {
+  background: color-mix(in srgb, var(--text-secondary) 22%, var(--bg-surface));
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+.spin {
+  animation: cs-spin 0.9s linear infinite;
+}
+@keyframes cs-spin {
+  to { transform: rotate(360deg); }
+}
+.gateCard {
+  max-width: 520px;
+  margin: 48px auto;
+  padding: 32px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  display: grid;
+  gap: 16px;
+}
+.gateCard h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.gateProgress {
+  display: grid;
+  gap: 8px;
+}
+.gateProgressHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gateBadge {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent-primary, #2563eb) 14%, var(--bg-surface));
+  color: var(--accent-primary, #2563eb);
+}
+.gateBar {
+  height: 8px;
+  width: 100%;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--text-secondary) 16%, var(--bg-surface));
+  overflow: hidden;
+}
+.gateFill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--accent-primary, #2563eb);
+  transition: width 0.25s ease;
+}
+.gateList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gateList li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.gateList svg {
+  color: var(--accent-primary, #2563eb);
+  flex-shrink: 0;
+}
+.gateActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.gatePrimary {
+  background: #2563eb;
+  color: #ffffff;
+  padding: 10px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s;
+}
+.gatePrimary:hover {
+  background: #1d4ed8;
+}
+.gateSecondary {
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid var(--border-subtle);
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gateSecondary:hover {
+  background: var(--bg-app);
+}
+.stageCard,
+.stageBanner {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+}
+.stageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stageBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stageEyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+.stageNum,
+.stageCheckDone {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.stageNum {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.stageCheckDone {
+  background: var(--accent-primary, #2563eb);
+  color: #ffffff;
+}
+.kitGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.kitCard {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+}
+.kitCard[aria-disabled="true"] {
+  opacity: 0.78;
+}
+.kitCard p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.kitTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kitStatusReady,
+.kitStatusDone,
+.kitStatusLocked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 9999px;
+}
+.kitStatusReady {
+  background: color-mix(in srgb, var(--accent-primary, #2563eb) 14%, var(--bg-surface));
+  color: var(--accent-primary, #2563eb);
+}
+.kitStatusDone {
+  background: color-mix(in srgb, #16a34a 14%, var(--bg-surface));
+  color: #15803d;
+}
+.kitStatusLocked {
+  background: color-mix(in srgb, var(--text-secondary) 14%, var(--bg-surface));
+  color: var(--text-secondary);
+}
+.kitActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.kitActions .line {
+  padding: 6px 11px;
+  font-size: 12.5px;
+}
+@media (max-width: 900px) {
+  .kitGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .kitGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Keep the candidate controls legible against the app's dark theme. */

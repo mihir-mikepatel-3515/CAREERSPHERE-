@@ -6,14 +6,9 @@ import {
   GraduationCap,
   BriefcaseBusiness,
   Search,
-  LayoutTemplate,
-  PenLine,
-  Eye,
   Download,
-  ArrowRight,
-  Backpack,
-  BookOpen,
 } from "lucide-react";
+import Workflow from "./Workflow";
 import v from "./Welcome.module.css";
 import { useWebsite } from "@/context/Website";
 import Link from "next/link";
@@ -137,7 +132,7 @@ export function Gallery({ type, choose, small = false, profile }) {
     </div>
   );
 }
-export function Landing({ all = false }) {
+export function Landing({ all = false, demos }) {
   const copy = useWebsite();
   const legacy = /portfolio|cover letter/i.test(copy.accent + copy.description);
   return (
@@ -180,7 +175,7 @@ export function Landing({ all = false }) {
           </div>
         )}
         <Gallery small={!all} />
-        {!all && <Journey />}
+        {!all && <Workflow steps={demos} />}
       </main>
       <Footer />
     </div>
@@ -361,44 +356,6 @@ function Demo() {
       ) : (
         <p>No designs available</p>
       )}
-    </section>
-  );
-}
-function Journey() {
-  return (
-    <section className={v.journey}>
-      <h2>From first draft to PDF</h2>
-      <div>
-        {[
-          [LayoutTemplate, "Choose template"],
-          [PenLine, "Add information"],
-          [Eye, "Preview document"],
-          [Download, "Download PDF"],
-        ].map(([Icon, title], i) => (
-          <div key={title}>
-            <Icon />
-            {title}
-            {i < 3 && <ArrowRight aria-hidden />}
-          </div>
-        ))}
-      </div>
-      <div className={v.people}>
-        {[
-          [Backpack, "Students"],
-          [GraduationCap, "Graduates"],
-          [BriefcaseBusiness, "Professionals"],
-          [Search, "Job seekers"],
-          [BookOpen, "Academics"],
-        ].map(([Icon, title]) => (
-          <span key={title}>
-            <Icon size={18} />
-            {title}
-          </span>
-        ))}
-      </div>
-      <Link className={s.primary} href="/candidate/resume">
-        Start a resume →
-      </Link>
     </section>
   );
 }

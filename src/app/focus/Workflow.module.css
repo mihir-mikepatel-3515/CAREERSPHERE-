@@ -1,0 +1,206 @@
+.workflow {
+  --tint: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-surface));
+  --edge: color-mix(in srgb, var(--accent-primary) 32%, var(--border-subtle));
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 20px;
+  padding: clamp(24px, 4vw, 54px) 0 20px;
+  color: var(--text-primary);
+}
+.workflow header { display: grid; text-align: center; gap: 10px; }
+.workflow header h2 { font-size: clamp(24px, 2.45vw, 32px); line-height: 1.2; letter-spacing: -.035em; text-wrap: balance; }
+.workflow header p { font-size: 16px; text-wrap: balance; }
+.showcase {
+  display: grid;
+  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+  gap: clamp(16px, 3vw, 34px);
+  align-items: center;
+  margin-top: 8px;
+}
+.steps { display: grid; gap: 9px; min-width: 0; }
+.workflow button, .workflow .start {
+  cursor: pointer;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  font: inherit;
+  border-radius: 12px;
+  transition: border-color .2s, background-color .2s;
+}
+.steps button {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 16px 14px;
+  align-items: flex-start;
+  text-align: left;
+  overflow: hidden;
+}
+.workflow strong { font-size: 15px; line-height: 1.35; font-weight: 680; display: block; }
+.workflow small { display: block; font-size: 13px; line-height: 1.5; color: var(--text-secondary); margin-top: 4px; }
+.steps button[aria-pressed=true] { background: var(--tint); border-color: var(--edge); }
+.workflow button:hover, .workflow button:focus-visible { border-color: var(--accent-primary); }
+.icon, .identity b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex: none;
+  background: var(--bg-app);
+  color: var(--accent-primary);
+}
+.steps button[aria-pressed=true] .icon, .workflow .start {
+  background: var(--accent-primary);
+  color: var(--bg-surface) !important;
+}
+.timer {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--accent-primary);
+  transform-origin: left;
+  animation: fill var(--cycle) linear both;
+  animation-play-state: var(--play-state);
+}
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.frame {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+.chrome, .controls, .controls button, .identity, .line, .entry, .query, .job, .address, .job small, .templates small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.chrome { padding: 13px 16px; gap: 5px; font-size: 13px; border-bottom: 1px solid var(--border-subtle); }
+.chrome span { width: 8px; height: 8px; border-radius: 50%; background: var(--border-subtle); }
+.chrome b { margin-left: 9px; }
+.chrome small { margin: 0 0 0 auto; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.controls { padding: 10px 16px; border-top: 1px solid var(--border-subtle); }
+.controls span { margin-right: auto; color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.controls button { justify-content: center; min-width: 40px; min-height: 40px; padding: 0 9px; font-size: 13px; font-weight: 600; gap: 6px; }
+.controls button:nth-of-type(2) { min-width: 88px; }
+.stage {
+  height: 350px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 90% 0%, var(--tint), transparent 70%), var(--bg-app);
+}
+.stage video { width: 100%; height: 350px; object-fit: contain; }
+.scene {
+  width: min(86%, 390px);
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  align-content: center;
+  font-size: 14px;
+  animation: appear .32s ease-out;
+}
+@keyframes appear { from { opacity: .4; transform: translateY(5px); } }
+.scene > *, .scene > * * { min-width: 0; }
+.steps button > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.scene small { margin-top: 1px; font-size: 12px; }
+.scene svg { color: var(--accent-primary); flex-shrink: 0; }
+.panel, .identity, .site, .query, .job {
+  background: var(--bg-surface);
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+}
+.identity b { border-radius: 50%; background: var(--tint); }
+.line > :last-child, .job > :last-child, .query span { margin-left: auto; }
+.meter { height: 7px; border-radius: 5px; overflow: hidden; background: var(--border-subtle); margin: 16px 0 10px; }
+.meter div { background: var(--accent-primary); height: 100%; width: 90%; transform-origin: left; animation: grow 3.6s ease-out both; }
+@keyframes grow { from { transform: scaleX(.25); } }
+.entry { padding: 9px 0; font-size: 13px; }
+.entry svg { animation: check .45s ease-out calc(.6s + var(--order) * 1s) both; }
+@keyframes check { from { opacity: .18; transform: scale(.65); } }
+
+.documents { display: grid; grid-template-columns: 30% 1fr; gap: 14px; align-items: center; }
+.templates { display: grid; gap: 12px; }
+.templates span, .badge, .query span {
+  font-size: 12px;
+  padding: 7px;
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+.templates span { border: 1px solid var(--border-subtle); }
+.templates span:first-of-type { animation: selectTemplate 2.4s step-end; }
+.templates span:nth-of-type(2) { animation: selectTemplate 2.6s step-end 2.4s forwards; }
+@keyframes selectTemplate { 0%, 99% { border-color: var(--accent-primary); } }
+.paperStack { display: grid; }
+.sheet {
+  grid-area: 1/1;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 4px;
+  height: 292px;
+  padding: 22px 16px;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--text-primary) 12%, transparent);
+}
+.sheet > span { display: block; font-size: 15px; font-weight: 700; }
+.sheet > span + span { font-size: 12px; font-weight: 500; padding-bottom: 9px; border-bottom: 2px solid var(--accent-primary); }
+.sheet b { display: block; margin: 14px 0 6px; text-transform: uppercase; font-size: 10px; letter-spacing: .08em; }
+.sheet:last-child { animation: switchTemplate .45s ease-out 2.2s both; font-family: Georgia, serif; text-align: center; }
+@keyframes switchTemplate { from { transform: translateX(20%); opacity: 0; } }
+.scene i { display: block; height: 5px; border-radius: 4px; margin-top: 8px; background: var(--border-subtle); }
+.sheet i { background: #dce3ed; }
+.scene i:last-child { width: 67%; }
+.panel > small { margin-top: 13px; }
+.site { border-color: var(--edge); }
+.site .identity { padding: 14px 0; border: 0; }
+.badge, .address { animation: publish .55s 1.5s both; }
+.address { font-size: 13px; color: var(--accent-primary); }
+@keyframes publish { from { transform: translateY(6px); opacity: .15; } }
+.query { padding: 10px; font-weight: 600; font-size: 13px; }
+.query span { animation: check .5s 1s both; }
+.results { display: grid; gap: 9px; animation: filter 1s 1.5s both; }
+.job { padding: 12px; }
+.job small { gap: 4px; }
+.job:first-child { animation: remove 1s 1.5s both; }
+@keyframes filter { to { transform: translateY(-40px); } }
+@keyframes remove { to { opacity: 0; transform: translateX(40px); } }
+.scene :is(.meter div, .entry svg, .templates span, .sheet, .badge, .address, .query span, .results, .job) {
+  animation-play-state: var(--play-state);
+}
+.workflow .audience { text-align: center; font-size: 14px; text-wrap: balance; }
+.workflow .start { justify-self: center; padding: 13px 23px; text-decoration: none; font-weight: 650; border: none; }
+.workflow .start:hover { background: var(--accent-hover); }
+@media (max-width: 800px) {
+  .showcase { grid-template-columns: minmax(0,1fr); max-width: 560px; width: 100%; justify-self: center; }
+  .steps button { padding: 11px; }
+  .steps button[aria-pressed=false] small { display: none; }
+  .steps button[aria-pressed=false] { align-items: center; }
+}
+@media (max-width: 480px) {
+  .scene { width: 92%; }
+  .workflow strong { font-size: 14px; }
+  .workflow header p { font-size: 14px; }
+  .templates span { font-size: 11px; padding: 6px; }
+  .documents { grid-template-columns: 34% 1fr; gap: 10px; }
+  .panel, .identity, .site, .job { padding: 11px; }
+  .controls { padding: 10px; gap: 6px; }
+  .query { font-size: 12px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Global reduced-motion styles shorten animation durations. Keep the clock
+     at five seconds if the visitor explicitly chooses playback. */
+  .timer { animation-duration: var(--cycle) !important; opacity: 0; }
+  .workflow button, .workflow .start { transition: none; }
+  .scene, .scene * { animation: none !important; }
+  .sheet:first-child { visibility: hidden; }
+  .job:first-child { display: none; }
+}
+
+.stage[data-still=true] .scene * { animation: none; }
+.stage[data-still=true] .job:first-child { display: none; }
+.stage[data-still=true] .sheet:first-child { visibility: hidden; }

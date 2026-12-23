@@ -39,10 +39,7 @@
 .section,
 .dialog > div:first-child,
 .footer,
-.footer a,
-.journey > div,
-.journey span,
-.journey > div > div {
+.footer a {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -196,29 +193,8 @@
   font-size: 15px;
   justify-self: start;
 }
-.journey {
-  text-align: center;
-  display: grid;
-  gap: 22px;
-  justify-items: center;
-  padding-block: 24px;
-}
-.journey > div {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 20px;
-}
-.journey svg,
 .footer svg {
   color: var(--accent-primary);
-}
-.journey > div > div svg:last-child {
-  margin-left: 12px;
-}
-.people span {
-  flex-direction: column;
-  font-size: 13px;
-  color: var(--text-secondary);
 }
 .footer {
   border-top: 1px solid var(--border-subtle);
@@ -255,14 +231,6 @@
   .demo {
     width: min(100%, 540px);
     justify-self: center;
-  }
-  .journey > div:first-of-type,
-  .journey > div > div {
-    flex-direction: column;
-  }
-  .journey > div > div svg:last-child {
-    transform: rotate(90deg);
-    margin: 0;
   }
   .footer nav {
     grid-template-columns: repeat(2, 1fr);

@@ -2,6 +2,7 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  serverExternalPackages: ["playwright-core"],
   distDir: process.env.NODE_ENV === "development" && process.env.NEXT_DIST_DIR === ".next-manual" ? ".next-manual" : ".next",
   cacheComponents: true,
   partialPrefetching: true,

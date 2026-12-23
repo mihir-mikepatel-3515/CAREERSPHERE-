@@ -40,7 +40,7 @@ function LiveMarkets({ query, location, basePath }) {
         <button type="button" className="cs-secondary-button" disabled={busy} onClick={() => search("in")}>India</button>
         <button type="button" className="cs-secondary-button" disabled={busy} onClick={() => search("worldwide")}>Worldwide remote</button>
       </div>
-      <p role="status">{busy ? "Searching live feeds…" : result?.error || (result ? result.jobs.length + " results on this page" + (result.partial ? " · Some feeds unavailable" : "") : "")}</p>
+      <p role="status">{busy ? "Searching live feeds…" : result?.error || (result ? result.partial ? "Some feeds unavailable" : "" : "")}</p>
       <div className="cs-job-portals-grid">
         {result?.jobs?.map(job => (
           <Link key={job.id} className="cs-job-portal-card" href={basePath + "/" + encodeURIComponent(job.id)}>
@@ -397,16 +397,15 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
 
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 12px" }}>
-        <strong>{Number(data.total || 0).toLocaleString()} jobs found</strong>
         <span style={{ fontSize: 13 }}>
-          Page {page} of {Math.max(1, data.pages || 1)}
+          Page {page}
         </span>
       </div>
 
       <div role="group" aria-label="Job recommendations" style={{ display: "flex", flexWrap:"wrap", gap: 8, marginBottom: 12 }}>
         <button type="button" aria-pressed={activeTab === "all"} className={activeTab === "all" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("all")}>All Jobs</button>
         <button type="button" aria-pressed={activeTab === "recommended"} className={activeTab === "recommended" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("recommended")}>Recommended for you</button>
-        {getCurrentMember() && <Link className="cs-secondary-button" href="/candidate/jobs/preferences">Job preferences</Link>}
+        {getCurrentMember() && <Link className="cs-secondary-button" href="/candidate/profile">Job preferences</Link>}
       </div>
 
       {error && (

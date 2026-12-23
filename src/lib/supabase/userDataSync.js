@@ -64,10 +64,10 @@ function updateOutbox(userId, entry) {
   storeOutbox(userId, entries);
 }
 
-function removeOutboxEntry(userId, key) {
+function removeOutboxEntry(userId, entry) {
   storeOutbox(
     userId,
-    readOutbox(userId).filter((item) => item.key !== key)
+    readOutbox(userId).filter((item) => item.key !== entry.key || JSON.stringify(item) !== JSON.stringify(entry))
   );
 }
 
@@ -81,22 +81,26 @@ async function sendEntry(userId, entry) {
     ),
   });
   if (!response.ok) return false;
-  removeOutboxEntry(userId, entry.key);
+  removeOutboxEntry(userId, entry);
   return true;
 }
 
-function enqueueEntry(userId, entry) {
-  updateOutbox(userId, entry);
+function serializeWrite(entry, write) {
   const previous = pendingWrites.get(entry.key) || Promise.resolve();
   const next = previous
     .catch(() => null)
-    .then(() => sendEntry(userId, entry))
+    .then(write)
     .catch(() => false);
   pendingWrites.set(entry.key, next);
   next.finally(() => {
     if (pendingWrites.get(entry.key) === next) pendingWrites.delete(entry.key);
   });
   return next;
+}
+
+function enqueueEntry(userId, entry) {
+  updateOutbox(userId, entry);
+  return serializeWrite(entry, () => sendEntry(userId, entry));
 }
 
 function decodeStoredValue(rawValue) {
@@ -153,7 +157,11 @@ function installWriteThrough() {
 
 async function flushOutbox(userId) {
   for (const entry of readOutbox(userId)) {
-    const synced = await sendEntry(userId, entry).catch(() => false);
+    if (pendingWrites.has(entry.key)) continue;
+    const synced = await serializeWrite(entry, () => {
+      const current = readOutbox(userId).find(item => item.key === entry.key);
+      return current ? sendEntry(userId, current) : true;
+    });
     if (!synced) break;
   }
 }
@@ -169,15 +177,18 @@ export async function hydrateSupabaseUserData(userId) {
   const response = await fetch("/api/user-data", { cache: "no-store" }).catch(() => null);
   if (!response?.ok) return { success: false };
   const result = await response.json().catch(() => ({}));
+  if (activeUserId !== String(userId)) return { success: false };
   hydratedUserId = activeUserId;
 
   applyingCloudData = true;
   try {
     for (const row of result.rows || []) {
       if (!isCareerSphereDataKey(row?.data_key)) continue;
-      // Keep existing browser data intact. Import cloud-only keys, while leaving
-      // a local value in place when both stores already contain that key.
-      if (window.localStorage.getItem(row.data_key) !== null) continue;
+      if (!SINGLE_USER_DATA_KEYS.has(row.data_key) && !row.data_key.endsWith("-" + activeUserId)) continue;
+      if (readOutbox(activeUserId).some(entry => entry.key === row.data_key) || pendingWrites.has(row.data_key)) continue;
+      const local = window.localStorage.getItem(row.data_key);
+      if (local !== null && row.data_key !== "careersphere-profile-" + activeUserId &&
+          row.data_key !== "careersphere-resumes-" + activeUserId) continue;
       nativeSetItem.call(
         window.localStorage,
         row.data_key,
@@ -204,9 +215,38 @@ export async function commitProfile(key, value) {
   if (!userId || key !== `careersphere-profile-${userId}`) {
     throw new Error("Profile session unavailable. Please sign in again.");
   }
-  await pendingWrites.get(key);
-  if (!await sendEntry(userId, { key, value }) || userId !== activeUserId) {
+  const entry = { key, value };
+  // Failed approvals stay in review. Never retry them silently on reconnect.
+  const saved = await serializeWrite(entry, async () => {
+    const previous = readOutbox(userId).find(item => item.key === key);
+    if (!await sendEntry(userId, entry) || userId !== activeUserId) return false;
+    if (previous) removeOutboxEntry(userId, previous);
+    if (!readOutbox(userId).some(item => item.key === key)) {
+      nativeSetItem.call(window.localStorage, key, JSON.stringify(value));
+    }
+    return true;
+  });
+  if (!saved) {
     throw new Error("Could not sync your profile. Check your connection and retry.");
   }
-  nativeSetItem.call(window.localStorage, key, JSON.stringify(value));
+}
+
+export async function latestProfileState(userId) {
+  const key = "careersphere-profile-" + userId;
+  await pendingWrites.get(key);
+  const response = await fetch("/api/user-data", { cache: "no-store" });
+  if (!response.ok || activeUserId !== userId) throw new Error("Please reconnect to load your profile.");
+  const { rows } = await response.json();
+  if (activeUserId !== userId) throw new Error("Your session changed. Please reload.");
+  const profile = rows.find(row => row.data_key === key)?.data;
+  if (profile && !pendingWrites.has(key) && !readOutbox(userId).some(item => item.key === key)) {
+    nativeSetItem.call(window.localStorage, key, JSON.stringify(profile));
+  }
+  return Boolean(rows.find(row => row.data_key === "member-login-state")?.data?.returning);
+}
+
+export async function confirmDocumentSave(userId) {
+  const key = "careersphere-resumes-" + userId;
+  const result = await pendingWrites.get(key);
+  return activeUserId === userId && result !== false && !readOutbox(userId).some(item => item.key === key);
 }

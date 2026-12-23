@@ -1,3 +1,4 @@
+import { profileProgress } from "@/lib/profileProgress.mjs";
 import { NextResponse } from "next/server";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { jsonError } from "@/lib/server/authStore";
@@ -42,6 +43,17 @@ export async function PUT(request) {
     const { supabase, user } = await getAuthenticatedClient();
     if (!user) return jsonError("Please sign in.", 401);
 
+    const collection = key.match(/^careersphere-(resumes|portfolios)-(.+)$/);
+    if (collection) {
+      if (collection[2] !== user.id) return jsonError("Invalid document owner.", 403);
+      const { data, error } = await supabase.from("user_data").select("data")
+        .eq("user_id", user.id).eq("data_key", `careersphere-profile-${user.id}`).maybeSingle();
+      if (error) return jsonError("Could not check profile completion.", 503);
+      const progress = profileProgress(data?.data);
+      if (collection[1] === "resumes" ? !progress.resumeUnlocked : !progress.portfolioUnlocked) {
+        return jsonError("Complete your profile before saving this document.", 403);
+      }
+    }
     const { error } = await supabase.from("user_data").upsert(
       { user_id: user.id, data_key: key, data: body.value },
       { onConflict: "user_id,data_key" }

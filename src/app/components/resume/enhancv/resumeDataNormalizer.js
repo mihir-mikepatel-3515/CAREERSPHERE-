@@ -73,13 +73,13 @@ function getRecordDescription(record) {
 
 function parseProficiencyScore(levelText) {
   const s = String(levelText || "").toLowerCase();
-  if (!s) return 4;
+  if (/^[1-5]$/.test(s)) return Number(s);
   if (/(native|bilingual|fluent|c2|master|expert)/.test(s)) return 5;
   if (/(advanced|proficient|c1|upper)/.test(s)) return 4;
   if (/(intermediate|conversational|working|b1|b2)/.test(s)) return 3;
   if (/(basic|elementary|a2)/.test(s)) return 2;
   if (/(beginner|a1)/.test(s)) return 1;
-  return 4;
+  return null;
 }
 
 function getProfileLinks(profile) {
@@ -226,9 +226,9 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
           );
           return typeof orig === "string" ? orig.trim() : getText(orig?.skillName, orig?.name, orig?.skill, orig?.title);
         })
-  ).map((name, i) => ({
+  ).map(name => ({
     name,
-    level: profileSkillMap.get(name.toLowerCase()) || Math.max(3, 5 - (i % 3)),
+    level: profileSkillMap.get(name.toLowerCase()) ?? null,
   }));
 
   const technicalSkills = getList(profile?.technicalSkills)
@@ -308,6 +308,8 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
       title: getText(item?.title, item?.paperTitle, item?.publicationTitle),
       venue: getText(item?.journal, item?.publisher, item?.venue),
       date: getText(item?.publicationDate, item?.year),
+      description: getText(item?.description),
+      url: getText(item?.url, item?.doi),
     }))
     .filter((item) => item.title);
 

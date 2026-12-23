@@ -42,6 +42,8 @@ function AdditionalCvBlocks({ d }) {
                 {p.date && <time className="ecv-entry-date">{p.date}</time>}
               </div>
               {p.venue && <div className="ecv-muted">{p.venue}</div>}
+              {p.description && <p className="ecv-body-copy">{p.description}</p>}
+              {p.url && <div className="ecv-muted">{p.url}</div>}
             </div>
           ))}
         </section>
@@ -248,7 +250,7 @@ export function EnhancvPhotoCardSwiss({ d }) {
             {d.skills.slice(0, 12).map((s, i) => (
               <div key={i} className="ecv-segmented-skill-cell">
                 <span>{s.name}</span>
-                <SegmentedSkillMeter level={s.level} />
+                {s.level ? <SegmentedSkillMeter level={s.level} /> : null}
               </div>
             ))}
           </div>

@@ -384,3 +384,36 @@
 }
 .gate ul { padding: 1rem 1.5rem; }
 .gate::backdrop { background: color-mix(in srgb, var(--bg-app) 75%, transparent); }
+
+.proposal {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.proposalFields {
+  display: grid;
+  gap: 8px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  font-size: 14px;
+}
+.proposalFields strong { display: block; color: var(--text-secondary); font-size: 13px; }
+.proposal ul { padding-inline-start: 18px; }
+.proposal button { padding: 5px 9px; font-size: 13px; }
+.reviewHeader { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.reviewHeader h1 { flex: 1 1 380px; font-size: 20px; line-height: 1.35; }
+.gate.updateDialog { width: min(94vw, 48rem); padding: 1rem; }
+.gate.expanded {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  padding: 1rem;
+  overflow: auto;
+  background: var(--bg-app);
+}
+.restore { position: sticky; top: 0; left: 0; z-index: 1; background: var(--bg-surface); }

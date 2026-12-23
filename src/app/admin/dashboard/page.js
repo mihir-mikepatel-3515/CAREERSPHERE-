@@ -34,11 +34,8 @@ export default function AdminDashboardPage() {
       <div className="cs-admin-page-head"><div><h1>Platform Overview</h1><p>Supabase-backed jobs, candidates, categories and reports.</p></div><Link href="/admin/jobs/new" className="cs-admin-btn"><Plus size={16} /> Post New Job</Link></div>
       {error && <p role="alert" className="cs-admin-card" style={{ color: "#b91c1c" }}>{error}</p>}
       <section className="cs-admin-stats">
-        <div className="cs-admin-stat-card"><span>All Job Listings</span><strong>{Number(stats.totalJobs || 0).toLocaleString()}</strong><small>Supabase Postgres</small></div>
-        <div className="cs-admin-stat-card"><span>Active Listings</span><strong>{Number(stats.activeJobs || 0).toLocaleString()}</strong><small>Visible on public search</small></div>
         <div className="cs-admin-stat-card"><span>Registered Members</span><strong>{Number(stats.members || 0).toLocaleString()}</strong><small>Registered profiles</small></div>
         <div className="cs-admin-stat-card"><span>Categories</span><strong>{Number(stats.categories || 0).toLocaleString()}</strong><small>Admin-managed filters</small></div>
-        <div className="cs-admin-stat-card"><span>Remote Roles</span><strong>{Number(stats.remoteJobs || 0).toLocaleString()}</strong><small>Active remote listings</small></div>
         <div className="cs-admin-stat-card"><span>Open Reports</span><strong>{Number(stats.unresolvedReports || 0).toLocaleString()}</strong><small>Reported job listings</small></div>
       </section>
 

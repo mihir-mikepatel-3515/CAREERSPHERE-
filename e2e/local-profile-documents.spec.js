@@ -1,0 +1,139 @@
+import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+
+// Opt in because this test registers two disposable local accounts and requires Chrome.
+const origin = "http://localhost:3001";
+test.use({ trace: "off", video: "off", screenshot: "off" });
+
+async function register(api) {
+  expect((await (await api.get("/api/auth/register")).json()).demo).toBe(true);
+  const email = `fixture-${randomUUID()}@example.com`;
+  const password = "Za3!" + randomUUID();
+  const data = {
+    firstName: "Test", lastName: "Candidate", country: "IN",
+    mobile: "98" + String(Date.now()).slice(-8), email, password, confirmPassword: password,
+  };
+  for (const action of ["start", "email", "mobile", "create"]) {
+    const response = await api.post("/api/auth/register", { data: { ...data, action, code: "12345" } });
+    expect(response.status(), action).toBe(200);
+  }
+  const login = await api.post("/api/auth/login", { data: { email, password } });
+  expect(login.status()).toBe(200);
+  return { id: (await login.json()).user.id, email, mobile: data.mobile };
+}
+
+test("local review, saved resume and CV, private PDF downloads", async ({ page, browser, baseURL }) => {
+  test.skip(process.env.E2E_LOCAL_DOCUMENTS !== "1", "Requires disposable local registration and visible Chrome");
+  test.setTimeout(180000);
+  expect(baseURL).toBe(origin);
+  expect(process.env.PW_HEADED_CHROME).toBe("1");
+  expect(process.env.NEXT_PUBLIC_SUPABASE_URL).toBe("http://127.0.0.1:54321");
+  const api = page.request;
+  const { id, email, mobile } = await register(api);
+  const profileKey = "careersphere-profile-" + id;
+  async function read(key) {
+    const response = await api.get("/api/user-data");
+    expect(response.status()).toBe(200);
+    return (await response.json()).rows.find(row => row.data_key === key)?.data;
+  }
+  await page.goto("/candidate/dashboard");
+  const input = page.getByLabel("Career information");
+  await expect(input).toBeVisible();
+  await expect(page.getByText(/Share career details/)).toHaveCount(0);
+  const missing = page.getByText("Check Missing Info", { exact: true });
+  await expect(missing).toHaveCount(0);
+  await input.fill("Professional headline: Software Engineer\nSkills: Python, JavaScript, SQL\nI work as a Software Engineer at Example Labs since 2022.");
+  await page.getByText("Extract Information", { exact: true }).click();
+  await expect(page.getByText("Work Experience — Add", { exact: true })).toBeVisible({ timeout: 45000 });
+  await expect(page.locator("main")).not.toContainText(/jobTitle|skillName|[{}]/);
+  const approve = page.getByRole("button", { name: "Approve All", exact: true });
+  let saves = 0;
+  page.on("request", request => {
+    if (request.method() === "PUT" && request.url() === origin + "/api/user-data" &&
+        request.postDataJSON().key === profileKey) saves++;
+  });
+  await approve.evaluate(button => { button.click(); button.click(); });
+  await expect(page.getByText(/Approved details saved/).first()).toBeVisible({ timeout: 15000 });
+  const profile = await read(profileKey);
+  expect(saves).toBe(1);
+  expect(profile.technicalSkills.map(s => s.skillName).sort()).toEqual(["JavaScript", "Python", "SQL"]);
+  expect(profile.workExperience).toHaveLength(1);
+  await page.goto("/candidate/dashboard");
+  await expect(missing).toBeVisible();
+  Object.assign(profile, {
+    personalInfo: { fullName: "Test Candidate", email, mobile, location: "Delhi" },
+    professionalSummary: "Building websites",
+    education: [{ degree: "BSc", institution: "Example College" }],
+    publicationsResearch: Array.from({ length: 42 }, (_, index) => ({
+      title: "Research paper " + (index + 1), publisher: "Test Journal",
+      description: "An extended study of accessible application design, testing methods and reproducible analysis for mobile and desktop interfaces.",
+    })),
+  });
+  expect((await api.put("/api/user-data", { data: { key: profileKey, value: profile } })).status()).toBe(200);
+  for (const [kind, first, next] of [["resume", /Classic/, /Modern/], ["cv", /Academic CV/, /Professional CV/]]) {
+    await page.goto("/candidate/" + kind);
+    await page.getByRole("button", { name: first }).first().click();
+    await page.getByText("Use saved profile", { exact: true }).click();
+    const title = page.getByLabel("Document name");
+    const name = page.getByLabel("Full name", { exact: true });
+    await expect(name).toHaveValue("Test Candidate");
+    await title.fill("Synthetic " + kind);
+    await name.fill("Edited Candidate");
+    if (kind === "resume") {
+      await page.getByRole("button", { name: "Update from chat" }).click();
+      const dialog = page.getByRole("dialog", { name: "Profile update" });
+      await dialog.getByText("Maximize", { exact: true }).click();
+      await dialog.getByText("Restore", { exact: true }).click();
+      await dialog.getByLabel("Career information").fill("Skills: Python, SQL, TypeScript");
+      await dialog.getByText("Extract Information", { exact: true }).click();
+      await expect(dialog.locator("article")).toHaveCount(1, { timeout: 30000 });
+      await dialog.getByText("Approve All", { exact: true }).click();
+      await expect(dialog.getByText(/Approved details saved/)).toBeVisible({ timeout: 15000 });
+      await dialog.getByText("Close", { exact: true }).click();
+      await expect(name).toHaveValue("Edited Candidate");
+    }
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Saved", { exact: true }).waitFor();
+    await page.getByText("Change template", { exact: true }).click();
+    await page.getByRole("button", { name: next }).first().click();
+    await page.getByText("Saved", { exact: true }).waitFor();
+    await page.reload();
+    await expect(title).toHaveValue("Synthetic " + kind);
+    await expect(name).toHaveValue("Edited Candidate");
+    await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+    await page.getByRole("button", { name: "Full screen", exact: true }).click();
+    const preview = page.getByRole("dialog", { name: "Full screen preview" });
+    await expect(preview).toContainText(/TypeScript/i);
+    await preview.getByText("Restore", { exact: true }).click();
+    await page.getByRole("button", { name: "Full screen", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(preview).not.toBeVisible();
+    await page.getByRole("button", { name: "Full screen", exact: true }).click();
+    await preview.click({ position: { x: 5, y: 5 } });
+    await expect(preview).not.toBeVisible();
+    const download = page.waitForEvent("download", { timeout: 45000 });
+    await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("Synthetic " + kind + ".pdf");
+    const pdf = (await readFile(await file.path())).toString("latin1");
+    expect(pdf.startsWith("%PDF-")).toBe(true);
+    const pages = pdf.match(/\/Type\s*\/Page\b/g) || [];
+    if (kind === "cv") expect(pages.length).toBeGreaterThan(1);
+    else expect(pages).toHaveLength(1);
+  }
+  const documents = (await read("careersphere-resumes-" + id)).resumes;
+  expect(documents).toHaveLength(2);
+  const other = await browser.newContext({ baseURL });
+  try {
+    await register(other.request);
+    const rows = (await (await other.request.get("/api/user-data")).json()).rows;
+    expect(rows.some(row => row.data_key.endsWith(id))).toBe(false);
+    const response = await other.request.put("/api/user-data", {
+      data: { key: "careersphere-resumes-" + id, value: { resumes: [] } },
+    });
+    expect(response.status()).toBe(403);
+  } finally {
+    await other.close();
+  }
+});

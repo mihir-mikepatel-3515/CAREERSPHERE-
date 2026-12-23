@@ -379,7 +379,7 @@ function JobFinderInner({ initialQueryState, basePath }) {
             className={`${styles.quickChip} ${activeFilterCount === 0 ? styles.quickChipActive : ""}`}
             onClick={() => applyQuickPreset("all")}
           >
-            Sample jobs ({allJobs.length})
+            Sample jobs
           </button>
           <button
             type="button"
@@ -474,8 +474,8 @@ function JobFinderInner({ initialQueryState, basePath }) {
             <h2>Available opportunities</h2>
             <p>
               {liveSearch.connected
-                ? `${filteredLiveJobs.length} live jobs loaded${liveSearch.sources?.length ? ` from ${liveSearch.sources.length} feeds` : ""}${liveSearch.partial ? " · some feeds unavailable" : ""}`
-                : `${filteredJobs.length} sample ${filteredJobs.length === 1 ? "job" : "jobs"} in the local catalog`}
+                ? (liveSearch.partial ? "Some feeds unavailable" : "Live search")
+                : "Sample listings"}
             </p>
           </div>
 

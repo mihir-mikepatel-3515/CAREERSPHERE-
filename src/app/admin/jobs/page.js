@@ -16,7 +16,6 @@ export default function AdminJobsPage() {
 
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const [more, setMore] = useState(false);
   const inFlight = useRef(null);
 
@@ -32,7 +31,6 @@ export default function AdminJobsPage() {
       const payload = await adminApi("/api/admin/jobs?" + params, {signal:controller.signal});
       if (controller.signal.aborted) return;
       setJobs(payload.jobs);
-      setTotal(payload.total);
       setMore(payload.hasMore);
       if (!payload.jobs.length && page > 1) setPage(page - 1);
     } catch (loadError) {
@@ -83,7 +81,7 @@ export default function AdminJobsPage() {
       <div className="cs-admin-page-head">
         <div>
           <h1>Manage Jobs</h1>
-          <p>{total.toLocaleString()} matching listings · Page {page}</p>
+          <p>Page {page}</p>
         </div>
         <div className="cs-admin-actions">
           <Link href="/admin/jobs/new" className="cs-admin-btn"><Plus size={16} /> Post New Job</Link>

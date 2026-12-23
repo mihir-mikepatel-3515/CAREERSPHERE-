@@ -16,7 +16,8 @@ function makeId(source, providerId) {
 
 function normalizeIndiaJob(raw, source) {
   const id = raw?.id;
-  if (id == null) return null;
+  if (id == null || !raw.title || !/^https?:\/\//i.test(raw.url || "") || raw.expired ||
+      Date.parse(raw.expires_at || raw.application_deadline) <= Date.now()) return null;
   const location = raw.location || {};
   const city = raw.city || location.city || "";
   const state = location.state || raw.state || "";
@@ -114,7 +115,7 @@ function getLocationFilters(location) {
 }
 
 async function getJson(url, options = {}) {
-  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(18000), ...options });
+  const response = await fetch(url, { ...(options.method ? { cache: "no-store" } : { next: { revalidate: 300 } }), signal: AbortSignal.timeout(18000), ...options });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || body.success === false) throw new Error(body.error || `Provider returned ${response.status}`);
   return body;
@@ -158,7 +159,8 @@ export async function GET(request) {
     }
 
     const locationFilters = getLocationFilters(location);
-    const results = await Promise.allSettled(INDIA_FEEDS.map(async (feed) => {
+    const activeFeeds = INDIA_FEEDS.filter(feed => !Object.keys(cursor).length || cursor[feed.key]);
+    const results = await Promise.allSettled(activeFeeds.map(async (feed) => {
       let body;
       let nextPage = null;
       if (feed.key === "youth4work") {
@@ -201,13 +203,13 @@ export async function GET(request) {
       if (key && result.nextPage) nextCursor[key] = result.nextPage;
     }
     const jobs = new Map();
-    successful.forEach((result) => result.jobs.forEach((job) => jobs.set(job.id, job)));
+    successful.forEach((result) => result.jobs.forEach((job) => jobs.set(job.sourceUrl.split("?")[0] + "|" + job.title.toLowerCase(), job)));
     return Response.json({
       jobs: [...jobs.values()],
       cursor: Object.keys(nextCursor).length ? Buffer.from(JSON.stringify(nextCursor)).toString("base64url") : null,
       country: "in",
       marketsSearched: [location || "India"],
-      partial: successful.length < INDIA_FEEDS.length,
+      partial: successful.length < activeFeeds.length,
       sources: successful.map((result) => result.source),
       notice: "Live India listings from JobsForce India, Workers Town, and Youth4work. Apply links open the original source.",
     });

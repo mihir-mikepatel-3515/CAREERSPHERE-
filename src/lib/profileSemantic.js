@@ -80,6 +80,38 @@ function getProfileSkillsList(profile) {
     .filter(Boolean);
 }
 
+function skillName(skill) {
+  return typeof skill === "string" ? skill : skill?.skillName || skill?.name || skill?.skill;
+}
+
+// Reuse the original records so a change in order cannot overwrite skill details.
+export function orderedSkills(records, names) {
+  if (!Array.isArray(records) || !Array.isArray(names) || !names.length || names.length !== records.length) return null;
+  const byName = new Map(records.map(record => [canonicalSkill(record), record]));
+  if (byName.size !== records.length || byName.has("")) return null;
+  const result = [];
+  for (const name of names) {
+    const key = canonicalSkill(name);
+    if (!byName.has(key)) return null;
+    result.push(byName.get(key));
+    byName.delete(key);
+  }
+  return result;
+}
+
+export function skillOrderRequest(text, profile) {
+  const match = text.trim().match(/^(?:move|put) (.+?) (?:first|to the top)(?: in (?:my )?skills)?[.!]?$/i)
+    || text.trim().match(/^reorder (?:my )?(?:technical )?skills:\s*(.+)$/i);
+  if (!match) return null;
+  const records = profile.technicalSkills || [];
+  const oldValue = records.map(skillName);
+  const priority = match[1].split(",").map(name => canonicalSkill(name.trim()));
+  const names = [...priority, ...oldValue.filter(name => !priority.includes(canonicalSkill(name)))];
+  const ordered = orderedSkills(records, names);
+  if (!ordered) throw new Error("Please list each existing technical skill only once.");
+  return { path: "technicalSkills", action: "REORDER", oldValue, proposedValue: ordered.map(skillName) };
+}
+
 export function detectRemovalProposals(text, profile = {}) {
   const clean = String(text || "").trim();
   if (!clean) return [];
@@ -139,7 +171,31 @@ export function filterAndClassifyProposals(rawProposals = [], profile = {}) {
 
   const out = [];
 
-  for (const item of rawProposals) {
+  for (const raw of rawProposals.flatMap(item => {
+    const section = item?.path || item?.section || item?.field;
+    if (Array.isArray(profile[section]) && Array.isArray(item?.proposedValue) && item.action !== "REORDER") {
+      return item.proposedValue.map(proposedValue => ({ ...item, proposedValue }));
+    }
+    return [item];
+  })) {
+    if (!raw || ["UNCHANGED", "NO_CHANGE", "NO CHANGE"].includes(raw.action)) continue;
+    const item = { ...raw, path: raw.path || raw.section || raw.field };
+    if (["CLARIFY", "NEEDS_CLARIFICATION"].includes(item.action)) {
+      out.push({ ...item, action: "NEEDS_CLARIFICATION" });
+      continue;
+    }
+    if (["MERGE", "REPLACE"].includes(item.action)) {
+      item.operation = item.action;
+      item.action = "UPDATE";
+    }
+    if (item.action === "REORDER") {
+      const records = profile[item.path];
+      const ordered = ["technicalSkills", "softSkills"].includes(item.path) && orderedSkills(records, item.proposedValue);
+      if (ordered && ordered.some((record, i) => record !== records[i])) {
+        out.push({ ...item, oldValue: records.map(skillName), proposedValue: ordered.map(skillName) });
+      }
+      continue;
+    }
     if (!item || typeof item !== "object") continue;
     if (item.action === "DELETE") {
       out.push(item);
@@ -161,7 +217,7 @@ export function filterAndClassifyProposals(rawProposals = [], profile = {}) {
       if (!novel.length) continue;
       for (const s of novel) {
         const label = typeof s === "string" ? s.trim() : s?.skillName || s?.name || "";
-        if (!label) continue;
+        if (!label || existingSkills.has(canonicalSkill(label))) continue;
         existingSkills.add(canonicalSkill(label));
         out.push({
           ...item,
@@ -219,43 +275,31 @@ export function filterAndClassifyProposals(rawProposals = [], profile = {}) {
       continue;
     }
 
-    if (path === "workExperience" && item.proposedValue && typeof item.proposedValue === "object") {
-      const inc = item.proposedValue;
-      const incCompany = String(inc.company || "").trim().toLowerCase();
-      const incTitle = canonicalTitle(inc.jobTitle || inc.title || "");
-      const matchedExp = existingExps.find(
-        (e) =>
-          (incCompany && String(e.company || "").trim().toLowerCase() === incCompany) ||
-          (incTitle && canonicalTitle(e.jobTitle || e.title || "") === incTitle)
-      );
-      if (matchedExp) {
-        const sameTitle = !incTitle || canonicalTitle(matchedExp.jobTitle || "") === incTitle;
-        const sameCompany = !incCompany || String(matchedExp.company || "").trim().toLowerCase() === incCompany;
-        const sameDesc = !inc.description || String(matchedExp.description || "").trim().toLowerCase() === String(inc.description || "").trim().toLowerCase();
-        if (sameTitle && sameCompany && sameDesc) continue;
-        out.push({
-          ...item,
-          action: "UPDATE",
-          recordId: matchedExp.id || null,
-          oldValue: `${matchedExp.jobTitle || ""}${matchedExp.company ? ` at ${matchedExp.company}` : ""}`.trim(),
+    const inc = item.proposedValue;
+    if ((path === "workExperience" || path === "education") && inc && typeof inc === "object") {
+      const work = path === "workExperience";
+      const organization = work ? "company" : "institution";
+      const title = work ? "jobTitle" : "degree";
+      const normalize = work ? canonicalTitle : canonicalDegree;
+      const clean = value => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+      const candidates = (work ? existingExps : existingEdus).filter(record => {
+        if (item.recordId) return record.id === item.recordId;
+        if (!inc[organization] || clean(record[organization]) !== clean(inc[organization])) return false;
+        if (inc.startDate && record.startDate && inc.startDate !== record.startDate) return false;
+        return work || !inc.degree || normalize(inc.degree) === normalize(record.degree);
+      });
+      const match = candidates.find(r => normalize(r[title]) === normalize(inc[title])) ||
+        (candidates.length === 1 && (!inc[title] || item.action === "UPDATE" || inc.startDate && inc.startDate === candidates[0].startDate) ? candidates[0] : null);
+      if (match) {
+        const changes = Object.entries(inc).filter(([key, value]) => {
+          if (value == null || value === "" || ["id","createdAt","updatedAt"].includes(key)) return false;
+          if (key === title) return normalize(value) !== normalize(match[key]);
+          return clean(value) !== clean(match[key]);
         });
-        continue;
-      }
-      out.push({ ...item, action: "ADD", oldValue: null });
-      continue;
-    }
-
-    if (path === "education" && item.proposedValue && typeof item.proposedValue === "object") {
-      const inc = item.proposedValue;
-      const incDeg = canonicalDegree(inc.degree || "");
-      const incInst = String(inc.institution || "").trim().toLowerCase();
-      const matchedEdu = existingEdus.find(
-        (e) =>
-          (incDeg && canonicalDegree(e.degree || "") === incDeg) &&
-          (!incInst || String(e.institution || "").trim().toLowerCase() === incInst)
-      );
-      if (matchedEdu) continue;
-      out.push({ ...item, action: "ADD", oldValue: null });
+        if (!changes.length) continue;
+        out.push({ ...item, action: "UPDATE", recordId: match.id, oldValue: match,
+          proposedValue: { [organization]: match[organization], [title]: match[title], ...Object.fromEntries(changes) } });
+      } else out.push({ ...item, action: "ADD", oldValue: null });
       continue;
     }
 

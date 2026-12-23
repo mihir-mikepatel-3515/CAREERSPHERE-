@@ -83,7 +83,6 @@ export default function AdminJobSyncPage() {
       <div className="cs-admin-page-head">
         <div>
           <h1>Job Sync</h1>
-          <p>{data?.total ?? "—"} indexed jobs</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="cs-admin-btn-secondary" type="button" disabled={busy} onClick={() => runAction("enqueue")}>
@@ -98,13 +97,7 @@ export default function AdminJobSyncPage() {
         </div>
       </div>
 
-      <section className="cs-admin-stats">
-        {Object.entries(data?.sourceTotals || {}).map(([source, total]) => (
-          <div className="cs-admin-stat-card" key={source}>
-            <span>{source}</span><strong>{total}</strong><small>Active source jobs</small>
-          </div>
-        ))}
-      </section>
+
 
       {error && (
         <div className="cs-admin-card" role="alert" style={{ borderColor: "#fecaca", color: "#b91c1c" }}>

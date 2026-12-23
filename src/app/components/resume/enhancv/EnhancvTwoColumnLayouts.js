@@ -83,6 +83,8 @@ function CustomBlocks({ d }) {
                 {p.date && <time className="ecv-entry-date">{p.date}</time>}
               </div>
               {p.venue && <div className="ecv-muted">{p.venue}</div>}
+              {p.description && <p className="ecv-body-copy">{p.description}</p>}
+              {p.url && <div className="ecv-muted">{p.url}</div>}
             </div>
           ))}
         </section>
@@ -1470,7 +1472,7 @@ export function EnhancvSplitBicolorName({ d }) {
               {d.skills.slice(0, 8).map((s, i) => (
                 <div key={i} className="ecv-skill-bar-row">
                   <span>{s.name}</span>
-                  <ProgressSkillBar level={s.level} />
+                  {s.level ? <ProgressSkillBar level={s.level} /> : null}
                 </div>
               ))}
             </section>

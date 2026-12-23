@@ -21,12 +21,18 @@ import {
   steps,
   groups,
   documentProfile,
+  tailorDocument,
+  applyDocumentChanges,
   forPrint,
   compare,
 } from "./document.mjs";
 import { Gallery, designs } from "./Gallery";
 import s from "./Focus.module.css";
 
+import DashboardChat, { ReviewContext } from "./DashboardChat";
+import DocumentJobs from "./DocumentJobs";
+import DownloadPdf from "./DownloadPdf";
+import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
 import Paper from "../components/resume/ResumeDocumentView";
 
 const archives = {
@@ -120,6 +126,29 @@ function Fields({ section, profile, change }) {
       </button>
     </section>
   );
+}
+
+function ProfileUpdate({ apply }) {
+  const dialog = useRef(null);
+  const review = useState([]);
+  const conversation = useState([]);
+  const [opened, setOpened] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  return <>
+    <button onClick={() => { setOpened(true); dialog.current.showModal(); }}>Update from chat</button>
+    <dialog ref={dialog} className={s.gate + " " + (expanded ? s.expanded : s.updateDialog)}
+      aria-label="Profile update" onClose={() => setExpanded(false)}>
+      <div className={s.row}>
+        <button onClick={() => setExpanded(!expanded)}>{expanded ? "Restore" : "Maximize"}</button>
+        <button onClick={() => dialog.current.close()}>Close</button>
+      </div>
+      <h2>Update Your Academic Background and Professional Information</h2>
+      <p>Approved changes update your Master Profile and this document.</p>
+      {opened && <ReviewContext.Provider value={[...review, ...conversation]}>
+        <DashboardChat embedded returning onProfileUpdated={apply} />
+      </ReviewContext.Provider>}
+    </dialog>
+  </>;
 }
 
 function ImportText({ start }) {
@@ -294,6 +323,7 @@ function Editor({ kind, params }) {
   const [job, setJob] = useState(null);
   const [target, setTarget] = useState("");
   const [width, setWidth] = useState(794);
+  const previewDialog = useRef(null);
   const owner = useRef(null);
   const last = useRef(null);
   const [skillText, setSkillText] = useState("");
@@ -320,8 +350,8 @@ function Editor({ kind, params }) {
         (t) => t.id === params.get("template") && t.type === kind,
       );
       const listing = readCachedJobFromSession(params.get("jobId") || saved?.jobTarget?.jobId);
-      setJob(listing);
-      setTarget(listing?.description || "");
+      setJob(listing || saved?.jobTarget || null);
+      setTarget(listing?.description || saved?.jobTarget?.description || "");
       if (id && !saved) {
         setMode("error");
         return;
@@ -390,27 +420,31 @@ function Editor({ kind, params }) {
       });
     }
     last.current = now;
-    setStatus("Saved on this browser");
+    setStatus("Saving…");
+    confirmDocumentSave(owner.current).then(ok => {
+      if (last.current === now) setStatus(ok ? "Saved" : "Saved locally. Reconnect to sync.");
+    });
   }
   function start(source) {
-    const snapshot = documentProfile(source, academic);
-    if (job && source) {
-      const description = String(job.description || "").toLowerCase();
-      const matches = skill => Number(description.includes(skill.skillName.toLowerCase()));
-      snapshot.technicalSkills.sort((a, b) => matches(b) - matches(a));
-    }
+    const draft = documentProfile(source, academic);
+    const snapshot = job && source ? tailorDocument(draft, job) : draft;
     setSkillText(skills(snapshot));
+    const id = createResumeId();
     save({
       kind,
-      id: createResumeId(),
+      id,
       title: job?.title || "My " + label,
-      jobTarget: job ? { jobId: job.id, title: job.title, company: job.company } : null,
+      jobTarget: job ? { id: job.id, jobId: job.id, title: job.title, company: job.company, description: job.description, sourceUrl: job.sourceUrl, applyUrl: job.applyUrl } : null,
       selectedTemplate: template,
       snapshot,
       createdAt: new Date().toISOString(),
       customization: {},
       status: "DRAFT",
     });
+    const url = new URL(window.location.href);
+    url.searchParams.set("id", id);
+    url.searchParams.delete("template");
+    window.history.replaceState(null, "", url);
     setMode("edit");
   }
   const p = doc?.snapshot;
@@ -527,14 +561,22 @@ function Editor({ kind, params }) {
                 window.print();
               }}
             >
-              Print / Save as PDF
+              Print
             </button>
+            <button onClick={() => previewDialog.current.showModal()}>Full screen</button>
+            <dialog ref={previewDialog} className={s.gate + " " + s.expanded} aria-label="Full screen preview"
+              onClick={event => {
+                if (event.target === event.currentTarget) event.currentTarget.close();
+              }}>
+              <button className={s.restore} onClick={() => previewDialog.current.close()}>Restore</button>
+              <div className={s.paper}>{paper}</div>
+            </dialog>
+            <DownloadPdf doc={doc} />
             <button onClick={async () => {
               const { downloadResumeDoc } = await import("@/lib/resumeExport");
               downloadResumeDoc({ ...doc, profile: p, selectedTemplate: template });
             }}>Download Word</button>
-            <Link href="/candidate/jobs?view=recommended">Recommended jobs</Link>
-            <Link href="/candidate/jobs">Find Other Jobs</Link>
+
             {employer && (
               <Link href={`/candidate/jobs/${encodeURIComponent(job.id)}/apply?document=${encodeURIComponent(doc.id)}`}>
                 Continue to application
@@ -542,9 +584,9 @@ function Editor({ kind, params }) {
             )}
           </div>
           <p>
-            Choose Save as PDF in the print dialog. Review the full document
-            before sharing.
+            Print preview · A4
           </p>
+          {!job && <DocumentJobs snapshot={p} />}
           <div className={s.preview}>
             <div className={s.paper} style={{ zoom: width / 794 }}>
               {paper}
@@ -586,14 +628,21 @@ function Editor({ kind, params }) {
         {!reusable && (
           <>
             <button onClick={() => setMode("gallery")}>Change template</button>
+            <ProfileUpdate apply={(before, after) => {
+              const snapshot = applyDocumentChanges(p, before, after, academic);
+              setSkillText(skills(snapshot));
+              save({ ...doc, snapshot });
+            }} />
+            <button onClick={() => save(doc)}>Save</button>
             <button className={s.primary} onClick={() => setMode("preview")}>
               Preview
             </button>
           </>
         )}
         <small role="status">{status}</small>
-        {!reusable && !job && <Link href="/candidate/jobs?view=recommended">Recommended jobs</Link>}
+
       </div>
+      {!reusable && !job && status === "Saved" && <DocumentJobs snapshot={p} />}
       <label className={s.mobileNav}>
         Section
         <select

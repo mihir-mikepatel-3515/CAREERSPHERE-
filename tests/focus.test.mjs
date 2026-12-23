@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createEmptyMasterProfile } from "../src/lib/masterProfileSchema.js";
 import {
   documentProfile,
+  tailorDocument,
+  applyDocumentChanges,
   forPrint,
   compare,
   steps,
@@ -97,4 +99,36 @@ test("local import ignores unsupported paths and ungrounded model text", () => {
     }),
     "Engineer",
   );
+});
+
+test("job tailoring ranks approved facts without changing the general document", () => {
+  const draft = documentProfile({
+    technicalSkills: ["Java", { skillName: "JavaScript", proficiency: "Advanced" },
+      { skillName: "Rust", isDeleted: true }, { skillName: "SQL", includeInResume: false }],
+    projects: [{ projectName: "Inventory" }, { projectName: "Maps", technologies: "React" }],
+    certifications: [{ certificateName: "AWS" }, { certificateName: "Azure" }],
+  });
+  const tailored = tailorDocument(draft, { title: "JavaScript engineer", skills: ["React"], description: "Azure and Go." });
+  assert.deepEqual(tailored.technicalSkills, [{ skillName: "JavaScript", proficiency: "Advanced" }, { skillName: "Java" }]);
+  assert.equal(tailored.projects[0].projectName, "Maps");
+  assert.equal(tailored.certifications[0].certificateName, "Azure");
+  assert.equal(draft.technicalSkills[0].skillName, "Java");
+  assert.equal(draft.projects[0].projectName, "Inventory");
+});
+
+test("builder approvals retain custom document edits and omitted sections", () => {
+  const before = { personalInfo: { fullName: "Original" }, technicalSkills: ["SQL"],
+    workExperience: [{ id: "1", jobTitle: "Engineer", company: "Test" }] };
+  const draft = documentProfile(before);
+  draft.personalInfo.fullName = "Edited";
+  draft.workExperience[0].company = "Edited company";
+  draft.technicalSkills = [];
+  const after = { ...before, technicalSkills: ["SQL", "Python"],
+    workExperience: [{ ...before.workExperience[0], jobTitle: "Senior Engineer" }] };
+  const updated = applyDocumentChanges(draft, before, after, false);
+  assert.equal(updated.personalInfo.fullName, "Edited");
+  assert.equal(updated.workExperience[0].company, "Edited company");
+  assert.equal(updated.workExperience[0].jobTitle, "Senior Engineer");
+  assert.deepEqual(updated.technicalSkills, [{ skillName: "Python" }]);
+  assert.equal(draft.workExperience[0].jobTitle, "Engineer");
 });

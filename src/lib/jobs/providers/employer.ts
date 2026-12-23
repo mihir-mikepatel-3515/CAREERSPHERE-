@@ -9,9 +9,17 @@ const endpoints = {
 };
 type Source = keyof typeof endpoints;
 
+// Public employer job boards for the isolated local index. Explicit configuration wins.
+const localBoards: Record<Source, string> = {
+  greenhouse: "stripe:Stripe,cloudflare:Cloudflare,databricks:Databricks,gitlab:GitLab,coinbase:Coinbase,twilio:Twilio,reddit:Reddit,airbnb:Airbnb,figma:Figma,dropbox:Dropbox,razorpay:Razorpay,postman:Postman,meesho:Meesho,phonepe:PhonePe,groww:Groww,applovin:AppLovin,lyft:Lyft,pinterest:Pinterest,discord:Discord,hubspot:HubSpot",
+  lever: "netflix:Netflix,atlassian:Atlassian,spotify:Spotify,plaid:Plaid,zoox:Zoox,matchgroup:Match Group,highlevel:HighLevel,compound:Compound,binance:Binance,wealthsimple:Wealthsimple",
+  ashby: "openai:OpenAI,notion:Notion,linear:Linear,ramp:Ramp,deel:Deel,vercel:Vercel,posthog:PostHog,deepgram:Deepgram,perplexity:Perplexity,elevenlabs:ElevenLabs",
+};
+
 export function employer(source:Source, name:string) {
   function boards() {
-    return (process.env[source.toUpperCase()+"_BOARDS"] || "").split(",")
+    const local = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321";
+    return (process.env[source.toUpperCase()+"_BOARDS"] ?? (local ? localBoards[source] : "")).split(",")
       .map(pair=>pair.split(":").map(item=>item.trim()))
       .filter(([board,company])=>/^[a-z0-9_-]{1,70}$/i.test(board) && company && company.length<=150)
       .slice(0,20);
@@ -20,16 +28,20 @@ export function employer(source:Source, name:string) {
     id:source, name,
     configured:()=>boards().length>0,
     buildUnits:()=>boards().map(([board])=>({board})),
-    async fetchJobs({params}:JobSyncUnit) {
+    async fetchJobs({params, cursor}:JobSyncUnit) {
       const config=boards().find(([board])=>board===params.board);
       if (!config) throw new Error("Employer board not configured.");
       const [board,company]=config;
-      const payload=await fetchJson(endpoints[source](board),{},name);
+      const skip = Number(cursor?.skip || 0);
+      if (!Number.isSafeInteger(skip) || skip < 0 || skip > 9900) throw new Error("Invalid board cursor.");
+      const url = new URL(endpoints[source](board));
+      if (source === "lever" && skip) url.searchParams.set("skip", String(skip));
+      const payload=await fetchJson(url.href,{},name);
       const rows=source==="lever"?payload:payload.jobs;
       if(!Array.isArray(rows)) throw new Error("Invalid employer response.");
       const jobs:NormalizedJob[]=[];
-      for(const row of rows.slice(0,500)){
-        if(!row || row.isListed===false) continue;
+      for(const row of rows){
+        if(!row || row.isListed===false || row.isInternalOnly || row.isArchived) continue;
         const link=row.absolute_url || row.hostedUrl || row.jobUrl;
         if(!link || !String(link).startsWith("https://"))continue;
         const location=row.location?.name || row.categories?.location || row.location || "Location not specified";
@@ -37,14 +49,15 @@ export function employer(source:Source, name:string) {
           title:row.title || row.text, company, location,
           remote: Boolean(row.isRemote || row.workplaceType==="remote" || /\bremote\b/i.test(location)),
           jobType:normalizeJobType(row.employmentType || row.categories?.commitment),
-          description:row.descriptionPlain || row.description || row.content,
+          description:row.descriptionPlain || row.description || row.descriptionHtml || row.content,
           category:row.department || row.departments?.[0]?.name || row.categories?.team || "Other",
           postedAt:row.publishedAt || row.createdAt || row.first_published || row.updated_at,
           source, sourceName:name, sourceUrl:link, externalId:board+":"+(row.id || link),
         });
         if(job) jobs.push(job);
       }
-      return jobs;
+      const hasMore = source === "lever" && rows.length === 100 && skip < 9900;
+      return { jobs, hasMore, cursor: hasMore ? { skip: skip + 100 } : undefined };
     },
   };
 }

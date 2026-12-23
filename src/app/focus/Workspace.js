@@ -12,13 +12,13 @@ import {
   Settings,
   Eye,
   Pencil,
-  Download,
   Trash2,
 } from "lucide-react";
 import { completedCount } from "@/lib/jobs/completion.mjs";
+import DownloadPdf from "./DownloadPdf";
 import Navbar from "../components/layout/Navbar";
 import DeferredPreview from "../components/resume/DeferredPreview";
-import { deleteResumeVersion, listResumes } from "@/services/resumeService";
+import { duplicateResumeVersion, deleteResumeVersion, listResumes } from "@/services/resumeService";
 import { getApplications, updateApplicationStatus } from "@/lib/storage";
 import { getProfileData, getProfileCompletionDetails, getUnlockThresholds } from "@/lib/profileManager";
 import { getCurrentMember } from "@/lib/memberAuth";
@@ -102,6 +102,7 @@ function ProfileReview({ pending, children }) {
 
 function MemberWorkspace({ children }) {
   const review = useState([]);
+  const conversation = useState([]);
   const [proposals] = review;
   const path = usePathname();
   const router = useRouter();
@@ -143,7 +144,7 @@ function MemberWorkspace({ children }) {
           ))}
         </nav>
         <main className={s.scroll} key={path}>
-          <ReviewContext.Provider value={review}>
+          <ReviewContext.Provider value={[...review, ...conversation]}>
             {path === "/candidate/profile" ? (
               <ProfileReview pending={proposals.length > 0}>{children}</ProfileReview>
             ) : ["resume", "cv", "portfolio"].includes(path.split("/")[2]) ? (
@@ -323,13 +324,11 @@ export default function Library() {
                     >
                       <Pencil size={14} /> Edit
                     </Link>
-                    <Link
-                      href={docHref(doc, "&print=1")}
-                      className={s.line}
-                      style={{ padding: "6px 10px", fontSize: 13 }}
-                    >
-                      <Download size={14} /> Download PDF
-                    </Link>
+                    <button type="button" className={s.line} onClick={() => {
+                      duplicateResumeVersion(doc.id);
+                      refresh();
+                    }}>Duplicate</button>
+                    <DownloadPdf doc={doc} />
                     {confirmDeleteId === doc.id ? (
                       <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
                         <button

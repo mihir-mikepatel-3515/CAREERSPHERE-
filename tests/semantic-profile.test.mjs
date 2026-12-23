@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  orderedSkills,
+  skillOrderRequest,
   canonicalDegree,
   canonicalSkill,
   canonicalTitle,
@@ -54,4 +56,15 @@ test("detectRemovalProposals proposes DELETE for explicit skill removal", () => 
   assert.equal(proposals.length, 1);
   assert.equal(proposals[0].action, "DELETE");
   assert.equal(proposals[0].oldValue, "PHP");
+});
+
+test("skill order preserves records and rejects stale or duplicate entries", () => {
+  const records = [{ skillName: "SQL", id: "1" }, { skillName: "JavaScript", id: "2" }];
+  const profile = { technicalSkills: records };
+  const request = skillOrderRequest("Move JS first", profile);
+  assert.deepEqual(filterAndClassifyProposals([request], profile)[0].proposedValue, ["JavaScript", "SQL"]);
+  assert.equal(orderedSkills(records, request.proposedValue)[0], records[1]);
+  assert.equal(orderedSkills(records, ["JS", "JavaScript"]), null);
+  assert.equal(orderedSkills([...records, "Python"], request.proposedValue), null);
+  assert.deepEqual(filterAndClassifyProposals([skillOrderRequest("Move SQL first", profile)], profile), []);
 });

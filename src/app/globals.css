@@ -17268,9 +17268,9 @@ main.rb-home {
   }
 
   body:has(.resume-print-sheet) .resume-print-sheet .resume-sheet:not(.is-multipage) {
-    height: 296mm !important;
-    max-height: 297mm !important;
-    overflow: hidden !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   body:has(.resume-print-sheet) .resume-print-sheet .resume-sheet.is-multipage {
@@ -27515,4 +27515,10 @@ html[data-theme] body .auth-mobile-brand .auth-brand > span:nth-child(2) > span 
 }
 html[data-theme] body .auth-mobile-brand {
   background: var(--bg-surface);
+}
+
+@media print {
+  .resume-print-sheet .ecv-entry { break-inside: avoid-page; overflow-wrap: anywhere; }
+  .resume-print-sheet .ecv-sec-title { break-after: avoid-page; }
+  .resume-print-sheet .ecv-sec { break-inside: auto; }
 }

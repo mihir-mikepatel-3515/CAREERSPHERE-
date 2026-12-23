@@ -101,6 +101,16 @@ export async function POST(request) {
       );
     }
 
+    // Store only the first successful sign-in and whether a later sign-in occurred.
+    const marker = { user_id: data.user.id, data_key: "member-login-state" };
+    const { data: prior, error: readError } = await supabase.from("user_data")
+      .select("data").match(marker).maybeSingle();
+    if (!readError && !prior?.data?.returning) {
+      const { error: markerError } = await supabase.from("user_data").upsert({
+        ...marker, data: { returning: Boolean(prior) },
+      }, { onConflict: "user_id,data_key" });
+      if (markerError) console.warn("Could not record member sign-in.");
+    }
     return NextResponse.json({
       success: true,
       user: sanitizeServerUser(mapped),

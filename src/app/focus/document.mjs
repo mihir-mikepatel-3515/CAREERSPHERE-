@@ -105,14 +105,18 @@ export function documentProfile(
       .map((x) => pick(x, ["id", ...fields.slice(1)]));
   }
   draft.technicalSkills = (source.technicalSkills || [])
-    .map((x) => ({ skillName: typeof x === "string" ? x : x.skillName }))
+    .filter(x => x && !x.isDeleted && x.includeInResume !== false)
+    .map(x => typeof x === "string" ? { skillName: x } : {
+      ...pick(x, ["proficiency", "level"]),
+      skillName: x.skillName || x.name || x.skill,
+    })
     .filter((x) => x.skillName);
   for (const item of [
     ...(source.internshipsTraining || []),
     ...(source.industryExperience || []),
     ...(source.managementLeadership || []),
   ]) {
-    if (item.isDeleted) continue;
+    if (item.isDeleted || item.includeInResume === false) continue;
     if (item.trainingType && !/intern/i.test(item.trainingType)) {
       draft.additionalInformation.push({
         title: item.title,
@@ -128,12 +132,65 @@ export function documentProfile(
         responsibilities: item.responsibilities || item.description,
       });
   }
-  for (const item of source.measurableAchievements || [])
+  for (const item of source.measurableAchievements || []) {
+    if (item.isDeleted || item.includeInResume === false) continue;
     draft.achievements.push({
       title: item.achievementTitle,
       description: item.impact,
     });
+  }
   return draft;
+}
+
+// Keep all approved facts and chronological history. Only rank independent sections.
+export function tailorDocument(snapshot, job) {
+  const words = text => String(text || "").toLowerCase().match(/[\p{L}\p{N}+#]+(?:\.[\p{L}\p{N}]+)*/gu) || [];
+  const terms = new Set(words([job.title, job.skills, job.description].join(" ")));
+  const score = text => new Set(words(text).filter(word => terms.has(word))).size;
+  const rank = (items, describe) => items.map(item => ({ item, score: score(describe(item)) }))
+    .sort((a, b) => b.score - a.score).map(entry => entry.item);
+  return {
+    ...snapshot,
+    technicalSkills: rank(snapshot.technicalSkills, item => item.skillName),
+    projects: rank(snapshot.projects, item => [item.projectName, item.technologies].join(" ")),
+    certifications: rank(snapshot.certifications, item => item.certificateName),
+  };
+}
+
+// Apply only facts changed by this approval, leaving unrelated document edits intact.
+export function applyDocumentChanges(snapshot, before, after, academic) {
+  const previous = documentProfile(before, academic);
+  const next = documentProfile(after, academic);
+  const result = { ...snapshot };
+  function patch(current, old, updated) {
+    const fields = { ...current };
+    for (const [key, value] of Object.entries(updated)) {
+      if (JSON.stringify(old?.[key]) !== JSON.stringify(value)) fields[key] = value;
+    }
+    return fields;
+  }
+  for (const key of ["professionalHeadline", "professionalSummary"]) {
+    if (next[key] !== previous[key]) result[key] = next[key];
+  }
+  for (const key of ["personalInfo", "socialLinks"]) {
+    result[key] = patch(snapshot[key], previous[key], next[key]);
+  }
+  for (const key of [...Object.keys(groups), "technicalSkills"]) {
+    if (JSON.stringify(previous[key]) === JSON.stringify(next[key])) continue;
+    const identify = row => key === "technicalSkills" ? row.skillName.toLowerCase() : row.id || JSON.stringify(row);
+    const old = new Map(previous[key].map(row => [identify(row), row]));
+    const updated = new Map(next[key].map(row => [identify(row), row]));
+    const rows = (snapshot[key] || []).filter(row => !old.has(identify(row)) || updated.has(identify(row)))
+      .map(row => updated.has(identify(row)) ? patch(row, old.get(identify(row)), updated.get(identify(row))) : row);
+    const included = new Set(rows.map(identify));
+    for (const [id, row] of updated) if (!old.has(id) && !included.has(id)) rows.push(row);
+    if (key === "technicalSkills" && old.size === updated.size && [...old.keys()].every(id => updated.has(id))) {
+      const order = [...updated.keys()];
+      const sorted = rows.filter(row => updated.has(identify(row))).sort((a,b) => order.indexOf(identify(a)) - order.indexOf(identify(b)));
+      result[key] = rows.map(row => updated.has(identify(row)) ? sorted.shift() : row);
+    } else result[key] = rows;
+  }
+  return result;
 }
 
 export function forPrint(p, template) {

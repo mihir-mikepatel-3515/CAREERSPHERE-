@@ -506,6 +506,12 @@ export function downloadResumeDoc({ title, profile, customization, selectedTempl
       .join("");
   }
 
+  const papers = (profile?.publicationsResearch || []).filter(item => item.title && !hiddenIds.has(item.id));
+  if (papers.length) {
+    bodyHtml += "<h2>Publications and research</h2>" + papers.map(item =>
+      `<p><strong>${escapeHtml(item.title)}</strong><br/>${[item.publisher, item.publicationDate, item.description, item.url].filter(Boolean).map(value => escapeHtml(String(value))).join("<br/>")}</p>`
+    ).join("");
+  }
   const pageSizeRule = customization?.paperSize === "letter" ? "8.5in 11in" : "A4 portrait";
   const html = `<!DOCTYPE html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">

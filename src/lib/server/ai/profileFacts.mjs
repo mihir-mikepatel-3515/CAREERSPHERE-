@@ -209,6 +209,19 @@ export function extractFacts(raw, model = {}) {
       url: match[0].replace(/[.,;)]+$/, ""),
     });
   }
+  for (const m of text.matchAll(
+    /\b(?:I (?:built|created|developed|launched) (?:a |an )?(?:project (?:called|named) )?)([^.;,\n]{2,60}?)\s*(?:[-–:]|that|which|to)\s+([^.;\n]{5,140})/gi,
+  )) {
+    add("projects", { projectName: m[1].trim(), description: m[2].trim() });
+  }
+  for (const m of text.matchAll(
+    /\b(?:certified in|certification[:\s]+|earned (?:the )?certification[:\s]+)([^,.;\n]{2,70}?)(?:\s+(?:from|by)\s+([^,.;\n]{2,60}))?(?=[.,;\n]|$)/gi,
+  )) {
+    add("certifications", {
+      certificateName: m[1].trim(),
+      ...(m[2] ? { issuingOrganization: m[2].trim() } : {}),
+    });
+  }
   // The model may only suggest short verbatim phrases, never credentials or invented records.
   for (const [key, phrase] of Object.entries(model || {})) {
     if (

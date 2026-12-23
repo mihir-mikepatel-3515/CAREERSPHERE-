@@ -42,7 +42,9 @@ export async function listProviderModels(providerId) {
 }
 
 export async function generateWithProvider(providerId, options) {
-  if (!isAvailable(providerId)) throw new AIServiceError("Provider disabled by data policy.",{code:"not_configured",status:503});
+  if (!isAvailable(providerId) && !getProviderApiKey(providerId)) {
+    throw new AIServiceError("Provider is not configured on this server.",{code:"not_configured",status:503});
+  }
   const provider = getProviderConfig(providerId);
   if (providerId==="ollama") return localChat(options);
   const apiKey = getProviderApiKey(providerId);

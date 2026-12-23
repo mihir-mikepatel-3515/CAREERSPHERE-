@@ -1,5 +1,5 @@
 import { AIServiceError, normalizeAIError } from "./aiErrors";
-import { getDefaultProviderId, isAvailable } from "./providerConfig";
+import { getDefaultProviderId, getProviderApiKey, isAvailable } from "./providerConfig";
 import { policy } from "./localPolicy";
 import { getProviderModels } from "./modelRegistry";
 import { generateWithProvider } from "./providerRegistry";
@@ -45,6 +45,28 @@ function cancelled(signal) {
     throw new AIServiceError("Cancelled.", { code: "cancelled", status: 499 });
 }
 
+const CLOUD_PROVIDERS = ["gemini", "groq", "openai"];
+const CLOUD_DEFAULT_MODELS = {
+  gemini: "gemini-2.5-flash",
+  groq: "llama-3.3-70b-versatile",
+  openai: "gpt-4o-mini",
+};
+
+function splitIntoChunks(text, maxChars = 18000) {
+  if (!text || text.length <= maxChars) return [text];
+  const chunks = [];
+  let remaining = text;
+  while (remaining.length > maxChars) {
+    let splitAt = remaining.lastIndexOf("\n", maxChars);
+    if (splitAt < maxChars * 0.5) splitAt = remaining.lastIndexOf(" ", maxChars);
+    if (splitAt < maxChars * 0.5) splitAt = maxChars;
+    chunks.push(remaining.slice(0, splitAt).trim());
+    remaining = remaining.slice(splitAt).trim();
+  }
+  if (remaining) chunks.push(remaining);
+  return chunks;
+}
+
 export async function generateAI(input) {
   enforceAIRateLimit(input.userId);
   validateAIRequest(input);
@@ -82,6 +104,117 @@ export async function generateAI(input) {
   const usage = { userId: request.userId, feature: request.feature };
   const started = Date.now();
   let reason = chosen === "rules" ? "" : "not_configured";
+  const requestedProvider = chosen;
+
+  if (CLOUD_PROVIDERS.includes(chosen)) {
+    const candidates = [
+      chosen,
+      ...CLOUD_PROVIDERS.filter((id) => id !== chosen),
+    ].filter((id) => Boolean(getProviderApiKey(id)));
+
+    for (const candidate of candidates) {
+      cancelled(request.signal);
+      const model =
+        (candidate === chosen && request.model) ||
+        CLOUD_DEFAULT_MODELS[candidate];
+      const deadline = AbortSignal.timeout(45000);
+      const signal = request.signal
+        ? AbortSignal.any([request.signal, deadline])
+        : deadline;
+      try {
+        if (request.feature === "profile-extract") {
+          const chunks = splitIntoChunks(profileText, 18000);
+          const mergedProposals = [];
+          const seenKeys = new Set();
+          let totalUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+
+          for (const chunk of chunks) {
+            cancelled(request.signal);
+            const response = await generateWithProvider(candidate, {
+              ...request,
+              messages: [{ role: "user", content: chunk }],
+              model,
+              maxOutputTokens: Math.max(Number(request.maxOutputTokens) || 2048, 2048),
+              responseFormat: "json",
+              signal,
+            });
+            const cleaned = String(response.text || "")
+              .replace(/^```(?:json)?\s*/i, "")
+              .replace(/\s*```$/i, "")
+              .trim();
+            const parsed = JSON.parse(cleaned);
+            const list = Array.isArray(parsed?.proposals) ? parsed.proposals : [];
+            for (const item of list) {
+              const key = `${item?.path || ""}:${JSON.stringify(item?.proposedValue || "")}`.toLowerCase();
+              if (!seenKeys.has(key)) {
+                seenKeys.add(key);
+                mergedProposals.push(item);
+              }
+            }
+            if (response.usage) {
+              totalUsage.promptTokens += Number(response.usage.promptTokens || 0);
+              totalUsage.completionTokens += Number(response.usage.completionTokens || 0);
+              totalUsage.totalTokens += Number(response.usage.totalTokens || 0);
+            }
+          }
+
+          recordAIUsage({
+            ...usage,
+            provider: candidate,
+            model,
+            status: "success",
+            ...totalUsage,
+            durationMs: Date.now() - started,
+          });
+          return {
+            text: JSON.stringify({ proposals: mergedProposals }),
+            provider: candidate,
+            model,
+            fallbackUsed: candidate !== chosen,
+            requestedProvider,
+            fallbackReason: candidate !== chosen ? reason : "",
+          };
+        }
+
+        const response = await generateWithProvider(candidate, {
+          ...request,
+          model,
+          maxOutputTokens: Math.max(1, Math.min(Number(request.maxOutputTokens) || 700, 2048)),
+          signal,
+        });
+        const text = validateGenerated(request, response.text);
+        recordAIUsage({
+          ...usage,
+          provider: candidate,
+          model,
+          status: "success",
+          ...response.usage,
+          durationMs: Date.now() - started,
+        });
+        return {
+          ...response,
+          text,
+          provider: candidate,
+          model,
+          fallbackUsed: candidate !== chosen,
+          requestedProvider,
+          fallbackReason: candidate !== chosen ? reason : "",
+        };
+      } catch (error) {
+        cancelled(request.signal);
+        reason = error instanceof AIServiceError ? error.code : normalizeAIError(error).code || "provider_failed";
+        recordAIUsage({
+          ...usage,
+          provider: candidate,
+          model,
+          status: "error",
+          errorCategory: reason,
+          durationMs: Date.now() - started,
+        });
+      }
+    }
+  }
+
   if (isAvailable(chosen) && chosen === "ollama") {
     const requested = request.model || preference?.model || settings.model;
     try {
@@ -180,6 +313,8 @@ export async function generateAI(input) {
     model: "templates",
     text,
     fallbackUsed: !!reason,
+    requestedProvider,
     reason,
+    fallbackReason: reason,
   };
 }

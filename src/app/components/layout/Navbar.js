@@ -11,8 +11,7 @@ import ThemeToggle from "@/app/components/common/ThemeToggle";
 
 const navLinks = [
   { label: "Home", href: "/" },
-  { label: "Resume Builder", href: "/candidate/resume" },
-  { label: "CV Builder", href: "/candidate/cv" },
+  { label: "Resume / CV Builder", href: "/candidate/resume" },
   { label: "Jobs", href: "/jobs" },
 ];
 
@@ -80,7 +79,6 @@ export default function Navbar() {
 
       <div className={`navbar-right ${mobileOpen ? "is-mobile-open" : ""}`}>
         <nav className="navbar-links" aria-label="Main navigation">
-          {member && member.role !== "admin" && <Link href="/candidate/dashboard" onClick={() => setMobileOpen(false)}>User Dashboard</Link>}
           {navLinks.map((item) => (
             <Link
               key={item.href}

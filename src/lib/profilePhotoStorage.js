@@ -5,7 +5,7 @@ const DATABASE_NAME = "careersphere-media";
 const DATABASE_VERSION = 1;
 const PHOTO_STORE = "profilePhotos";
 
-const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
 
 const ALLOWED_TYPES = [
   "image/jpeg",
@@ -77,11 +77,11 @@ function validatePhoto(file) {
   }
 
   if (!ALLOWED_TYPES.includes(file.type)) {
-    throw new Error("Please upload a JPG, PNG or WebP image.");
+    throw new Error("Please upload a JPG, JPEG, PNG or WebP image.");
   }
 
   if (file.size > MAX_PHOTO_SIZE) {
-    throw new Error("Photo size must be 5 MB or less.");
+    throw new Error("Photo size must be 2 MB or less.");
   }
 
   if (file.size === 0) {
@@ -89,8 +89,31 @@ function validatePhoto(file) {
   }
 }
 
-export async function saveProfilePhoto(file) {
+export async function saveProfilePhoto(file, previousReference = "") {
   validatePhoto(file);
+
+  try {
+    const formData = new FormData();
+    formData.append("photo", file);
+    if (previousReference && /^https?:\/\//i.test(previousReference)) {
+      formData.append("previousUrl", previousReference);
+    }
+    const response = await fetch("/api/profile/photo", {
+      method: "POST",
+      body: formData,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.ok && payload?.url) {
+      return payload.url;
+    }
+    if (response.status >= 400 && response.status < 500 && response.status !== 401) {
+      throw new Error(payload.message || "Unable to upload profile photo.");
+    }
+  } catch (error) {
+    if (error instanceof Error && /2 MB|JPG|empty/i.test(error.message)) {
+      throw error;
+    }
+  }
 
   const database = await openPhotoDatabase();
   const id = createPhotoId();
@@ -185,10 +208,20 @@ export async function getProfilePhoto(photoReference) {
 }
 
 export async function deleteProfilePhoto(photoReference) {
-  if (
-    typeof photoReference !== "string" ||
-    !photoReference.startsWith("idb:")
-  ) {
+  if (typeof photoReference !== "string" || !photoReference) {
+    return false;
+  }
+
+  if (/^https?:\/\//i.test(photoReference)) {
+    const response = await fetch("/api/profile/photo", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: photoReference }),
+    }).catch(() => null);
+    return Boolean(response?.ok);
+  }
+
+  if (!photoReference.startsWith("idb:")) {
     return false;
   }
 

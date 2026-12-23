@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Globe, Eye, EyeOff, Palette, RotateCcw, Sun, Moon } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Globe, Image as ImageIcon, Layers, Moon, Palette, RotateCcw, Sun, Type } from "lucide-react";
 import { PORTFOLIO_ACCENT_PRESETS } from "@/data/portfolioTemplates";
 import AIProviderSelector from "@/app/components/ai/AIProviderSelector";
 
-const SECTIONS = [
+const DEFAULT_SECTIONS = [
   ["about", "About Me"],
   ["experience", "Work Experience"],
   ["education", "Education"],
@@ -15,6 +15,8 @@ const SECTIONS = [
   ["testimonials", "Testimonials & Impact"],
   ["contact", "Contact Information"],
 ];
+
+const SECTION_LABELS = Object.fromEntries(DEFAULT_SECTIONS);
 
 export default function PortfolioEditor({
   value = {},
@@ -28,6 +30,7 @@ export default function PortfolioEditor({
   onAcceptAISuggestion,
   onDiscardAISuggestion,
 }) {
+  const [activePanel, setActivePanel] = useState("content");
   const [selectedProjectKey, setSelectedProjectKey] = useState("");
 
   function update(field, nextValue) {
@@ -42,14 +45,24 @@ export default function PortfolioEditor({
     }))
     .filter(({ project }) => project && typeof project === "object");
 
-  const visibleSections = value.visibleSections || SECTIONS.map(([key]) => key);
+  const visibleSections = value.visibleSections || DEFAULT_SECTIONS.map(([key]) => key);
+  const sectionOrder = Array.isArray(value.sectionOrder) && value.sectionOrder.length
+    ? value.sectionOrder
+    : DEFAULT_SECTIONS.map(([key]) => key);
 
   function toggleSection(section) {
     const next = visibleSections.includes(section)
       ? visibleSections.filter((item) => item !== section)
       : [...visibleSections, section];
-
     update("visibleSections", next);
+  }
+
+  function moveSection(index, direction) {
+    const target = index + direction;
+    if (target < 0 || target >= sectionOrder.length) return;
+    const next = [...sectionOrder];
+    [next[index], next[target]] = [next[target], next[index]];
+    update("sectionOrder", next);
   }
 
   return (
@@ -60,204 +73,306 @@ export default function PortfolioEditor({
         </div>
         <div>
           <h2>Customize your portfolio</h2>
-          <p>Personalize this portfolio without changing your Master Profile.</p>
+          <p>Personalize content, appearance, sections, and media without changing your Master Profile.</p>
         </div>
       </div>
 
-      <div className="cs-studio-section-toggles">
-        <div className="cs-studio-subheading">
-          <strong>AI copy assistant</strong>
-        </div>
-        <p>Draft profile-grounded portfolio copy. Review and accept suggestions before they change your preview.</p>
-        <AIProviderSelector
-          onChange={onAISelectionChange}
-          disabled={aiLoading}
-        />
-        {aiError && <p className="resume-ai-error" role="alert">{aiError}</p>}
-        {aiSuggestion && (
-          <div className="cs-studio-ai-suggestion" aria-live="polite">
-            <strong>Draft: {aiSuggestion.label}</strong>
-            <p>{aiSuggestion.text}</p>
-            <small>
-              Generated with {aiSuggestion.provider}
-              {aiSuggestion.fallbackUsed ? " (fallback provider)" : ""}. Review before accepting.
-            </small>
-            <div>
-              <button type="button" className="resume-view-button" onClick={onAcceptAISuggestion}>
-                Use suggestion
-              </button>
-              <button type="button" className="resume-view-button" onClick={onDiscardAISuggestion}>
-                Discard
+      <div className="wx-studio-chips" role="tablist" aria-label="Portfolio editor panels">
+        {[
+          ["content", "Content"],
+          ["appearance", "Appearance"],
+          ["sections", "Sections"],
+          ["media", "Media"],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activePanel === id}
+            className={activePanel === id ? "is-active" : ""}
+            onClick={() => setActivePanel(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activePanel === "content" && (
+        <>
+          <div className="cs-studio-section-toggles">
+            <div className="cs-studio-subheading">
+              <strong>AI copy assistant</strong>
+            </div>
+            <p>Draft profile-grounded portfolio copy. Review and accept suggestions before they change your preview.</p>
+            <AIProviderSelector onChange={onAISelectionChange} disabled={aiLoading} />
+            {aiError && <p className="resume-ai-error" role="alert">{aiError}</p>}
+            {aiSuggestion && (
+              <div className="cs-studio-ai-suggestion" aria-live="polite">
+                <strong>Draft: {aiSuggestion.label}</strong>
+                <p>{aiSuggestion.text}</p>
+                <small>
+                  Generated with {aiSuggestion.provider}
+                  {aiSuggestion.fallbackUsed ? " (fallback provider)" : ""}. Review before accepting.
+                </small>
+                <div>
+                  <button type="button" className="resume-view-button" onClick={onAcceptAISuggestion}>
+                    Use suggestion
+                  </button>
+                  <button type="button" className="resume-view-button" onClick={onDiscardAISuggestion}>
+                    Discard
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <label className="cs-studio-field">
+            <span>Portfolio title</span>
+            <input
+              value={value.title || ""}
+              onChange={(event) => update("title", event.target.value)}
+              placeholder="My Professional Portfolio"
+            />
+          </label>
+
+          <div className="cs-studio-field">
+            <label htmlFor="portfolio-tagline">Personal tagline</label>
+            <input
+              id="portfolio-tagline"
+              value={value.tagline || ""}
+              onChange={(event) => update("tagline", event.target.value)}
+              placeholder="A short introduction about your work"
+            />
+            <button
+              type="button"
+              className="resume-view-button"
+              onClick={() => onAIImprove?.("tagline")}
+              disabled={aiLoading}
+            >
+              Suggest tagline
+            </button>
+          </div>
+
+          <div className="cs-studio-field">
+            <label htmlFor="portfolio-about">About me override</label>
+            <textarea
+              id="portfolio-about"
+              rows={4}
+              value={value.about || ""}
+              onChange={(event) => update("about", event.target.value)}
+              placeholder="Leave blank to use your approved professional summary"
+            />
+            <button
+              type="button"
+              className="resume-view-button"
+              onClick={() => onAIImprove?.("about")}
+              disabled={aiLoading}
+            >
+              Draft About copy
+            </button>
+          </div>
+
+          {projectOptions.length > 0 && (
+            <div className="cs-studio-field">
+              <span>Project case study copy</span>
+              <select
+                value={selectedProjectKey}
+                onChange={(event) => setSelectedProjectKey(event.target.value)}
+                aria-label="Select a project for AI case study copy"
+              >
+                <option value="">Select a project</option>
+                {projectOptions.map(({ key, label }) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="resume-view-button"
+                disabled={aiLoading || !selectedProjectKey}
+                onClick={() => {
+                  const selected = projectOptions.find((item) => item.key === selectedProjectKey);
+                  if (selected) onAIImprove?.("project", selected.project, selected.key);
+                }}
+              >
+                Draft case study description
               </button>
             </div>
-          </div>
-        )}
-      </div>
+          )}
 
-      <label className="cs-studio-field">
-        <span>Portfolio title</span>
-        <input
-          value={value.title || ""}
-          onChange={(event) => update("title", event.target.value)}
-          placeholder="My Professional Portfolio"
-        />
-      </label>
-
-      <div className="cs-studio-field">
-        <label htmlFor="portfolio-tagline">Personal tagline</label>
-        <input
-          id="portfolio-tagline"
-          value={value.tagline || ""}
-          onChange={(event) => update("tagline", event.target.value)}
-          placeholder="A short introduction about your work"
-        />
-        <button
-          type="button"
-          className="resume-view-button"
-          onClick={() => onAIImprove?.("tagline")}
-          disabled={aiLoading}
-        >
-          Suggest tagline
-        </button>
-      </div>
-
-      <div className="cs-studio-field">
-        <label htmlFor="portfolio-about">About me override</label>
-        <textarea
-          id="portfolio-about"
-          rows={5}
-          value={value.about || ""}
-          onChange={(event) => update("about", event.target.value)}
-          placeholder="Leave blank to use your approved professional summary"
-        />
-        <button
-          type="button"
-          className="resume-view-button"
-          onClick={() => onAIImprove?.("about")}
-          disabled={aiLoading}
-        >
-          Draft About copy
-        </button>
-      </div>
-
-      {projectOptions.length > 0 && (
-        <div className="cs-studio-field">
-          <span>Project case study copy</span>
-          <select
-            value={selectedProjectKey}
-            onChange={(event) => setSelectedProjectKey(event.target.value)}
-            aria-label="Select a project for AI case study copy"
-          >
-            <option value="">Select a project</option>
-            {projectOptions.map(({ key, label }) => (
-              <option key={key} value={key}>{label}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="resume-view-button"
-            disabled={aiLoading || !selectedProjectKey}
-            onClick={() => {
-              const selected = projectOptions.find((item) => item.key === selectedProjectKey);
-              if (selected) onAIImprove?.("project", selected.project, selected.key);
-            }}
-          >
-            Draft case study description
-          </button>
-        </div>
+          <label className="cs-studio-field">
+            <span>Featured project IDs or names</span>
+            <input
+              value={value.featuredProjects || ""}
+              onChange={(event) => update("featuredProjects", event.target.value)}
+              placeholder="Project names separated by commas"
+            />
+          </label>
+        </>
       )}
 
-      <label className="cs-studio-field">
-        <span>Featured project IDs or names</span>
-        <input
-          value={value.featuredProjects || ""}
-          onChange={(event) => update("featuredProjects", event.target.value)}
-          placeholder="Project names separated by commas"
-        />
-      </label>
+      {activePanel === "appearance" && (
+        <>
+          <div className="cs-studio-section-toggles">
+            <div className="cs-studio-subheading">
+              <Palette size={17} />
+              <strong>Theme &amp; Accent</strong>
+            </div>
 
-      <div className="cs-studio-section-toggles">
-        <div className="cs-studio-subheading">
-          <Palette size={17} />
-          <strong>Theme &amp; Accent</strong>
-        </div>
+            <div className="wx-editor-theme-row" role="group" aria-label="Theme polarity">
+              {[
+                ["default", "Auto"],
+                ["light", "Light"],
+                ["dark", "Dark"],
+              ].map(([mode, label]) => {
+                const active = (value.themeMode || "default") === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`wx-theme-pill ${active ? "is-active" : ""}`}
+                    onClick={() => update("themeMode", mode)}
+                  >
+                    {mode === "light" && <Sun size={13} />}
+                    {mode === "dark" && <Moon size={13} />}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
 
-        <div className="wx-editor-theme-row" role="group" aria-label="Theme polarity">
-          {[
-            ["default", "Auto"],
-            ["light", "Light"],
-            ["dark", "Dark"],
-          ].map(([mode, label]) => {
-            const active = (value.themeMode || "default") === mode;
-            return (
+            <div className="wx-accent-swatch-row" role="group" aria-label="Accent color presets">
               <button
-                key={mode}
                 type="button"
-                className={`wx-theme-pill ${active ? "is-active" : ""}`}
-                onClick={() => update("themeMode", mode)}
+                className={`wx-accent-chip ${!value.accentColor ? "is-active" : ""}`}
+                onClick={() => update("accentColor", "")}
+                title="Template Default Accent"
               >
-                {mode === "light" && <Sun size={13} />}
-                {mode === "dark" && <Moon size={13} />}
-                {label}
+                Auto
               </button>
+              {PORTFOLIO_ACCENT_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`wx-accent-dot ${value.accentColor === preset.value ? "is-active" : ""}`}
+                  style={{ backgroundColor: preset.value }}
+                  onClick={() => update("accentColor", preset.value)}
+                  title={preset.label}
+                  aria-label={preset.label}
+                />
+              ))}
+              <input
+                type="color"
+                className="wx-accent-custom"
+                value={value.accentColor || "#2563eb"}
+                onChange={(event) => update("accentColor", event.target.value)}
+                aria-label="Custom accent color"
+              />
+            </div>
+          </div>
+
+          <label className="cs-studio-field">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <Type size={15} /> Typography
+            </span>
+            <select
+              value={value.fontStyle || "sans"}
+              onChange={(event) => update("fontStyle", event.target.value)}
+            >
+              <option value="sans">Modern Sans (Inter / System)</option>
+              <option value="serif">Editorial Serif (Georgia / Playfair)</option>
+              <option value="mono">Developer Mono (JetBrains / Mono)</option>
+            </select>
+          </label>
+
+          <label className="cs-studio-field">
+            <span>Card corner radius</span>
+            <select
+              value={value.cardRadius || "14px"}
+              onChange={(event) => update("cardRadius", event.target.value)}
+            >
+              <option value="0px">Sharp (0px)</option>
+              <option value="14px">Rounded (14px)</option>
+              <option value="22px">Soft Pill (22px)</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            className="cs-studio-toggle-row"
+            onClick={() => update("animations", value.animations === false)}
+          >
+            <span>Subtle scroll &amp; hover transitions</span>
+            {value.animations !== false ? <Eye size={17} /> : <EyeOff size={17} />}
+          </button>
+        </>
+      )}
+
+      {activePanel === "sections" && (
+        <div className="cs-studio-section-toggles">
+          <div className="cs-studio-subheading">
+            <Layers size={17} />
+            <strong>Show, hide &amp; reorder sections</strong>
+          </div>
+
+          {sectionOrder.map((key, idx) => {
+            const visible = visibleSections.includes(key);
+            const label = SECTION_LABELS[key] || key;
+            return (
+              <div key={key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <button
+                  type="button"
+                  className="cs-studio-toggle-row"
+                  style={{ flex: 1 }}
+                  onClick={() => toggleSection(key)}
+                >
+                  <span>{label}</span>
+                  {visible ? <Eye size={17} /> : <EyeOff size={17} />}
+                </button>
+                <button
+                  type="button"
+                  className="resume-view-button"
+                  aria-label={`Move ${label} up`}
+                  disabled={idx === 0}
+                  onClick={() => moveSection(idx, -1)}
+                  style={{ padding: "6px 8px" }}
+                >
+                  <ArrowUp size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="resume-view-button"
+                  aria-label={`Move ${label} down`}
+                  disabled={idx === sectionOrder.length - 1}
+                  onClick={() => moveSection(idx, 1)}
+                  style={{ padding: "6px 8px" }}
+                >
+                  <ArrowDown size={14} />
+                </button>
+              </div>
             );
           })}
         </div>
+      )}
 
-        <div className="wx-accent-swatch-row" role="group" aria-label="Accent color presets">
+      {activePanel === "media" && (
+        <div className="cs-studio-section-toggles">
+          <div className="cs-studio-subheading">
+            <ImageIcon size={17} />
+            <strong>Profile Photo &amp; Media</strong>
+          </div>
           <button
             type="button"
-            className={`wx-accent-chip ${!value.accentColor ? "is-active" : ""}`}
-            onClick={() => update("accentColor", "")}
-            title="Template Default Accent"
+            className="cs-studio-toggle-row"
+            onClick={() => update("showPhoto", value.showPhoto === false)}
           >
-            Auto
+            <span>Show Master Profile photo</span>
+            {value.showPhoto !== false ? <Eye size={17} /> : <EyeOff size={17} />}
           </button>
-          {PORTFOLIO_ACCENT_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`wx-accent-dot ${
-                value.accentColor === preset.value ? "is-active" : ""
-              }`}
-              style={{ backgroundColor: preset.value }}
-              onClick={() => update("accentColor", preset.value)}
-              title={preset.label}
-              aria-label={preset.label}
-            />
-          ))}
-          <input
-            type="color"
-            className="wx-accent-custom"
-            value={value.accentColor || "#2563eb"}
-            onChange={(event) => update("accentColor", event.target.value)}
-            aria-label="Custom accent color"
-          />
+          <p style={{ fontSize: 12.5, color: "var(--text-secondary)", margin: 0 }}>
+            Your Master Profile photo appears in the portfolio hero when enabled, or falls back to your initials.
+          </p>
         </div>
-      </div>
-
-      <div className="cs-studio-section-toggles">
-        <div className="cs-studio-subheading">
-          <Eye size={17} />
-          <strong>Portfolio sections</strong>
-        </div>
-
-        {SECTIONS.map(([key, label]) => {
-          const visible = visibleSections.includes(key);
-
-          return (
-            <button
-              type="button"
-              key={key}
-              className="cs-studio-toggle-row"
-              onClick={() => toggleSection(key)}
-            >
-              <span>{label}</span>
-              {visible ? <Eye size={17} /> : <EyeOff size={17} />}
-            </button>
-          );
-        })}
-      </div>
+      )}
 
       <button
         type="button"
@@ -272,7 +387,12 @@ export default function PortfolioEditor({
             visualMode: "studio-bento",
             themeMode: "default",
             accentColor: "",
-            visibleSections: SECTIONS.map(([key]) => key),
+            fontStyle: "sans",
+            cardRadius: "14px",
+            animations: true,
+            showPhoto: true,
+            sectionOrder: DEFAULT_SECTIONS.map(([key]) => key),
+            visibleSections: DEFAULT_SECTIONS.map(([key]) => key),
           })
         }
       >

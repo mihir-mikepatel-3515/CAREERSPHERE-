@@ -157,7 +157,7 @@ const LANDING_FAQS = [
   },
   {
     q: "How much of my Master Profile must I complete before using the Career Kit?",
-    a: "You need at least 50% Master Profile completion to unlock the Resume Builder, CV Builder, Cover Letter Builder, and Online Portfolio. Job search is always open.",
+    a: "You need at least 50% Master Profile completion to unlock the Resume / CV Builder, Cover Letter Builder, and Online Portfolio. Job search is always open.",
   },
 ];
 
@@ -208,6 +208,7 @@ function FaqAccordion() {
 export function Landing({ all = false, demos }) {
   const { currentUser } = useAuth();
   const primaryHref = currentUser ? "/candidate/dashboard" : "/register";
+  const [templateFilter, setTemplateFilter] = useState("all");
   return (
     <div className={s.public}>
       <main className={s.wrap}>
@@ -215,7 +216,24 @@ export function Landing({ all = false, demos }) {
           <>
             <h1>Resume and CV templates</h1>
             <p>Choose a design to get started. You can change it later.</p>
-            <Gallery />
+            <div className={s.row} role="group" aria-label="Filter templates by document type">
+              {[
+                ["all", "All"],
+                ["resume", "Resume"],
+                ["cv", "CV"],
+              ].map(([key, text]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={templateFilter === key ? s.primary : s.line}
+                  aria-pressed={templateFilter === key}
+                  onClick={() => setTemplateFilter(key)}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+            <Gallery type={templateFilter === "all" ? undefined : templateFilter} />
           </>
         ) : (
           <>

@@ -28,6 +28,9 @@
   border-right: 1px solid var(--border-subtle);
   padding: 20px 10px;
   overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .nav a,
 .row a,
@@ -53,8 +56,13 @@
   line-height: 1.45;
 }
 .nav a {
-  margin-bottom: 5px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  margin: 0;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .nav a[aria-current],
 .steps button[aria-current],
@@ -420,7 +428,6 @@
 
 /* Candidate navigation and journey */
 .scroll { min-width: 0; }
-.nav a:nth-child(2), .nav a:nth-child(6), .nav a:last-child { margin-top: 18px; }
 .subnav, .journey, .nextStep, .strength, .actionBar, .live .row {
   display: flex;
   gap: 12px;
@@ -956,7 +963,7 @@
   border: 1px solid var(--border-subtle);
   background: var(--bg-app);
 }
-.kitCard[aria-disabled="true"] {
+.kitCard[data-disabled="true"] {
   opacity: 0.78;
 }
 .kitCard p {
@@ -1036,4 +1043,66 @@
   color: var(--text-primary) !important;
   background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-surface)) !important;
   border-color: var(--accent-primary) !important;
+}
+
+.breadcrumbBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px 6px;
+  flex-wrap: wrap;
+}
+.backBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: border-color 0.16s, background-color 0.16s;
+}
+.backBtn:hover {
+  border-color: var(--accent-primary, #2563eb);
+  color: var(--accent-primary, #2563eb);
+}
+.breadcrumbNav {
+  min-width: 0;
+}
+.breadcrumbList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+.breadcrumbItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.breadcrumbSep {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.breadcrumbLink {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+}
+.breadcrumbLink:hover {
+  color: var(--accent-primary, #2563eb);
+  text-decoration: underline;
+}
+.breadcrumbActive {
+  color: var(--text-primary);
+  font-weight: 700;
 }

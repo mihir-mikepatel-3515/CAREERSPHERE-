@@ -43,7 +43,7 @@ const PATHWAYS = [
 ];
 
 const DEFAULT_PLAN = [
-  { id: "p-30-1", horizon: "30 Days", text: "Complete Master Profile to 80%+ and publish online portfolio", done: false },
+  { id: "p-30-1", horizon: "30 Days", text: "Complete Master Profile to 50%+ and publish online portfolio", done: false },
   { id: "p-60-1", horizon: "60 Days", text: "Close top 2 missing skill gaps and add 1 quantified case study", done: false },
   { id: "p-90-1", horizon: "90 Days", text: "Tailor targeted resumes and complete 5 mock interview rounds", done: false },
 ];

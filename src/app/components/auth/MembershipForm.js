@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, Lock, Mail, UserRound } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, Lock, Mail, UserRound } from "lucide-react";
+import { createClient as createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 import Phone from "./Phone";
 import phoneStyles from "./Phone.module.css";
@@ -45,6 +46,7 @@ function MembershipFormContent({ mode = "register" }) {
   const redirectTarget = getSafeNextPath(nextParam);
   const confirmedEmail = searchParams.get("email") || "";
   const cameFromConfirmation = searchParams.get("confirmed") === "1";
+  const oauthErrorParam = searchParams.get("error") || "";
   const isJobSearchFlow = searchParams.get("jobSearch") === "1";
   const jobSearchTimestamp = Number(searchParams.get("jobSearchTimestamp"));
   const jobSearchStorage = searchParams.get("jobSearchStorage") === "0" ? "0" : "1";
@@ -101,11 +103,38 @@ function MembershipFormContent({ mode = "register" }) {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => oauthErrorParam);
   const [confirmationEmail, setConfirmationEmail] = useState("");
   const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const registrationInProgress = useRef(false);
+
+  async function handleGoogleAuth() {
+    if (googleLoading || loading) return;
+    setError("");
+    setGoogleLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        throw new Error("Google sign-in is not configured in this environment.");
+      }
+      const target = getPostAuthTarget();
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`;
+      const { data, error: oauthErr } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo },
+      });
+      if (oauthErr || !data?.url) {
+        throw new Error(oauthErr?.message || "Unable to start Google sign-in right now.");
+      }
+    } catch (err) {
+      const msg = err?.message || "Unable to start Google sign-in.";
+      setError(msg);
+      toast.error(msg);
+      setGoogleLoading(false);
+    }
+  }
 
   const [stage,setStage] = useState(null);
   useEffect(() => {
@@ -296,6 +325,32 @@ function MembershipFormContent({ mode = "register" }) {
               <div className="auth-message is-success" role="status">
                 Email confirmed. Sign in with your email address and the password you chose when you created your account.
               </div>
+            )}
+
+            {!stage?.step && (
+              <>
+                <button
+                  type="button"
+                  className="auth-google-btn"
+                  onClick={handleGoogleAuth}
+                  disabled={googleLoading || loading}
+                >
+                  {googleLoading ? (
+                    <LoaderCircle size={18} className="auth-google-spin" aria-hidden="true" />
+                  ) : (
+                    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                    </svg>
+                  )}
+                  <span>{googleLoading ? "Connecting to Google..." : "Continue with Google"}</span>
+                </button>
+                <div className="auth-divider" role="separator">
+                  <span>or</span>
+                </div>
+              </>
             )}
 
             {stage?.step ? <Verification key={stage.step} {...{stage,form,updateField,error,loading,submitRegistration,nextQuery}} /> :

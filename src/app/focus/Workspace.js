@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
+  ChevronRight,
   LayoutDashboard,
   FileText,
-  GraduationCap,
   BriefcaseBusiness,
   Mail,
   Globe,
@@ -34,18 +35,197 @@ import s from "./Focus.module.css";
 
 const navigation = [
   ["dashboard", "Dashboard", LayoutDashboard],
-  ["resume", "Resume Builder", FileText],
-  ["cv", "CV Builder", GraduationCap],
+  ["resume", "Resume / CV Builder", FileText],
   ["cover-letters", "Cover Letters", Mail],
   ["portfolio", "Online Portfolio", Globe],
   ["jobs", "Jobs", BriefcaseBusiness],
   ["settings", "Settings", Settings],
 ];
 
-const sections = {
-  dashboard: [["dashboard", "Dashboard"], ["profile", "Master Profile"]],
-  jobs: [["jobs", "Job Finder"], ["saved-jobs", "Saved Jobs"], ["applications", "Applications"]],
+const ROUTE_LABELS = {
+  dashboard: "Dashboard",
+  profile: "Master Profile",
+  resume: "Resume / CV Builder",
+  cv: "Resume / CV Builder",
+  "cover-letters": "Cover Letters",
+  portfolio: "Online Portfolio",
+  jobs: "Find My Job",
+  applications: "Applications",
+  documents: "Saved Documents",
+  "saved-jobs": "Saved Jobs",
+  "saved-searches": "Saved Searches",
+  settings: "Settings",
+  ats: "ATS Resume Checker",
+  interview: "Interview Prep",
+  "career-development": "Career Development",
+  notifications: "Notifications",
+  "ai-chat": "AI Assistant",
+  preferences: "Job Preferences",
+  apply: "Apply",
 };
+
+const NAV_HISTORY_KEY = "careersphere_nav_history_v1";
+
+function buildBreadcrumbSegments(pathname, searchParams) {
+  const parts = String(pathname || "/candidate/dashboard")
+    .split("/")
+    .filter(Boolean);
+  const sub = parts.slice(1); // strip "candidate"
+  if (!sub.length || sub[0] === "dashboard") {
+    return [{ label: "Dashboard", href: "/candidate/dashboard", current: true }];
+  }
+
+  const segments = [{ label: "Dashboard", href: "/candidate/dashboard", current: false }];
+  const section = sub[0];
+
+  if (section === "resume" || section === "cv") {
+    const hasId = Boolean(searchParams?.get("id"));
+    const hasTemplate = Boolean(searchParams?.get("template"));
+    segments.push({
+      label: "Resume / CV Builder",
+      href: "/candidate/resume",
+      current: !hasId && !hasTemplate,
+    });
+    if (hasId) {
+      segments.push({ label: "Edit", href: null, current: true });
+    } else if (hasTemplate) {
+      segments.push({ label: "Templates", href: null, current: true });
+    }
+    return segments;
+  }
+
+  if (section === "cover-letters") {
+    const hasId = Boolean(searchParams?.get("id"));
+    segments.push({
+      label: "Cover Letters",
+      href: "/candidate/cover-letters",
+      current: !hasId,
+    });
+    if (hasId) segments.push({ label: "Edit", href: null, current: true });
+    return segments;
+  }
+
+  if (section === "jobs") {
+    segments.push({ label: "Find My Job", href: "/candidate/jobs", current: sub.length === 1 });
+    if (sub[1] === "preferences") {
+      segments.push({ label: "Preferences", href: null, current: true });
+    } else if (sub.length >= 2) {
+      segments.push({
+        label: "Job Details",
+        href: `/candidate/jobs/${encodeURIComponent(sub[1])}`,
+        current: sub.length === 2,
+      });
+      if (sub[2] === "apply") {
+        segments.push({ label: "Apply", href: null, current: true });
+      }
+    }
+    return segments;
+  }
+
+  if (section === "applications") {
+    segments.push({ label: "Applications", href: "/candidate/applications", current: sub.length === 1 });
+    if (sub.length >= 2) {
+      segments.push({ label: "Details", href: null, current: true });
+    }
+    return segments;
+  }
+
+  segments.push({
+    label: ROUTE_LABELS[section] || section.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+    href: `/candidate/${section}`,
+    current: true,
+  });
+  return segments;
+}
+
+function CandidateBreadcrumbInner() {
+  const pathname = usePathname() || "/candidate/dashboard";
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const isDashboard = pathname === "/candidate/dashboard";
+  const [hasInAppBack, setHasInAppBack] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(NAV_HISTORY_KEY);
+      const history = raw ? JSON.parse(raw) : [];
+      const currentFull = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : "");
+      if (Array.isArray(history)) {
+        if (history[history.length - 1] !== currentFull) {
+          const next = [...history, currentFull].slice(-20);
+          window.sessionStorage.setItem(NAV_HISTORY_KEY, JSON.stringify(next));
+          queueMicrotask(() => setHasInAppBack(next.length > 1));
+        } else {
+          queueMicrotask(() => setHasInAppBack(history.length > 1));
+        }
+      }
+    } catch {
+      queueMicrotask(() => setHasInAppBack(false));
+    }
+  }, [pathname, searchParams]);
+
+  function handleBack() {
+    if (hasInAppBack) {
+      try {
+        const raw = window.sessionStorage.getItem(NAV_HISTORY_KEY);
+        const history = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(history) && history.length > 1) {
+          history.pop();
+          window.sessionStorage.setItem(NAV_HISTORY_KEY, JSON.stringify(history));
+          router.back();
+          return;
+        }
+      } catch {
+        // Fall through to safe dashboard fallback
+      }
+    }
+    router.push("/candidate/dashboard");
+  }
+
+  const segments = buildBreadcrumbSegments(pathname, searchParams);
+
+  return (
+    <div className={s.breadcrumbBar}>
+      {!isDashboard && (
+        <button
+          type="button"
+          className={s.backBtn}
+          aria-label="Go back"
+          title="Go back"
+          onClick={handleBack}
+        >
+          <ArrowLeft size={16} />
+        </button>
+      )}
+      <nav aria-label="Breadcrumb" className={s.breadcrumbNav}>
+        <ol className={s.breadcrumbList}>
+          {segments.map((seg, idx) => (
+            <li key={`${seg.label}-${idx}`} className={s.breadcrumbItem}>
+              {idx > 0 && <ChevronRight size={14} className={s.breadcrumbSep} aria-hidden="true" />}
+              {seg.current || !seg.href ? (
+                <span className={s.breadcrumbActive} aria-current="page">
+                  {seg.label}
+                </span>
+              ) : (
+                <Link href={seg.href} className={s.breadcrumbLink}>
+                  {seg.label}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </div>
+  );
+}
+
+function CandidateBreadcrumb() {
+  return (
+    <Suspense fallback={<div className={s.breadcrumbBar} style={{ minHeight: 36 }} />}>
+      <CandidateBreadcrumbInner />
+    </Suspense>
+  );
+}
 
 function formatDate(value) {
   if (!value) return "Recently saved";
@@ -57,7 +237,13 @@ function formatDate(value) {
 function BuilderGate({ section, children }) {
   const [details, setDetails] = useState(null);
   useEffect(() => {
-    function refresh() { setDetails(getProfileCompletionDetails()); }
+    function refresh() {
+      try {
+        setDetails(getProfileCompletionDetails());
+      } catch {
+        setDetails({ percentage: 0, incompleteSections: [] });
+      }
+    }
     refresh();
     window.addEventListener("careersphere-profile-updated", refresh);
     window.addEventListener("storage", refresh);
@@ -135,7 +321,8 @@ function MemberWorkspace({ children }) {
   const [proposals] = review;
   const path = usePathname();
   const current = path.split("/")[2];
-  const group = Object.keys(sections).find(key => sections[key].some(([id]) => id === current)) || current;
+  const mappedCurrent = current === "cv" ? "resume" : current;
+  const group = ["saved-jobs", "applications"].includes(mappedCurrent) ? "jobs" : mappedCurrent;
   const router = useRouter();
   useEffect(() => {
     document
@@ -175,14 +362,11 @@ function MemberWorkspace({ children }) {
           ))}
         </nav>
         <main className={s.scroll} key={path}>
-          {sections[group] && <nav className={s.subnav} aria-label={group === "jobs" ? "Jobs" : "Dashboard"}>
-            {sections[group].map(([id, title]) => <Link key={id} href={"/candidate/" + id}
-              aria-current={current === id ? "page" : undefined}>{title}</Link>)}
-          </nav>}
+          <CandidateBreadcrumb />
           <ReviewContext.Provider value={[...review, ...conversation]}>
             {path === "/candidate/profile" ? (
               <ProfileReview pending={proposals.length > 0}>{children}</ProfileReview>
-            ) : ["resume", "cv", "cover-letters", "portfolio"].includes(path.split("/")[2]) ? (
+            ) : ["resume", "cover-letters", "portfolio"].includes(path.split("/")[2]) ? (
               <BuilderGate section={path.split("/")[2]}>{children}</BuilderGate>
             ) : children}
           </ReviewContext.Provider>
@@ -213,22 +397,27 @@ export default function Library() {
   const dialogRef = useRef(null);
 
   const refresh = useCallback(() => {
-    const member = getCurrentMember();
-    const p = getProfileData();
-    setProfile(p);
-    setDisplayName(p?.personalInfo?.fullName || member?.name || "Candidate");
-    if (member?.id) {
-      setDocs(
-        listResumes()
-          .slice()
-          .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
-      );
-      setApps(getApplications());
-      setMaterials({
-        coverLetters: listCoverLetters(),
-        portfolios: getPortfolioCollection().portfolios || [],
-      });
-    } else {
+    try {
+      const member = getCurrentMember();
+      const p = getProfileData();
+      setProfile(p);
+      setDisplayName(p?.personalInfo?.fullName || member?.name || "Candidate");
+      if (member?.id) {
+        setDocs(
+          listResumes()
+            .slice()
+            .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
+        );
+        setApps(getApplications());
+        setMaterials({
+          coverLetters: listCoverLetters(),
+          portfolios: getPortfolioCollection().portfolios || [],
+        });
+      } else {
+        setDocs([]);
+        setApps([]);
+      }
+    } catch {
       setDocs([]);
       setApps([]);
     }
@@ -287,7 +476,7 @@ export default function Library() {
             <Link href="/candidate/resume" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
               + New Resume
             </Link>
-            <Link href="/candidate/cv" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
+            <Link href="/candidate/resume?kind=cv" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
               + New CV
             </Link>
           </div>}

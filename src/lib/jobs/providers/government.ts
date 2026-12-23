@@ -1,0 +1,42 @@
+import { fetchJson, makeNormalizedJob, normalizeJobType, salaryValue, skillsFrom, sourceUrl } from "./provider-utils";
+import type { NormalizedJob } from "../types";
+
+export function configured() {
+  return Boolean(process.env.GOV_JOBS_FEED_URL);
+}
+
+export async function fetchJobs(): Promise<NormalizedJob[]> {
+  const endpoint = process.env.GOV_JOBS_FEED_URL;
+  if (!endpoint) return [];
+  const token = process.env.GOV_JOBS_API_KEY;
+  const data = await fetchJson(
+    endpoint,
+    token ? { headers: { authorization: `Bearer ${token}` } } : {},
+    "Government Employment Portal"
+  );
+  const rows = Array.isArray(data?.jobs) ? data.jobs : Array.isArray(data) ? data : [];
+  return rows
+    .map((row: any) =>
+      makeNormalizedJob({
+        title: row.title || row.postName,
+        company: row.company || row.department || "Government of India / Gujarat",
+        location: row.location || [row.city, row.state || "Gujarat", "India"].filter(Boolean).join(", "),
+        country: "India",
+        remote: false,
+        jobType: normalizeJobType(row.jobType || "full-time"),
+        category: row.category || "Government",
+        skills: skillsFrom(row.skills),
+        description: row.description || row.snippet,
+        salaryMin: salaryValue(row.salaryMin),
+        salaryMax: salaryValue(row.salaryMax),
+        currency: row.currency || "INR",
+        postedAt: row.postedAt || row.createdAt,
+        expiresAt: row.expiresAt || row.lastDate,
+        source: "government",
+        sourceName: "Government Employment Portal",
+        sourceUrl: sourceUrl(row.sourceUrl || row.url || row.applyUrl),
+        externalId: String(row.externalId || row.id || ""),
+      })
+    )
+    .filter(Boolean) as NormalizedJob[];
+}

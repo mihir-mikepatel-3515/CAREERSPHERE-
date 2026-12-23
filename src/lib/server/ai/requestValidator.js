@@ -102,7 +102,7 @@ export function validateAIRequest({ feature, system, messages, parts }) {
     });
   }
 
-  if (typeof system !== "string" || system.length > 8000) {
+  if (typeof system !== "string" || system.length > 12000) {
     throw new AIServiceError("The AI instructions are invalid or too long.", {
       code: "invalid_request",
       status: 400,
@@ -132,7 +132,7 @@ export function validateAIRequest({ feature, system, messages, parts }) {
     totalLength += message.content.length;
   }
 
-  if (totalLength > 30_000) {
+  if (totalLength > 250_000) {
     throw new AIServiceError("The AI request is too large to process.", {
       code: "request_too_large",
       status: 413,

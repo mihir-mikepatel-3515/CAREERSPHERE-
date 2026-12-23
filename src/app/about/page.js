@@ -37,7 +37,7 @@ export default function AboutPage() {
             <h2>Milestone-Driven Career Tools</h2>
             <p>
               Reach 50% profile completion to unlock the Resume Builder with all
-              templates, and 80% completion to unlock your Portfolio Studio.
+              templates, and 50% completion to unlock your Portfolio Studio.
             </p>
           </article>
 

@@ -56,6 +56,8 @@ export async function extractProfileFromText(description, aiSelection = {}, sign
     provider: result.provider || "",
     model: result.model || "",
     fallbackUsed: Boolean(result.fallbackUsed),
+    requestedProvider: result.requestedProvider || "",
+    fallbackReason: result.fallbackReason || "",
   };
 }
 
@@ -100,5 +102,7 @@ export async function extractProfileFromDocument(file, aiSelection = {}, signal)
     provider: result.provider || "",
     model: result.model || "",
     fallbackUsed: Boolean(result.fallbackUsed),
+    requestedProvider: result.requestedProvider || "",
+    fallbackReason: result.fallbackReason || "",
   };
 }

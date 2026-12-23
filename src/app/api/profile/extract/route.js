@@ -8,10 +8,15 @@ import { execFile } from "node:child_process";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { getRequestSessionUser } from "@/lib/server/authStore";
 
-const MAX_TEXT_LENGTH = 15000;
+const MAX_WORDS = 5000;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MAX_JSON_BODY_LENGTH = 100_000;
+const MAX_JSON_BODY_LENGTH = 512 * 1024;
 const MAX_PROPOSALS = 100;
+const SUPPORTED_PROVIDERS = new Set(["", "gemini", "groq", "openai", "rules", "ollama"]);
+
+function countWords(text) {
+  return typeof text === "string" && text.trim() ? text.trim().split(/\s+/).length : 0;
+}
 
 
 
@@ -368,6 +373,8 @@ async function analyzeCareerParts(userParts, options) {
     provider: response.provider,
     model: response.model,
     fallbackUsed: response.fallbackUsed,
+    requestedProvider: response.requestedProvider || provider || response.provider,
+    fallbackReason: response.fallbackReason || "",
   };
 }
 
@@ -394,7 +401,7 @@ for i in 0..<doc.pageCount { print(doc.page(at:i)?.string ?? "") }`;
     child.stdin.on("error", () => reject(failure));
     child.stdin.end(buffer);
   });
-  if (!text || text.length > MAX_TEXT_LENGTH) throw failure;
+  if (!text || countWords(text) > MAX_WORDS) throw failure;
   return analyzeCareerText(text, options);
 }
 
@@ -600,24 +607,31 @@ export async function POST(request) {
       const lastDot = fileName.lastIndexOf(".");
       const extension = lastDot > 0 ? fileName.slice(lastDot).toLowerCase() : "";
 
-      if (![".pdf", ".docx"].includes(extension)) {
+      if (![".pdf", ".docx", ".txt"].includes(extension)) {
         return NextResponse.json(
           {
             success: false,
             message:
-              "This version supports PDF and DOCX files. Please save legacy DOC files as PDF or DOCX and upload again.",
+              "This version supports PDF, DOCX, and TXT files. Please upload a supported document.",
           },
           { status: 415 }
         );
       }
 
       const fileBuffer = Buffer.from(await file.arrayBuffer());
+      const rawProvider =
+        typeof (formData.get("provider") || formData.get("agent")) === "string"
+          ? (formData.get("provider") || formData.get("agent")).trim().toLowerCase()
+          : "";
+      if (!SUPPORTED_PROVIDERS.has(rawProvider)) {
+        return NextResponse.json(
+          { success: false, message: "Choose a supported AI provider." },
+          { status: 400 }
+        );
+      }
       const aiOptions = {
         signal: request.signal, userId: user.id,
-        provider:
-          typeof formData.get("provider") === "string"
-            ? formData.get("provider")
-            : "",
+        provider: rawProvider,
         model:
           typeof formData.get("model") === "string"
             ? formData.get("model")
@@ -634,14 +648,32 @@ export async function POST(request) {
         }
 
         aiResult = await analyzeCareerPdf(fileBuffer, aiOptions);
-      } else {
-        const extractedText = extractDocxText(fileBuffer);
-
-        if (extractedText.length > MAX_TEXT_LENGTH) {
+      } else if (extension === ".txt") {
+        const extractedText = fileBuffer.toString("utf8").trim();
+        if (!extractedText) {
+          return NextResponse.json(
+            { success: false, message: "The selected text file is empty." },
+            { status: 400 }
+          );
+        }
+        if (countWords(extractedText) > MAX_WORDS) {
           return NextResponse.json(
             {
               success: false,
-              message: `The extracted CV text is longer than ${MAX_TEXT_LENGTH.toLocaleString()} characters. Please upload a shorter CV.`,
+              message: "Your input exceeds the 5,000-word limit. Please shorten your text before continuing.",
+            },
+            { status: 413 }
+          );
+        }
+        aiResult = await analyzeCareerText(extractedText, aiOptions);
+      } else {
+        const extractedText = extractDocxText(fileBuffer);
+
+        if (countWords(extractedText) > MAX_WORDS) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Your input exceeds the 5,000-word limit. Please shorten your text before continuing.",
             },
             { status: 413 }
           );
@@ -703,11 +735,25 @@ export async function POST(request) {
       );
     }
 
-    if (description.length > MAX_TEXT_LENGTH) {
+    if (countWords(description) > MAX_WORDS) {
       return NextResponse.json(
         {
           success: false,
-          message: `Career information cannot exceed ${MAX_TEXT_LENGTH.toLocaleString()} characters.`,
+          message: "Your input exceeds the 5,000-word limit. Please shorten your text before continuing.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const rawProvider =
+      typeof (body.provider || body.agent) === "string"
+        ? (body.provider || body.agent).trim().toLowerCase()
+        : "";
+    if (!SUPPORTED_PROVIDERS.has(rawProvider)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Choose a supported AI provider.",
         },
         { status: 400 }
       );
@@ -715,7 +761,7 @@ export async function POST(request) {
 
     const aiResult = await analyzeCareerText(description, {
       signal: request.signal, userId: user.id,
-      provider: typeof body.provider === "string" ? body.provider : "",
+      provider: rawProvider,
       model: typeof body.model === "string" ? body.model : "",
     });
 

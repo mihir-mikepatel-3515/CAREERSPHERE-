@@ -201,5 +201,5 @@ export function profileProgress(profile) {
 }
 
 export function getUnlockThresholds() {
-  return { resume: 50, portfolio: 80 };
+  return { resume: 50, portfolio: 50 };
 }

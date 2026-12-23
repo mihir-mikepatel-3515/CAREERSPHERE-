@@ -16,7 +16,15 @@ import {
 import {
   saveProfilePhoto,
   getProfilePhoto,
+  deleteProfilePhoto,
 } from "@/lib/profilePhotoStorage";
+
+function getInitials(name) {
+  const words = String(name || "").replace(/\([^)]*\)/g, " ").match(/\p{L}+/gu) || ["C"];
+  return [words[0], ...(words.length > 1 ? [words.at(-1)] : [])]
+    .map((word) => Array.from(word)[0].toUpperCase())
+    .join("");
+}
 
 export default function PersonalInformationForm({
   value = {},
@@ -145,15 +153,17 @@ export default function PersonalInformationForm({
     try {
       setPhotoLoading(true);
 
-      const newReference = await saveProfilePhoto(file);
+      const newReference = await saveProfilePhoto(file, value.profilePhoto);
 
-      const previewUrl = URL.createObjectURL(file);
+      const previewUrl = newReference.startsWith("http")
+        ? newReference
+        : URL.createObjectURL(file);
 
       replacePreview(previewUrl);
 
       updateField("profilePhoto", newReference);
 
-      setPhotoMessage("Profile photo ready. Save this section to update your profile.");
+      setPhotoMessage("Profile photo uploaded. Save this section to persist it.");
     } catch (error) {
       console.error("Profile photo upload failed:", error);
 
@@ -174,6 +184,11 @@ export default function PersonalInformationForm({
 
     setPhotoError("");
     setPhotoMessage("");
+
+    const previous = value.profilePhoto;
+    if (previous) {
+      await deleteProfilePhoto(previous).catch(() => {});
+    }
 
     replacePreview("");
     updateField("profilePhoto", "");
@@ -203,6 +218,10 @@ export default function PersonalInformationForm({
               height={96}
               unoptimized
             />
+          ) : value.fullName ? (
+            <span style={{ fontSize: 28, fontWeight: 700, color: "var(--accent-primary, #2563eb)" }}>
+              {getInitials(value.fullName)}
+            </span>
           ) : (
             <UserRound size={42} />
           )}
@@ -212,8 +231,8 @@ export default function PersonalInformationForm({
           <h3>Profile Photo</h3>
 
           <p>
-            Upload a professional photo. JPG, PNG or WebP,
-            maximum 5 MB. This field is optional.
+            Upload a professional photo. JPG, JPEG, PNG or WebP,
+            maximum 2 MB. This field is optional.
           </p>
 
           <div className="cs-profile-photo-buttons">
@@ -238,7 +257,7 @@ export default function PersonalInformationForm({
                 disabled={photoLoading}
               >
                 <Trash2 size={16} />
-                Remove
+                Remove Photo
               </button>
             )}
           </div>

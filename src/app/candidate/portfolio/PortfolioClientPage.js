@@ -4,27 +4,29 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import s from "../../focus/Focus.module.css";
-import { NextStep } from "../../focus/Guidance";
 import {
-  ArrowLeft,
-  ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
-  Eye,
   Globe,
   LayoutGrid,
   Maximize2,
   Minimize2,
   Monitor,
+  MoreHorizontal,
+  Palette,
   Plus,
   Save,
+  SlidersHorizontal,
   Smartphone,
-  Sparkles,
+  Tablet,
   Trash2,
   X,
 } from "lucide-react";
+import { downloadPortfolioHtml } from "@/lib/portfolioExport";
 
 import {
   getProfileData,
@@ -95,6 +97,11 @@ export default function PortfolioPage() {
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryFullscreen, setGalleryFullscreen] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [portfolioMenuOpen, setPortfolioMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const portfolioMenuRef = useRef(null);
+  const moreMenuRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState("");
   const [saveError, setSaveError] = useState("");
@@ -115,7 +122,13 @@ export default function PortfolioPage() {
   const publishTimerRef = useRef(null);
 
   useEffect(() => {
+    function closeMenus(event) {
+      if (!portfolioMenuRef.current?.contains(event.target)) setPortfolioMenuOpen(false);
+      if (!moreMenuRef.current?.contains(event.target)) setMoreMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", closeMenus);
     return () => {
+      document.removeEventListener("pointerdown", closeMenus);
       if (publishTimerRef.current) {
         window.clearInterval(publishTimerRef.current);
       }
@@ -139,16 +152,29 @@ export default function PortfolioPage() {
 
     queueMicrotask(() => {
       if (cancelled) return;
+      try {
+        const approvedProfile = getProfileData();
+        setProfile(approvedProfile);
 
-      const approvedProfile = getProfileData();
-      setProfile(approvedProfile);
-
-      const collection = getPortfolioCollection();
-      const active = collection.portfolios.find(item => item.id === collection.activePortfolioId)
-        || collection.portfolios[0];
-      setPortfolios(collection.portfolios);
-      loadVersion(active);
-      setReady(true);
+        const collection = getPortfolioCollection();
+        let list = collection.portfolios || [];
+        let active = list.find(item => item.id === collection.activePortfolioId) || list[0];
+        if (!active && approvedProfile && canAccessPortfolio(approvedProfile)) {
+          const created = createPortfolioVersion({
+            title: `${approvedProfile?.personalInfo?.fullName || "My"} Portfolio`.trim(),
+            selectedTemplate: "wix-web-dev",
+            customizations: DEFAULT_CUSTOMIZATIONS,
+          });
+          if (created?.portfolio) {
+            list = getPortfolioCollection().portfolios || [created.portfolio];
+            active = created.portfolio;
+          }
+        }
+        setPortfolios(list);
+        loadVersion(active);
+      } finally {
+        setReady(true);
+      }
     });
 
     return () => {
@@ -218,55 +244,24 @@ export default function PortfolioPage() {
         { slug: result.slug, profile, template: selectedTemplate, customizations },
         typeof window !== "undefined" ? window.location.origin : ""
       );
-
-      if (publishTimerRef.current) {
-        window.clearInterval(publishTimerRef.current);
+      toast?.success?.("Portfolio published!");
+      if (typeof window !== "undefined" && liveTargetUrl) {
+        window.open(liveTargetUrl, "_blank", "noopener,noreferrer");
       }
-
-      const startedAt = Date.now();
-      const totalMs = 10000;
-      setPublishCountdown({
-        active: true,
-        secondsLeft: 10,
-        progress: 2,
-        url: liveTargetUrl,
-        readyToOpen: false,
-      });
-
-      publishTimerRef.current = window.setInterval(() => {
-        const elapsed = Date.now() - startedAt;
-        const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
-        const remaining = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
-
-        if (elapsed >= totalMs) {
-          window.clearInterval(publishTimerRef.current);
-          publishTimerRef.current = null;
-          setPublishCountdown({
-            active: true,
-            secondsLeft: 0,
-            progress: 100,
-            url: liveTargetUrl,
-            readyToOpen: true,
-          });
-          if (typeof window !== "undefined" && liveTargetUrl) {
-            window.open(liveTargetUrl, "_blank", "noopener,noreferrer");
-          }
-          window.setTimeout(() => {
-            setPublishCountdown((prev) => ({ ...prev, active: false }));
-          }, 900);
-        } else {
-          setPublishCountdown({
-            active: true,
-            secondsLeft: remaining,
-            progress: pct,
-            url: liveTargetUrl,
-            readyToOpen: false,
-          });
-        }
-      }, 200);
     } else {
       setSaveError(result.message || "Unable to publish live portfolio link.");
     }
+  }
+
+  function handleUnpublish() {
+    if (!activePortfolioId) return;
+    updatePortfolioVersion(activePortfolioId, {
+      publicSlug: "",
+      publishedAt: null,
+    });
+    setPublicSlug("");
+    setPortfolios(getPortfolioCollection().portfolios);
+    toast?.success?.("Portfolio unpublished.");
   }
 
   async function handleAIImprove(field, project, projectKey = "") {
@@ -551,78 +546,98 @@ export default function PortfolioPage() {
     toast?.success?.("Portfolio JSON exported.");
   }
 
-  function handleExportPortfolioHtml() {
-    const previewEl = document.querySelector(".wx-studio-preview-frame");
-    if (!previewEl?.firstElementChild) return setSaveError("Wait for your preview to load before exporting.");
-    const bodyHtml = previewEl.innerHTML;
-    const styles = Array.from(document.styleSheets).flatMap(sheet => {
-      try { return Array.from(sheet.cssRules, rule => rule.cssText); }
-      catch { return []; }
-    }).join("\n").replace(/<\/style/gi, "<\\/style");
-    const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${(portfolioTitle || "CareerSphere Portfolio").replace(/</g, "&lt;")}</title><style>${styles}</style></head><body>${bodyHtml}</body></html>`;
-    const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(publicSlug || "portfolio").replace(/[^a-z0-9-_]/gi, "-")}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast?.success?.("Portable HTML portfolio exported.");
+  async function handleExportPortfolioHtml() {
+    try {
+      const currentPortfolio = portfolios.find((item) => item.id === activePortfolioId) || {
+        id: activePortfolioId,
+        title: portfolioTitle,
+        selectedTemplate,
+        customizations,
+      };
+      await downloadPortfolioHtml(currentPortfolio, profile);
+      toast?.success?.("Portfolio HTML downloaded.");
+    } catch {
+      setSaveError("Unable to download portfolio HTML.");
+    }
   }
 
   const activeTemplateObj =
     PORTFOLIO_TEMPLATES.find((item) => item.id === resolvePortfolioTemplateId(selectedTemplate)) ||
     PORTFOLIO_TEMPLATES[0];
+  const activePortfolio = portfolios.find((item) => item.id === activePortfolioId);
+  const activePortfolioTitle = activePortfolio?.title || customizations.title || "Portfolio 1";
+  const featuredStripTemplates = PORTFOLIO_TEMPLATES.slice(0, 8);
 
   return (
-    <main className="wx-studio-shell">
-      {/* Compact Top Control Bar */}
-      <header className="wx-studio-topbar">
-        <div className="wx-studio-topbar-group">
-          <Link href="/candidate/dashboard" className="cs-studio-back">
-            <ArrowLeft size={15} /> Dashboard
-          </Link>
-          <span className="wx-studio-badge">
-            <Globe size={14} /> Portfolio Studio
-          </span>
-          <span className="cs-studio-completion">
-            <CheckCircle2 size={14} /> {completion}%
-          </span>
-        </div>
-
-        <div className="wx-studio-topbar-group" aria-label="Saved portfolios">
-          <select
-            id="active-portfolio-version"
-            className="wx-studio-select"
-            aria-label="Select saved portfolio"
-            value={activePortfolioId || ""}
-            onChange={(e) => handleSwitchVersion(e.target.value)}
-          >
-            {portfolios.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title || "Untitled Portfolio"}
-              </option>
-            ))}
-          </select>
-
-          <button type="button" className="resume-view-button" onClick={handleNewVersion} title="New Portfolio">
-            <Plus size={14} /> New
-          </button>
-          <button type="button" className="resume-view-button" onClick={handleDuplicateVersion} title="Duplicate Portfolio">
-            <Copy size={14} /> Duplicate
-          </button>
+    <main className="wx-studio-shell wx-minimal-shell">
+      {/* Single Streamlined Toolbar */}
+      <header className="wx-minimal-topbar">
+        {/* Left: Portfolio Selector Dropdown */}
+        <div className="wx-minimal-group" ref={portfolioMenuRef} style={{ position: "relative" }}>
           <button
             type="button"
-            className="resume-view-button"
-            onClick={handleDeleteVersion}
-            disabled={portfolios.length <= 1}
-            title="Delete Portfolio"
+            className="wx-minimal-select-btn"
+            aria-haspopup="menu"
+            aria-expanded={portfolioMenuOpen}
+            onClick={() => {
+              setPortfolioMenuOpen((v) => !v);
+              setMoreMenuOpen(false);
+            }}
           >
-            <Trash2 size={14} />
+            <span>{activePortfolioTitle}</span>
+            <ChevronDown size={15} />
           </button>
-        </div>
-
-        <div className="wx-studio-topbar-group">
+          {portfolioMenuOpen && (
+            <div className="wx-minimal-dropdown" role="menu" aria-label="Saved portfolios">
+              {portfolios.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  className={item.id === activePortfolioId ? "is-active" : ""}
+                  onClick={() => {
+                    handleSwitchVersion(item.id);
+                    setPortfolioMenuOpen(false);
+                  }}
+                >
+                  <span>{item.title || "Untitled Portfolio"}</span>
+                  {item.id === activePortfolioId && <Check size={14} />}
+                </button>
+              ))}
+              <hr />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  handleNewVersion();
+                  setPortfolioMenuOpen(false);
+                }}
+              >
+                <Plus size={14} /> New Portfolio
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  handleDuplicateVersion();
+                  setPortfolioMenuOpen(false);
+                }}
+              >
+                <Copy size={14} /> Duplicate
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={portfolios.length <= 1}
+                onClick={() => {
+                  setPortfolioMenuOpen(false);
+                  handleDeleteVersion();
+                }}
+              >
+                <Trash2 size={14} /> Delete
+              </button>
+            </div>
+          )}
           {savedAt && (
             <span className="wx-studio-saved-pill">
               <CheckCircle2 size={13} /> Saved {savedAt}
@@ -633,43 +648,142 @@ export default function PortfolioPage() {
               {saveError}
             </span>
           )}
+        </div>
 
+        {/* Center: Compact Icon-Only Device Controls */}
+        <div className="wx-studio-viewport-toggle" role="group" aria-label="Preview viewport">
+          <button
+            type="button"
+            className={viewportMode === "desktop" ? "is-active" : ""}
+            onClick={() => setViewportMode("desktop")}
+            aria-label="Desktop preview"
+            title="Desktop preview"
+          >
+            <Monitor size={15} />
+          </button>
+          <button
+            type="button"
+            className={viewportMode === "tablet" ? "is-active" : ""}
+            onClick={() => setViewportMode("tablet")}
+            aria-label="Tablet preview"
+            title="Tablet preview"
+          >
+            <Tablet size={15} />
+          </button>
+          <button
+            type="button"
+            className={viewportMode === "mobile" ? "is-active" : ""}
+            onClick={() => setViewportMode("mobile")}
+            aria-label="Mobile preview"
+            title="Mobile preview"
+          >
+            <Smartphone size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPreviewFullscreen(true);
+              setPreviewOpen(true);
+            }}
+            aria-label="Fullscreen preview"
+            title="Fullscreen preview"
+          >
+            <Maximize2 size={15} />
+          </button>
+        </div>
+
+        {/* Right: Download, Copy Link, ... More, Publish */}
+        <div className="wx-minimal-group" ref={moreMenuRef} style={{ position: "relative" }}>
           <button
             type="button"
             className="cs-studio-secondary"
             onClick={handleExportPortfolioHtml}
             title="Download standalone HTML portfolio"
           >
-            <Download size={15} /> Download Portfolio
+            <Download size={15} /> Download
           </button>
 
           <button
             type="button"
             className="cs-studio-secondary"
-            onClick={handleExportPortfolioJson}
-            title="Download structured JSON portfolio"
+            disabled={!published}
+            onClick={() => copyLiveUrl(publicSlug)}
+            title={published ? cleanLiveUrl : "Publish to copy link"}
           >
-            <Download size={15} /> Export JSON
+            <Copy size={15} /> {linkCopied ? "Copied" : "Copy Link"}
           </button>
 
           <button
             type="button"
-            className="cs-studio-secondary"
-            onClick={handleSave}
-            disabled={saving}
+            className={`cs-studio-secondary ${customizeOpen ? "is-active" : ""}`}
+            onClick={() => setCustomizeOpen((v) => !v)}
+            aria-expanded={customizeOpen}
+            title="Customize content, appearance & sections"
           >
-            <Save size={15} /> {saving ? "Saving..." : "Save Portfolio"}
+            <SlidersHorizontal size={15} /> Customize
           </button>
 
-          {published && (
-            <button
-              type="button"
-              className="cs-studio-secondary"
-              onClick={() => copyLiveUrl(publicSlug)}
-              title={cleanLiveUrl}
-            >
-              <Copy size={15} /> {linkCopied ? "Link Copied!" : "Copy Live Website Link"}
-            </button>
+          <button
+            type="button"
+            className="wx-minimal-icon-btn"
+            aria-label="More portfolio actions"
+            aria-haspopup="menu"
+            aria-expanded={moreMenuOpen}
+            onClick={() => {
+              setMoreMenuOpen((v) => !v);
+              setPortfolioMenuOpen(false);
+            }}
+          >
+            <MoreHorizontal size={16} />
+          </button>
+
+          {moreMenuOpen && (
+            <div className="wx-minimal-dropdown wx-minimal-dropdown-right" role="menu" aria-label="Additional actions">
+              <button
+                type="button"
+                role="menuitem"
+                disabled={saving}
+                onClick={() => {
+                  handleSave();
+                  setMoreMenuOpen(false);
+                }}
+              >
+                <Save size={14} /> {saving ? "Saving…" : "Save Portfolio"}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  handleExportPortfolioJson();
+                  setMoreMenuOpen(false);
+                }}
+              >
+                <Download size={14} /> Export JSON
+              </button>
+              {published && (
+                <>
+                  <a
+                    href={liveHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    role="menuitem"
+                    onClick={() => setMoreMenuOpen(false)}
+                  >
+                    <ExternalLink size={14} /> Preview Live Site
+                  </a>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleUnpublish();
+                      setMoreMenuOpen(false);
+                    }}
+                  >
+                    <Globe size={14} /> Unpublish
+                  </button>
+                </>
+              )}
+            </div>
           )}
 
           <button
@@ -678,195 +792,156 @@ export default function PortfolioPage() {
             onClick={handlePublish}
           >
             <Globe size={15} />
-            {published ? "Publish changes" : "Publish Website"}
+            {published ? "Update" : "Publish"}
           </button>
         </div>
       </header>
 
-      {/* Main 100dvh Split Workspace */}
-      <div className="wx-studio-grid">
-        {/* Left Scrollable Controls Panel */}
-        <aside className="wx-studio-left">
-          {published && <NextStep message="Portfolio published" href="/candidate/jobs?view=recommended" action="Explore matching jobs" />}
-          <div className="wx-studio-left-block">
-            <div className="wx-studio-block-head">
-              <strong>Portfolio Website Templates</strong>
+      {/* Compact Themes Strip & Style Presets */}
+      <section className="wx-minimal-themes-bar" aria-label="Themes and presets">
+        <div className="wx-minimal-themes-row">
+          <button
+            type="button"
+            className="wx-minimal-select-btn"
+            onClick={() => setGalleryOpen(true)}
+            title="Browse all 32 portfolio templates"
+          >
+            <LayoutGrid size={14} />
+            <span>Themes</span>
+            <ChevronDown size={14} />
+          </button>
+
+          <div className="wx-minimal-thumb-strip" role="list">
+            {featuredStripTemplates.map((tpl) => {
+              const selected = activeTemplateObj.id === tpl.id;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  role="listitem"
+                  className={`wx-minimal-thumb ${selected ? "is-selected" : ""}`}
+                  onClick={() => handleSelectTemplate(tpl.id)}
+                  title={tpl.name}
+                >
+                  <span
+                    className="wx-minimal-thumb-dot"
+                    style={{ background: tpl.defaultTheme === "dark" ? "#0f172a" : tpl.defaultAccent || "#2563eb" }}
+                  />
+                  <span className="wx-minimal-thumb-name">{tpl.name}</span>
+                  {selected && <Check size={13} aria-hidden="true" />}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="wx-minimal-thumb"
+              onClick={() => setGalleryOpen(true)}
+            >
+              <span>All ({PORTFOLIO_TEMPLATES.length}) →</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="wx-minimal-presets-row" role="group" aria-label="Style presets">
+          <span className="wx-minimal-preset-label"><Palette size={13} /> Presets:</span>
+          {[
+            { id: "light", label: "Light", patch: { themeMode: "light", visualMode: "swiss-minimal" } },
+            { id: "dark", label: "Dark", patch: { themeMode: "dark", visualMode: "obsidian-glass" } },
+            { id: "minimal", label: "Minimal", patch: { visualMode: "swiss-minimal", cardRadius: "0px" } },
+            { id: "bento", label: "Bento", patch: { visualMode: "studio-bento", cardRadius: "14px" } },
+            { id: "executive", label: "Executive", patch: { visualMode: "executive-spotlight", themeMode: "light" } },
+          ].map((preset) => {
+            const active =
+              (preset.patch.themeMode && customizations.themeMode === preset.patch.themeMode && !preset.patch.cardRadius) ||
+              (preset.patch.visualMode && customizations.visualMode === preset.patch.visualMode && preset.id !== "light" && preset.id !== "dark");
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={`wx-minimal-preset-pill ${active ? "is-active" : ""}`}
+                onClick={() => setCustomizations((prev) => ({ ...prev, ...preset.patch }))}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Main Preview-Focused Workspace (>= 80% preview width when drawer closed) */}
+      <div className={`wx-minimal-workspace ${customizeOpen ? "has-drawer" : ""}`}>
+        {customizeOpen && (
+          <aside className="wx-minimal-drawer" aria-label="Portfolio customization panel">
+            <div className="wx-minimal-drawer-head">
+              <strong>Customize Portfolio</strong>
               <button
                 type="button"
-                className="resume-view-button"
-                onClick={() => setGalleryOpen(true)}
-                style={{ padding: "4px 8px", fontSize: 11 }}
+                className="wx-minimal-icon-btn"
+                aria-label="Close customization panel"
+                onClick={() => setCustomizeOpen(false)}
               >
-                <LayoutGrid size={13} /> Visual Gallery
+                <X size={16} />
               </button>
             </div>
-
-            <input
-              type="search"
-              className="wx-studio-search-input"
-              value={templateQuery}
-              onChange={(e) => setTemplateQuery(e.target.value)}
-              placeholder="Search styles (Photography, SaaS, Motion, Minimal...)"
-              aria-label="Search portfolio templates"
+            <PortfolioEditor
+              value={customizations}
+              onChange={setCustomizations}
+              projects={Array.isArray(profile?.projects) ? profile.projects : []}
+              onAISelectionChange={setAISelection}
+              onAIImprove={handleAIImprove}
+              aiLoading={aiLoading}
+              aiError={aiError}
+              aiSuggestion={aiSuggestion}
+              onAcceptAISuggestion={handleAcceptAISuggestion}
+              onDiscardAISuggestion={() => setAISuggestion(null)}
             />
+          </aside>
+        )}
 
-            <div className="wx-studio-chips" role="tablist" aria-label="Filter portfolio categories">
-              {PORTFOLIO_TEMPLATE_FILTERS.map((filter) => (
-                <button
-                  key={filter}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeFilter === filter}
-                  className={activeFilter === filter ? "is-active" : ""}
-                  onClick={() => setActiveFilter(filter)}
-                >
-                  {filter}
-                </button>
-              ))}
-            </div>
-
-            <div className="wx-tpl-picker-list">
-              {filteredTemplates.map((tpl) => {
-                const isSelected = activeTemplateObj.id === tpl.id;
-                return (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    className={`wx-tpl-picker-btn ${isSelected ? "is-selected" : ""}`}
-                    onClick={() => handleSelectTemplate(tpl.id)}
-                  >
-                    <div className="wx-tpl-picker-head">
-                      <span>{tpl.badge || tpl.category}</span>
-                      <i
-                        className="wx-tpl-dot"
-                        title={`${tpl.defaultTheme === "dark" ? "Dark" : "Light"} theme`}
-                        style={{
-                          background:
-                            tpl.defaultTheme === "dark"
-                              ? "#0f172a"
-                              : tpl.defaultAccent || "#2563eb",
-                        }}
-                      />
-                    </div>
-                    <strong>{tpl.name}</strong>
-                    <p>{tpl.description}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <PortfolioEditor
-            value={customizations}
-            onChange={setCustomizations}
-            projects={Array.isArray(profile?.projects) ? profile.projects : []}
-            onAISelectionChange={setAISelection}
-            onAIImprove={handleAIImprove}
-            aiLoading={aiLoading}
-            aiError={aiError}
-            aiSuggestion={aiSuggestion}
-            onAcceptAISuggestion={handleAcceptAISuggestion}
-            onDiscardAISuggestion={() => setAISuggestion(null)}
-          />
-        </aside>
-
-        {/* Right Live Website Preview Panel */}
-        <section className="wx-studio-right" aria-label="Live interactive portfolio website preview">
-          <div className="wx-studio-preview-toolbar">
-            <div className="wx-studio-topbar-group">
-              <Sparkles size={15} />
-              <strong style={{ fontSize: 13 }}>{activeTemplateObj.name}</strong>
-              {published && (
-                <>
-                  <a
-                    href={liveHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="wx-studio-link-pill"
-                    title={cleanLiveUrl}
-                  >
-                    Preview Live Site <ExternalLink size={12} />
+        <section className="wx-minimal-preview-area" aria-label="Live interactive portfolio website preview">
+          <div className="wx-browser-frame">
+            <div className="wx-browser-chrome">
+              <div className="wx-browser-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+              <div className="wx-browser-url">
+                {published ? (
+                  <a href={liveHref} target="_blank" rel="noopener noreferrer">
+                    {cleanLiveUrl}
                   </a>
-                  <button
-                    type="button"
-                    className="resume-view-button"
-                    onClick={() => copyLiveUrl(publicSlug)}
-                  >
-                    <Copy size={13} /> {linkCopied ? "Copied!" : "Copy URL"}
-                  </button>
-                </>
+                ) : (
+                  <span>Draft · Not published yet</span>
+                )}
+              </div>
+              {published && (
+                <button
+                  type="button"
+                  className="wx-minimal-icon-btn"
+                  aria-label="Copy published portfolio link"
+                  title="Copy published portfolio link"
+                  onClick={() => copyLiveUrl(publicSlug)}
+                >
+                  <Copy size={14} />
+                </button>
               )}
             </div>
 
-            <div className="wx-studio-topbar-group">
-              <div className="wx-mode-pills" role="group" aria-label="Visual layout mode">
-                {PORTFOLIO_VISUAL_MODES.map((mode) => {
-                  const active = (customizations.visualMode || "studio-bento") === mode.id;
-                  return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      className={active ? "is-active" : ""}
-                      onClick={() =>
-                        setCustomizations((prev) => ({
-                          ...prev,
-                          visualMode: mode.id,
-                          themeMode: mode.themeMode,
-                          accentColor: mode.accentColor,
-                        }))
-                      }
-                    >
-                      {mode.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="wx-studio-viewport-toggle" role="group" aria-label="Preview viewport">
-                <button
-                  type="button"
-                  className={viewportMode === "desktop" ? "is-active" : ""}
-                  onClick={() => setViewportMode("desktop")}
-                  title="Desktop view"
-                >
-                  <Monitor size={14} /> Desktop
-                </button>
-                <button
-                  type="button"
-                  className={viewportMode === "mobile" ? "is-active" : ""}
-                  onClick={() => setViewportMode("mobile")}
-                  title="Mobile view"
-                >
-                  <Smartphone size={14} /> Mobile
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className="resume-view-button"
-                onClick={() => {
-                  setPreviewFullscreen(true);
-                  setPreviewOpen(true);
-                }}
-                title="Maximize Fullscreen Preview"
+            <div className="wx-studio-preview-scroll">
+              <div
+                className={`wx-studio-preview-frame ${
+                  viewportMode === "mobile" ? "is-mobile" : ""
+                }`}
+                style={viewportMode === "tablet" ? { maxWidth: 768, margin: "0 auto" } : undefined}
               >
-                <Maximize2 size={14} /> Fullscreen
-              </button>
-            </div>
-          </div>
-
-          <div className="wx-studio-preview-scroll">
-            <div
-              className={`wx-studio-preview-frame ${
-                viewportMode === "mobile" ? "is-mobile" : ""
-              }`}
-            >
-              <PortfolioPreview
-                profile={profile}
-                template={activeTemplateObj.id}
-                customizations={customizations}
-                viewport={viewportMode}
-              />
+                <PortfolioPreview
+                  profile={profile}
+                  template={activeTemplateObj.id}
+                  customizations={customizations}
+                  viewport={viewportMode}
+                />
+              </div>
             </div>
           </div>
         </section>

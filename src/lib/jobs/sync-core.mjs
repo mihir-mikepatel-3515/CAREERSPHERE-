@@ -1,3 +1,5 @@
+import { findLocationMatch } from "./gujarat-locations.mjs";
+
 export const UPSERT_BATCH_SIZE = 500;
 
 export function stableJson(value) {
@@ -27,6 +29,10 @@ export function buildDedupeKey(title, company, location) {
 export function toDatabaseJob(job, now = new Date()) {
   const location = String(job.location || "").trim();
   const parts = location.split(",").map((part) => part.trim()).filter(Boolean);
+  const matched = findLocationMatch(location);
+  const city = matched?.city || parts[0] || null;
+  const state = matched?.state || (parts.length > 2 ? parts[1] : null);
+  const country = matched?.country || job.country || parts.at(-1) || null;
   return {
     source: job.source,
     source_name: job.sourceName,
@@ -34,9 +40,9 @@ export function toDatabaseJob(job, now = new Date()) {
     title: job.title,
     company: job.company,
     company_logo: job.companyLogo || null,
-    city: parts[0] || null,
-    state: parts.length > 2 ? parts[1] : null,
-    country: job.country || parts.at(-1) || null,
+    city,
+    state,
+    country,
     location_text: location || null,
     remote: Boolean(job.remote),
     job_type: job.jobType,

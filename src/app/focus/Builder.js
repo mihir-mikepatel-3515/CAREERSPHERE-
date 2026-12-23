@@ -340,7 +340,13 @@ function hasMeaningfulProfile(profile) {
 
 function Editor({ kind, params }) {
   const reusable = kind === "profile";
-  const academic = kind === "cv";
+  const [docKind, setDocKind] = useState(() =>
+    reusable ? "profile" : params.get("kind") === "cv" ? "cv" : "resume"
+  );
+  const [galleryFilter, setGalleryFilter] = useState(() =>
+    params.get("kind") === "cv" ? "cv" : "all"
+  );
+  const academic = docKind === "cv";
   const label = academic ? "CV" : reusable ? "Profile" : "Resume";
   const [doc, setDoc] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -375,8 +381,17 @@ function Editor({ kind, params }) {
       const id = params.get("id");
       const saved =
         id && getResumeCollection().resumes.find((x) => x.id === id);
+      const effectiveKind =
+        saved?.kind === "cv" || saved?.resumeFormat === "academic-cv"
+          ? "cv"
+          : params.get("kind") === "cv"
+            ? "cv"
+            : kind;
+      if (!reusable && effectiveKind !== docKind) setDocKind(effectiveKind);
       const selected = designs.find(
-        (t) => t.id === params.get("template") && t.type === kind,
+        (t) =>
+          t.id === params.get("template") &&
+          (reusable || t.type === effectiveKind || t.type === "resume" || t.type === "cv"),
       );
       const listing = readCachedJobFromSession(params.get("jobId") || saved?.jobTarget?.jobId);
       setJob(listing || saved?.jobTarget || null);
@@ -480,15 +495,17 @@ function Editor({ kind, params }) {
     });
     return true;
   }
-  function start(source, overrideTemplate = "") {
-    const draft = documentProfile(source, academic);
+  function start(source, overrideTemplate = "", overrideKind = "") {
+    const activeKind = overrideKind || docKind;
+    const isAcademic = activeKind === "cv";
+    const draft = documentProfile(source, isAcademic);
     const snapshot = job && source ? tailorDocument(draft, job) : draft;
     setSkillText(skills(snapshot));
     const id = createResumeId();
     const created = save({
-      kind,
+      kind: activeKind,
       id,
-      title: job?.title || "My " + label,
+      title: job?.title || "My " + (isAcademic ? "CV" : "Resume"),
       jobTarget: job ? { id: job.id, jobId: job.id, title: job.title, company: job.company, description: job.description, sourceUrl: job.sourceUrl, applyUrl: job.applyUrl } : null,
       selectedTemplate: overrideTemplate || template,
       snapshot,
@@ -552,29 +569,44 @@ function Editor({ kind, params }) {
   if (mode === "gallery")
     return (
       <div className={s.wrap}>
-        <h1>{academic ? "Choose a CV template" : "AI Resume Builder"}</h1>
-        <p>Choose a template, import your approved details and review AI suggestions before adding them.</p>
-        <div className={s.row}>
-          {doc ? (
-            <button onClick={() => setMode("edit")}>Back to editing</button>
-          ) : (
-            <Link href={academic ? "/candidate/resume" : "/candidate/cv"}>
-              Switch to {academic ? "Resume" : "CV"} Builder
-            </Link>
-          )}
+        <h1>{reusable ? "Master Profile" : "Resume / CV Builder"}</h1>
+        <p>Choose a Resume or CV template, import your approved details and review AI suggestions before adding them.</p>
+        <div className={s.row} role="group" aria-label="Filter templates">
+          {doc && <button type="button" onClick={() => setMode("edit")}>Back to editing</button>}
+          {[
+            ["all", "All"],
+            ["resume", "Resume"],
+            ["cv", "CV"],
+          ].map(([key, text]) => (
+            <button
+              key={key}
+              type="button"
+              className={galleryFilter === key ? s.primary : s.line}
+              aria-pressed={galleryFilter === key}
+              onClick={() => {
+                setGalleryFilter(key);
+                if (key === "resume" || key === "cv") setDocKind(key);
+              }}
+            >
+              {text}
+            </button>
+          ))}
         </div>
         <Gallery
-          type={kind}
+          type={galleryFilter === "all" ? undefined : galleryFilter}
           profile={p}
           choose={(id) => {
+            const chosenDesign = designs.find((d) => d.id === id);
+            const nextKind = chosenDesign?.type === "cv" ? "cv" : "resume";
+            setDocKind(nextKind);
             setTemplate(id);
             if (doc) {
-              save({ ...doc, selectedTemplate: id });
+              save({ ...doc, kind: nextKind, selectedTemplate: id });
               setMode("edit");
             } else {
               const existingProfile = getProfileData();
               if (hasMeaningfulProfile(existingProfile)) {
-                start(existingProfile, id);
+                start(existingProfile, id, nextKind);
               } else {
                 setMode("start");
               }
@@ -741,7 +773,7 @@ function Editor({ kind, params }) {
     <div className={s.wrap + " " + s.builder}>
       <div inert={uploading} className={s.row}>
         <h1>
-          {reusable ? "Master Profile" : academic ? "CV Builder" : "AI Resume Builder"}
+          {reusable ? "Master Profile" : "Resume / CV Builder"}
         </h1>
         <button className={s.desktopPreview} onClick={expand}>Preview</button>
         {reusable && <Link href="/candidate/dashboard#application-history">{completedCount(getApplications())} completed applications · View history</Link>}

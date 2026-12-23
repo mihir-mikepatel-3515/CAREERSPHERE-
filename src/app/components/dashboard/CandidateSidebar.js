@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const links = [
   ["Overview", "/candidate/dashboard", "⌂"],
   ["My Profile", "/candidate/profile", "◉"],
-  ["Resume Builder", "/candidate/resume", "▤"],
+  ["Resume / CV Builder", "/candidate/resume", "▤"],
   ["Portfolio", "/candidate/portfolio", "▧"],
   ["Find Jobs", "/candidate/jobs", "⌕"],
   ["Saved Jobs", "/candidate/saved-jobs", "☆"],

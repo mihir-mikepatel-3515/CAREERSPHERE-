@@ -305,9 +305,10 @@ export default function PortfolioPreview({
      SHARED REUSABLE SECTIONS (composed differently per architecture)
      ============================================================== */
 
+  const showPhoto = customizations.showPhoto !== false;
   const portraitElement = (
     <div className="wx-pf-portrait">
-      {photoUrl ? (
+      {showPhoto && photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={photoUrl} alt={`${name} portrait`} />
       ) : (
@@ -1263,7 +1264,17 @@ export default function PortfolioPreview({
       } ${themeMode === "dark" ? "is-dark" : ""} ${isLiveSite ? "is-live-site" : ""} ${
         isMiniature ? "cs-portfolio-is-miniature" : ""
       } ${viewport === "mobile" ? "is-mobile-forced" : ""}`}
-      style={{ "--wx-accent": accentColor }}
+      data-animations={customizations.animations === false ? "off" : "on"}
+      style={{
+        "--wx-accent": accentColor,
+        "--wx-radius": customizations.cardRadius || "14px",
+        fontFamily:
+          customizations.fontStyle === "serif"
+            ? 'Georgia, "Times New Roman", serif'
+            : customizations.fontStyle === "mono"
+              ? '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace'
+              : undefined,
+      }}
     >
       {renderFullLayout()}
 

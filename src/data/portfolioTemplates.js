@@ -359,6 +359,54 @@ export const PORTFOLIO_TEMPLATES = [
     description:
       "Clean distraction-free single-screen bento layout centered on bio, selected projects, and direct contact.",
   },
+  {
+    id: "r2p-creative-playful",
+    name: "Creative & Playful",
+    category: "Personal Branding",
+    architecture: "bento-dashboard",
+    layoutStyle: "ux-split",
+    defaultTheme: "light",
+    defaultAccent: "#2563eb",
+    badge: "Interactive Showcase",
+    description:
+      "Expressive bento cards, pill navigation, and vibrant project highlights for creators and builders.",
+  },
+  {
+    id: "r2p-classic-pro",
+    name: "Classic Professional",
+    category: "Personal Branding",
+    architecture: "executive-timeline",
+    layoutStyle: "executive-navy",
+    defaultTheme: "light",
+    defaultAccent: "#1e3a8a",
+    badge: "Corporate & Senior",
+    description:
+      "Structured header, crisp timeline, and clear credentials for experienced professionals.",
+  },
+  {
+    id: "r2p-fresh-minimal",
+    name: "Fresh Minimal",
+    category: "Personal Branding",
+    architecture: "minimal-canvas",
+    layoutStyle: "editorial-minimal",
+    defaultTheme: "light",
+    defaultAccent: "#0284c7",
+    badge: "Students & Freshers",
+    description:
+      "Airy whitespace, clean typography, and focused project cards ideal for graduates and freshers.",
+  },
+  {
+    id: "r2p-dark-elegance",
+    name: "Dark Elegance",
+    category: "Personal Branding",
+    architecture: "split-sidebar",
+    layoutStyle: "terminal-bento",
+    defaultTheme: "dark",
+    defaultAccent: "#38bdf8",
+    badge: "Dark Mode Studio",
+    description:
+      "High-contrast dark surface with luminous accent highlights and persistent navigation rail.",
+  },
 ];
 
 export const PORTFOLIO_TEMPLATE_FILTERS = [

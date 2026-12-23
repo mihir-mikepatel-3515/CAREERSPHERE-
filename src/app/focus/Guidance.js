@@ -82,7 +82,7 @@ export function Journey({
         <small className={s.stageEyebrow}>STAGE 2 — YOUR CAREER KIT</small>
         <div className={s.kitGrid}>
           {/* Resume / CV Card */}
-          <article className={s.kitCard} aria-disabled={!unlocked}>
+          <article className={s.kitCard} data-disabled={!unlocked ? "true" : undefined}>
             <div className={s.kitTop}>
               <FileText size={20} aria-hidden="true" />
               <span className={unlocked ? (latestDoc ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>
@@ -107,7 +107,7 @@ export function Journey({
           </article>
 
           {/* Cover Letter Card */}
-          <article className={s.kitCard} aria-disabled={!unlocked}>
+          <article className={s.kitCard} data-disabled={!unlocked ? "true" : undefined}>
             <div className={s.kitTop}>
               <Mail size={20} aria-hidden="true" />
               <span className={unlocked ? (latestLetter ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>
@@ -137,7 +137,7 @@ export function Journey({
           </article>
 
           {/* Online Portfolio Card */}
-          <article className={s.kitCard} aria-disabled={!unlocked}>
+          <article className={s.kitCard} data-disabled={!unlocked ? "true" : undefined}>
             <div className={s.kitTop}>
               <Globe size={20} aria-hidden="true" />
               <span className={unlocked ? (publishedPortfolio ? s.kitStatusDone : s.kitStatusReady) : s.kitStatusLocked}>

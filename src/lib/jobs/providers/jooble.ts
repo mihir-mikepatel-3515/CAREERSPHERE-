@@ -1,9 +1,9 @@
 import { makeNormalizedJob, fetchJson, pageLimit, sourceUrl, normalizeJobType, salaryValue, skillsFrom } from "./provider-utils";
 import type { JobSyncUnit, NormalizedJob } from "../types";
 
-const KEYWORDS = (process.env.JOOBLE_SEARCH_QUERY || "software engineer,product manager,marketing,sales,finance,customer support,design,operations,data analyst")
+const KEYWORDS = (process.env.JOOBLE_SEARCH_QUERY || "software engineer,manufacturing,engineering,pharmacy,accounting,sales,healthcare,education,logistics,iti technician,diploma engineer,data analyst,operations")
   .split(",").map((value: string) => value.trim()).filter(Boolean);
-const LOCATIONS = (process.env.JOOBLE_LOCATIONS || "India,United States,United Kingdom,Canada,Australia,Remote")
+const LOCATIONS = (process.env.JOOBLE_LOCATIONS || "Ahmedabad, Gujarat,Surat, Gujarat,Vadodara, Gujarat,Rajkot, Gujarat,Gandhinagar, Gujarat,Vapi, Gujarat,Bharuch, Gujarat,Navsari, Gujarat,Anand, Gujarat,Bhavnagar, Gujarat,Jamnagar, Gujarat,India,Remote")
   .split(",").map((value: string) => value.trim()).filter(Boolean);
 
 export function configured() {

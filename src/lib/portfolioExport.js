@@ -49,12 +49,23 @@ async function resolveEmbeddedPhoto(photoRef) {
 
 export async function downloadPortfolioHtml(portfolio, profile) {
   const info = profile?.personalInfo || {};
+  const custom = portfolio?.customizations || {};
   const name = info.fullName || portfolio?.title || "Candidate";
-  const headline = profile?.professionalHeadline || info.headline || "";
-  const summary = profile?.professionalSummary || "";
+  const headline = custom.tagline || profile?.professionalHeadline || info.headline || "";
+  const summary = custom.about || profile?.professionalSummary || "";
   const location = [info.city, info.country].filter(Boolean).join(", ") || info.location || "";
-  const photoDataUrl = await resolveEmbeddedPhoto(info.profilePhoto);
+  const showPhoto = custom.showPhoto !== false;
+  const photoDataUrl = showPhoto ? await resolveEmbeddedPhoto(info.profilePhoto) : "";
   const initials = (name.match(/\p{L}/gu) || ["C"]).slice(0, 2).join("").toUpperCase();
+  const visible = new Set(Array.isArray(custom.visibleSections) ? custom.visibleSections : ["about", "experience", "education", "skills", "projects", "contact"]);
+  const isDark = custom.themeMode === "dark";
+  const accent = /^#[0-9a-f]{3,8}$/i.test(custom.accentColor || "") ? custom.accentColor : "#2563eb";
+  const radius = custom.cardRadius || "14px";
+  const fontStack = custom.fontStyle === "serif"
+    ? 'Georgia, "Times New Roman", serif'
+    : custom.fontStyle === "mono"
+      ? '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace'
+      : "system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
 
   const projects = (Array.isArray(profile?.projects) ? profile.projects : []).filter((p) => !p?.isDeleted && p?.projectName);
   const experience = (Array.isArray(profile?.workExperience) ? profile.workExperience : []).filter((w) => !w?.isDeleted && w?.jobTitle);

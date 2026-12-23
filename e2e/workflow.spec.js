@@ -32,7 +32,7 @@ test("homepage walkthrough advances, pauses, wraps and routes visitors to regist
 test("landing page hero, templates strip, and FAQ accordion order and accessibility", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /necessary only/i }).click();
-  const h1 = page.locator("h1");
+  const h1 = page.locator("h1").first();
   await expect(h1).toHaveText("One Profile, Complete Career Kit");
   const workflowHeading = page.getByRole("heading", { name: /How CareerSphere Works/i });
   const templatesHeading = page.getByRole("heading", { name: /ATS-Ready Resume & CV Templates/i });

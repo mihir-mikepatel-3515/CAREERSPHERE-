@@ -4,8 +4,7 @@ import Link from "next/link";
 
 const QUICK_LINKS = [
   { label: "Home", href: "/" },
-  { label: "Resume Builder", href: "/candidate/resume" },
-  { label: "CV Builder", href: "/candidate/cv" },
+  { label: "Resume / CV Builder", href: "/candidate/resume" },
   { label: "Find Jobs", href: "/jobs" },
   { label: "Templates", href: "/templates" },
 ];

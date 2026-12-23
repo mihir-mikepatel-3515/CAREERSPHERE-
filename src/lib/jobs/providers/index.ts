@@ -14,6 +14,9 @@ import * as rss from "./rss";
 import * as freelancer from "./freelancer";
 import * as upwork from "./upwork";
 import * as naukri from "./naukri";
+import * as ncs from "./ncs";
+import * as anubandham from "./anubandham";
+import * as government from "./government";
 
 export const JOB_PROVIDERS = [
   { id: "remotejobs", name: "RemoteJobs.org", fetchJobs: remotejobs.fetchJobs, pageDelayMs: 40000 },
@@ -31,5 +34,8 @@ export const JOB_PROVIDERS = [
   { id: "freelancer", name: "Freelancer", fetchJobs: freelancer.fetchJobs, configured: freelancer.configured },
   { id: "upwork", name: "Upwork", fetchJobs: upwork.fetchJobs, configured: upwork.configured },
   { id: "naukri", name: "Naukri partner feed", fetchJobs: naukri.fetchJobs, configured: naukri.configured },
+  { id: "ncs", name: "National Career Service (NCS)", fetchJobs: ncs.fetchJobs, configured: ncs.configured },
+  { id: "anubandham", name: "Anubandham Gujarat", fetchJobs: anubandham.fetchJobs, configured: anubandham.configured },
+  { id: "government", name: "Government Employment Portals", fetchJobs: government.fetchJobs, configured: government.configured },
   { id: "rss", name: "Configured RSS feeds", fetchJobs: rss.fetchJobs, buildUnits: rss.buildUnits, configured: rss.configured },
 ];

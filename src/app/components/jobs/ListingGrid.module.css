@@ -54,3 +54,34 @@
 @media (max-width: 680px) {
   .grid { grid-template-columns: minmax(0,1fr); }
 }
+.finder {
+  composes: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.finder .card { padding: 15px; border-radius: 14px; }
+.finder .card > div:first-child > div:first-child { flex-direction: column; }
+.finder .card > div:first-child { position: relative; }
+.finder .card > div:first-child > button { position: absolute; top: 0; right: 0; }
+.finder .card h2 { font-size: 16px !important; }
+@media (max-width: 1149px) { .finder { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 940px) { .finder { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 580px) { .finder { grid-template-columns: minmax(0,1fr); } }
+@media (prefers-reduced-motion: no-preference) {
+  .finder .card { transition: transform .18s, border-color .18s; }
+  .finder .card:hover { transform: translateY(-2px); border-color: var(--accent-primary); }
+}
+.views { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 16px 0; }
+.views small { margin-left: auto; color: var(--text-secondary); }
+.views button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-surface));
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+@media (min-width: 1150px) {
+  form.search { grid-template-columns: 1.6fr 1.4fr 1fr 1fr 1fr !important; }
+  .search :global(.discovery-term) { grid-column: auto; }
+}
+@media (min-width: 1410px) {
+  form.search { grid-template-columns: 1.5fr 1.2fr 1fr 1fr 1fr auto !important; }
+  .search :global(.discovery-actions) { grid-column: auto; align-self: end; border: none; padding: 0; }
+}

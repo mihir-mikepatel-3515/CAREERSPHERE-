@@ -48,6 +48,7 @@ export function createCoverLetter(initial = {}) {
     id: createCoverLetterId(),
     title: initial.title || "Untitled Cover Letter",
     template: initial.template || "classic",
+    linkedResumeId: initial.linkedResumeId || null,
     linkedJobId: initial.linkedJobId || null,
     exampleId: initial.exampleId || null,
     accentColor: initial.accentColor || "#2563eb",

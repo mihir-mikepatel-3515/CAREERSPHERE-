@@ -417,3 +417,197 @@
   background: var(--bg-app);
 }
 .restore { position: sticky; top: 0; left: 0; z-index: 1; background: var(--bg-surface); }
+
+/* Candidate navigation and journey */
+.scroll { min-width: 0; }
+.nav a:nth-child(2), .nav a:nth-child(6), .nav a:last-child { margin-top: 18px; }
+.subnav, .journey, .nextStep, .strength, .actionBar, .live .row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.subnav {
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  padding: 0 clamp(12px, 3vw, 42px);
+  gap: 20px;
+}
+.subnav a, .journey a, .nextStep a, .empty a {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.subnav a { padding: 14px 0; border-bottom: 3px solid transparent; }
+.subnav a[aria-current], .subnav a:hover {
+  color: var(--accent-primary);
+  border-color: currentColor;
+}
+.journey { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; }
+.journey a {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  padding: 12px 4px;
+  gap: 6px;
+  color: var(--text-primary);
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+.journey a:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + 20px);
+  top: 28px;
+  width: calc(100% - 38px);
+  height: 2px;
+  background: var(--border-subtle);
+}
+.journey b {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.journey a[aria-current], .journey a:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--accent-primary) 6%, var(--bg-surface));
+}
+.journey a[aria-current] b { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-primary) 15%, transparent); }
+.journey a[aria-current] b, .journey b:has(svg), .actionBar .primary, .shell .wrap .primary {
+  color: var(--bg-surface);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+.empty { display: grid; justify-items: center; text-align: center; gap: 10px; padding: 20px; }
+.empty svg, .empty a, .nextStep svg, .nextStep a, .strength button { color: var(--accent-primary); }
+.nextStep, .strength, .live {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.nextStep {
+  background: color-mix(in srgb, var(--accent-primary) 6%, var(--bg-surface));
+  gap: 8px;
+}
+.nextStep a { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.strength progress { min-width: 80px; width: 100px; flex: 1; height: 10px; accent-color: var(--accent-primary); }
+.strength button { padding: 4px; background: transparent; border: none; font-weight: 600; cursor: pointer; }
+.strength button:hover, .nextStep a:hover, .empty a:hover { text-decoration: underline; }
+
+/* Shared document editing layout */
+.wrap.builder { max-width: 1560px; padding: clamp(14px, 2vw, 28px); gap: 16px; }
+.builder h1 { font-size: clamp(23px, 2vw, 30px); order: -1; margin-right: auto; }
+.builder .row button, .builder .steps button, .letter .steps button { padding: 8px 11px; font-size: 13px; }
+.split { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 18px; align-items: start; }
+.editPane, .contents, .summary, .summary section { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+.editPane, .live, .contents, .letter { min-width: 0; }
+.editPane .box { padding: 16px; }
+.editPane .fields > * { min-width: 0; }
+.editPane .steps, .letter .steps { display: flex; gap: 6px; }
+.steps button { border-radius: 24px; }
+.live { position: sticky; top: 14px; max-height: calc(100dvh - 120px); overflow: auto; }
+.live .row { justify-content: space-between; margin-bottom: 14px; }
+.live .paper { border: 1px solid var(--border-subtle); }
+.summary { padding: 16px; overflow-wrap: anywhere; }
+.summary h3 { font-size: 15px; text-transform: capitalize; }
+.summary section { border-top: 1px solid var(--border-subtle); padding-top: 14px; gap: 6px; }
+.actionBar { justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--border-subtle); }
+.actionBar button, .floatPreview {
+  cursor: pointer;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+}
+.actionBar button:disabled { opacity: .5; cursor: default; }
+.floatPreview { display: none; }
+.letter .strength, .letter .steps, .letter .nextStep { margin-bottom: 14px; }
+.letter :global(.resume-editor-panel), .letter :global(.resume-live-preview-pane) {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+  min-width: 0;
+}
+@media screen and (min-width: 1001px) {
+  .letter :global(.resume-split-editor) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .letter :global(.resume-live-preview-pane) { display: block; position: sticky; top: 12px; max-height: calc(100dvh - 110px); overflow: auto; }
+}
+@media screen and (max-width: 1000px) {
+  .split, .letter :global(.resume-split-editor) { grid-template-columns: minmax(0,1fr); }
+  .live, .builder .row .desktopPreview, .letter :global(.resume-live-preview-pane) { display: none; }
+  .floatPreview {
+    display: inline-flex;
+    position: fixed;
+    z-index: 8;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    right: 18px;
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--text-primary) 14%, transparent);
+  }
+  .wrap.builder, .letter { padding-bottom: 78px; }
+  .editPane .steps, .letter .steps { flex-wrap: nowrap; overflow-x: auto; }
+  .steps button { white-space: nowrap; }
+}
+@media screen and (max-width: 767px) {
+  .journey { grid-template-columns: 1fr; }
+  .journey a { text-align: left; grid-template-columns: 36px 1fr; justify-items: start; align-items: center; padding: 9px; gap: 2px 10px; }
+  .journey b { grid-row: 1/3; }
+  .journey a:not(:last-child)::after { left: 24px; top: calc(50% + 18px); width: 2px; height: calc(100% - 34px); }
+  .subnav { gap: 14px; }
+  .subnav a { font-size: 13px; }
+  .builder h1 { width: 100%; }
+  .actionBar { gap: 6px; flex-wrap: nowrap; }
+  .actionBar button { font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journey a, .nav a, .actionBar button, .wrap .primary { transition: background-color .18s, border-color .18s, transform .18s; }
+  .wrap .primary:hover, .actionBar button:enabled:hover { transform: translateY(-1px); }
+}
+@media print {
+  .subnav, .floatPreview, .live, .nextStep { display: none !important; }
+}
+.wrap .journey a, .wrap .nextStep a, .wrap .empty a { text-decoration: none; }
+.wrap .nextStep a, .wrap .empty a { color: var(--accent-primary); }
+.wrap .assistant { padding: 16px; gap: 12px; }
+.assistant form textarea { min-height: 68px; }
+.assistant form button[type=submit] { color: var(--accent-primary); justify-content: center; }
+@media (min-width: 1001px) {
+  .assistant form { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+
+/* Keep the candidate controls legible against the app's dark theme. */
+:global([data-theme="dark"]) .shell .primary {
+  color: var(--bg-surface) !important;
+}
+:global([data-theme="dark"]) .shell :is(.nav, .subnav) a:not([aria-current]) {
+  color: var(--text-secondary) !important;
+}
+:global([data-theme="dark"]) .shell :is(.steps button[aria-current], .subnav a[aria-current], .nav a[aria-current], .strength button, .floatPreview) {
+  color: var(--accent-primary) !important;
+}
+:global([data-theme="dark"]) .shell :is(:global(.wx-studio-chips), :global(.wx-studio-viewport-toggle)) button,
+:global([data-theme="dark"]) .shell :is(:global(.cs-studio-back), :global(.cs-studio-completion)) {
+  color: var(--text-primary) !important;
+  background: var(--bg-surface-muted) !important;
+  border-color: var(--border-subtle) !important;
+}
+:global([data-theme="dark"]) .shell :is(:global(.wx-studio-chips), :global(.wx-studio-viewport-toggle)) button:global(.is-active),
+:global([data-theme="dark"]) .shell :global(.wx-tpl-picker-btn.is-selected) {
+  color: var(--text-primary) !important;
+  background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-surface)) !important;
+  border-color: var(--accent-primary) !important;
+}

@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import s from "../../focus/Focus.module.css";
+import { NextStep } from "../../focus/Guidance";
 import {
   ArrowLeft,
   ArrowRight,
@@ -37,6 +39,7 @@ import {
   deletePortfolioVersion,
   duplicatePortfolioVersion,
   getPortfolioCollection,
+  getPublicPortfolioBySlug,
   getShareablePortfolioUrl,
   publishPublicPortfolio,
   updatePortfolioVersion,
@@ -131,27 +134,6 @@ export default function PortfolioPage() {
     setPublicSlug(item.publicSlug || "");
   }
 
-  function ensurePublishedForVersion(item, profileData) {
-    if (!item || !canAccessPortfolio(profileData)) return item;
-    const mergedCustomizations = {
-      ...DEFAULT_CUSTOMIZATIONS,
-      ...(item.customizations || {}),
-      title: item.customizations?.title || item.title || "My Professional Portfolio",
-    };
-    const templateId = resolvePortfolioTemplateId(item.selectedTemplate);
-
-    const res = publishPublicPortfolio({
-      portfolioId: item.id,
-      profile: profileData,
-      selectedTemplate: templateId,
-      customizations: mergedCustomizations,
-    });
-    if (res.success) {
-      return { ...item, publicSlug: res.slug, publishedAt: res.entry?.publishedAt || item.publishedAt };
-    }
-    return item;
-  }
-
   useEffect(() => {
     let cancelled = false;
 
@@ -161,25 +143,9 @@ export default function PortfolioPage() {
       const approvedProfile = getProfileData();
       setProfile(approvedProfile);
 
-      let collection = getPortfolioCollection();
-      if (!collection.portfolios || collection.portfolios.length === 0) {
-        const created = createPortfolioVersion({
-          title: "My Professional Portfolio",
-          selectedTemplate: "wix-web-dev",
-          customizations: DEFAULT_CUSTOMIZATIONS,
-        });
-        collection = created.collection;
-      }
-
-      let active =
-        collection.portfolios.find((p) => p.id === collection.activePortfolioId) ||
-        collection.portfolios[0];
-
-      if (active && canAccessPortfolio(approvedProfile)) {
-        active = ensurePublishedForVersion(active, approvedProfile);
-        collection = getPortfolioCollection();
-      }
-
+      const collection = getPortfolioCollection();
+      const active = collection.portfolios.find(item => item.id === collection.activePortfolioId)
+        || collection.portfolios[0];
       setPortfolios(collection.portfolios);
       loadVersion(active);
       setReady(true);
@@ -215,16 +181,6 @@ export default function PortfolioPage() {
       customizations,
     });
 
-    const pub = publishPublicPortfolio({
-      portfolioId: activePortfolioId,
-      profile,
-      selectedTemplate,
-      customizations,
-    });
-    if (pub.success) {
-      setPublicSlug(pub.slug);
-    }
-
     const latest = getPortfolioCollection();
     setPortfolios(latest.portfolios);
     setSaving(false);
@@ -232,6 +188,10 @@ export default function PortfolioPage() {
   }
 
   function handlePublish() {
+    if (!canAccessPortfolio(profile)) {
+      setSaveError("Complete 80% of your profile before publishing.");
+      return;
+    }
     setSaveError("");
     if (activePortfolioId) {
       updatePortfolioVersion(activePortfolioId, {
@@ -436,10 +396,9 @@ export default function PortfolioPage() {
     const target = portfolios.find((p) => p.id === id);
     if (!target) return;
     updatePortfolioVersion(id, {});
-    const synced = ensurePublishedForVersion(target, profile);
     const next = getPortfolioCollection();
     setPortfolios(next.portfolios);
-    loadVersion(synced);
+    loadVersion(target);
     setSavedAt("");
   }
 
@@ -452,10 +411,9 @@ export default function PortfolioPage() {
         title: `Portfolio ${portfolios.length + 1}`,
       },
     });
-    const synced = ensurePublishedForVersion(portfolio, profile);
     const next = getPortfolioCollection();
     setPortfolios(next.portfolios);
-    loadVersion(synced);
+    loadVersion(portfolio);
     setSavedAt("Created just now");
   }
 
@@ -463,10 +421,9 @@ export default function PortfolioPage() {
     if (!activePortfolioId) return;
     const res = duplicatePortfolioVersion(activePortfolioId);
     if (!res) return;
-    const synced = ensurePublishedForVersion(res.portfolio, profile);
     const next = getPortfolioCollection();
     setPortfolios(next.portfolios);
-    loadVersion(synced);
+    loadVersion(res.portfolio);
   }
 
   function handleDeleteVersion() {
@@ -479,10 +436,9 @@ export default function PortfolioPage() {
     const active =
       next.portfolios.find((p) => p.id === next.activePortfolioId) ||
       next.portfolios[0];
-    const synced = ensurePublishedForVersion(active, profile);
     const latest = getPortfolioCollection();
     setPortfolios(latest.portfolios);
-    loadVersion(synced);
+    loadVersion(active);
   }
 
   function copyTextSafely(text) {
@@ -515,10 +471,9 @@ export default function PortfolioPage() {
 
   function copyLiveUrl(slugToCopy = publicSlug) {
     if (!slugToCopy || typeof window === "undefined") return;
-    const url = getShareablePortfolioUrl(
-      { slug: slugToCopy, profile, template: selectedTemplate, customizations },
-      window.location.origin
-    );
+    const entry = getPublicPortfolioBySlug(slugToCopy);
+    if (!entry) return setSaveError("Publish this version to create a link on this device.");
+    const url = getShareablePortfolioUrl(entry, window.location.origin);
     copyTextSafely(url).then((ok) => {
       if (ok) {
         setLinkCopied(true);
@@ -529,12 +484,8 @@ export default function PortfolioPage() {
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const cleanLiveUrl = publicSlug ? `${origin}/p/${publicSlug}` : "";
-  const liveHref = publicSlug
-    ? getShareablePortfolioUrl(
-        { slug: publicSlug, profile, template: selectedTemplate, customizations },
-        ""
-      )
-    : "";
+  const published = getPublicPortfolioBySlug(publicSlug);
+  const liveHref = published ? getShareablePortfolioUrl(published, origin) : "";
 
   function handleSelectTemplate(id) {
     const resolvedId = resolvePortfolioTemplateId(id);
@@ -551,15 +502,6 @@ export default function PortfolioPage() {
         selectedTemplate: resolvedId,
         customizations: nextCustomizations,
       });
-      const pub = publishPublicPortfolio({
-        portfolioId: activePortfolioId,
-        profile,
-        selectedTemplate: resolvedId,
-        customizations: nextCustomizations,
-      });
-      if (pub.success) {
-        setPublicSlug(pub.slug);
-      }
       const next = getPortfolioCollection();
       setPortfolios(next.portfolios);
     }
@@ -569,6 +511,15 @@ export default function PortfolioPage() {
     return <main className="cs-studio-page">Loading Portfolio Studio...</main>;
   }
 
+  if (!activePortfolioId) {
+    return <div className={s.wrap}><h1>Online Portfolio</h1>
+      <section className={s.box + " " + s.empty}>
+        <Globe size={30} /><p>Show your projects and skills in a portfolio you can preview before publishing.</p>
+        <button className={s.primary} onClick={handleNewVersion}>Create portfolio →</button>
+      </section></div>;
+  }
+
+  const { title: portfolioTitle, accentColor, themeMode } = customizations;
   function handleExportPortfolioJson() {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -601,9 +552,13 @@ export default function PortfolioPage() {
   }
 
   function handleExportPortfolioHtml() {
-    const previewEl = document.querySelector(".wx-preview-stage") || document.querySelector(".wx-live-portfolio");
-    const bodyHtml = previewEl ? previewEl.innerHTML : `<pre>${JSON.stringify(customizations, null, 2)}</pre>`;
-    const styles = Array.from(document.querySelectorAll("style")).map((s) => s.textContent || "").join("\n");
+    const previewEl = document.querySelector(".wx-studio-preview-frame");
+    if (!previewEl?.firstElementChild) return setSaveError("Wait for your preview to load before exporting.");
+    const bodyHtml = previewEl.innerHTML;
+    const styles = Array.from(document.styleSheets).flatMap(sheet => {
+      try { return Array.from(sheet.cssRules, rule => rule.cssText); }
+      catch { return []; }
+    }).join("\n").replace(/<\/style/gi, "<\\/style");
     const htmlDoc = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${(portfolioTitle || "CareerSphere Portfolio").replace(/</g, "&lt;")}</title><style>${styles}</style></head><body>${bodyHtml}</body></html>`;
     const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -706,7 +661,7 @@ export default function PortfolioPage() {
             <Save size={15} /> {saving ? "Saving..." : "Save Portfolio"}
           </button>
 
-          {publicSlug && (
+          {published && (
             <button
               type="button"
               className="cs-studio-secondary"
@@ -723,7 +678,7 @@ export default function PortfolioPage() {
             onClick={handlePublish}
           >
             <Globe size={15} />
-            {publicSlug ? "Live Website Link" : "Publish Website"}
+            {published ? "Publish changes" : "Publish Website"}
           </button>
         </div>
       </header>
@@ -732,6 +687,7 @@ export default function PortfolioPage() {
       <div className="wx-studio-grid">
         {/* Left Scrollable Controls Panel */}
         <aside className="wx-studio-left">
+          {published && <NextStep message="Portfolio published" href="/candidate/jobs?view=recommended" action="Explore matching jobs" />}
           <div className="wx-studio-left-block">
             <div className="wx-studio-block-head">
               <strong>Portfolio Website Templates</strong>
@@ -820,7 +776,7 @@ export default function PortfolioPage() {
             <div className="wx-studio-topbar-group">
               <Sparkles size={15} />
               <strong style={{ fontSize: 13 }}>{activeTemplateObj.name}</strong>
-              {publicSlug && (
+              {published && (
                 <>
                   <a
                     href={liveHref}
@@ -829,7 +785,7 @@ export default function PortfolioPage() {
                     className="wx-studio-link-pill"
                     title={cleanLiveUrl}
                   >
-                    /p/{publicSlug} <ExternalLink size={12} />
+                    Preview Live Site <ExternalLink size={12} />
                   </a>
                   <button
                     type="button"

@@ -297,16 +297,16 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   }
 
   return (
-    <div className="cs-page discovery" style={{ maxWidth: 1260, margin: "0 auto", padding: "24px 20px" }}>
+    <div className="cs-page discovery" style={{ maxWidth: 1540, margin: "0 auto", padding: "24px 20px" }}>
       <header style={{ marginBottom: 18 }}>
         <p className="cs-eyebrow">CAREER OPPORTUNITIES</p>
-        <h1>Find Jobs</h1>
+        <h1>{basePath === "/candidate/jobs" ? "Find your next role" : "Find Jobs"}</h1>
         <p>
           Search by role or location. Prepare your application before visiting the employer.
         </p>
       </header>
 
-      <form
+      <form className={basePath === "/candidate/jobs" ? listing.search : undefined}
         onSubmit={submit}
         style={{
           display: "grid",
@@ -396,16 +396,13 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
 
 
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "20px 0 12px" }}>
-        <span style={{ fontSize: 13 }}>
-          Page {page}
-        </span>
-      </div>
 
-      <div role="group" aria-label="Job recommendations" style={{ display: "flex", flexWrap:"wrap", gap: 8, marginBottom: 12 }}>
+
+      <div role="group" aria-label="Job recommendations" className={listing.views}>
         <button type="button" aria-pressed={activeTab === "all"} className={activeTab === "all" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("all")}>All Jobs</button>
         <button type="button" aria-pressed={activeTab === "recommended"} className={activeTab === "recommended" ? "cs-primary-button" : "cs-secondary-button"} onClick={() => setActiveTab("recommended")}>Recommended for you</button>
-        {getCurrentMember() && <Link className="cs-secondary-button" href="/candidate/profile">Job preferences</Link>}
+        {getCurrentMember() && <Link className="cs-secondary-button" href="/candidate/profile">Update profile</Link>}
+        <small>Page {page}</small>
       </div>
 
       {error && (
@@ -415,17 +412,19 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       )}
 
       {loading ? (
-        <div aria-label="Loading jobs" className={listing.grid}>
-          {Array.from({ length: 5 }, (_, i) => (
+        <div aria-label="Loading jobs" className={basePath === "/candidate/jobs" ? listing.finder : listing.grid}>
+          {Array.from({ length: 4 }, (_, i) => (
             <div key={i} className="cs-panel cs-skeleton-shimmer" style={{ height: 144 }} />
           ))}
         </div>
       ) : error && !jobRows.length ? null : jobRows.length === 0 ? (
         <section className="cs-panel">
+          <BriefcaseBusiness size={26} />
           <h2>No matching jobs found</h2>
           <p style={{ marginTop: 6 }}>
             Try a nearby city, remove a filter, or explore remote opportunities.
           </p>
+          <button className="cs-primary-button" onClick={resetFilters}>Clear filters</button>
         </section>
       ) : activeTab === "recommended" && !profile ? (
         <section className="cs-panel">
@@ -434,9 +433,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           <Link className="cs-primary-button" href="/candidate/profile">Open profile</Link>
         </section>
       ) : activeTab === "recommended" && visibleRows.length === 0 ? (
-        <section className="cs-panel"><h2>No profile matches on this page</h2><p>Try another search or add skills and role history to your profile.</p></section>
+        <section className="cs-panel"><h2>No profile matches on this page</h2><p>Add your skills and role history for closer matches.</p><Link className="cs-primary-button" href="/candidate/profile">Update profile</Link></section>
       ) : (
-        <div className={listing.grid}>
+        <div className={basePath === "/candidate/jobs" ? listing.finder : listing.grid}>
           {visibleRows.map(({ job, matchScore }) => {
             const jobId = String(job._id || job.id);
             const applicationStatus = applicationStatusByJob[jobId];

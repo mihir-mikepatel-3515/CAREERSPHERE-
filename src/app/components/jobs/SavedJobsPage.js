@@ -99,7 +99,7 @@ export default function SavedJobsPage() {
           <div>
             <h2>My Saved Jobs</h2>
             <p>
-              {jobs.length} {jobs.length === 1 ? "job" : "jobs"} saved for later
+              Revisit roles you want to apply for.
             </p>
           </div>
 
@@ -119,11 +119,10 @@ export default function SavedJobsPage() {
               <Bookmark size={28} />
             </div>
 
-            <h3>No saved jobs yet</h3>
+            <h3>Keep your shortlist here</h3>
 
             <p>
-              Save interesting opportunities from Job Finder
-              and find them here later.
+              Save roles to compare them and apply later.
             </p>
 
             <Link

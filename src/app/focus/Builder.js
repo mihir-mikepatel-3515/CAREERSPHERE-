@@ -30,6 +30,10 @@ import { Gallery, designs } from "./Gallery";
 import s from "./Focus.module.css";
 
 import DashboardChat, { ReviewContext } from "./DashboardChat";
+import AIProviderSelector from "../components/ai/AIProviderSelector";
+import LivePreview, { ProfileSummary } from "./LivePreview";
+import { NextStep, Strength } from "./Guidance";
+import { profileProgress } from "@/lib/profileProgress.mjs";
 import DocumentJobs from "./DocumentJobs";
 import DownloadPdf from "./DownloadPdf";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
@@ -236,7 +240,8 @@ function ImportText({ start }) {
   );
 }
 
-function Summary({ p, change }) {
+function Summary({ p, change, targetRole }) {
+  const [provider, setProvider] = useState({});
   const [suggest, setSuggest] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -252,10 +257,13 @@ function Summary({ p, change }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           summary: p.professionalSummary,
+          targetRole,
+          ...provider,
           headline: p.professionalHeadline,
           skills: p.technicalSkills.map((x) => x.skillName),
           experience: p.workExperience.map((x) => ({
             title: x.jobTitle,
+            company: x.company,
             details: x.responsibilities,
           })),
         }),
@@ -265,7 +273,7 @@ function Summary({ p, change }) {
       setMessage(
         (result.provider === "rules"
           ? "Local template · No AI"
-          : "Local AI draft") + " · Verify each detail before using.",
+          : "AI draft") + " · Verify each detail before using.",
       );
       setSuggest(result.suggestion);
     } catch (e) {
@@ -283,8 +291,12 @@ function Summary({ p, change }) {
           onChange={(e) => change({ professionalSummary: e.target.value })}
         />
       </label>
+      <details>
+        <summary>AI writing settings</summary>
+        <AIProviderSelector onChange={setProvider} disabled={busy} freeTierOnly />
+      </details>
       <button onClick={() => (busy ? controller.current.abort() : help())}>
-        {busy ? "Cancel suggestion" : "Suggest wording locally"}
+        {busy ? "Cancel suggestion" : "Draft summary with AI"}
       </button>
       <p role="status">{message}</p>
       {suggest && (
@@ -296,6 +308,7 @@ function Summary({ p, change }) {
               onChange={(e) => setSuggest(e.target.value)}
             />
           </label>
+          <button onClick={() => setSuggest("")}>Discard suggestion</button>
           <button
             onClick={() => {
               change({ professionalSummary: suggest });
@@ -324,6 +337,7 @@ function Editor({ kind, params }) {
   const [target, setTarget] = useState("");
   const [width, setWidth] = useState(794);
   const previewDialog = useRef(null);
+  const fields = useRef(null);
   const owner = useRef(null);
   const last = useRef(null);
   const [skillText, setSkillText] = useState("");
@@ -377,7 +391,6 @@ function Editor({ kind, params }) {
   }, [params, reusable, kind]);
 
   function save(next) {
-    setDoc(next);
     if (!owner.current || owner.current !== getCurrentMember()?.id) {
       setStatus("Session changed. Sign in again.");
       return;
@@ -389,10 +402,13 @@ function Editor({ kind, params }) {
         return;
       }
       const result = saveProfileData(next.snapshot);
-      if (result.success) last.current = result.profile.updatedAt;
+      if (result.success) {
+        last.current = result.profile.updatedAt;
+        setDoc(next);
+      }
       const ok = result.success;
       setStatus(ok ? "Profile saved" : "Profile could not be saved");
-      return;
+      return ok;
     }
     const collection = getResumeCollection();
     const previous = collection.resumes.find((x) => x.id === next.id);
@@ -411,6 +427,7 @@ function Editor({ kind, params }) {
       setStatus("Unable to save. Check browser storage.");
       return;
     }
+    setDoc(next);
     if (!previous && job?.id) {
       saveApplication({
         jobId: job.id, jobTitle: job.title, company: job.company,
@@ -424,13 +441,14 @@ function Editor({ kind, params }) {
     confirmDocumentSave(owner.current).then(ok => {
       if (last.current === now) setStatus(ok ? "Saved" : "Saved locally. Reconnect to sync.");
     });
+    return true;
   }
   function start(source) {
     const draft = documentProfile(source, academic);
     const snapshot = job && source ? tailorDocument(draft, job) : draft;
     setSkillText(skills(snapshot));
     const id = createResumeId();
-    save({
+    const created = save({
       kind,
       id,
       title: job?.title || "My " + label,
@@ -441,6 +459,7 @@ function Editor({ kind, params }) {
       customization: {},
       status: "DRAFT",
     });
+    if (!created) return;
     const url = new URL(window.location.href);
     url.searchParams.set("id", id);
     url.searchParams.delete("template");
@@ -479,6 +498,10 @@ function Editor({ kind, params }) {
     ]
       .filter(Boolean)
       .join(" ");
+  const letterHref = "/candidate/cover-letters?" + new URLSearchParams({
+    ...(doc?.id ? {resumeId: doc.id} : {}),
+    ...(job?.id ? {jobId: job.id} : {}),
+  });
   const employer =
     getSafeHttpUrl(job?.applyUrl) || getSafeHttpUrl(job?.sourceUrl);
   if (mode === "loading") return <div className={s.wrap}>Opening editor…</div>;
@@ -492,7 +515,8 @@ function Editor({ kind, params }) {
   if (mode === "gallery")
     return (
       <div className={s.wrap}>
-        <h1>Choose a {label} template</h1>
+        <h1>{academic ? "Choose a CV template" : "AI Resume Builder"}</h1>
+        <p>Choose a template, import your approved details and review AI suggestions before adding them.</p>
         <div className={s.row}>
           {doc ? (
             <button onClick={() => setMode("edit")}>Back to editing</button>
@@ -526,6 +550,8 @@ function Editor({ kind, params }) {
           </button>
           <button onClick={() => setMode("gallery")}>Change template</button>
         </div>
+        <p>Use your approved profile, then choose AI summary or Update from chat to refine your draft. You review every suggestion.</p>
+        {status && <p role="status">{status}</p>}
         <ImportText start={start} />
       </div>
     );
@@ -586,6 +612,7 @@ function Editor({ kind, params }) {
           <p>
             Print preview · A4
           </p>
+          {status === "Saved" && <NextStep message={label + " saved"} href={letterHref} action="Create a matching cover letter" />}
           {!job && <DocumentJobs snapshot={p} />}
           <div className={s.preview}>
             <div className={s.paper} style={{ zoom: width / 794 }}>
@@ -605,7 +632,7 @@ function Editor({ kind, params }) {
       document
         .querySelector('[aria-current="step"]')
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      document.querySelector("main")?.scrollTo(0, 0);
+      fields.current?.closest("main")?.scrollTo(0, 0);
     });
   }
   const more = [
@@ -617,46 +644,69 @@ function Editor({ kind, params }) {
       ? ["publicationsResearch", "customResumeSections"]
       : []),
   ];
+  const progress = profileProgress(p);
+  const gap = progress.incompleteSections[0];
+  const hints = {
+    "personal-information": [0, "Complete contact details", "input[data-contact]"],
+    "professional-headline": [0, "Add your professional title", "[data-headline]"],
+    "professional-summary": [1, "Write a summary"],
+    "work-experience": [2, "Add a role and employer"],
+    education: [3, "Add a qualification and institution"],
+    "technical-skills": [4, "List three technical skills"],
+    projects: [5, "Describe a project"],
+    certifications: [6, "Add a certification", null, 0],
+    languages: [6, "Add a language", null, 1],
+    "online-presence": [0, "Add a professional link", null, 0],
+  };
+  const hint = gap && hints[gap.id];
+  function followHint() {
+    const [index, , selector, detail] = hint;
+    move(index);
+    requestAnimationFrame(() => {
+      const group = detail == null ? fields.current : fields.current?.querySelectorAll("details")[detail];
+      if (!group) return;
+      if (detail != null) group.open = true;
+      const inputs = [...group.querySelectorAll(selector || "input:not([type=checkbox]), textarea")];
+      const target = inputs.find(input => !input.value.trim()) || inputs[0] || group.querySelector("button");
+      target?.focus();
+      target?.scrollIntoView({block: "nearest"});
+    });
+  }
+  function expand() {
+    if (reusable) previewDialog.current.showModal();
+    else setMode("preview");
+  }
+  function advance() {
+    if (warning) return setStatus(warning);
+    if (save(doc)) move(step + 1);
+  }
   return (
-    <div className={s.wrap}>
+    <div className={s.wrap + " " + s.builder}>
       <div inert={uploading} className={s.row}>
         <h1>
-          {label}
-          {!reusable && " Builder"}
+          {reusable ? "Master Profile" : academic ? "CV Builder" : "AI Resume Builder"}
         </h1>
+        <button className={s.desktopPreview} onClick={expand}>Preview</button>
         {reusable && <Link href="/candidate/dashboard#application-history">{completedCount(getApplications())} completed applications · View history</Link>}
         {!reusable && (
           <>
             <button onClick={() => setMode("gallery")}>Change template</button>
+            <button onClick={() => move(1)}>AI summary</button>
             <ProfileUpdate apply={(before, after) => {
               const snapshot = applyDocumentChanges(p, before, after, academic);
               setSkillText(skills(snapshot));
               save({ ...doc, snapshot });
             }} />
             <button onClick={() => save(doc)}>Save</button>
-            <button className={s.primary} onClick={() => setMode("preview")}>
-              Preview
-            </button>
+
           </>
         )}
         <small role="status">{status}</small>
 
       </div>
-      {!reusable && !job && status === "Saved" && <DocumentJobs snapshot={p} />}
-      <label className={s.mobileNav}>
-        Section
-        <select
-          value={step}
-          disabled={uploading}
-          onChange={(e) => move(Number(e.target.value))}
-        >
-          {steps.map((name, i) => (
-            <option key={name} value={i}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Strength label={label + " strength"} percent={progress.percentage} hint={hint && hint[1]} onHint={followHint} />
+      <div className={s.split}>
+      <div className={s.editPane}>
       <nav inert={uploading} className={s.steps} aria-label="Document sections">
         {steps.map((title, i) => (
           <button
@@ -668,6 +718,7 @@ function Editor({ kind, params }) {
           </button>
         ))}
       </nav>
+      <div className={s.contents} ref={fields}>
       {warning && <p role="status">{warning}</p>}
       <h2>
         {step + 1} / {steps.length} · {steps[step]}
@@ -694,7 +745,7 @@ function Editor({ kind, params }) {
             }).map(([key, title]) => (
               <label key={key}>
                 {title}
-                <input
+                <input data-contact={key === "country" ? undefined : key}
                   type={
                     key === "email"
                       ? "email"
@@ -716,7 +767,7 @@ function Editor({ kind, params }) {
             ))}
             <label>
               Professional title
-              <input
+              <input data-headline=""
                 value={p.professionalHeadline}
                 onChange={(e) =>
                   change({ professionalHeadline: e.target.value })
@@ -780,7 +831,7 @@ function Editor({ kind, params }) {
           </details>
         </section>
       )}
-      {step === 1 && <Summary p={p} change={change} />}
+      {step === 1 && <Summary p={p} change={change} targetRole={job?.title} />}
       {step === 2 && (
         <>
           <p>
@@ -826,25 +877,21 @@ function Editor({ kind, params }) {
             {record(key)}
           </details>
         ))}
-      <div className={s.row} inert={uploading}>
-        <button disabled={!step} onClick={() => move(step - 1)}>
-          Previous
-        </button>
-        {step < steps.length - 1 ? (
-          <button className={s.primary} onClick={() => move(step + 1)}>
-            Continue
-          </button>
-        ) : reusable ? (
-          <Link href="/candidate/dashboard">Done</Link>
-        ) : (
-          <button className={s.primary} onClick={() => setMode("preview")}>
-            Review document
-          </button>
-        )}
-        {step < steps.length - 1 && (
-          <button onClick={() => move(step + 1)}>Skip section</button>
-        )}
       </div>
+      <div className={s.row + " " + s.actionBar} inert={uploading}>
+        <button disabled={!step} onClick={() => move(step - 1)}>← Previous</button>
+        {step < steps.length - 1 ? (
+          <button className={s.primary} onClick={advance}>Save &amp; Continue: {steps[step + 1]} →</button>
+        ) : reusable ? (
+          <Link className={s.primary} href={progress.resumeUnlocked ? "/candidate/resume" : "/candidate/dashboard"}>
+            {progress.resumeUnlocked ? "Create resume" : "Back to dashboard"} →
+          </Link>
+        ) : <button className={s.primary} onClick={expand}>Review document →</button>}
+      </div>
+      {reusable && status === "Profile saved" && progress.resumeUnlocked &&
+        <NextStep message="Your profile is ready" href="/candidate/resume" action="Create an ATS resume" />}
+      {!reusable && status === "Saved" && <NextStep message={label + " saved"}
+        href={letterHref} action="Create a matching cover letter" />}
       {!reusable && (
         <details className={s.box} open={!!job}>
           <summary>Job keywords and formatting</summary>
@@ -868,6 +915,15 @@ function Editor({ kind, params }) {
           )}
         </details>
       )}
+      </div>
+      <LivePreview profile={p} template={template} customization={doc.customization} label={label} expand={expand} />
+      </div>
+      <button className={s.floatPreview} onClick={expand}>Preview</button>
+      {reusable && <dialog ref={previewDialog} className={s.gate + " " + s.updateDialog}>
+        <button onClick={() => previewDialog.current.close()}>Close</button>
+        <ProfileSummary profile={p} />
+      </dialog>}
+      {!reusable && !job && <DocumentJobs snapshot={p} />}
     </div>
   );
 }

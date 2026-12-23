@@ -8,13 +8,17 @@ import {
   FileText,
   GraduationCap,
   BriefcaseBusiness,
-  Bookmark,
+  Mail,
+  Globe,
   Settings,
   Eye,
   Pencil,
   Trash2,
 } from "lucide-react";
 import { completedCount } from "@/lib/jobs/completion.mjs";
+import { Journey, Empty } from "./Guidance";
+import { listCoverLetters } from "@/services/coverLetterService";
+import { getPortfolioCollection } from "@/services/portfolioService";
 import DownloadPdf from "./DownloadPdf";
 import Navbar from "../components/layout/Navbar";
 import DeferredPreview from "../components/resume/DeferredPreview";
@@ -31,10 +35,16 @@ const navigation = [
   ["dashboard", "Dashboard", LayoutDashboard],
   ["resume", "Resume Builder", FileText],
   ["cv", "CV Builder", GraduationCap],
+  ["cover-letters", "Cover Letters", Mail],
+  ["portfolio", "Online Portfolio", Globe],
   ["jobs", "Jobs", BriefcaseBusiness],
-  ["saved-jobs", "Saved Jobs", Bookmark],
   ["settings", "Settings", Settings],
 ];
+
+const sections = {
+  dashboard: [["dashboard", "Dashboard"], ["profile", "Master Profile"]],
+  jobs: [["jobs", "Job Finder"], ["saved-jobs", "Saved Jobs"], ["applications", "Applications"]],
+};
 
 function formatDate(value) {
   if (!value) return "Recently saved";
@@ -51,9 +61,11 @@ function BuilderGate({ section, children }) {
     refresh();
     window.addEventListener("careersphere-profile-updated", refresh);
     window.addEventListener("storage", refresh);
+    window.addEventListener("careersphere-user-data-ready", refresh);
     return () => {
       window.removeEventListener("careersphere-profile-updated", refresh);
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("careersphere-user-data-ready", refresh);
     };
   }, []);
   const thresholds = getUnlockThresholds();
@@ -105,6 +117,8 @@ function MemberWorkspace({ children }) {
   const conversation = useState([]);
   const [proposals] = review;
   const path = usePathname();
+  const current = path.split("/")[2];
+  const group = Object.keys(sections).find(key => sections[key].some(([id]) => id === current)) || current;
   const router = useRouter();
   useEffect(() => {
     document
@@ -118,11 +132,11 @@ function MemberWorkspace({ children }) {
         <label className={s.mobileNav}>
           Go to
           <select
-            value={path.split("/")[2]}
+            value={group}
             onChange={(event) => router.push("/candidate/" + event.target.value)}
           >
-            {!navigation.some(([id]) => id === path.split("/")[2]) && (
-              <option value={path.split("/")[2]}>Current page</option>
+            {!navigation.some(([id]) => id === group) && (
+              <option value={group}>Current page</option>
             )}
             {navigation.map(([id, title]) => (
               <option key={id} value={id}>
@@ -136,7 +150,7 @@ function MemberWorkspace({ children }) {
             <Link
               key={id}
               href={"/candidate/" + id}
-              aria-current={path.split("/")[2] === id ? "page" : undefined}
+              aria-current={group === id ? "page" : undefined}
             >
               <Icon size={18} />
               {label}
@@ -144,6 +158,10 @@ function MemberWorkspace({ children }) {
           ))}
         </nav>
         <main className={s.scroll} key={path}>
+          {sections[group] && <nav className={s.subnav} aria-label={group === "jobs" ? "Jobs" : "Dashboard"}>
+            {sections[group].map(([id, title]) => <Link key={id} href={"/candidate/" + id}
+              aria-current={current === id ? "page" : undefined}>{title}</Link>)}
+          </nav>}
           <ReviewContext.Provider value={[...review, ...conversation]}>
             {path === "/candidate/profile" ? (
               <ProfileReview pending={proposals.length > 0}>{children}</ProfileReview>
@@ -169,6 +187,7 @@ const APPLICATION_STATUS_OPTIONS = [
 
 export default function Library() {
   const [docs, setDocs] = useState(null);
+  const [materials, setMaterials] = useState({});
   const [apps, setApps] = useState([]);
   const [displayName, setDisplayName] = useState("");
   const [profile, setProfile] = useState(null);
@@ -188,6 +207,10 @@ export default function Library() {
           .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")))
       );
       setApps(getApplications());
+      setMaterials({
+        letter: listCoverLetters().some(item => item.body?.trim()),
+        published: getPortfolioCollection().portfolios.some(item => item.publicSlug && item.publishedAt),
+      });
     } else {
       setDocs([]);
       setApps([]);
@@ -197,9 +220,11 @@ export default function Library() {
   useEffect(() => {
     queueMicrotask(refresh);
     window.addEventListener("storage", refresh);
+    window.addEventListener("careersphere-user-data-ready", refresh);
     window.addEventListener("careersphere-profile-updated", refresh);
     return () => {
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("careersphere-user-data-ready", refresh);
       window.removeEventListener("careersphere-profile-updated", refresh);
     };
   }, [refresh]);
@@ -221,53 +246,36 @@ export default function Library() {
     refresh();
   }
 
+  const progress = profile && getProfileCompletionDetails(profile);
   return (
     <div className={s.wrap}>
       <div>
         <h1>Welcome back{displayName ? `, ${displayName}` : ""}</h1>
-        <p style={{ marginTop: 4 }}>
-          Use the AI assistant to update your details, create a Resume or CV, and manage your saved documents below.
-        </p>
       </div>
-
-      <DashboardChat onProfileUpdated={refresh} returning={Boolean(profile?.updatedAt)} />
-      <div className={s.actions} style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
-        <Link href="/candidate/resume" className={s.primary}>
-          <FileText size={20} /> Create Resume →
-        </Link>
-        <Link href="/candidate/cv">
-          <GraduationCap size={20} /> Create CV →
-        </Link>
-        <Link href="/candidate/jobs">
-          <BriefcaseBusiness size={20} /> Find Jobs →
-        </Link>
-      </div>
-
-      <p><Link href="/candidate/profile">My profile {profile && `· ${getProfileCompletionDetails(profile).percentage}% complete`}</Link> · <Link href="/candidate/cover-letters">Cover Letter Builder</Link> · <Link href="/candidate/portfolio">Portfolio Builder</Link></p>
+      {progress && docs && <Journey progress={progress}
+        documentReady={docs.length > 0} applied={completedCount(apps) > 0} {...materials} />}
+      <DashboardChat onProfileUpdated={refresh} returning={Boolean(progress?.percentage || profile?.updatedAt)} />
 
       <section id="my-documents" className={s.box} aria-label="My Documents">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <h2 style={{ margin: 0, fontSize: 18 }}>My Documents</h2>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {docs?.length > 0 && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Link href="/candidate/resume" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
               + New Resume
             </Link>
             <Link href="/candidate/cv" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
               + New CV
             </Link>
-          </div>
+          </div>}
         </div>
 
         {!docs ? (
           <p>Loading documents…</p>
         ) : !docs.length ? (
-          <div style={{ display: "grid", gap: 10, padding: "8px 0" }}>
-            <p>You have no saved resumes or CVs yet. Create your first document below.</p>
-            <div className={s.row}>
-              <Link href="/candidate/resume" className={s.primary}>Create Resume</Link>
-              <Link href="/candidate/cv">Create CV</Link>
-            </div>
-          </div>
+          <Empty icon={FileText} href={progress?.resumeUnlocked ? "/candidate/resume" : "/candidate/profile"}
+            action={progress?.resumeUnlocked ? "Create a resume" : "Build Master Profile"}>
+            {progress?.resumeUnlocked ? "Turn your approved profile into a document you can edit and download." : "Reach 50% profile completion to start a resume or CV."}
+          </Empty>
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
             {docs.map((doc) => {
@@ -368,15 +376,11 @@ export default function Library() {
       <section id="application-history" className={s.box} aria-label="Application History">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <h2 style={{ margin: 0, fontSize: 18 }}>Application History · {completedCount(apps)} completed</h2>
-          <Link href="/candidate/jobs" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
-            Find &amp; Tailor Jobs →
-          </Link>
+          {apps.length > 0 && <Link href="/candidate/applications" className={s.line}>View applications →</Link>}
         </div>
 
         {!apps.length ? (
-          <p>
-            No job applications prepared yet. Open any listing in Find Jobs to check your profile match and generate a tailored Resume or CV.
-          </p>
+          <Empty icon={BriefcaseBusiness} href="/candidate/jobs" action="Find jobs">Choose a role to prepare your application and track it here.</Empty>
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
             {apps.map((app) => (

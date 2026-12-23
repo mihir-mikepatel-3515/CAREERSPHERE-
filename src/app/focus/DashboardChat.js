@@ -325,7 +325,7 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
   }
 
   return (
-    <section className={s.box} aria-label="AI Career Assistant">
+    <section className={s.box + " " + s.assistant} aria-label="AI Career Assistant">
       {reviewing || (embedded && proposals.length) ? (
         <header className={s.reviewHeader}>
           <h1>Please review the extracted information, fill in missing details or make corrections before continuing.</h1>
@@ -474,14 +474,14 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
       )}
 
       {!reviewing && !(embedded && proposals.length) && <form onSubmit={handleSend} style={{ display: "grid", gap: 8 }}>
-        <textarea rows={5}
+        <textarea rows={2}
           aria-label="Career information"
-          placeholder="Describe your education, experience, skills, achievements, projects and certifications."
+          placeholder="Share your experience, upload a CV or ask for jobs…"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={loading}
         />
-        <button type="submit" className={s.primary} disabled={loading || !input.trim()} style={{ whiteSpace: "nowrap" }}>
+        <button type="submit" disabled={loading || !input.trim()} style={{ whiteSpace: "nowrap" }}>
           <Send size={15} /> Extract Information
         </button>
       </form>}

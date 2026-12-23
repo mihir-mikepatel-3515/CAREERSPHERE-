@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { NextStep, Strength } from "../../focus/Guidance";
+import s from "../../focus/Focus.module.css";
 import { useSearchParams } from "next/navigation";
 import {
   Check,
@@ -59,8 +61,6 @@ function formatToday() {
 }
 
 function buildStarterDraft(profile, job) {
-  const name = profile?.personalInfo?.fullName || "Candidate";
-  const headline = profile?.professionalHeadline || "experienced professional";
   const topSkills = [
     ...(Array.isArray(profile?.technicalSkills) ? profile.technicalSkills : []),
     ...(Array.isArray(profile?.softSkills) ? profile.softSkills : []),
@@ -74,15 +74,9 @@ function buildStarterDraft(profile, job) {
   const company = job?.company || "your organization";
 
   return {
-    opening: `I am writing to express my strong interest in the ${role} position at ${company}. As a ${headline}, I bring verified hands-on experience aligned with your team's goals.`,
-    body: `${
-      profile?.professionalSummary
-        ? `${profile.professionalSummary}\n\n`
-        : ""
-    }Across my career${
-      topSkills ? ` in ${topSkills}` : ""
-    }, I have focused on measurable outcomes, clear collaboration, and dependable execution. I would be proud to bring these strengths to ${company} and contribute from day one.`,
-    closing: `Thank you for reviewing my application, ${name}. I look forward to discussing how my background fits the ${role} opportunity.`,
+    opening: `I am writing to apply for ${role} at ${company}.`,
+    body: [profile?.professionalSummary, topSkills && `My skills include ${topSkills}.`].filter(Boolean).join("\n\n"),
+    closing: `Thank you for considering my application. I would welcome the opportunity to discuss how I could contribute to ${company}.`,
   };
 }
 
@@ -132,6 +126,7 @@ function CoverLetterSheet({ letter, profile, todayStr }) {
 function CoverLetterStudioContent() {
   const searchParams = useSearchParams();
   const targetId = searchParams.get("jobId");
+  const resumeId = searchParams.get("resumeId");
   const exampleId = searchParams.get("example");
 
   const [profile, setProfile] = useState(null);
@@ -140,6 +135,8 @@ function CoverLetterStudioContent() {
   const [letters, setLetters] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [step, setStep] = useState(0);
+  const [finished, setFinished] = useState("");
   const [savedAt, setSavedAt] = useState("");
   const [todayStr, setTodayStr] = useState("");
   const [message, setMessage] = useState("");
@@ -163,7 +160,10 @@ function CoverLetterStudioContent() {
       setTodayStr(formatToday());
       const loadedProfile = getProfileData();
       setProfile(loadedProfile);
-      setResumes(listResumes());
+      const versions = listResumes();
+      setResumes(versions);
+      const source = resumeId && versions.find(item => item.id === resumeId);
+      const design = source ? { linkedResumeId: source.id, accentColor: source.customization?.accentColor } : {};
       getAllJobs().then(rows => {
         if (!cancelled) setJobs(current => [
           ...current.filter(item => item.id === targetId && !rows.some(row => row.id === targetId)),
@@ -175,7 +175,7 @@ function CoverLetterStudioContent() {
       if (targetId) {
         // Never expose another document while the requested job is loading.
         setMessage("");
-        const saved = existing.find(letter => letter.linkedJobId === targetId);
+        const saved = existing.find(letter => letter.linkedJobId === targetId && (!source || letter.linkedResumeId === source.id));
         if (saved) {
           setLetters(existing);
           setActiveId(saved.id);
@@ -187,9 +187,9 @@ function CoverLetterStudioContent() {
           setJobs(rows => [job,...rows.filter(row => row.id !== job.id)]);
           if (saved) return;
           const created = createCoverLetter({
-            linkedJobId:job.id, title:job.title + " — " + job.company,
+            ...design, linkedJobId:job.id, title:job.title + " — " + job.company,
             jobTitle:job.title, companyName:job.company, jobDescription:job.description,
-            ...buildStarterDraft(loadedProfile,job),
+            ...buildStarterDraft(source?.snapshot || loadedProfile,job),
           });
           setLetters(created.letters);
           setActiveId(created.letter.id);
@@ -201,7 +201,19 @@ function CoverLetterStudioContent() {
         if (!saved) setLetters([]);
         return;
       }
-      if (exampleId) {
+      if (source) {
+        const saved = existing.find(letter => letter.linkedResumeId === source.id && !letter.linkedJobId);
+        if (saved) setActiveId(saved.id);
+        else {
+          const jobTitle = source.customization?.targetRole || source.snapshot?.professionalHeadline || "";
+          const created = createCoverLetter({
+            ...design, title: "Cover letter · " + source.title, jobTitle,
+            ...buildStarterDraft(source.snapshot || loadedProfile, { title: jobTitle }),
+          });
+          existing = created.letters;
+          setActiveId(created.letter.id);
+        }
+      } else if (exampleId) {
         const ex = COVER_LETTER_EXAMPLES.find((item) => item.id === exampleId);
         if (ex) {
           const alreadyCreated = existing.find((item) => item.exampleId === ex.id);
@@ -225,15 +237,7 @@ function CoverLetterStudioContent() {
         }
       }
 
-      if (existing.length === 0) {
-        const starter = buildStarterDraft(loadedProfile, null);
-        const created = createCoverLetter({
-          title: "My Cover Letter",
-          ...starter,
-        });
-        existing = created.letters;
-        setActiveId(created.letter.id);
-      } else if (!exampleId) {
+      if (existing.length && !exampleId && !source) {
         setActiveId(existing[0].id);
       }
 
@@ -241,7 +245,7 @@ function CoverLetterStudioContent() {
       setLoadedTarget(null);
     });
     return () => { cancelled = true; };
-  }, [exampleId,targetId]);
+  }, [exampleId,targetId,resumeId]);
 
   const activeLetter = useMemo(
     () => letters.find((item) => item.id === activeId) || letters[0] || null,
@@ -249,7 +253,16 @@ function CoverLetterStudioContent() {
   );
 
   function patchActive(patch) {
+    setFinished("");
     if (!activeLetter) return;
+    if ("jobTitle" in patch || "companyName" in patch) {
+      const {jobTitle, companyName} = activeLetter;
+      const previous = buildStarterDraft(profile, {title: jobTitle, company: companyName});
+      const updated = buildStarterDraft(profile, {title: patch.jobTitle ?? jobTitle, company: patch.companyName ?? companyName});
+      for (const field of ["opening", "closing"]) {
+        if (!(field in patch) && activeLetter[field] === previous[field]) patch[field] = updated[field];
+      }
+    }
     const next = updateCoverLetter(activeLetter.id, patch);
     setLetters(next);
   }
@@ -344,6 +357,7 @@ function CoverLetterStudioContent() {
   }
 
   function handleNew() {
+    setStep(0);
     const starter = buildStarterDraft(profile, null);
     const created = createCoverLetter({
       title: `Cover Letter ${letters.length + 1}`,
@@ -364,10 +378,7 @@ function CoverLetterStudioContent() {
   }
 
   function handleDelete() {
-    if (!activeLetter || letters.length <= 1) {
-      setMessage("Keep at least one cover letter in your studio.");
-      return;
-    }
+    if (!activeLetter) return;
     if (!window.confirm(`Delete "${activeLetter.title}"?`)) return;
     const next = deleteCoverLetter(activeLetter.id);
     setLetters(next);
@@ -463,6 +474,13 @@ function CoverLetterStudioContent() {
     return <section className="cs-panel"><p role="alert">{message || "Job unavailable."}</p>
       <a href="/candidate/cover-letters">Open my cover letters</a></section>;
   }
+  if (!targetId && loadedTarget === null && !activeLetter) {
+    return <div className={s.wrap}><h1>Cover Letters</h1>
+      <section className={s.box + " " + s.empty}>
+        <Mail size={30} /><p>Start a tailored letter with your approved profile details.</p>
+        <button className={s.primary} onClick={handleNew}>Create cover letter →</button>
+      </section></div>;
+  }
   if (loadedTarget !== targetId || !activeLetter) {
     return (
       <main className="resume-builder-page">
@@ -471,8 +489,27 @@ function CoverLetterStudioContent() {
     );
   }
 
+  const steps = ["Role", "Recipient", "Letter", "Review"];
+  const checks = [
+    ["jobTitle", "job-title", 0, "Add a target role"],
+    ["companyName", "company", 0, "Add the company"],
+    ["salutation", "salutation", 1, "Add a greeting"],
+    ["opening", "opening", 2, "Write an opening"],
+    ["body", "body", 2, "Describe your experience"],
+    ["closing", "closing", 2, "Add a closing"],
+    ["signOff", "signoff", 2, "Add a sign-off"],
+  ];
+  const missing = checks.filter(([key]) => !activeLetter[key]?.trim());
+  function go(index, id) {
+    setStep(index);
+    requestAnimationFrame(() => {
+      const target = id ? document.getElementById("cl-" + id) : document.getElementById("letter-steps");
+      target?.scrollIntoView({block:"nearest"});
+      if (id) target?.focus();
+    });
+  }
   return (
-    <main className="resume-builder-page">
+    <main className={s.letter + " resume-builder-page"}>
       <div className="resume-builder-container">
         <header className="resume-studio-topbar">
           <div>
@@ -491,7 +528,7 @@ function CoverLetterStudioContent() {
                 {savedAt}
               </div>
             )}
-            <button type="button" className="resume-secondary-button" onClick={handleSave}>
+            <button type="button" className="resume-secondary-button" onClick={() => { handleSave(); setFinished(activeLetter.id); }}>
               <Save size={15} /> Save Letter
             </button>
             <Link href="/candidate/profile" className="resume-view-button">
@@ -510,7 +547,7 @@ function CoverLetterStudioContent() {
             </button>
             <button
               type="button"
-              className="resume-primary-button"
+              className="resume-secondary-button"
               onClick={() => window.print()}
             >
               <Printer size={15} /> PDF
@@ -524,7 +561,7 @@ function CoverLetterStudioContent() {
             <select
               id="active-cover-letter"
               value={activeLetter.id}
-              onChange={(e) => setActiveId(e.target.value)}
+              onChange={(e) => { setStep(0); setActiveId(e.target.value); setFinished(""); }}
             >
               {letters.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -545,7 +582,7 @@ function CoverLetterStudioContent() {
               type="button"
               className="resume-view-button"
               onClick={handleDelete}
-              disabled={letters.length <= 1}
+              disabled={Boolean(targetId && letters.length === 1)}
             >
               <Trash2 size={14} /> Delete
             </button>
@@ -558,35 +595,17 @@ function CoverLetterStudioContent() {
           </p>
         )}
 
+        <nav id="letter-steps" className={s.steps} aria-label="Cover letter sections">
+          {steps.map((label, i) => <button key={label} aria-current={step === i ? "step" : undefined} onClick={() => go(i)}>{i+1}. {label}</button>)}
+        </nav>
+        <Strength label="Letter strength" percent={Math.round(100 * (1 - missing.length / checks.length))}
+          hint={missing[0]?.[3]} onHint={() => go(missing[0][2], missing[0][1])} />
+        {finished === activeLetter.id && <NextStep message="Cover letter saved" href="/candidate/jobs?view=recommended" action="Explore matching jobs" />}
+        <button className={s.floatPreview} onClick={() => setPreviewFullscreen(true)}>Preview</button>
         <section className="resume-split-editor">
           <div className="resume-editor-panel">
             <div className="resume-editor-body">
-              <div className="resume-editor-note">
-                <span>
-                  <Sparkles size={13} style={{ display: "inline", marginRight: 5 }} />
-                  Match a resume design or generate a starter draft from a saved job.
-                </span>
-              </div>
-
-              <div className="resume-editor-field">
-                <label>AI-assisted cover letter</label>
-                <AIProviderSelector
-                  onChange={setAISelection}
-                  disabled={aiGenerating}
-                />
-                <button
-                  type="button"
-                  className="resume-view-button"
-                  onClick={handleGenerateWithAI}
-                  disabled={aiGenerating}
-                >
-                  {aiGenerating
-                    ? <><LoaderCircle size={14} className="cs-spin" /> Generating…</>
-                    : <><Sparkles size={14} /> Generate opening, body &amp; closing</>}
-                </button>
-                {aiError && <p className="resume-ai-error" role="alert">{aiError}</p>}
-              </div>
-
+              {step === 0 && <>
               <div className="resume-editor-field">
                 <label htmlFor="cl-title">Letter name</label>
                 <input
@@ -691,6 +710,8 @@ function CoverLetterStudioContent() {
                 />
               </div>
 
+              </>}
+              {step === 1 && <>
               <div className="resume-editor-field">
                 <label htmlFor="cl-recipient">Recipient / Hiring Manager</label>
                 <input
@@ -709,6 +730,34 @@ function CoverLetterStudioContent() {
                   onChange={(e) => patchActive({ salutation: e.target.value })}
                   placeholder="Dear Hiring Manager,"
                 />
+              </div>
+
+              </>}
+              {step === 2 && <>
+              <div className="resume-editor-note">
+                <span>
+                  <Sparkles size={13} style={{ display: "inline", marginRight: 5 }} />
+                  Review the generated wording before saving your letter.
+                </span>
+              </div>
+
+              <div className="resume-editor-field">
+                <label>AI-assisted cover letter</label>
+                <AIProviderSelector
+                  onChange={setAISelection}
+                  disabled={aiGenerating}
+                />
+                <button
+                  type="button"
+                  className="resume-view-button"
+                  onClick={handleGenerateWithAI}
+                  disabled={aiGenerating}
+                >
+                  {aiGenerating
+                    ? <><LoaderCircle size={14} className="cs-spin" /> Generating…</>
+                    : <><Sparkles size={14} /> Generate opening, body &amp; closing</>}
+                </button>
+                {aiError && <p className="resume-ai-error" role="alert">{aiError}</p>}
               </div>
 
               <div className="resume-editor-field">
@@ -752,6 +801,21 @@ function CoverLetterStudioContent() {
                   onChange={(e) => patchActive({ signOff: e.target.value })}
                   placeholder="Sincerely,"
                 />
+              </div>
+              </>}
+              {step === 3 && <>
+                <h2>Review your letter</h2>
+                <p>{[activeLetter.jobTitle, activeLetter.companyName].filter(Boolean).join(" · ")}</p>
+                <p>Check your recipient, role and examples before downloading.</p>
+                <button className="resume-view-button" onClick={() => setPreviewFullscreen(true)}>Preview letter</button>
+              </>}
+              <div className={s.actionBar}>
+                <button disabled={!step || aiGenerating} onClick={() => go(step - 1)}>← Previous</button>
+                <button disabled={aiGenerating} className={s.primary} onClick={() => {
+                  handleSave();
+                  if (step === 3) setFinished(activeLetter.id);
+                  else go(step + 1);
+                }}>{step === 3 ? "Save letter" : "Save & Continue: " + steps[step + 1] + " →"}</button>
               </div>
             </div>
           </div>
@@ -809,7 +873,7 @@ function CoverLetterStudioContent() {
               </button>
               <button
                 type="button"
-                className="resume-primary-button"
+                className="resume-secondary-button"
                 onClick={() => window.print()}
               >
                 <Printer size={14} /> PDF

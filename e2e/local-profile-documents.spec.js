@@ -38,6 +38,10 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     return (await response.json()).rows.find(row => row.data_key === key)?.data;
   }
   await page.goto("/candidate/dashboard");
+  const sidebar = page.getByRole("navigation", { name: "Candidate workspace" });
+  await expect(sidebar.getByRole("link", { name: "Jobs", exact: true })).toHaveCount(1);
+  await expect(sidebar.getByRole("link", { name: /Master Profile|Saved Jobs|Applications/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Continue: Build Master Profile/ })).toBeVisible();
   const input = page.getByLabel("Career information");
   await expect(input).toBeVisible();
   await expect(page.getByText(/Share career details/)).toHaveCount(0);
@@ -78,8 +82,11 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     const title = page.getByLabel("Document name");
     const name = page.getByLabel("Full name", { exact: true });
     await expect(name).toHaveValue("Test Candidate");
+    await expect(page.getByRole("progressbar")).toBeVisible();
+    await expect(page.getByRole("button", { name: "AI summary", exact: true })).toBeVisible();
     await title.fill("Synthetic " + kind);
     await name.fill("Edited Candidate");
+    await expect(page.getByLabel("Live preview", { exact: true })).toContainText(/Edited\s*Candidate/i);
     if (kind === "resume") {
       await page.getByRole("button", { name: "Update from chat" }).click();
       const dialog = page.getByRole("dialog", { name: "Profile update" });
@@ -124,6 +131,15 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   }
   const documents = (await read("careersphere-resumes-" + id)).resumes;
   expect(documents).toHaveLength(2);
+  await page.goto("/candidate/dashboard");
+  await expect(page.getByRole("link", { name: /Continue: Create Cover Letter/ })).toBeVisible();
+  await sidebar.getByRole("link", { name: "Jobs", exact: true }).click();
+  const jobs = page.getByRole("navigation", { name: "Jobs", exact: true });
+  await expect(jobs.getByRole("link")).toHaveCount(3);
+  await jobs.getByText("Saved Jobs", { exact: true }).click();
+  await expect(page.getByText("Keep your shortlist here")).toBeVisible();
+  await jobs.getByText("Applications", { exact: true }).click();
+  await expect(page.getByText("Track your applications", { exact: true })).toBeVisible();
   const other = await browser.newContext({ baseURL });
   try {
     await register(other.request);

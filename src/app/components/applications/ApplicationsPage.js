@@ -266,12 +266,12 @@ export default function ApplicationsPage() {
             <span className={styles.eyebrow}>CANDIDATE WORKSPACE · JOB TRACKER</span>
             <h2>My Job Applications</h2>
             <p>
-              Track applications, switch between List &amp; Kanban stages, connect resumes, and save interview notes.
+              Track each role from the first application to an offer.
             </p>
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <div className={styles.viewToggle} role="group" aria-label="View mode">
+            {applications.length > 0 && <div className={styles.viewToggle} role="group" aria-label="View mode">
               <button
                 type="button"
                 className={viewMode === "list" ? styles.viewToggleActive : ""}
@@ -286,7 +286,7 @@ export default function ApplicationsPage() {
               >
                 <Columns3 size={15} /> Kanban Board
               </button>
-            </div>
+            </div>}
 
             <Link href="/candidate/interview" className={styles.secondaryButton}>
               Interview Prep
@@ -294,7 +294,7 @@ export default function ApplicationsPage() {
 
             <button
               type="button"
-              className={styles.primaryButton}
+              className={applications.length ? styles.primaryButton : styles.secondaryButton}
               onClick={() => setShowAddModal(true)}
             >
               <Plus size={15} /> Add Application
@@ -302,7 +302,7 @@ export default function ApplicationsPage() {
           </div>
         </div>
 
-        <div className={styles.applicationStats}>
+        {applications.length > 0 && <div className={styles.applicationStats}>
           <div>
             <strong>{counts.total}</strong>
             <span>Total tracked</span>
@@ -319,9 +319,9 @@ export default function ApplicationsPage() {
             <strong>{counts.offer}</strong>
             <span>Offers</span>
           </div>
-        </div>
+        </div>}
 
-        {viewMode === "list" && (
+        {applications.length > 0 && viewMode === "list" && (
           <div className={styles.applicationFilters}>
             {FILTER_OPTIONS.map((status) => (
               <button
@@ -337,7 +337,7 @@ export default function ApplicationsPage() {
           </div>
         )}
 
-        {viewMode === "kanban" ? (
+        {applications.length > 0 && viewMode === "kanban" ? (
           <div className={styles.kanbanBoard}>
             {STAGES.map((stage) => {
               const colItems = applications.filter(
@@ -408,12 +408,12 @@ export default function ApplicationsPage() {
             <h3>
               {applications.length
                 ? "No applications in this stage"
-                : "No applications tracked yet"}
+                : "Track your applications"}
             </h3>
             <p>
               {applications.length
                 ? "Select another stage or switch to Kanban Board view."
-                : "Apply to CareerSphere listings or add external applications manually."}
+                : "Start with a role that fits your skills."}
             </p>
             <Link href="/candidate/jobs" className={styles.primaryButton}>
               Browse jobs

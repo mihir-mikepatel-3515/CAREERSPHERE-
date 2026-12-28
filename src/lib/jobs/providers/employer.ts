@@ -1,4 +1,4 @@
-import { fetchJson, makeNormalizedJob, normalizeJobType } from "./provider-utils";
+import { fetchJson, makeNormalizedJob, normalizeJobType } from "./provider-utils.ts";
 import type { JobSyncUnit, NormalizedJob } from "../types";
 
 // Allow board identifiers only. Neither the request nor the queue supplies a destination URL.
@@ -11,8 +11,8 @@ type Source = keyof typeof endpoints;
 
 // Public employer job boards for the isolated local index. Explicit configuration wins.
 const localBoards: Record<Source, string> = {
-  greenhouse: "stripe:Stripe,cloudflare:Cloudflare,databricks:Databricks,gitlab:GitLab,coinbase:Coinbase,twilio:Twilio,reddit:Reddit,airbnb:Airbnb,figma:Figma,dropbox:Dropbox,razorpay:Razorpay,postman:Postman,meesho:Meesho,phonepe:PhonePe,groww:Groww,applovin:AppLovin,lyft:Lyft,pinterest:Pinterest,discord:Discord,hubspot:HubSpot",
-  lever: "netflix:Netflix,atlassian:Atlassian,spotify:Spotify,plaid:Plaid,zoox:Zoox,matchgroup:Match Group,highlevel:HighLevel,compound:Compound,binance:Binance,wealthsimple:Wealthsimple",
+  greenhouse: "razorpay:Razorpay,postman:Postman,meesho:Meesho,phonepe:PhonePe,groww:Groww,druva:Druva,pubmatic:PubMatic,stripe:Stripe,cloudflare:Cloudflare,databricks:Databricks,gitlab:GitLab,coinbase:Coinbase,twilio:Twilio,reddit:Reddit,airbnb:Airbnb,figma:Figma,dropbox:Dropbox,lyft:Lyft,pinterest:Pinterest,discord:Discord",
+  lever: "zeta:Zeta,cred:CRED,netflix:Netflix,atlassian:Atlassian,spotify:Spotify,plaid:Plaid,zoox:Zoox,matchgroup:Match Group,highlevel:HighLevel,wealthsimple:Wealthsimple",
   ashby: "openai:OpenAI,notion:Notion,linear:Linear,ramp:Ramp,deel:Deel,vercel:Vercel,posthog:PostHog,deepgram:Deepgram,perplexity:Perplexity,elevenlabs:ElevenLabs",
 };
 
@@ -40,10 +40,11 @@ export function employer(source:Source, name:string) {
       const rows=source==="lever"?payload:payload.jobs;
       if(!Array.isArray(rows)) throw new Error("Invalid employer response.");
       const jobs:NormalizedJob[]=[];
+      let complete = source!=="greenhouse" || !payload.meta?.total || payload.meta.total===rows.length;
       for(const row of rows){
         if(!row || row.isListed===false || row.isInternalOnly || row.isArchived) continue;
         const link=row.absolute_url || row.hostedUrl || row.jobUrl;
-        if(!link || !String(link).startsWith("https://"))continue;
+        if(!link || !String(link).startsWith("https://")){complete=false;continue;}
         const location=row.location?.name || row.categories?.location || row.location || "Location not specified";
         const job=makeNormalizedJob({
           title:row.title || row.text, company, location,
@@ -55,9 +56,10 @@ export function employer(source:Source, name:string) {
           source, sourceName:name, sourceUrl:link, externalId:board+":"+(row.id || link),
         });
         if(job) jobs.push(job);
+        else complete=false;
       }
       const hasMore = source === "lever" && rows.length === 100 && skip < 9900;
-      return { jobs, hasMore, cursor: hasMore ? { skip: skip + 100 } : undefined };
+      return { jobs, complete:complete && !(source==="lever" && skip===9900 && rows.length===100), hasMore, cursor: hasMore ? { skip: skip + 100 } : undefined };
     },
   };
 }

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, FileText, GraduationCap, Mail, Printer, Send, Sparkles } from "lucide-react";
+import { CheckCircle2, FileText, Mail, Printer, Send, Sparkles } from "lucide-react";
+import SmartApplyModal from "./SmartApplyModal";
 import { analyzeJobForProfile } from "@/lib/jobResumeTailor";
 import { getProfileData } from "@/lib/profileManager";
 import { createCoverLetter } from "@/services/coverLetterService";
@@ -14,6 +15,7 @@ import { cacheJobForSession } from "@/lib/sanitizeText";
 
 export default function JobTailoringPanel({ job }) {
   const router = useRouter();
+  const [applying,setApplying]=useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const [coverDraft, setCoverDraft] = useState("");
   const [coverSaved, setCoverSaved] = useState(false);
@@ -41,7 +43,7 @@ export default function JobTailoringPanel({ job }) {
 
   if (!job || !analysis) return null;
 
-  const applyLink = getSafeHttpUrl(job.applyUrl) || getSafeHttpUrl(job.sourceUrl);
+  const applyLink = getSafeHttpUrl(job.recruitment?.apply) || getSafeHttpUrl(job.applyUrl) || getSafeHttpUrl(job.sourceUrl);
 
   function recordPackage(statusLabel, extra = {}) {
     cacheJobForSession(job);
@@ -152,9 +154,10 @@ export default function JobTailoringPanel({ job }) {
         <button type="button" className="primary-btn" onClick={() => handleCreateTailored("resume")}>
           <FileText size={15} /> Create Resume for This Job
         </button>
-        <button type="button" className="secondary-btn" onClick={() => handleCreateTailored("cv")}>
-          <GraduationCap size={15} /> Create CV for This Job
+        <button type="button" className="secondary-btn" onClick={()=>setApplying(true)}>
+          {selected?"Review application":"Choose or upload resume"}
         </button>
+        {applying && <SmartApplyModal job={job} profile={profile} initialResumeId={selected} onClose={()=>setApplying(false)}/>}
         <button type="button" className="secondary-btn" onClick={handleOpenCoverLetter}>
           <Mail size={15} /> {coverOpen ? "Hide Cover Letter" : "Generate Cover Letter"}
         </button>

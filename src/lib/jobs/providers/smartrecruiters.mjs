@@ -20,7 +20,7 @@ export async function fetchJobs({params, cursor={}}) {
   if (!Number.isSafeInteger(offset)||offset<0) throw Error("Invalid page");
   const url="https://api.smartrecruiters.com/v1/companies/"+board+"/postings";
   const page=await get(url+"?country=in&region=GJ&limit=10&offset="+offset);
-  if (!Array.isArray(page.content)) throw Error("Invalid posting response");
+  if (!Array.isArray(page.content)||!Number.isSafeInteger(page.totalFound)||page.totalFound<0||(!page.content.length && page.totalFound>offset)) throw Error("Invalid posting response");
   const jobs=[];
   for(const item of page.content){
     if(!/^\d+$/.test(item.id)||item.location?.country!=="in"||item.location.region!=="GJ") continue;
@@ -40,6 +40,7 @@ export async function fetchJobs({params, cursor={}}) {
       jobs.push({...job,listingDetails:details.slice(0,12000)});
     }
   }
+  if(jobs.length!==page.content.length)throw Error("Incomplete posting response");
   const next=offset+page.content.length;
   return {jobs,hasMore:next>offset && next<page.totalFound,cursor:{offset:next}};
 }

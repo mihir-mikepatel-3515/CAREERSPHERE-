@@ -13,6 +13,13 @@ test("Gujarat, manual city, radius and statewide reset", async ({ page, context,
   await expect(button("Gujarat")).toHaveAttribute("aria-pressed","true");
   await expect(radius).toHaveCount(0);
   await expect(cards.first()).toContainText("Gujarat",{timeout:15000});
+  await cards.first().focus();
+  await page.keyboard.press("Enter");
+  const details=page.getByRole("dialog",{name:"Selected job details"});
+  await expect(details).toBeVisible();
+  await expect(details.getByRole("heading",{name:"Job Overview"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
   const location=page.getByRole("combobox",{name:"Job location"});
   await location.fill("Ahmed");
   await page.getByRole("listbox").getByRole("option",{name:/Ahmedabad/}).first().click();

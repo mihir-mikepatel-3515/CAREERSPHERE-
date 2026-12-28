@@ -2,14 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Check,
-  Copy,
-  Download,
   ExternalLink,
   FileText,
-  Globe,
   Mail,
   Upload,
   X,
@@ -24,9 +22,10 @@ import { useToast } from "@/context/ToastContext";
 import DownloadPdf from "@/app/focus/DownloadPdf";
 import styles from "./SmartApplyModal.module.css";
 
-export default function SmartApplyModal({ job, profile, onClose }) {
+export default function SmartApplyModal({ job, profile, initialResumeId, onClose }) {
+  const router=useRouter();
   const toast = useToast();
-  const [step, setStep] = useState("options"); // "options" | "existing" | "upload" | "review"
+  const [step, setStep] = useState(initialResumeId && getCurrentMember()?.id?"existing":"options"); // "options" | "existing" | "upload" | "review"
   const [resumes] = useState(() => (typeof window !== "undefined" ? listResumes() : []));
   const [letters] = useState(() => (typeof window !== "undefined" ? listCoverLetters() : []));
   const [portfolios] = useState(() =>
@@ -35,8 +34,8 @@ export default function SmartApplyModal({ job, profile, onClose }) {
       : []
   );
 
-  const [selectedResumeId, setSelectedResumeId] = useState("");
-  const [selectedLetterId, setSelectedLetterId] = useState("");
+  const [selectedResumeId, setSelectedResumeId] = useState(()=>initialResumeId||resumes.find(r=>r.jobTarget?.jobId===job.id)?.id||"");
+  const [selectedLetterId, setSelectedLetterId] = useState(()=>letters.find(l=>l.linkedJobId===job.id)?.id||"");
   const [selectedPortfolioSlug, setSelectedPortfolioSlug] = useState("");
   const [uploadedFile, setUploadedFile] = useState(null);
   const [consent,setConsent]=useState(false);
@@ -61,11 +60,12 @@ export default function SmartApplyModal({ job, profile, onClose }) {
     () => letters.find((l) => l.id === selectedLetterId) || null,
     [letters, selectedLetterId]
   );
-  const applyHref = getSafeHttpUrl(job?.applyUrl || job?.sourceUrl);
+  const applyHref = getSafeHttpUrl(job?.recruitment?.apply)||getSafeHttpUrl(job?.applyUrl || job?.sourceUrl);
 
   function handleFileChange(e) {
     const file = e.target.files?.[0];
     setUploadError("");
+    setUploadedFile(null);
     if (!file) return;
     setFailure("");
     const okType = /\.(pdf|docx|doc)$/i.test(file.name);
@@ -80,10 +80,10 @@ export default function SmartApplyModal({ job, profile, onClose }) {
     setConsent(false);
     setUploadedFile({ name: file.name, size: file.size, file });
     setSelectedResumeId("");
-    setStep("review");
+
   }
 
-  async function persistApplication({ openOfficial }) {
+  async function persistApplication({ openOfficial, prepare }) {
     if (submitting) return;
     setSubmitting(true);
     setFailure("");
@@ -114,6 +114,11 @@ export default function SmartApplyModal({ job, profile, onClose }) {
         });
         const result=await response.json();
         if(!response.ok||!result.success)throw Error(result.message||"Could not save your application.");
+        if(prepare){
+          router.push("/candidate/jobs/"+encodeURIComponent(job.id)+"/apply?prepared="+encodeURIComponent(result.application.id));
+          onClose();
+          return;
+        }
         toast?.success?.(openOfficial?"Application opened. Confirm submission later in Applications.":"Progress saved to Applications.");
       }
       if(tab)tab.location.replace(applyHref);
@@ -175,7 +180,7 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                     <button
                       type="button"
                       className={styles.optionCard}
-                      onClick={() => setStep("existing")}
+                      onClick={() => {setUploadedFile(null);setStep("existing");}}
                     >
                       <strong><FileText size={16} /> Apply with Existing Resume</strong>
                       <span>Choose from your saved Resumes &amp; CVs ({resumes.length} available).</span>
@@ -184,7 +189,7 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                     <button
                       type="button"
                       className={styles.optionCard}
-                      onClick={() => setStep("upload")}
+                      onClick={() => {setSelectedResumeId("");setStep("upload");}}
                     >
                       <strong><Upload size={16} /> Upload Resume</strong>
                       <span>Attach a PDF, DOC, or DOCX file without overwriting your Master Profile.</span>
@@ -197,15 +202,6 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                     >
                       <strong><FileText size={16} /> Create Resume for This Job</strong>
                       <span>Tailor a new Resume using your Master Profile and this job description.</span>
-                    </Link>
-
-                    <Link
-                      href={`/candidate/cv?jobId=${jobIdParam}`}
-                      className={styles.optionCard}
-                      onClick={onClose}
-                    >
-                      <strong><FileText size={16} /> Create CV for This Job</strong>
-                      <span>Prepare a detailed academic or professional CV for this role.</span>
                     </Link>
 
                     <Link
@@ -222,7 +218,7 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                 <button
                   type="button"
                   className={styles.optionCard}
-                  onClick={() => setStep("review")}
+                  onClick={() => {setSelectedResumeId("");setSelectedLetterId("");setSelectedPortfolioSlug("");setUploadedFile(null);setStep("review");}}
                 >
                   <strong><ExternalLink size={16} /> Continue to Official Application</strong>
                   <span>Review summary and open the official listing on {job.sourceName || job.company}.</span>
@@ -242,7 +238,7 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                 resumes.map((r) => (
                   <div
                     key={r.id}
-                    role="button"
+                    role="button" aria-pressed={selectedResumeId===r.id}
                     tabIndex={0}
                     className={`${styles.resumeRow} ${selectedResumeId === r.id ? styles.resumeRowSelected : ""}`}
                     onClick={() => {
@@ -250,7 +246,7 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                       setUploadedFile(null);
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
+                      if (e.target===e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                         e.preventDefault();
                         setSelectedResumeId(r.id);
                         setUploadedFile(null);
@@ -263,9 +259,9 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                         {(r.kind || "resume").toUpperCase()} · {r.selectedTemplate || "classic-professional"}
                       </div>
                     </div>
-                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <div onClick={e=>e.stopPropagation()} style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       {selectedResumeId === r.id && <Check size={16} />}
-                      <Link href={"/candidate/resume?print=1&id="+encodeURIComponent(r.id)} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>Preview</Link>
+                      <Link href={"/candidate/"+(r.kind==="cv"?"cv":"resume")+"?print=1&id="+encodeURIComponent(r.id)} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>Preview</Link>
                       <DownloadPdf
                         doc={r}
                         type={r.kind === "cv" ? "cv" : "resume"}
@@ -278,6 +274,24 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                 ))
               )}
 
+
+            </div>
+          )}
+
+          {step === "upload" && (
+            <div className={styles.sectionBox}>
+              <h3>Upload Resume (PDF, DOC, or DOCX · max 5 MB)</h3>
+              <input type="file" accept=".pdf,.docx,.doc" onChange={handleFileChange} />
+              {uploadError && <p style={{ color: "#dc2626", fontSize: 13, margin: 0 }}>{uploadError}</p>}
+              {uploadedFile && (
+                <p style={{ fontSize: 13, margin: 0 }}>
+                  Selected: <strong>{uploadedFile.name}</strong> ({Math.round(uploadedFile.size / 1024)} KB)
+                </p>
+              )}
+            </div>
+          )}
+
+          {(step==="existing" || step==="upload") && <div className={styles.sectionBox}>
               {portfolios.length > 0 && (
                 <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
                   <label htmlFor="sa-portfolio" style={{ fontSize: 13, fontWeight: 600 }}>
@@ -319,21 +333,9 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                   </select>
                 </div>
               )}
-            </div>
-          )}
-
-          {step === "upload" && (
-            <div className={styles.sectionBox}>
-              <h3>Upload Resume (PDF, DOC, or DOCX · max 5 MB)</h3>
-              <input type="file" accept=".pdf,.docx,.doc" onChange={handleFileChange} />
-              {uploadError && <p style={{ color: "#dc2626", fontSize: 13, margin: 0 }}>{uploadError}</p>}
-              {uploadedFile && (
-                <p style={{ fontSize: 13, margin: 0 }}>
-                  Selected: <strong>{uploadedFile.name}</strong> ({Math.round(uploadedFile.size / 1024)} KB)
-                </p>
-              )}
-            </div>
-          )}
+            {step==="upload" && uploadedFile && <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Save this file privately with my application and in My Library</label>}
+            <small>Next, review your profile and documents for {job.company}. You’ll attach files on the employer’s website.</small>
+          </div>}
 
           {step === "review" && (
             <div className={styles.sectionBox}>
@@ -345,36 +347,6 @@ export default function SmartApplyModal({ job, profile, onClose }) {
                   <strong>Resume / CV:</strong>{" "}
                   {selectedResume ? selectedResume.title : uploadedFile ? uploadedFile.name : "Skipped (apply directly)"}
                 </div>
-                {uploadedFile && <div>
-                  <button type="button" className={styles.secondaryBtn} onClick={()=>setStep("upload")}>Replace resume</button>
-                  {uploadedFile.name.toLowerCase().endsWith(".pdf") && <button className={styles.secondaryBtn} type="button" onClick={async()=>{
-                    const file=uploadedFile.file;
-                    if(await file.slice(0,5).text()!=="%PDF-"){setFailure("Invalid PDF.");return;}
-                    const url=URL.createObjectURL(new Blob([file],{type:"application/pdf"}));
-                    window.open(url,"_blank","noopener,noreferrer");setTimeout(()=>URL.revokeObjectURL(url),60000);
-                  }}>Preview PDF</button>}
-                  <button type="button" className={styles.secondaryBtn} onClick={()=>setUploadedFile(null)}>Remove upload</button>
-                  <label style={{display:"block"}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Save this file privately with my application and in My Library</label>
-                </div>}
-                {selectedLetter && (
-                  <div><strong>Cover Letter:</strong> {selectedLetter.title}</div>
-                )}
-                {selectedPortfolioSlug && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <strong>Portfolio:</strong> /p/{selectedPortfolioSlug}
-                    <button
-                      type="button"
-                      className={styles.secondaryBtn}
-                      style={{ height: 28, padding: "0 8px", fontSize: 12 }}
-                      onClick={() => {
-                        navigator.clipboard?.writeText(`${window.location.origin}/p/${selectedPortfolioSlug}`);
-                        toast?.success?.("Portfolio link copied.");
-                      }}
-                    >
-                      <Copy size={12} /> Copy
-                    </button>
-                  </div>
-                )}
                 <div>
                   <strong>Official Destination:</strong>{" "}
                   {applyHref ? (
@@ -396,7 +368,7 @@ export default function SmartApplyModal({ job, profile, onClose }) {
         {failure && <p role="alert">{failure}</p>}
         <footer className={styles.footer}>
           {step !== "options" ? (
-            <button type="button" className={styles.secondaryBtn} onClick={() => setStep("options")}>
+            <button type="button" className={styles.secondaryBtn} onClick={() => {setFailure("");setStep("options");}}>
               ← Back
             </button>
           ) : (
@@ -404,9 +376,11 @@ export default function SmartApplyModal({ job, profile, onClose }) {
           )}
 
           <div style={{ display: "flex", gap: 8 }}>
-            {step === "existing" && (
-              <button type="button" className={styles.primaryBtn} onClick={() => setStep("review")}>
-                Review Application →
+            {(step==="existing" || step==="upload") && (
+              <button type="button" className={styles.primaryBtn}
+                disabled={submitting || (step==="existing" ? !selectedResume : !uploadedFile || !consent)}
+                onClick={()=>persistApplication({prepare:true})}>
+                {submitting?"Saving…":"Next · Review application →"}
               </button>
             )}
             {step === "review" && (

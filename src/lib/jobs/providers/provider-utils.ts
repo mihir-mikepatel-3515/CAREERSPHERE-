@@ -1,5 +1,5 @@
 import type { NormalizedJob } from "../types";
-import { normalizeJob, normalizeJobType } from "../normalize";
+import { normalizeJob, normalizeJobType } from "../normalize.js";
 
 export { normalizeJobType };
 

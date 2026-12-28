@@ -186,6 +186,8 @@ export async function POST(request) {
         if(parsed.data.resumeFile||parsed.data.resumeId){
           changes.resume_file_path=insertPayload.resume_file_path;
           changes.resume_id=insertPayload.resume_id;
+          changes.cover_letter_id=parsed.data.coverLetterId||null;
+          changes.portfolio_url=parsed.data.portfolioUrl||null;
         }
         if(parsed.data.coverLetterId)changes.cover_letter_id=parsed.data.coverLetterId;
         if(parsed.data.portfolioUrl)changes.portfolio_url=parsed.data.portfolioUrl;

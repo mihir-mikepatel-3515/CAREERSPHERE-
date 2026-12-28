@@ -1122,3 +1122,28 @@
  .studio .editPane {overflow:auto;max-height:calc(100dvh - 130px);padding-right:6px}
 }
 
+.jobTabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 8px auto 12px;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+.jobTabs a {
+  padding: 9px clamp(5px, 1.5vw, 20px);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  text-align: center;
+  text-decoration: none;
+  font-size: clamp(12px, 1.1vw, 15px);
+  font-weight: 600;
+}
+.jobTabs a:hover { background: var(--bg-hover); }
+.jobTabs a[aria-current] {
+  color: var(--text-inverse) !important;
+  background: var(--accent-primary);
+}

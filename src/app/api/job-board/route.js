@@ -3,8 +3,8 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
-import { buildSearchRpcArgs, decodeCursor, encodeCursor, jobSearchQuerySchema } from "@/lib/jobs/search-core.mjs";
-import { computeJobDistanceKm, detectExperienceLevel, detectSector, detectWorkMode } from "@/lib/jobs/location-priority.mjs";
+import { jobSearchQuerySchema } from "@/lib/jobs/search-core.mjs";
+import { ALL_KNOWN_LOCATIONS, haversineKm } from "@/lib/jobs/gujarat-locations.mjs";
 
 function mapJob(row) {
   const location = row.location_text || [row.city, row.state, row.country].filter(Boolean).join(", ") || "Location not specified";
@@ -22,11 +22,18 @@ function mapJob(row) {
     state: row.state || "",
     country: row.country || "",
     remote: Boolean(row.remote),
+    workMode: row.mode,
+    sector: row.sector,
+    isGovernment: row.sector === "government",
+    experienceLevel: row.experience,
+    distanceKm: row.km == null ? null : Math.round(row.km * 10) / 10,
+    distanceApproximate: row.km != null,
     jobType: row.job_type,
     employmentType: row.job_type,
     category: row.category || "Other",
     skills: Array.isArray(row.skills) ? row.skills : [],
-    description: stripHtml(row.snippet, { preserveParagraphs: false }).replace(/<[a-z/][^>]*$/i, "").trim(),
+    recruitment: row.recruitment,
+    description: stripHtml(row.listing_details || row.snippet, { preserveParagraphs: true }).replace(/<[a-z/][^>]*$/i, "").trim(),
     salaryMin: row.salary_min,
     salaryMax: row.salary_max,
     currency: row.currency || "",
@@ -51,11 +58,22 @@ function isValidActiveJob(job) {
   return true;
 }
 
+// Keep coordinates and recommendation terms out of query strings and access logs.
+export async function POST(request) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return Response.json({success:false}, {status:400});
+  return search(request,new URLSearchParams(body));
+}
+
 export async function GET(request) {
+  return search(request,new URL(request.url).searchParams);
+}
+
+async function search(request,params) {
   await connection();
   const rateLimited = await enforceRateLimit(request, "public-job-search", { limit: 60, windowSeconds: 60 });
   if (rateLimited) return rateLimited;
-  const params = new URL(request.url).searchParams;
+
   if (!params.has("q") && params.has("keyword")) params.set("q",params.get("keyword"));
   if (/^(remote|work from home|wfh)$/i.test(params.get("location")?.trim() || "")) {
     params.set("remote","true");
@@ -68,8 +86,8 @@ export async function GET(request) {
   }
 
   const filters = parsed.data;
-  const cursor = decodeCursor(filters.cursor);
-  if (cursor === undefined) {
+  const offset = filters.cursor ? Number(filters.cursor) : (filters.page - 1) * 20;
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 200000) {
     return Response.json({ success: false, message: "Invalid job pagination cursor." }, { status: 400 });
   }
   if (!getSupabasePublicConfig()) {
@@ -82,37 +100,39 @@ export async function GET(request) {
 
   try {
     const supabase = await createClient();
-    const rpcFilters = {
-      ...filters,
-      location: filters.location || filters.district || filters.state || filters.country || undefined,
-      remote: filters.workMode === "remote" ? "true" : filters.workMode === "on-site" ? "false" : filters.remote,
-    };
-    const { data, error } = await supabase.rpc("search_jobs", buildSearchRpcArgs(rpcFilters, cursor));
+    if(params.has("listingUrl")){
+      const listing=new URL(params.get("listingUrl"));
+      if(!["http:","https:"].includes(listing.protocol)||listing.username||listing.password)return Response.json({success:false},{status:400});
+      // Exact database lookup only. Never send a request to a user-supplied host.
+      const {data,error}=await supabase.from("jobs").select("*").eq("source_url",listing.href).eq("status","active").limit(1);
+      if(error)throw error;
+      return Response.json({success:true,jobs:data.map(mapJob).filter(isValidActiveJob)});
+    }
+    const nearby = filters.region === "near-me";
+    if (nearby && !(Number.isFinite(filters.userLat) && Number.isFinite(filters.userLon))) {
+      return Response.json({success:false,message:"Choose Use My Location to search nearby."},{status:400});
+    }
+    if (nearby) delete filters.location;
+    if (filters.region === "remote") filters.workMode="remote";
+    const cities = Object.fromEntries(ALL_KNOWN_LOCATIONS.map(place => [
+      place.city.toLowerCase(), {
+        state:place.state, district:place.district,
+        distance:nearby ? haversineKm(filters.userLat, filters.userLon, place.lat, place.lon, true) : null,
+      }
+    ]));
+    const {data,error}=await supabase.rpc("discover_jobs",{f:filters,cities,start_at:offset});
     if (error) throw error;
-
-    const userLocation = (filters.userCity || filters.userDistrict || filters.userState)
-      ? { city: filters.userCity || "", district: filters.userDistrict || "", state: filters.userState || "", country: "India" }
-      : null;
-
-    let jobs = Array.isArray(data?.jobs) ? data.jobs.map(mapJob).filter(isValidActiveJob) : [];
-
-    if (filters.workMode) {
-      jobs = jobs.filter((job) => detectWorkMode(job) === filters.workMode);
+    const jobs=data.slice(0,20).map(mapJob).filter(isValidActiveJob);
+    const nextCursor=data.length>20 ? String(offset+20) : null;
+    let inventoryStatus=null;
+    if (!jobs.length && !offset) {
+      const check=async region=>{
+        const result=await supabase.rpc("discover_jobs",{f:{region},cities,start_at:0});
+        if(result.error)throw result.error;
+        return result.data.length>0;
+      };
+      inventoryStatus={available:await check("worldwide"),gujarat:await check("gujarat")};
     }
-    if (filters.experienceLevel) {
-      jobs = jobs.filter((job) => detectExperienceLevel(job) === filters.experienceLevel);
-    }
-    if (filters.sector) {
-      jobs = jobs.filter((job) => detectSector(job) === filters.sector);
-    }
-    if (filters.radiusKm && userLocation) {
-      jobs = jobs.filter((job) => {
-        const dist = computeJobDistanceKm(job, userLocation);
-        return dist !== null && dist <= filters.radiusKm;
-      });
-    }
-
-    const nextCursor = encodeCursor(data?.nextCursor);
     return Response.json({
       success: true,
       jobs,
@@ -120,13 +140,14 @@ export async function GET(request) {
       pageSize: 20,
       nextCursor,
       hasMore: Boolean(nextCursor),
+      inventoryStatus,
       mode: "supabase",
-    });
+    },{headers:{"Cache-Control":request.method==="POST"||nearby||filters.skills?"private, no-store":"public, max-age=30, stale-while-revalidate=60"}});
   } catch (error) {
     console.error("Job board query failed:", error);
     return Response.json({
       success: false,
-      message: "Job listings are unavailable. Apply the Supabase job search migration and verify your Supabase configuration.",
+      message: "Job search is temporarily unavailable. Please retry.",
     }, { status: 503 });
   }
 }

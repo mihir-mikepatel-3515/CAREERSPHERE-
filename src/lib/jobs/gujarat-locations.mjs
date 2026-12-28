@@ -1,5 +1,10 @@
 export const GUJARAT_LOCATIONS = [
-  { city: "Ahmedabad", district: "Ahmedabad", state: "Gujarat", country: "India", lat: 23.0225, lon: 72.5714, aliases: ["ahmedabad", "amdavad", "sanand", "changodar", "naroda", "vatva", "bavla", "dholka"] },
+  // City centers supplied by the employer posting locations, not worksite pins.
+  { city:"Sanand",district:"Ahmedabad",state:"Gujarat",country:"India",lat:22.9938244,lon:72.3652289,aliases:["sanand"] },
+  { city:"Khavda",district:"Kachchh",state:"Gujarat",country:"India",lat:23.8442908,lon:69.7316714,aliases:["khavda"] },
+  { city:"Gandhidham",district:"Kachchh",state:"Gujarat",country:"India",lat:23.075297,lon:70.133673,aliases:["gandhidham"] },
+  { city:"Jhagadia",district:"Bharuch",state:"Gujarat",country:"India",lat:21.719148,lon:73.1497549,aliases:["jhagadia"] },
+  { city: "Ahmedabad", district: "Ahmedabad", state: "Gujarat", country: "India", lat: 23.0225, lon: 72.5714, aliases: ["ahmedabad", "amdavad", "changodar", "naroda", "vatva", "bavla", "dholka"] },
   { city: "Gandhinagar", district: "Gandhinagar", state: "Gujarat", country: "India", lat: 23.2156, lon: 72.6369, aliases: ["gandhinagar", "gift city", "kalol", "dehgam", "mansa"] },
   { city: "Surat", district: "Surat", state: "Gujarat", country: "India", lat: 21.1702, lon: 72.8311, aliases: ["surat", "hazira", "sachin", "bardoli", "kadodara", "kim", "olpad"] },
   { city: "Navsari", district: "Navsari", state: "Gujarat", country: "India", lat: 20.9467, lon: 72.9520, aliases: ["navsari", "jalalpore", "gandevi", "chikhli", "vansda"] },
@@ -17,7 +22,7 @@ export const GUJARAT_LOCATIONS = [
   { city: "Jamnagar", district: "Jamnagar", state: "Gujarat", country: "India", lat: 22.4707, lon: 70.0577, aliases: ["jamnagar", "motikhavdi", "sikka", "kalavad"] },
   { city: "Junagadh", district: "Junagadh", state: "Gujarat", country: "India", lat: 21.5222, lon: 70.4579, aliases: ["junagadh", "keshod", "mangrol"] },
   { city: "Morbi", district: "Morbi", state: "Gujarat", country: "India", lat: 22.8173, lon: 70.8377, aliases: ["morbi", "wankaner", "halvad", "tankara"] },
-  { city: "Bhuj", district: "Kachchh", state: "Gujarat", country: "India", lat: 23.2420, lon: 69.6669, aliases: ["bhuj", "kutch", "kachchh", "gandhidham", "mundra", "kandla", "anjar"] },
+  { city: "Bhuj", district: "Kachchh", state: "Gujarat", country: "India", lat: 23.2420, lon: 69.6669, aliases: ["bhuj", "kutch", "kachchh", "mundra", "kandla", "anjar"] },
   { city: "Palanpur", district: "Banaskantha", state: "Gujarat", country: "India", lat: 24.1724, lon: 72.4346, aliases: ["palanpur", "banaskantha", "deesa"] },
   { city: "Patan", district: "Patan", state: "Gujarat", country: "India", lat: 23.8493, lon: 72.1266, aliases: ["patan", "sidhpur"] },
   { city: "Surendranagar", district: "Surendranagar", state: "Gujarat", country: "India", lat: 22.7283, lon: 71.6370, aliases: ["surendranagar", "wadhwan", "dhrangadhra"] },
@@ -57,7 +62,7 @@ export const GUJARAT_DISTRICTS = Array.from(
   new Set(GUJARAT_LOCATIONS.map((item) => item.district))
 ).sort();
 
-export function haversineKm(lat1, lon1, lat2, lon2) {
+export function haversineKm(lat1, lon1, lat2, lon2, exact = false) {
   if (![lat1, lon1, lat2, lon2].every(Number.isFinite)) return null;
   const toRad = (deg) => (deg * Math.PI) / 180;
   const R = 6371;
@@ -66,7 +71,8 @@ export function haversineKm(lat1, lon1, lat2, lon2) {
   const a =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  const km=2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0,1-a)));
+  return exact ? km : Math.round(km);
 }
 
 export function findLocationMatch(text) {

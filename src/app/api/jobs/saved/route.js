@@ -42,7 +42,23 @@ export async function GET(request) {
     const { data, error } = await supabase.from("saved_jobs").select("job_id,created_at,job:jobs(*)")
       .eq("user_id", user.id).order("created_at", { ascending: false });
     if (error) throw error;
-    const jobs = (data || []).map((row) => ({ ...mapJob(row.job), createdAt: row.created_at })).filter((job) => job.id);
+    const jobs = (data || []).map((row) =>
+      row.job
+        ? { ...mapJob(row.job), createdAt: row.created_at }
+        : {
+            id: row.job_id,
+            _id: row.job_id,
+            title: "Job listing no longer available",
+            company: "Unavailable",
+            location: "Listing removed or expired",
+            workMode: "",
+            employmentType: "",
+            salary: "",
+            sourceName: "",
+            expired: true,
+            createdAt: row.created_at,
+          }
+    );
     return Response.json({ success: true, jobs });
   } catch (error) {
     console.error("Saved jobs load failed:", error);

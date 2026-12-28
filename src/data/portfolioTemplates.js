@@ -486,3 +486,8 @@ export function resolvePortfolioTemplateId(id) {
   if (id && LEGACY_PORTFOLIO_MAP[id]) return LEGACY_PORTFOLIO_MAP[id];
   return PORTFOLIO_TEMPLATES[0].id;
 }
+
+export function getPortfolioTemplateMeta(id) {
+  const resolved = resolvePortfolioTemplateId(id);
+  return PORTFOLIO_TEMPLATES.find((t) => t.id === resolved) || PORTFOLIO_TEMPLATES[0];
+}

@@ -364,6 +364,20 @@ function MemberWorkspace({ children }) {
         </nav>
         <main className={s.scroll} key={path}>
           <CandidateBreadcrumb />
+          {group === "jobs" && (
+            <nav aria-label="Jobs" className={s.jobTabs}>
+              {[
+                ["jobs", "Job Finder"],
+                ["saved-jobs", "Saved Jobs"],
+                ["applications", "Applications"],
+              ].map(([section, label]) => (
+                <Link key={section} href={"/candidate/" + section}
+                  aria-current={current === section ? "page" : undefined}>
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          )}
           <ReviewContext.Provider value={[...review, ...conversation]}>
             {path === "/candidate/profile" ? (
               <ProfileReview pending={proposals.length > 0}>{children}</ProfileReview>

@@ -31,9 +31,10 @@ const applicationSchema = z.object({
   appliedAt: z.string().datetime({ offset: true }).optional(),
   portfolioUrl: z.string().max(1000).refine(value => !value || Boolean(getSafeHttpUrl(value)), "Invalid portfolio URL.").optional(),
   followUp: z.string().date().optional(),
+  preparationStage: z.enum(["Saved","Preparing Application","Ready to Apply","Application Opened"]).optional(),
   manual: z.boolean().optional().default(false),
 }).refine(value => !value.manual || /^MANUAL-[0-9]+$/.test(value.jobId), {message:"Use the application workflow for listed jobs."})
-.refine((value) => value.manual || Boolean(value.resumeId || value.resumeFile), {
+.refine((value) => value.manual || (value.preparationStage && z.string().uuid().safeParse(value.jobId).success) || Boolean(value.resumeId || value.resumeFile), {
   message: "Choose a saved resume or upload a file.",
 }).refine((value) => value.manual || (!value.status && !value.appliedAt), {
   message: "Application status is confirmed in the Job Tracker after starting.",
@@ -63,6 +64,7 @@ function mapApplication(row) {
     notes: row.notes || "",
     interviewDate: row.interview_at || "",
     status: row.status,
+    preparationStage: row.preparation_stage,
     startedAt: row.started_at,
     appliedAt: row.applied_at,
     updatedAt: row.updated_at,
@@ -147,7 +149,8 @@ export async function POST(request) {
     }
 
     if (!job && !parsed.data.jobSnapshot) return Response.json({ success: false, message: "Job details are required to save this application." }, { status: 400 });
-    if (!parsed.data.manual) {
+    // Preparation only creates a private tracker entry. It cannot submit an application.
+    if (!parsed.data.manual && !(job && parsed.data.preparationStage)) {
       const eligibility = await getApplicationEligibility(supabase, user);
       if (!eligibility.eligible) {
         return Response.json({
@@ -172,6 +175,26 @@ export async function POST(request) {
     }
 
     const insertPayload = buildApplicationInsert(user.id, parsed.data, job);
+    if (job && parsed.data.preparationStage) {
+      insertPayload.preparation_stage=parsed.data.preparationStage;
+      const {data:existing,error:lookupError}=await supabase.from("applications").select("id,status")
+        .eq("job_id",job.id).eq("user_id",user.id).maybeSingle();
+      if(lookupError)throw lookupError;
+      if(existing){
+        if(existing.status!=="started")return Response.json({message:"This application is already in your tracker."},{status:409});
+        const changes={preparation_stage:parsed.data.preparationStage,updated_at:new Date().toISOString()};
+        if(parsed.data.resumeFile||parsed.data.resumeId){
+          changes.resume_file_path=insertPayload.resume_file_path;
+          changes.resume_id=insertPayload.resume_id;
+        }
+        if(parsed.data.coverLetterId)changes.cover_letter_id=parsed.data.coverLetterId;
+        if(parsed.data.portfolioUrl)changes.portfolio_url=parsed.data.portfolioUrl;
+        const result=await supabase.from("applications").update(changes).eq("id",existing.id)
+          .eq("status","started").eq("user_id",user.id).select("*").single();
+        if(result.error)throw result.error;
+        return Response.json({success:true,application:mapApplication(result.data)});
+      }
+    }
     insertPayload.portfolio_url = parsed.data.portfolioUrl || null;
     insertPayload.follow_up_at = parsed.data.followUp || null;
     const { data: application, error } = await supabase.from("applications").insert(insertPayload).select("*").single();

@@ -1,3 +1,4 @@
+import * as smart from "./smartrecruiters.mjs";
 import * as remotejobs from "./remotejobs";
 import * as jobicy from "./jobicy";
 import * as jobtech from "./jobtech";
@@ -19,6 +20,7 @@ import * as anubandham from "./anubandham";
 import * as government from "./government";
 
 export const JOB_PROVIDERS = [
+  { id: "smartrecruiters", name: "SmartRecruiters", buildUnits: smart.buildUnits, fetchJobs: smart.fetchJobs },
   { id: "remotejobs", name: "RemoteJobs.org", fetchJobs: remotejobs.fetchJobs, pageDelayMs: 40000 },
   { id: "jobicy", name: "Jobicy", fetchJobs: jobicy.fetchJobs },
   { id: "jobtech", name: "Arbetsförmedlingen", fetchJobs: jobtech.fetchJobs },

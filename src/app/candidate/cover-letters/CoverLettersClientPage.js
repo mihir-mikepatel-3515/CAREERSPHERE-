@@ -30,6 +30,8 @@ import {
 import { getProfileData } from "@/lib/profileManager";
 import { downloadCoverLetterDoc } from "@/lib/resumeExport";
 import { listResumes } from "@/services/resumeService";
+import JobReturn from "@/app/components/jobs/JobReturn";
+import { readCachedJobFromSession } from "@/lib/sanitizeText";
 import { getAllJobs, getManagedJobById } from "@/services/jobService";
 import { COVER_LETTER_EXAMPLES } from "@/data/examplesData";
 import AIProviderSelector from "@/app/components/ai/AIProviderSelector";
@@ -143,7 +145,7 @@ function CoverLetterStudioContent() {
           setActiveId(saved.id);
           setLoadedTarget(targetId);
         }
-        getManagedJobById(targetId).then(job => {
+        Promise.resolve(readCachedJobFromSession(targetId)||getManagedJobById(targetId)).then(job => {
           if (cancelled) return;
           if (!job) { setMessage("This listing is no longer available."); return; }
           setJobs(rows => [job,...rows.filter(row => row.id !== job.id)]);
@@ -481,7 +483,7 @@ function CoverLetterStudioContent() {
         <header className="resume-studio-topbar">
           <div>
             <span className="resume-eyebrow">CAREERSPHERE · COVER LETTER STUDIO</span>
-            {targetId && <a className="cs-text-link" href={"/candidate/jobs/"+encodeURIComponent(targetId)+"?apply=1"}>Return to application</a>}
+            {targetId && <JobReturn id={targetId} className="cs-text-link" />}
             <h1>{activeLetter.title || "Cover Letter"}</h1>
             <p>
               Craft job-specific cover letters grounded in your approved Master Profile and matched to your resume design.

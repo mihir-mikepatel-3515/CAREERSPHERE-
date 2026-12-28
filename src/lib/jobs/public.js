@@ -20,7 +20,7 @@ export function normalizePublicJob(row) {
     salary: row.salary_min || row.salary_max
       ? `${row.currency || ""} ${row.salary_min ?? ""}${row.salary_max ? ` – ${row.salary_max}` : ""}`.trim()
       : "Salary not specified",
-    description: stripHtml(row.snippet, { preserveParagraphs: false }).replace(/<[a-z/][^>]*$/i, "").trim(),
+    description: stripHtml(row.listing_details || row.snippet, { preserveParagraphs: true }).replace(/<[a-z/][^>]*$/i, "").trim(),
     posted: row.posted_at ? new Date(row.posted_at).toLocaleDateString() : "Recently posted",
     sourceName: row.source_name,
     sourceUrl: row.source_url || "",

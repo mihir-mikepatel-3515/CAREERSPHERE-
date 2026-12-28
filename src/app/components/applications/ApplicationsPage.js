@@ -31,8 +31,12 @@ import { listCoverLetters } from "@/services/coverLetterService";
 import { useToast } from "@/context/ToastContext";
 import styles from "../jobs/JobFinder.module.css";
 
+const PREPARATION=["Saved","Preparing Application","Ready to Apply","Application Opened"];
+function displayStage(item){
+  return normalizeStage(item.status)==="Started" ? item.preparationStage||"Preparing Application" : normalizeStage(item.status);
+}
 const STAGES = [
-  "Started",
+  ...PREPARATION,
   "Applied",
   "Interview",
   "Offer",
@@ -44,7 +48,7 @@ const FILTER_OPTIONS = ["All", ...STAGES];
 
 function normalizeStage(status) {
   const value = String(status || "applied").toLowerCase();
-  if (value === "started") return "Started";
+  if (["started","in progress","documents prepared","application opened","ready to apply","preparing application","saved"].includes(value)) return "Started";
   if (value === "accepted" || value === "offer") return "Offer";
   if (value === "interview") return "Interview";
   if (value === "rejected") return "Rejected";
@@ -126,7 +130,7 @@ export default function ApplicationsPage() {
 
   const filtered = useMemo(() => {
     if (filter === "All") return applications;
-    return applications.filter((item) => normalizeStage(item.status) === filter);
+    return applications.filter((item) => displayStage(item) === filter);
   }, [applications, filter]);
 
   const counts = useMemo(
@@ -147,7 +151,7 @@ export default function ApplicationsPage() {
   async function handleStatusChange(id, nextStatus) {
     const application = applications.find((item) => item.id === id);
     const confirmingSubmission =
-      normalizeStage(application?.status) === "Started" && nextStatus !== "Started";
+      normalizeStage(application?.status) === "Started" && !PREPARATION.includes(nextStatus);
     if (confirmingSubmission && !window.confirm("Have you submitted this application on the employer website?")) {
       return;
     }
@@ -158,7 +162,7 @@ export default function ApplicationsPage() {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            status: nextStatus.toLowerCase(),
+            ...(PREPARATION.includes(nextStatus)?{preparationStage:nextStatus}:{status:nextStatus.toLowerCase()}),
             ...(confirmingSubmission ? { confirmedExternalSubmission: true } : {}),
           }),
         });
@@ -341,7 +345,7 @@ export default function ApplicationsPage() {
           <div className={styles.kanbanBoard}>
             {STAGES.map((stage) => {
               const colItems = applications.filter(
-                (item) => normalizeStage(item.status) === stage
+                (item) => displayStage(item) === stage
               );
               return (
                 <section className={styles.kanbanColumn} key={stage}>
@@ -371,7 +375,7 @@ export default function ApplicationsPage() {
                           <select
                             aria-label={`Move ${app.jobTitle} to stage`}
                             className={styles.statusSelect}
-                            value={normalizeStage(app.status)}
+                            value={displayStage(app)}
                             onChange={(e) => handleStatusChange(app.id, e.target.value)}
                           >
                             {STAGES.map((s) => (
@@ -462,7 +466,7 @@ export default function ApplicationsPage() {
                   <select
                     aria-label={`Update status for ${application.jobTitle}`}
                     className={styles.statusSelect}
-                    value={normalizeStage(application.status)}
+                    value={displayStage(application)}
                     onChange={(event) =>
                       handleStatusChange(application.id, event.target.value)
                     }
@@ -475,7 +479,7 @@ export default function ApplicationsPage() {
                   </select>
 
                   <Link
-                    href={`/candidate/resume?jobId=${encodeURIComponent(application.jobId)}`}
+                    href={`/candidate/cv?jobId=${encodeURIComponent(application.jobId)}`}
                     className={styles.tailorLink}
                   >
                     <FileText size={14} /> Make CV
@@ -503,7 +507,7 @@ export default function ApplicationsPage() {
         )}
 
         <p className={styles.disclaimer}>
-          Application records are stored locally in your CareerSphere browser storage.
+          Opening a listing does not confirm submission. Update your status after applying on the employer site.
         </p>
       </div>
 

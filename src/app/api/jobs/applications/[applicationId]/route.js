@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const idSchema = z.string().uuid();
 const updateSchema = z.object({
+  preparationStage: z.enum(["Saved","Preparing Application","Ready to Apply","Application Opened"]).optional(),
   status: z.enum(["started", "applied", "interview", "rejected", "offer", "withdrawn"]).optional(),
   confirmedExternalSubmission: z.boolean().optional().default(false),
   followUp: z.string().date().nullable().optional(),
@@ -46,6 +47,7 @@ function mapApplication(row) {
     notes: row.notes || "",
     interviewDate: row.interview_at || "",
     status: row.status,
+    preparationStage: row.preparation_stage,
     startedAt: row.started_at,
     appliedAt: row.applied_at,
     updatedAt: row.updated_at,
@@ -97,6 +99,10 @@ export async function PATCH(request, { params }) {
       .maybeSingle();
     if (existingError) throw existingError;
     if (!existing) return Response.json({ success: false, message: "Application not found." }, { status: 404 });
+    if(parsed.data.preparationStage){
+      if(existing.status!=="started"||parsed.data.status)return Response.json({message:"Only pending applications can be prepared."},{status:400});
+      update.preparation_stage=parsed.data.preparationStage;
+    }
     const confirmingStartedApplication =
       existing.status === "started" &&
       parsed.data.status !== undefined &&

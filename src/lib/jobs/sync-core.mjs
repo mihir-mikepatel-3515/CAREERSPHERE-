@@ -30,7 +30,7 @@ export function toDatabaseJob(job, now = new Date()) {
   const location = String(job.location || "").trim();
   const parts = location.split(",").map((part) => part.trim()).filter(Boolean);
   const matched = findLocationMatch(location);
-  const city = matched?.city || parts[0] || null;
+  const city = job.source==="smartrecruiters" ? parts[0] : matched?.city || parts[0] || null;
   const state = matched?.state || (parts.length > 2 ? parts[1] : null);
   const country = matched?.country || job.country || parts.at(-1) || null;
   return {
@@ -48,6 +48,8 @@ export function toDatabaseJob(job, now = new Date()) {
     job_type: job.jobType,
     category: job.category || null,
     skills: job.skills || [],
+    ...(job.listingDetails?{listing_details:job.listingDetails}:{}),
+    ...(job.recruitment?{recruitment:job.recruitment}:{}),
     snippet: String(job.description || "").slice(0, 600),
     salary_min: job.salaryMin,
     salary_max: job.salaryMax,

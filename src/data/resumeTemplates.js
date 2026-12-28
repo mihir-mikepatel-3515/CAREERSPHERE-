@@ -313,3 +313,8 @@ export function resolveEnhancvTemplateId(id) {
   if (id && LEGACY_TEMPLATE_MAP[id]) return LEGACY_TEMPLATE_MAP[id];
   return RESUME_TEMPLATES[0].id;
 }
+
+export function getResumeTemplateMeta(id) {
+  const resolved = resolveEnhancvTemplateId(id);
+  return RESUME_TEMPLATES.find((t) => t.id === resolved) || RESUME_TEMPLATES[0];
+}

@@ -3,6 +3,7 @@
 import { Suspense, useState, useEffect, useEffectEvent, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import JobReturn from "../components/jobs/JobReturn";
 import { useSearchParams } from "next/navigation";
 import { softDeleteMasterProfileRecord } from "@/lib/masterProfileSchema";
 import { getProfileData, saveProfileData } from "@/lib/profileManager";
@@ -618,6 +619,7 @@ function Editor({ kind, params }) {
     return (
       <div className={s.wrap}>
         <h1>{reusable ? "Master Profile" : "Resume / CV Builder"}</h1>
+        {job?.id && <JobReturn className={s.line} id={job.id} />}
         <p>Choose a Resume or CV template, import your approved details and review AI suggestions before adding them.</p>
         <div className={s.row} role="group" aria-label="Filter templates">
           {doc && <button type="button" onClick={() => setMode("edit")}>Back to editing</button>}
@@ -838,6 +840,7 @@ function Editor({ kind, params }) {
         <h1>
           {reusable ? "Master Profile" : "Resume / CV Builder"}
         </h1>
+        {job?.id && <JobReturn className={s.line} id={job.id} />}
         <button className={s.desktopPreview} onClick={expand}>Preview</button>
         {reusable && <Link href="/candidate/dashboard#application-history">{completedCount(getApplications())} completed applications · View history</Link>}
         {!reusable && (

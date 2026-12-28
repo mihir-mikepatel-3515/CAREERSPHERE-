@@ -2,16 +2,21 @@ import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { findNearestKnownLocation } from "@/lib/jobs/gujarat-locations.mjs";
 
+export async function POST(request) {
+  const body=await request.json().catch(()=>null);
+  if(!Number.isFinite(body?.lat)||!Number.isFinite(body?.lon))return NextResponse.json({success:false},{status:400});
+  return locate(request,body.lat,body.lon);
+}
 export async function GET(request) {
+  const {searchParams}=new URL(request.url);
+  return locate(request,parseFloat(searchParams.get("lat")),parseFloat(searchParams.get("lon")));
+}
+async function locate(request,lat,lon) {
   const rateLimited = await enforceRateLimit(request, "job-reverse-geocode", {
     limit: 30,
     windowSeconds: 60,
   });
   if (rateLimited) return rateLimited;
-
-  const { searchParams } = new URL(request.url);
-  const lat = Number(searchParams.get("lat"));
-  const lon = Number(searchParams.get("lon"));
 
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
     return NextResponse.json(
@@ -28,8 +33,8 @@ export async function GET(request) {
   try {
     const url = new URL("https://nominatim.openstreetmap.org/reverse");
     url.searchParams.set("format", "jsonv2");
-    url.searchParams.set("lat", String(lat));
-    url.searchParams.set("lon", String(lon));
+    url.searchParams.set("lat", lat.toFixed(2));
+    url.searchParams.set("lon", lon.toFixed(2));
     url.searchParams.set("addressdetails", "1");
 
     const response = await fetch(url.toString(), {
@@ -54,7 +59,7 @@ export async function GET(request) {
   }
 
   const nearest = findNearestKnownLocation(lat, lon);
-  if (!city && nearest) city = nearest.city;
+  if (!city && nearest) city = "Near " + nearest.city;
   if (!district && nearest) district = nearest.district;
   if (!state && nearest) state = nearest.state;
   if (!country && nearest) country = nearest.country;

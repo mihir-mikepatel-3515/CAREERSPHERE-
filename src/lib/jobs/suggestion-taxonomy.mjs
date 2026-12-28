@@ -23,7 +23,7 @@ const SKILLS = [
 const LOCATIONS = [
   { label: "Gujarat", group: "Gujarat" },
   ...[
-    "Ahmedabad", "Surat", "Vadodara", "Rajkot", "Gandhinagar", "Navsari", "Bilimora",
+    "Ahmedabad", "Sanand", "Khavda", "Gandhidham", "Jhagadia", "Surat", "Vadodara", "Rajkot", "Gandhinagar", "Navsari", "Bilimora",
     "Valsad", "Vapi", "Bharuch", "Ankleshwar", "Jamnagar", "Bhavnagar", "Anand",
     "Nadiad", "Junagadh", "Mehsana", "Morbi", "Porbandar", "Godhra", "Dahod",
     "Palanpur", "Patan", "Himmatnagar", "Bardoli", "Chikhli",

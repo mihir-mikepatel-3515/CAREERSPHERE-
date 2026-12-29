@@ -1,90 +1,78 @@
-import { policy, localDevelopment } from "./localPolicy";
-export const AI_PROVIDERS = [
-  { id:"ollama", name:"Ollama · local AI", adapter:"local", freeTierLabel:"On this Mac" },
-  { id:"rules", name:"Templates & rules", adapter:"rules", freeTierLabel:"No AI" },
-  {
-    id: "openai",
-    name: "OpenAI",
-    envKey: "OPENAI_API_KEY",
-    baseUrl: "https://api.openai.com/v1",
-    adapter: "openai",
-  },
-  {
-    id: "anthropic",
-    name: "Anthropic Claude",
-    envKey: "ANTHROPIC_API_KEY",
-    baseUrl: "https://api.anthropic.com/v1",
-    adapter: "anthropic",
-  },
-  {
-    id: "gemini",
-    name: "Google Gemini",
-    envKey: "GEMINI_API_KEY",
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    adapter: "gemini",
-    freeTierLabel: "Free tier (model-dependent)",
-  },
-  {
-    id: "openrouter",
-    name: "OpenRouter",
-    envKey: "OPENROUTER_API_KEY",
-    baseUrl: "https://openrouter.ai/api/v1",
-    adapter: "openai-compatible",
-    freeTierLabel: "Free models only",
-  },
-  {
-    id: "groq",
-    name: "Groq",
-    envKey: "GROQ_API_KEY",
-    baseUrl: "https://api.groq.com/openai/v1",
-    adapter: "openai-compatible",
-    freeTierLabel: "Free plan (rate-limited)",
-  },
-  {
-    id: "deepseek",
-    name: "DeepSeek",
-    envKey: "DEEPSEEK_API_KEY",
-    baseUrl: "https://api.deepseek.com",
-    adapter: "openai-compatible",
-  },
-  {
-    id: "mistral",
-    name: "Mistral",
-    envKey: "MISTRAL_API_KEY",
-    baseUrl: "https://api.mistral.ai/v1",
-    adapter: "openai-compatible",
-  },
-];
+import { policy, localDevelopment, DEFAULT_FALLBACK_ORDER } from "./localPolicy";
+import {
+  AI_PROVIDERS,
+  getProviderConfig,
+  getProviderCredentialInfo as getCatalogCredentialInfo,
+  getProviderApiKey,
+} from "./providerCatalog.mjs";
+import { getProviderCatalogMeta } from "./modelRegistry";
 
-export function getProviderConfig(providerId) {
-  return AI_PROVIDERS.find((provider) => provider.id === providerId) || null;
+export { AI_PROVIDERS, getProviderConfig, getProviderApiKey };
+
+export function getProviderCredentialInfo(providerId) {
+  return getCatalogCredentialInfo(providerId, localDevelopment);
 }
 
-export function getProviderApiKey(providerId) {
-  const provider = getProviderConfig(providerId);
-  return provider?.envKey ? process.env[provider.envKey]?.trim() || "" : "";
-}
-
-// Only on-device models and deterministic templates have an enforceable zero-cost guarantee.
-// A server credential alone never authorizes sharing candidate data.
 export function isAvailable(id) {
-  return id==="rules" || (id==="ollama" && localDevelopment && policy().enabled);
+  const current = policy();
+  if (current.disabledProviders?.includes(id)) return false;
+  if (id === "rules") return true;
+  if (id === "ollama") return localDevelopment && current.enabled;
+  const provider = getProviderConfig(id);
+  if (!provider) return false;
+  if (!getProviderApiKey(id)) return false;
+  if (current.freeOnly && !current.allowPaid && !provider.freeTierEligible) return false;
+  return true;
 }
 
 export function getDefaultProviderId() {
-  const settings=policy();
-  return settings.enabled ? settings.preferred : "rules";
-}
-
-export function getConfiguredProviderStatuses(lastTests = {}) {
-  const current=getDefaultProviderId();
-  return AI_PROVIDERS.map(({id,name,envKey,freeTierLabel})=>({
-    id,name,configured:isAvailable(id),hasCredential:Boolean(getProviderApiKey(id)),
-    credentialVariable:envKey || "",freeTierLabel:freeTierLabel || "",
-    isDefault:id===current,lastTest:lastTests[id] || null,
-  }));
+  const settings = policy();
+  if (settings.routingMode === "local") {
+    return settings.enabled && localDevelopment ? "ollama" : "rules";
+  }
+  if (isAvailable(settings.preferred) && settings.preferred !== "rules") {
+    return settings.preferred;
+  }
+  const order = settings.fallbackOrder?.length ? settings.fallbackOrder : DEFAULT_FALLBACK_ORDER;
+  for (const candidate of order) {
+    if (candidate !== "rules" && isAvailable(candidate)) return candidate;
+  }
+  return "rules";
 }
 
 export function getConfiguredModelId(id) {
-  return id==="ollama" ? policy().model : id==="rules" ? "templates" : "";
+  const settings = policy();
+  if (settings.modelOverrides?.[id]) return settings.modelOverrides[id];
+  if (id === "ollama") return settings.model;
+  if (id === "rules") return "templates";
+  return "";
+}
+
+export function getConfiguredProviderStatuses(lastTests = {}) {
+  const current = getDefaultProviderId();
+  const settings = policy();
+  return AI_PROVIDERS.map(({ id, name, description, envKey, envAliases, freeTierLabel, freeTierEligible, setupUrl }) => {
+    const cred = getProviderCredentialInfo(id);
+    const enabled = !settings.disabledProviders?.includes(id) && (id !== "ollama" || settings.enabled);
+    return {
+      id,
+      name,
+      description,
+      configured: isAvailable(id),
+      enabled,
+      hasCredential: cred.hasCredential,
+      activeEnvKey: cred.activeEnvKey,
+      aliasDetected: cred.aliasDetected,
+      conflictingConfig: cred.conflictingConfig,
+      credentialVariable: envKey || "",
+      envAliases: envAliases || [],
+      freeTierLabel: freeTierLabel || "",
+      freeTierEligible: Boolean(freeTierEligible),
+      setupUrl: setupUrl || "",
+      isDefault: id === current,
+      defaultModel: getConfiguredModelId(id),
+      catalogMeta: getProviderCatalogMeta(id),
+      lastTest: lastTests[id] || null,
+    };
+  });
 }

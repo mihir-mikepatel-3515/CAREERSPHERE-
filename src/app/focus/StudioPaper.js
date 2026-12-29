@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
+import { resolveEnhancvTemplateId } from "@/data/resumeTemplates";
 import { content, sections, styleFor } from "./studio.mjs";
 import "./studio.css";
 
@@ -12,8 +13,74 @@ function node(parent,cls,text){
  parent.append(el);
  return el;
 }
+function layoutJapanese(root,p,id,c,photo){
+ const letter=c.paperSize==="letter";
+ const width=letter?816:210*96/25.4, height=letter?1056:297*96/25.4;
+ const sheet=node(root,"sheet");
+ sheet.style.width=width+"px";
+ sheet.style.height=height+"px";
+ const a=p?.personalInfo||{};
+ if(id==="rirekisho"){
+   const top=node(sheet,"jp-top");
+   node(top,"jp-title","履 歴 書");
+   node(top,"jp-date",new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric"})+" 現在");
+   const grid=node(sheet,"jp-personal");
+   const rows=node(grid,"jp-rows");
+   const addRow=(lbl,val)=>{
+     const r=node(rows,"jp-row");
+     node(r,"jp-th",lbl);
+     node(r,"jp-td",val||"");
+   };
+   addRow("氏名",a.fullName);
+   addRow("生年月日 / 性別",[a.dateOfBirth,a.gender].filter(Boolean).join(" · ")||"—");
+   addRow("現住所",[a.city,a.country].filter(Boolean).join(", ")||a.location);
+   addRow("連絡先",[a.mobile,a.email].filter(Boolean).join(" / "));
+   const photoBox=node(grid,"jp-photo",photo?"":"証明写真\n(40×30mm)");
+   if(photo){const img=document.createElement("img");img.src=photo;img.alt="";photoBox.replaceChildren(img)}
+
+   const histTitle=node(sheet,"jp-sec-title","学歴・職歴");
+   histTitle.dataset.field="workExperience";
+   const table=node(sheet,"jp-table");
+   const addEntry=(ym,txt)=>{const r=node(table,"jp-tr");node(r,"jp-ym",ym||"");node(r,"jp-desc",txt||"")};
+   addEntry("年月","学歴・職歴");
+   (p?.education||[]).forEach(e=>addEntry(e.endDate||e.startDate,[e.institution,e.degree,e.fieldOfStudy].filter(Boolean).join(" ")));
+   (p?.workExperience||[]).forEach(w=>addEntry([w.startDate,w.isCurrent?"現在":w.endDate].filter(Boolean).join("〜"),[w.company,w.jobTitle].filter(Boolean).join(" — ")));
+
+   node(sheet,"jp-sec-title","免許・資格");
+   const certs=node(sheet,"jp-table");
+   (p?.certifications||[]).forEach(cert=>addEntry(cert.issueDate,[cert.certificateName,cert.issuingOrganization].filter(Boolean).join(" / ")));
+   if(!(p?.certifications||[]).length){const r=node(certs,"jp-tr");node(r,"jp-ym","—");node(r,"jp-desc","特になし")}
+
+   node(sheet,"jp-sec-title","志望動機・自己PR");
+   node(sheet,"jp-box",p?.professionalSummary||((p?.technicalSkills||[]).map(s=>s.skillName||s).filter(Boolean).join(" / ")));
+ }else{
+   const top=node(sheet,"jp-top");
+   node(top,"jp-title","職 務 経 歴 書");
+   node(top,"jp-date",a.fullName||"");
+   node(sheet,"jp-sec-title","職務要約");
+   node(sheet,"jp-box",p?.professionalSummary||p?.professionalHeadline||"");
+   node(sheet,"jp-sec-title","職務経歴");
+   (p?.workExperience||[]).forEach(w=>{
+     const card=node(sheet,"jp-career");
+     node(card,"jp-career-head",[w.company,w.jobTitle,[w.startDate,w.isCurrent?"現在":w.endDate].filter(Boolean).join(" 〜 ")].filter(Boolean).join("  |  "));
+     node(card,"jp-career-body",w.responsibilities||w.achievements||"");
+   });
+   node(sheet,"jp-sec-title","活かせる経験・知識・技術");
+   node(sheet,"jp-box",(p?.technicalSkills||[]).map(s=>typeof s==="string"?s:s.skillName).filter(Boolean).join("  ・  "));
+   if((p?.certifications||[]).length||(p?.languages||[]).length){
+     node(sheet,"jp-sec-title","資格・語学");
+     node(sheet,"jp-box",[...(p?.certifications||[]).map(c=>c.certificateName),...(p?.languages||[]).map(l=>l.language)].filter(Boolean).join("  /  "));
+   }
+ }
+ root.dataset.pages="1";
+}
 function layout(root,p,id,c,photo,interactive,thumbnail){
  root.replaceChildren();
+ const resolvedId=resolveEnhancvTemplateId(id);
+ if(resolvedId==="rirekisho"||resolvedId==="shokumukeirekisho"){
+   layoutJapanese(root,p,resolvedId,c,photo);
+   return;
+ }
  const letter=c.paperSize==="letter",double=c.layout==="Double";
  const width=letter?816:210*96/25.4, height=letter?1056:297*96/25.4;
  const pages=[];
@@ -37,7 +104,7 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
      }
      const info=node(head,"info");
      const a=p.personalInfo;
-     if(id.endsWith("monogram-header"))node(info,"badge",a.fullName?.split(/\s+/).map(w=>w[0]).join("").slice(0,3));
+     if(id==="pure-minimal"||id.endsWith("monogram-header"))node(info,"badge",a.fullName?.split(/\s+/).map(w=>w[0]).join("").slice(0,3));
      node(info,"name",a.fullName);
      node(info,"role",p.professionalHeadline);
      node(info,"contact",[a.email,a.mobile,[a.city,a.country].filter(Boolean).join(", ")||a.location,...Object.values(p.socialLinks||{}).filter(x=>typeof x==="string")].filter(Boolean).join(c.contact==="Stacked"?"\n":"   ·   "));
@@ -113,7 +180,7 @@ export default function StudioPaper({profile,template,customization,onEdit,thumb
        }
      }
    };
-   const key=profile.personalInfo.profilePhoto;
+   const key=profile?.personalInfo?.profilePhoto;
    const hosted=typeof key==="string"&&key.startsWith(process.env.NEXT_PUBLIC_SUPABASE_URL+"/storage/v1/object/public/profile-photos/");
    draw(customization?.photoData||(hosted?key:""));
    if(key&&!hosted&&customization?.showPhoto!==false&&!customization?.photoData)
@@ -127,9 +194,10 @@ export default function StudioPaper({profile,template,customization,onEdit,thumb
    const el=e.target.closest("[data-field]");
    if(el)onEdit?.(el.dataset.field,Number(el.dataset.index));
  }
+ const resolvedDesign = resolveEnhancvTemplateId(template);
  return <>
  {!thumbnail&&<style>{'@media print { @page { size: '+(c.paperSize==="letter"?"letter":"A4")+'; margin: 0 } }'}</style>}
- <div ref={ref} className="folio resume-sheet" data-design={template.replace("enhancv-","")} data-header={c.header} data-side={c.side}
+ <div ref={ref} className="folio resume-sheet" data-design={resolvedDesign} data-layout={c.layoutFamily} data-header={c.header} data-side={c.side}
  onClick={edit} onKeyDown={e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();edit(e)}}}
  style={{"--ink":c.ink,"--title":c.headingColor,"--accent":c.accentColor,"--pad":c.margin+"px","--gap":c.gap+"px","--space":c.space+"px","--side":c.width+"%",
  "--heading":c.headingSize+"px","--case":c.headings==="Uppercase"?"uppercase":"none","--rule":c.divider,"--ha":c.headerAlign,"--align":c.align,

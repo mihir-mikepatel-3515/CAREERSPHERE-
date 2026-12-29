@@ -7,53 +7,215 @@
  text-align:var(--align);overflow-wrap:anywhere;letter-spacing:normal;
 }
 .folio-sheet + .folio-sheet {margin-top:18px}
-.folio .folio-head {display:flex;align-items:center;gap:16px;text-align:var(--ha);padding-bottom:14px;border-bottom:3px solid var(--accent)}
+.folio .folio-head {display:flex;align-items:center;gap:16px;text-align:var(--ha);padding-bottom:14px;border-bottom:2.5px solid var(--accent)}
 .folio .folio-info {min-width:0;flex:1}
-.folio .folio-head img {width:88px;height:88px;border-radius:50%;object-fit:cover}
-.folio .folio-name {font-size:2.35em;font-weight:bold;line-height:1.16;letter-spacing:-.035em}
-.folio .folio-role {font-size:1.28em;font-weight:bold;color:var(--accent)}
-.folio .folio-contact {white-space:pre-line;font-size:.92em;padding-top:5px}
+.folio .folio-head img {width:84px;height:84px;border-radius:50%;object-fit:cover}
+.folio .folio-name {font-size:2.3em;font-weight:bold;line-height:1.15;letter-spacing:-.03em}
+.folio .folio-role {font-size:1.2em;font-weight:600;color:var(--accent);margin-top:2px}
+.folio .folio-contact {white-space:pre-line;font-size:.9em;padding-top:5px;color:#475569}
 .folio .folio-columns {display:flex;gap:24px;flex:1;min-height:0}
 .folio .folio-main,.folio .folio-rail {box-sizing:border-box;min-width:0;flex:1;white-space:pre-wrap}
 .folio .folio-rail {flex:0 0 var(--side);padding-inline:14px;background:color-mix(in srgb,var(--accent) 7%,white)}
 .folio[data-side=Left] .folio-rail {order:-1}
-.folio .folio-heading {font-size:var(--heading);font-weight:700;letter-spacing:.045em;color:var(--title);padding-top:var(--gap);text-transform:var(--case);border-bottom:3px var(--rule) var(--accent);break-after:avoid}
-.folio .folio-record {font-weight:bold;font-size:1.09em;padding-top:var(--space)}
-.folio .folio-meta {font-size:.94em;font-style:italic}
-.folio .folio-columns .folio-body {display:block;padding-top:var(--space)}
-.folio .folio-number {position:absolute;bottom:6px;right:var(--pad);font-size:11px}
+.folio .folio-heading {font-size:var(--heading);font-weight:700;letter-spacing:.045em;color:var(--title);padding-top:var(--gap);text-transform:var(--case);border-bottom:2px var(--rule) var(--accent);break-after:avoid;margin-bottom:2px}
+.folio .folio-record {font-weight:bold;font-size:1.06em;padding-top:var(--space)}
+.folio .folio-meta {font-size:.9em;font-style:italic;color:#475569}
+.folio .folio-columns .folio-body {display:block;padding-top:3px;line-height:1.42}
+.folio .folio-number {position:absolute;bottom:8px;right:var(--pad);font-size:11px;color:#64748b}
 .folio [data-field]{cursor:text}
 .folio [data-field]:is(:hover,:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
-.folio[data-design=double-contour] .folio-rail {border-radius:40px 0 0;padding-top:14px}
-.folio[data-design=high-performer-photo] .folio-heading {border-bottom-width:4px}
-.folio[data-design=classic-slate] .folio-meta {text-align:right}
-.folio:is([data-design=executive-navy-sidebar],[data-design=dark-sidebar-left]) .folio-rail {background:var(--accent);color:white}
-.folio:is([data-design=executive-navy-sidebar],[data-design=dark-sidebar-left]) .folio-rail .folio-heading {color:white;border-color:currentColor}
-.folio[data-design=modern-cyan-banner] .folio-name {text-transform:uppercase}
-.folio[data-design=slate-sidebar-right] .folio-rail {border-left:5px solid var(--accent)}
-.folio[data-design=navy-top-banner] .folio-rail {background:none}
-.folio[data-design=sky-sidebar-left] .folio-rail {border-top:7px solid var(--accent)}
-.folio[data-design=botanical-editorial] .folio-name {font-style:italic;font-size:3em}
-.folio[data-design=photo-split-geometric] .folio-sheet {background:linear-gradient(45deg,var(--accent) 24px,white 25px)}
-.folio[data-design=photo-card-swiss] .folio-head img {border-radius:6px;border:4px solid var(--accent)}
-.folio[data-design=timeline-accent] .folio-main {border-left:2px solid var(--accent);padding-left:18px}
-.folio[data-design=timeline-accent] .folio-heading:before {content:"●";margin-left:-26px;margin-right:14px;color:var(--accent)}
-.folio[data-design=split-masthead] .folio-info {display:grid;grid-template-columns:55% 45%}
-.folio[data-design=split-masthead] .folio-contact {grid-column:2;grid-row:1/3}
-.folio .folio-badge {float:left;border:2px solid;padding:10px;font-size:1.6em;margin-right:16px}
-.folio[data-design=pulse-sidebar] .folio-rail {border-radius:0 0 60px 0;border-bottom:6px solid var(--accent)}
-.folio[data-design=swiss-rules] .folio-heading {border-bottom-width:1px;letter-spacing:.16em}
-.folio[data-design=double-rule-serif] .folio-record {font-variant:small-caps}
-.folio[data-design=framed-serif-split] .folio-sheet {outline:1px solid var(--accent);outline-offset:-14px}
-.folio[data-design=google-tech-bar] .folio-heading {border-left:6px solid var(--accent);padding-left:10px;font-family:monospace}
-.folio[data-design=google-college-stripe] .folio-sheet {box-shadow:inset 0 10px var(--accent)}
-.folio[data-design=frame-box] .folio-heading {text-align:center}
-.folio[data-design=split-bicolor-name] .folio-name::first-letter {color:var(--accent);font-size:1.5em}
-.folio[data-design=editorial-quad] .folio-heading {border-top:1px solid var(--accent);text-align:center}
-.folio[data-header=Band] .folio-head {background:var(--accent);color:white;padding:16px}
-.folio[data-header=Band] .folio-role {color:inherit}
-.folio[data-header=Box] .folio-head {border:2px solid var(--accent);padding:16px}
+.folio .folio-badge {float:left;border:2px solid var(--ink);padding:8px 11px;font-size:1.45em;font-weight:700;margin-right:16px;letter-spacing:.05em}
+
+/* ========================================================================
+   12 RESUME TEMPLATES — Distinct Visual & Structural Rules
+   ======================================================================== */
+
+/* 01. Classic Professional */
+.folio[data-design=classic-professional] .folio-head {border-bottom:2px solid #1e3a8a;padding-bottom:12px}
+.folio[data-design=classic-professional] .folio-heading {border-bottom:1.5px solid #1e3a8a;color:#1e3a8a}
+.folio[data-design=classic-professional] .folio-meta {text-align:right;margin-top:-1.25em;font-style:normal;color:#334155}
+
+/* 02. ATS Essential — Pure linear text, zero graphics */
+.folio[data-design=ats-essential] .folio-head {border-bottom:1.5px solid #0f172a;padding-bottom:10px}
+.folio[data-design=ats-essential] .folio-role {color:#0f172a}
+.folio[data-design=ats-essential] .folio-heading {border-bottom:1px solid #64748b;color:#0f172a;letter-spacing:.06em}
+.folio[data-design=ats-essential] .folio-meta {text-align:right;margin-top:-1.25em;font-style:normal;color:#334155}
+
+/* 03. Modern Professional — Balanced two-column contour rail */
+.folio[data-design=modern-professional] .folio-rail {border-radius:36px 0 0 0;padding-top:14px;background:color-mix(in srgb,var(--accent) 8%,white)}
+.folio[data-design=modern-professional] .folio-heading {border-bottom:2.5px solid var(--accent)}
+
+/* 04. Executive — Full-bleed deep navy right sidebar */
+.folio[data-design=executive] .folio-rail {background:var(--accent);color:#ffffff;padding:18px 16px}
+.folio[data-design=executive] .folio-rail .folio-heading {color:#ffffff;border-color:rgba(255,255,255,0.45)}
+.folio[data-design=executive] .folio-rail .folio-meta {color:rgba(255,255,255,0.8)}
+.folio[data-design=executive] .folio-name {font-family:Georgia,serif}
+
+/* 05. Harvard Classic — Ivy League serif, centered header, right dates */
+.folio[data-design=harvard-classic] .folio-head {border-bottom:1.5px solid #111827;padding-bottom:10px}
+.folio[data-design=harvard-classic] .folio-name {font-family:Georgia,"Times New Roman",serif;font-size:2.2em;letter-spacing:0}
+.folio[data-design=harvard-classic] .folio-role {color:#374151;font-weight:500;font-style:italic}
+.folio[data-design=harvard-classic] .folio-heading {border-bottom:1px solid #111827;color:#111827;font-family:Georgia,serif;letter-spacing:.08em}
+.folio[data-design=harvard-classic] .folio-meta {text-align:right;margin-top:-1.25em;font-style:normal;color:#1f2937;font-size:.88em}
+
+/* 06. Minimal — Monochromatic whitespace & subtle rules */
+.folio[data-design=minimal] .folio-head {border-bottom:1px solid #cbd5e1;padding-bottom:16px}
+.folio[data-design=minimal] .folio-heading {border-bottom:1px solid #e2e8f0;letter-spacing:.14em;font-size:.92em;color:#334155}
+
+/* 07. Technical — Compact engineering layout with left accent bar */
+.folio[data-design=technical] .folio-head {border-bottom:4px solid #0f172a;padding-bottom:10px}
+.folio[data-design=technical] .folio-heading {border-bottom:1px solid #cbd5e1;border-left:5px solid var(--accent);padding-left:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.98em;letter-spacing:.04em}
+.folio[data-design=technical] .folio-meta {text-align:right;margin-top:-1.25em;font-style:normal;font-size:.86em;color:#334155}
+
+/* 08. Corporate — Navy header band & structured left credential rail */
+.folio[data-design=corporate] .folio-rail {background:none;border-right:1.5px solid #cbd5e1;padding-left:0;padding-right:16px}
+.folio[data-design=corporate] .folio-heading {border-bottom:1.5px solid var(--accent)}
+
+/* 09. Creative — Editorial italic serif display & accented sidebar */
+.folio[data-design=creative] .folio-name {font-family:Georgia,serif;font-style:italic;font-size:2.7em}
+.folio[data-design=creative] .folio-rail {border-left:4px solid var(--accent);background:color-mix(in srgb,var(--accent) 4%,white)}
+
+/* 10. Graduate — Top color stripe & education-first */
+.folio[data-design=graduate] .folio-sheet {box-shadow:inset 0 10px 0 var(--accent)}
+.folio[data-design=graduate] .folio-head {padding-top:8px}
+
+/* 11. Contemporary — Split masthead (56% title / 44% contact) */
+.folio[data-design=contemporary] .folio-info {display:grid;grid-template-columns:56% 44%;align-items:center}
+.folio[data-design=contemporary] .folio-contact {grid-column:2;grid-row:1/3;text-align:right;border-left:2px solid var(--accent);padding-left:14px}
+.folio[data-design=contemporary] .folio-heading {border-bottom:2px solid #0f172a}
+
+/* 12. Elegant — Framed serif with centered headings */
+.folio[data-design=elegant] .folio-sheet {outline:1px solid var(--accent);outline-offset:-14px}
+.folio[data-design=elegant] .folio-name {font-family:Georgia,serif}
+.folio[data-design=elegant] .folio-heading {text-align:center;border-bottom:1px solid var(--accent)}
+
+/* ========================================================================
+   6 CV TEMPLATES — Multi-Page Academic, Research, Clinical & Teaching CVs
+   ======================================================================== */
+
+/* 01. Academic Research CV */
+.folio[data-design=academic-research-cv] .folio-head {border-bottom:3px double #1e3a8a;padding-bottom:12px}
+.folio[data-design=academic-research-cv] .folio-name {font-family:Georgia,serif;letter-spacing:0}
+.folio[data-design=academic-research-cv] .folio-heading {border-bottom:1px solid #1e3a8a;font-family:Georgia,serif;color:#1e3a8a}
+.folio[data-design=academic-research-cv] .folio-record {font-variant:small-caps;font-size:1.1em}
+
+/* 02. University and Graduate CV — Timeline track */
+.folio[data-design=university-graduate-cv] .folio-main {border-left:2px solid #1e3a8a;padding-left:20px;margin-left:8px}
+.folio[data-design=university-graduate-cv] .folio-heading::before {content:"◆";margin-left:-27px;margin-right:12px;color:#1e3a8a;font-size:.8em}
+
+/* 03. Research Scientist CV — Framed monograph */
+.folio[data-design=research-scientist-cv] .folio-sheet {outline:1px solid #0f172a;outline-offset:-14px}
+.folio[data-design=research-scientist-cv] .folio-heading {border-bottom:1.5px solid #0f172a;font-family:Georgia,serif}
+
+/* 04. Medical and Healthcare CV — Clinical curved left rail */
+.folio[data-design=medical-healthcare-cv] .folio-rail {border-radius:0 0 48px 0;border-bottom:5px solid var(--accent);padding-bottom:16px}
+.folio[data-design=medical-healthcare-cv] .folio-heading {border-bottom:2px solid var(--accent)}
+
+/* 05. International Professional CV */
+.folio[data-design=international-professional-cv] .folio-name {text-transform:uppercase;letter-spacing:.03em}
+.folio[data-design=international-professional-cv] .folio-heading {border-bottom:2px solid var(--accent)}
+
+/* 06. Teaching and Education CV */
+.folio[data-design=teaching-education-cv] .folio-rail {border-top:6px solid var(--accent);padding-top:12px}
+.folio[data-design=teaching-education-cv] .folio-heading {border-bottom:1.5px solid var(--accent)}
+
+/* Header variants */
+.folio[data-header=Band] .folio-head {background:var(--accent);color:#ffffff;padding:16px 20px;border-bottom:none;border-radius:4px}
+.folio[data-header=Band] .folio-role,
+.folio[data-header=Band] .folio-contact {color:rgba(255,255,255,0.92)}
+.folio[data-header=Box] .folio-head {border:2px solid var(--accent);padding:14px 18px}
 .folio[data-header=Plain] .folio-head {border:none}
+.folio[data-header=Stripe] .folio-sheet {box-shadow:inset 0 10px 0 var(--accent)}
+.folio[data-header=Stripe] .folio-head {padding-top:8px}
+.folio[data-header=Split] .folio-info {display:grid;grid-template-columns:56% 44%;align-items:center}
+.folio[data-header=Split] .folio-contact {grid-column:2;grid-row:1/3;text-align:right;border-left:2px solid var(--accent);padding-left:14px}
+
+/* Additional Distinct Templates (Expanded 38 Resume Collection) */
+.folio[data-design=traditional] .folio-name {font-family:Georgia,serif;font-weight:700}
+.folio[data-design=traditional] .folio-heading {border-bottom:1px solid #111827;font-family:Georgia,serif}
+
+.folio[data-design=professional] .folio-rail {background:color-mix(in srgb,var(--accent) 6%,white);border-right:2px solid var(--accent)}
+
+.folio[data-design=prime-ats] .folio-heading {border-bottom:2px solid var(--accent);letter-spacing:.05em}
+.folio[data-design=prime-ats] .folio-meta {text-align:right;margin-top:-1.25em;font-style:normal}
+
+.folio[data-design=specialist-ats] .folio-heading {background:color-mix(in srgb,var(--accent) 8%,white);padding:4px 8px;border-bottom:1.5px solid var(--accent)}
+
+.folio[data-design=clean] .folio-name {font-size:2.6em;letter-spacing:-.04em}
+.folio[data-design=clean] .folio-heading {border-bottom:2px solid #0f172a;letter-spacing:.08em}
+
+.folio[data-design=simple-ats] .folio-head {border-bottom:1px solid #94a3b8}
+.folio[data-design=simple-ats] .folio-heading {border-bottom:1px solid #cbd5e1;color:var(--accent)}
+
+.folio[data-design=clear] .folio-rail {background:color-mix(in srgb,var(--accent) 9%,white);border-radius:12px;padding:14px}
+
+.folio[data-design=precision-ats] .folio-heading {border-left:4px solid var(--accent);padding-left:8px;border-bottom:none;background:color-mix(in srgb,var(--accent) 5%,white)}
+
+.folio[data-design=two-column-ats] .folio-rail {background:#f1f5f9;border-left:2px solid var(--accent)}
+
+.folio[data-design=balanced] .folio-rail {border-radius:0 28px 0 0;background:color-mix(in srgb,var(--accent) 10%,white)}
+
+.folio[data-design=header-ats] .folio-heading {border-bottom:2px solid var(--accent)}
+
+.folio[data-design=essential] .folio-head {border-bottom:2px solid var(--accent)}
+.folio[data-design=essential] .folio-heading {border-bottom:1px dashed #94a3b8}
+
+.folio[data-design=polished] .folio-heading {border-bottom:1.5px solid var(--accent);letter-spacing:.07em}
+
+.folio[data-design=vivid] .folio-rail {background:var(--accent);color:#ffffff;padding:16px}
+.folio[data-design=vivid] .folio-rail .folio-heading {color:#ffffff;border-color:rgba(255,255,255,0.45)}
+.folio[data-design=vivid] .folio-rail .folio-meta {color:rgba(255,255,255,0.85)}
+
+.folio[data-design=calligraphic] .folio-name {font-family:Georgia,serif;font-style:italic}
+.folio[data-design=calligraphic] .folio-heading {font-family:Georgia,serif;border-bottom:2px double var(--accent)}
+
+.folio[data-design=harmonized] .folio-rail {border-right:3px solid var(--accent);background:transparent;padding-left:0}
+
+.folio[data-design=defined] .folio-rail {border:1px solid color-mix(in srgb,var(--accent) 30%,white);border-radius:10px;padding:14px}
+
+.folio[data-design=industrial] .folio-head {border-bottom:4px solid #0f172a}
+.folio[data-design=industrial] .folio-heading {border-bottom:2px solid #0f172a;letter-spacing:.12em}
+
+.folio[data-design=bold] .folio-name {font-size:2.7em;letter-spacing:-.04em}
+
+.folio[data-design=authority] .folio-heading {border-bottom:2.5px solid var(--accent);font-size:1.15em}
+
+.folio[data-design=half-tone] .folio-rail {background:color-mix(in srgb,var(--accent) 16%,white);padding:16px}
+
+.folio[data-design=statement] .folio-rail {background:#0f172a;color:#f8fafc;padding:16px}
+.folio[data-design=statement] .folio-rail .folio-heading {color:#ffffff;border-color:var(--accent)}
+.folio[data-design=statement] .folio-rail .folio-meta {color:#cbd5e1}
+
+.folio[data-design=pastel] .folio-sheet {background:color-mix(in srgb,var(--accent) 4%,white)}
+.folio[data-design=pastel] .folio-rail {background:#ffffff;border-radius:14px;padding:14px}
+
+.folio[data-design=visionary] .folio-rail {border-top:5px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,white)}
+
+.folio[data-design=color-splash] .folio-rail {background:color-mix(in srgb,var(--accent) 14%,white);border-radius:24px 0 0 24px}
+
+/* Japanese Localized Formats (Rirekisho & Shokumukeirekisho) */
+.folio .folio-jp-top {display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111827;padding-bottom:6px;margin-bottom:10px}
+.folio .folio-jp-title {font-size:22px;font-weight:700;letter-spacing:.28em;color:#111827}
+.folio .folio-jp-date {font-size:12px;color:#334155}
+.folio .folio-jp-personal {display:grid;grid-template-columns:1fr 104px;gap:12px;margin-bottom:12px}
+.folio .folio-jp-rows {border:1px solid #334155}
+.folio .folio-jp-row {display:grid;grid-template-columns:110px 1fr;border-bottom:1px solid #cbd5e1;font-size:12px}
+.folio .folio-jp-row:last-child {border-bottom:none}
+.folio .folio-jp-th {background:#f1f5f9;padding:6px 8px;font-weight:700;border-right:1px solid #cbd5e1}
+.folio .folio-jp-td {padding:6px 8px}
+.folio .folio-jp-photo {border:1px dashed #64748b;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:#64748b;white-space:pre-line;min-height:126px;overflow:hidden}
+.folio .folio-jp-photo img {width:100%;height:100%;object-fit:cover}
+.folio .folio-jp-sec-title {font-size:13px;font-weight:700;background:#f1f5f9;border:1px solid #334155;padding:4px 8px;margin-top:10px}
+.folio .folio-jp-table {border:1px solid #334155;border-top:none}
+.folio .folio-jp-tr {display:grid;grid-template-columns:130px 1fr;border-bottom:1px solid #cbd5e1;font-size:12px}
+.folio .folio-jp-tr:last-child {border-bottom:none}
+.folio .folio-jp-ym {padding:5px 8px;border-right:1px solid #cbd5e1;color:#334155}
+.folio .folio-jp-desc {padding:5px 8px}
+.folio .folio-jp-box {border:1px solid #334155;border-top:none;padding:8px 10px;font-size:12px;line-height:1.5;white-space:pre-wrap}
+.folio .folio-jp-career {border:1px solid #cbd5e1;padding:8px 10px;margin-top:6px;font-size:12px}
+.folio .folio-jp-career-head {font-weight:700;margin-bottom:4px;color:#0f172a}
+.folio .folio-jp-career-body {white-space:pre-wrap;line-height:1.45}
+
 @media print {
  body:has(.resume-print-sheet) .resume-print-sheet:has(.folio),body:has(.resume-print-sheet) .resume-print-sheet .folio.resume-sheet {
  width:max-content!important;min-height:0!important;display:block!important;overflow:visible!important;

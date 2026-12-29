@@ -1,0 +1,239 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: var(--overlay, rgba(15, 23, 42, 0.52));
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.dialog {
+  width: min(100%, 660px);
+  max-height: 90vh;
+  overflow: auto;
+  border-radius: var(--radius-modal, 20px);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-hover);
+  padding: 24px;
+  display: grid;
+  gap: 20px;
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stepPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.skipBtn {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.skipBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.titleBlock h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.titleBlock p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 600px) {
+  .choiceGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.choiceCard {
+  text-align: left;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: grid;
+  gap: 8px;
+  transition: border-color 180ms ease, transform 180ms var(--ease-royal, ease);
+}
+
+.choiceCard:hover {
+  border-color: var(--accent-primary);
+  transform: translateY(-2px);
+}
+
+.choiceCardActive {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background: var(--bg-surface);
+}
+
+.choiceCard strong {
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.choiceCard span {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.tplGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .tplGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tplCard {
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: grid;
+  gap: 6px;
+}
+
+.tplCardActive {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--input-border, var(--border-subtle));
+  background: var(--input-bg, var(--bg-app));
+  color: var(--text-primary);
+  font-size: 14px;
+  padding: 10px 12px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.secondaryBtn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primaryBtn {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--accent-gradient, linear-gradient(135deg, #2563eb, #1d4ed8));
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Guided Tour Spotlight */
+.tourOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  background: rgba(15, 23, 42, 0.52);
+  pointer-events: auto;
+}
+
+.spotlightRing {
+  position: fixed;
+  z-index: 1401;
+  border-radius: 14px;
+  border: 2.5px solid var(--accent-primary, #2563eb);
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.52), 0 0 0 4px rgba(37, 99, 235, 0.25);
+  pointer-events: none;
+  transition: all 380ms var(--ease-royal, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.tourPopover {
+  position: fixed;
+  z-index: 1402;
+  width: min(340px, calc(100vw - 24px));
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-hover);
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  transition: top 380ms var(--ease-royal, ease), left 380ms var(--ease-royal, ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlightRing,
+  .tourPopover,
+  .choiceCard {
+    transition: none;
+  }
+}

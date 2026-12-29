@@ -1,39 +1,8 @@
 "use client";
 
 import { resolvePortfolioTemplateId } from "@/data/portfolioTemplates";
-import PortfolioPreview from "./PortfolioPreview";
-
-const FALLBACK_SAMPLE_PROFILE = {
-  personalInfo: {
-    fullName: "Alex Morgan",
-    email: "alex.morgan@example.com",
-    location: "Ahmedabad, India",
-  },
-  professionalHeadline: "Product Designer & Full Stack Engineer",
-  professionalSummary:
-    "Building clean interfaces and scalable web systems with measurable user impact.",
-  projects: [
-    {
-      id: "sample-p1",
-      projectName: "Design System & UI Kit",
-      role: "Lead Designer",
-      technologies: "React, Figma, CSS",
-      description: "Unified modular UI library across 12 product screens.",
-    },
-    {
-      id: "sample-p2",
-      projectName: "Analytics Workspace",
-      role: "Frontend Engineer",
-      technologies: "Next.js, TypeScript",
-      description: "Real-time reporting dashboard with fast filter workflows.",
-    },
-  ],
-  technicalSkills: [
-    { skillName: "UI Engineering" },
-    { skillName: "Next.js" },
-    { skillName: "Product Strategy" },
-  ],
-};
+import { NEUTRAL_PORTFOLIO_PREVIEW_PROFILE } from "@/data/portfolioPreviewSample";
+import PortfolioPreviewCard from "./PortfolioPreviewCard";
 
 export default function PortfolioTemplates({
   templates = [],
@@ -46,7 +15,7 @@ export default function PortfolioTemplates({
   const effectiveProfile =
     previewProfile && (previewProfile.personalInfo?.fullName || previewProfile.projects?.length)
       ? previewProfile
-      : FALLBACK_SAMPLE_PROFILE;
+      : NEUTRAL_PORTFOLIO_PREVIEW_PROFILE;
 
   const resolvedSelected = resolvePortfolioTemplateId(selectedTemplate);
 
@@ -59,33 +28,14 @@ export default function PortfolioTemplates({
             resolvedSelected === template.id ? "selected" : ""
           }`}
         >
-          <div className="cs-portfolio-preview-trigger">
-            <div
-              className="cs-portfolio-miniature-frame"
-              inert
-              aria-hidden="true"
-            >
-              <div className="cs-portfolio-miniature-scaler">
-                <PortfolioPreview
-                  profile={effectiveProfile}
-                  template={template.id}
-                  customizations={{
-                    ...customizations,
-                    visualMode: "",
-                    themeMode: "default",
-                    accentColor: "",
-                  }}
-                  isMiniature
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              className="cs-portfolio-preview-overlay"
-              onClick={() => onPreview(template.id)}
-              aria-label={`Preview ${template.name}`}
-            />
-          </div>
+          <PortfolioPreviewCard
+            templateId={template.id}
+            profile={effectiveProfile}
+            customizations={customizations}
+            selected={resolvedSelected === template.id}
+            onClick={() => onPreview(template.id)}
+            ariaLabel={`Preview ${template.name}`}
+          />
 
           <div className="cs-studio-template-info">
             <div>

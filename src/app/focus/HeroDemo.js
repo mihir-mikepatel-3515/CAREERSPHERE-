@@ -15,6 +15,8 @@ import {
   Upload,
   Wand2,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { getProfileData } from "@/lib/profileManager";
 import s from "./HeroDemo.module.css";
 
 const SCENES = [
@@ -39,12 +41,26 @@ const TEMPLATES = [
 ];
 
 export default function HeroDemo() {
+  const { currentUser } = useAuth();
   const rootRef = useRef(null);
   const [sceneIdx, setSceneIdx] = useState(0);
   const [sceneTick, setSceneTick] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [inView, setInView] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [identity, setIdentity] = useState({ name: "Your Name", role: "Product Designer", initials: "YN" });
+
+  useEffect(() => {
+    if (!currentUser?.id) {
+      queueMicrotask(() => setIdentity({ name: "Your Name", role: "Product Designer", initials: "YN" }));
+      return;
+    }
+    const p = getProfileData();
+    const name = p?.personalInfo?.fullName?.trim() || currentUser.name?.trim() || "Your Name";
+    const role = p?.professionalHeadline?.trim() || "Product Designer";
+    const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "YN";
+    queueMicrotask(() => setIdentity({ name, role, initials }));
+  }, [currentUser?.id, currentUser?.name]);
 
   const activeScene = SCENES[sceneIdx];
   const isRunning = playing && inView && !reducedMotion;
@@ -72,6 +88,17 @@ export default function HeroDemo() {
       { threshold: 0.15 }
     );
     if (rootRef.current) observer.observe(rootRef.current);
+    function onOtherDemoPlay(event) {
+      if (event?.detail && event.detail !== "studio") {
+        setPlaying(false);
+      }
+    }
+    window.addEventListener("cs-demo-play", onOtherDemoPlay);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", syncMotion);
+      window.removeEventListener("cs-demo-play", onOtherDemoPlay);
+    };
     document.addEventListener("visibilitychange", syncVis);
     return () => {
       observer.disconnect();
@@ -122,7 +149,11 @@ export default function HeroDemo() {
         <button
           type="button"
           className={s.playBtn}
-          onClick={() => setPlaying((p) => !p)}
+          onClick={() => {
+            const next = !playing;
+            if (next) window.dispatchEvent(new CustomEvent("cs-demo-play", { detail: "studio" }));
+            setPlaying(next);
+          }}
           aria-label={playing ? "Pause product demonstration" : "Play product demonstration"}
         >
           {playing ? <Pause size={13} /> : <Play size={13} />}
@@ -271,8 +302,8 @@ export default function HeroDemo() {
               style={{ "--demo-accent": currentTpl.accent, fontFamily: currentTpl.font }}
             >
               <div className={s.a4Header}>
-                <strong>Aarav Mehta</strong>
-                <span>Full Stack Software Engineer · Bengaluru, India</span>
+                <strong>{identity.name} ({identity.initials})</strong>
+                <span>{identity.role}</span>
               </div>
               <div className={s.a4Body}>
                 <div className={s.a4Main}>

@@ -27,7 +27,8 @@ import {
   forPrint,
   compare,
 } from "./document.mjs";
-import { Gallery, designs } from "./Gallery";
+import { Gallery } from "./Gallery";
+import { designs } from "./galleryData";
 import s from "./Focus.module.css";
 
 import DashboardChat, { ReviewContext } from "./DashboardChat";
@@ -152,12 +153,13 @@ function ProfileUpdate({ apply }) {
   const [expanded, setExpanded] = useState(false);
   return <>
     <button onClick={() => { setOpened(true); dialog.current.showModal(); }}>Update from chat</button>
-    <dialog ref={dialog} className={s.gate + " " + (expanded ? s.expanded : s.updateDialog)}
-      aria-label="Profile update" onClose={() => setExpanded(false)}>
-      <div className={s.row}>
-        <button onClick={() => setExpanded(!expanded)}>{expanded ? "Restore" : "Maximize"}</button>
-        <button onClick={() => dialog.current.close()}>Close</button>
+    <dialog ref={dialog} closedby="any" className={s.gate + " " + (expanded ? s.expanded : s.updateDialog)}
+      aria-label="Profile update" onClose={() => setExpanded(false)}
+      onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+      <div className={s.row} style={{ paddingRight: 40 }}>
+        <button type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "Restore" : "Maximize"}</button>
       </div>
+      <button type="button" className={s.dialogCloseBtn} aria-label="Close" title="Close" onClick={() => dialog.current.close()}>×</button>
       <h2>Update Your Academic Background and Professional Information</h2>
       <p>Approved changes update your Master Profile and this document.</p>
       {opened && <ReviewContext.Provider value={[...review, ...conversation]}>
@@ -168,7 +170,16 @@ function ProfileUpdate({ apply }) {
 }
 
 function ImportText({ start }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try { return window.localStorage.getItem("careersphere-import-text-draft") || ""; } catch { return ""; }
+  });
+  useEffect(() => {
+    try {
+      if (text) window.localStorage.setItem("careersphere-import-text-draft", text);
+      else window.localStorage.removeItem("careersphere-import-text-draft");
+    } catch {}
+  }, [text]);
   const [status, setStatus] = useState("");
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -356,10 +367,7 @@ function hasMeaningfulProfile(profile) {
 function Editor({ kind, params }) {
   const reusable = kind === "profile";
   const [docKind, setDocKind] = useState(() =>
-    reusable ? "profile" : params.get("kind") === "cv" ? "cv" : "resume"
-  );
-  const [galleryFilter, setGalleryFilter] = useState(() =>
-    params.get("kind") === "cv" ? "cv" : "all"
+    reusable ? "profile" : "resume"
   );
   const academic = docKind === "cv";
   const label = academic ? "CV" : reusable ? "Profile" : "Resume";
@@ -617,33 +625,22 @@ function Editor({ kind, params }) {
     );
   if (mode === "gallery")
     return (
-      <div className={s.wrap}>
-        <h1>{reusable ? "Master Profile" : "Resume / CV Builder"}</h1>
-        {job?.id && <JobReturn className={s.line} id={job.id} />}
-        <p>Choose a Resume or CV template, import your approved details and review AI suggestions before adding them.</p>
-        <div className={s.row} role="group" aria-label="Filter templates">
-          {doc && <button type="button" onClick={() => setMode("edit")}>Back to editing</button>}
-          {[
-            ["all", "All"],
-            ["resume", "Resume"],
-            ["cv", "CV"],
-          ].map(([key, text]) => (
-            <button
-              key={key}
-              type="button"
-              className={galleryFilter === key ? s.primary : s.line}
-              aria-pressed={galleryFilter === key}
-              onClick={() => {
-                setGalleryFilter(key);
-                if (!doc && (key === "resume" || key === "cv")) setDocKind(key);
-              }}
-            >
-              {text}
+      <div className={`${s.wrap} ${s.builderPage}`}>
+        <header className={s.builderHeader}>
+          <h1>{reusable ? "Master Profile" : academic ? "CV Builder" : "Resume Builder"}</h1>
+          {job?.id && <JobReturn className={s.line} id={job.id} />}
+          <p>Choose a template for your {academic ? "CV" : "resume"}.</p>
+        </header>
+        {doc && (
+          <div className={s.filterStack}>
+            <button type="button" className={s.line} onClick={() => setMode("edit")}>
+              Back to editing
             </button>
-          ))}
-        </div>
+          </div>
+        )}
         <Gallery
-          type={galleryFilter === "all" ? undefined : galleryFilter}
+          type={docKind==="cv"?"cv":"resume"}
+          libraryMode
           profile={p||getProfileData()} selected={template}
           choose={(id,accent) => {
             const chosenDesign = designs.find((d) => d.id === id);
@@ -729,7 +726,7 @@ function Editor({ kind, params }) {
               Print
             </button>
             <button onClick={() => previewDialog.current.showModal()}>Full screen</button>
-            <dialog ref={previewDialog} className={s.gate + " " + s.expanded} aria-label="Full screen preview"
+            <dialog ref={previewDialog} closedby="any" className={s.gate + " " + s.expanded} aria-label="Full screen preview"
               onClick={event => {
                 if (event.target === event.currentTarget) event.currentTarget.close();
               }}>
@@ -838,7 +835,7 @@ function Editor({ kind, params }) {
     <div className={s.wrap + " " + s.builder}>
       <div inert={uploading} className={s.row}>
         <h1>
-          {reusable ? "Master Profile" : "Resume / CV Builder"}
+          {reusable ? "Master Profile" : academic ? "CV Builder" : "Resume Builder"}
         </h1>
         {job?.id && <JobReturn className={s.line} id={job.id} />}
         <button className={s.desktopPreview} onClick={expand}>Preview</button>
@@ -1104,8 +1101,10 @@ function Editor({ kind, params }) {
       <LivePreview onEdit={edit} profile={p} template={template} customization={doc.customization} label={label} expand={expand} />
       </div>
       <button className={s.floatPreview} onClick={expand}>Preview</button>
-      {reusable && <dialog ref={previewDialog} className={s.gate + " " + s.updateDialog}>
-        <button onClick={() => previewDialog.current.close()}>Close</button>
+      {reusable && <dialog ref={previewDialog} closedby="any" className={s.gate + " " + s.profileDialog}
+        aria-label="Profile preview"
+        onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        <button type="button" className={s.dialogCloseBtn} aria-label="Close" title="Close" onClick={() => previewDialog.current.close()}>×</button>
         <ProfileSummary profile={p} />
       </dialog>}
       {!reusable && !job && <DocumentJobs snapshot={p} />}

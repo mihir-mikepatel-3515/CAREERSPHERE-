@@ -81,6 +81,7 @@ export default function CandidateProfilePage() {
   const searchParams = useSearchParams();
   const profileMode = searchParams.get("mode") || "";
   const requestedSection = searchParams.get("section") || "";
+  const highlightMissing = searchParams.get("missing") === "true";
   const { updateProfile: syncAuthProfile } = useAuth();
 
   const [profile, setProfile] = useState(null);
@@ -896,7 +897,15 @@ setPageMessage(
                 </button>
               </div>
             </header>
-            <div className="cs-wizard-modal-body">
+            <div
+              className="cs-wizard-modal-body"
+              data-highlight-missing={highlightMissing ? "true" : undefined}
+            >
+              {highlightMissing && (
+                <div className="auth-message is-success" role="status" style={{ marginBottom: 14 }}>
+                  Showing your first incomplete section. Fill in the missing details below and save.
+                </div>
+              )}
               <ProfileReviewPanel
                 proposals={proposals}
                 onApprove={handleApproveProposal}
@@ -971,7 +980,15 @@ setPageMessage(
               </div>
             </header>
 
-            <div className="cs-wizard-modal-body">
+            <div
+              className="cs-wizard-modal-body"
+              data-highlight-missing={highlightMissing ? "true" : undefined}
+            >
+              {highlightMissing && (
+                <div className="auth-message is-success" role="status" style={{ marginBottom: 14 }}>
+                  Showing your first incomplete section. Fill in the missing details below and save.
+                </div>
+              )}
               <MasterProfileWizard
                 key={`wizard-${wizardOpenKey}-${remainingQueueIds ? remainingQueueIds.join(",") : "all"}`}
                 steps={activeWizardSteps}

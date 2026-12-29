@@ -1,14 +1,25 @@
 "use client";
 
-import ui from "../ai/LocalAI.module.css";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
-  CircleAlert,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  KeyRound,
   LoaderCircle,
+  Play,
   RefreshCw,
+  Search,
   ShieldCheck,
+  Sparkles,
+  Trash2,
+  X,
 } from "lucide-react";
+import ui from "../ai/LocalAI.module.css";
 
 const EMPTY_USAGE = {
   total: 0,
@@ -23,13 +34,22 @@ export default function AIHubPanel() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [providers, setProviders] = useState([]);
+  const [defaultProvider, setDefaultProvider] = useState("rules");
   const [usage, setUsage] = useState(EMPTY_USAGE);
   const [modelsByProvider, setModelsByProvider] = useState({});
+  const [expandedProvider, setExpandedProvider] = useState("");
+  const [modelTab, setModelTab] = useState("compatible"); // "compatible" | "free" | "all"
+  const [modelQuery, setModelQuery] = useState("");
   const [loading, setLoading] = useState(true);
-  const [loadingProvider, setLoadingProvider] = useState("");
+  const [loadingAction, setLoadingAction] = useState("");
   const [error, setError] = useState("");
-  const [usageError, setUsageError] = useState("");
   const [actionMessages, setActionMessages] = useState({});
+  const [bulkSummary, setBulkSummary] = useState("");
+  const [keyModalProvider, setKeyModalProvider] = useState(null);
+  const [keyInput, setKeyInput] = useState("");
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [keyError, setKeyError] = useState("");
+  const [savingKey, setSavingKey] = useState(false);
 
   const loadHub = useCallback(async () => {
     setLoading(true);
@@ -43,27 +63,17 @@ export default function AIHubPanel() {
       const usageResult = await usageResponse.json().catch(() => ({}));
 
       if (!providerResponse.ok) {
-        setError(
-          providerResult.error || "Unable to load AI provider settings.",
-        );
+        setError(providerResult.error || "Unable to load AI provider settings.");
       } else {
-        if (providerResult.localDevelopment) setRouting(providerResult);
-        setProviders(
-          Array.isArray(providerResult.providers)
-            ? providerResult.providers
-            : [],
-        );
+        setRouting(providerResult);
+        setProviders(Array.isArray(providerResult.providers) ? providerResult.providers : []);
+        setDefaultProvider(providerResult.defaultProvider || "rules");
       }
-
-      if (!usageResponse.ok) {
-        setUsageError(usageResult.error || "Usage data is unavailable.");
-      } else {
+      if (usageResponse.ok) {
         setUsage(usageResult);
-        setUsageError("");
       }
     } catch {
       setError("Unable to reach AI settings right now.");
-      setUsageError("Usage data is unavailable.");
     } finally {
       setLoading(false);
     }
@@ -73,16 +83,17 @@ export default function AIHubPanel() {
     loadHub();
   }, [loadHub]);
 
-  function patch(values) {
+  function patchSettings(values) {
     setNotice("");
     setRouting((prev) => ({
-      ...prev,
-      settings: { ...prev.settings, ...values },
+      ...(prev || {}),
+      settings: { ...(prev?.settings || {}), ...values },
     }));
   }
 
-  async function save(event) {
-    event.preventDefault();
+  async function saveSettings(event) {
+    if (event) event.preventDefault();
+    if (!routing?.settings) return;
     setSaving(true);
     setNotice("");
     try {
@@ -91,319 +102,928 @@ export default function AIHubPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(routing.settings),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Could not save configuration.");
       await loadHub();
-      setNotice("Saved locally. Refresh open editors to update their choices.");
-    } catch (error) {
-      setNotice(error.message || "Could not save. Try again.");
+      setNotice("AI configuration saved.");
+    } catch (err) {
+      setNotice(err.message || "Could not save configuration.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function testProvider(providerId) {
-    setLoadingProvider(providerId);
-    setActionMessages((current) => ({ ...current, [providerId]: null }));
-
+  async function runProviderConnection(providerId, refresh = true) {
+    setLoadingAction(`conn:${providerId}`);
+    setActionMessages((cur) => ({ ...cur, [providerId]: null }));
     try {
-      const response = await fetch("/api/ai/test", {
+      const res = await fetch("/api/ai/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider: providerId }),
+        body: JSON.stringify({ provider: providerId, mode: "connection" }),
       });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok)
-        throw new Error(result.error || "Connection test failed.");
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || "Connection test failed.");
 
-      const modelsResponse = await fetch(
-        `/api/ai/models?provider=${encodeURIComponent(providerId)}`,
-        { cache: "no-store" },
+      const mRes = await fetch(
+        `/api/ai/models?provider=${encodeURIComponent(providerId)}${refresh ? "&refresh=1" : ""}`,
+        { cache: "no-store" }
       );
-      const modelsResult = await modelsResponse.json().catch(() => ({}));
-      if (!modelsResponse.ok) {
-        throw new Error(
-          modelsResult.error || "The model catalogue could not be loaded.",
-        );
-      }
+      const mJson = await mRes.json().catch(() => ({}));
+      if (!mRes.ok) throw new Error(mJson.error || "Model catalog could not be loaded.");
 
-      setModelsByProvider((current) => ({
-        ...current,
-        [providerId]: modelsResult.models || [],
-      }));
-      setActionMessages((current) => ({
-        ...current,
+      setModelsByProvider((cur) => ({ ...cur, [providerId]: mJson.models || [] }));
+      setActionMessages((cur) => ({
+        ...cur,
         [providerId]: {
           success: true,
-          text: `Verified in ${result.durationMs} ms. ${result.availableModels} available models.`,
+          text: `Connected (${result.durationMs} ms) · ${result.compatibleModels ?? result.availableModels} compatible / ${result.availableModels} total models.`,
           testedAt: result.testedAt,
         },
       }));
       await loadHub();
-    } catch (testError) {
-      setActionMessages((current) => ({
-        ...current,
-        [providerId]: { success: false, text: testError.message },
+    } catch (err) {
+      setActionMessages((cur) => ({
+        ...cur,
+        [providerId]: { success: false, text: err.message },
       }));
-      await loadHub();
     } finally {
-      setLoadingProvider("");
+      setLoadingAction("");
     }
   }
 
+  async function runProviderInference(provider) {
+    const providerId = provider.id;
+    const isPaid = !provider.freeTierEligible && providerId !== "rules" && providerId !== "ollama";
+    let allowPaidConfirm = false;
+    if (isPaid && !routing?.settings?.allowPaid) {
+      const ok = window.confirm(
+        `${provider.name} is a paid API. Send a minimal synthetic prompt ("Reply with the single word READY.") with max 16 output tokens?`
+      );
+      if (!ok) return;
+      allowPaidConfirm = true;
+    }
+
+    setLoadingAction(`inf:${providerId}`);
+    try {
+      const selectedModel =
+        routing?.settings?.modelOverrides?.[providerId] ||
+        (providerId === "ollama" ? routing?.settings?.model : "") ||
+        "";
+      const res = await fetch("/api/ai/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: providerId,
+          mode: "inference",
+          model: selectedModel,
+          allowPaidConfirm,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || "Inference test failed.");
+
+      setActionMessages((cur) => ({
+        ...cur,
+        [providerId]: {
+          success: true,
+          text: `Inference verified (${result.durationMs} ms, model: ${result.model}): "${result.replyPreview}"`,
+          testedAt: result.testedAt,
+        },
+      }));
+      await loadHub();
+    } catch (err) {
+      setActionMessages((cur) => ({
+        ...cur,
+        [providerId]: { success: false, text: err.message },
+      }));
+    } finally {
+      setLoadingAction("");
+    }
+  }
+
+  async function runBounded(items, limit, worker) {
+    const queue = [...items];
+    const results = [];
+    async function next() {
+      while (queue.length) {
+        const item = queue.shift();
+        results.push(await worker(item));
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => next()));
+    return results;
+  }
+
+  async function testAllConfigured() {
+    setLoadingAction("bulk:conn");
+    setBulkSummary("");
+    const targets = providers.filter((p) => p.hasCredential);
+    const skipped = providers.length - targets.length;
+    let okCount = 0;
+    let failCount = 0;
+    await runBounded(targets, 2, async (p) => {
+      try {
+        const res = await fetch("/api/ai/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider: p.id, mode: "connection" }),
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(result.error || "Connection test failed.");
+        const mRes = await fetch(
+          `/api/ai/models?provider=${encodeURIComponent(p.id)}&refresh=1`,
+          { cache: "no-store" }
+        );
+        const mJson = await mRes.json().catch(() => ({}));
+        if (mRes.ok) {
+          setModelsByProvider((cur) => ({ ...cur, [p.id]: mJson.models || [] }));
+        }
+        setActionMessages((cur) => ({
+          ...cur,
+          [p.id]: {
+            success: true,
+            text: `Connected (${result.durationMs} ms) · ${result.compatibleModels ?? result.availableModels} compatible / ${result.availableModels} total models.`,
+            testedAt: result.testedAt,
+          },
+        }));
+        okCount += 1;
+      } catch (err) {
+        failCount += 1;
+        setActionMessages((cur) => ({
+          ...cur,
+          [p.id]: { success: false, text: err.message },
+        }));
+      }
+    });
+    await loadHub();
+    setBulkSummary(
+      `Connection check complete: ${okCount} connected, ${failCount} failed, ${skipped} skipped (missing credentials).`
+    );
+    setLoadingAction("");
+  }
+
+  async function verifyAllEligible() {
+    setLoadingAction("bulk:inf");
+    setBulkSummary("");
+    const allowPaid = Boolean(routing?.settings?.allowPaid);
+    const targets = providers.filter(
+      (p) => p.hasCredential && p.enabled && (p.freeTierEligible || allowPaid || p.id === "rules" || p.id === "ollama")
+    );
+    const skipped = providers.length - targets.length;
+    let okCount = 0;
+    let failCount = 0;
+    await runBounded(targets, 2, async (p) => {
+      try {
+        const selectedModel =
+          routing?.settings?.modelOverrides?.[p.id] ||
+          (p.id === "ollama" ? routing?.settings?.model : "") ||
+          "";
+        const res = await fetch("/api/ai/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider: p.id,
+            mode: "inference",
+            model: selectedModel,
+            allowPaidConfirm: allowPaid,
+          }),
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(result.error || "Inference test failed.");
+        setActionMessages((cur) => ({
+          ...cur,
+          [p.id]: {
+            success: true,
+            text: `Inference verified (${result.durationMs} ms, model: ${result.model}): "${result.replyPreview}"`,
+            testedAt: result.testedAt,
+          },
+        }));
+        okCount += 1;
+      } catch (err) {
+        failCount += 1;
+        setActionMessages((cur) => ({
+          ...cur,
+          [p.id]: { success: false, text: err.message },
+        }));
+      }
+    });
+    await loadHub();
+    setBulkSummary(
+      `Inference verification complete: ${okCount} verified, ${failCount} failed, ${skipped} skipped (missing key, disabled, or paid).`
+    );
+    setLoadingAction("");
+  }
+
+  function openKeyModal(provider) {
+    setKeyModalProvider(provider);
+    setKeyInput("");
+    setShowKeyInput(false);
+    setKeyError("");
+  }
+
+  async function saveProviderKey(event) {
+    event.preventDefault();
+    if (!keyModalProvider || savingKey) return;
+    setSavingKey(true);
+    setKeyError("");
+    try {
+      const res = await fetch("/api/ai/credentials", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: keyModalProvider.id,
+          apiKey: keyInput,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Could not verify API key.");
+      if (Array.isArray(json.models)) {
+        setModelsByProvider((cur) => ({ ...cur, [keyModalProvider.id]: json.models }));
+      }
+      setActionMessages((cur) => ({
+        ...cur,
+        [keyModalProvider.id]: {
+          success: true,
+          text: `Saved & connected (${json.durationMs} ms) · ${json.compatibleModels ?? json.availableModels} compatible / ${json.availableModels} total models.`,
+          testedAt: json.testedAt,
+        },
+      }));
+      setKeyModalProvider(null);
+      setKeyInput("");
+      await loadHub();
+    } catch (err) {
+      setKeyError(err.message || "Could not save API key.");
+    } finally {
+      setSavingKey(false);
+    }
+  }
+
+  async function removeProviderKey(provider) {
+    const ok = window.confirm(
+      `Remove the configured ${provider.credentialVariable} for ${provider.name}?`
+    );
+    if (!ok) return;
+    setLoadingAction(`del:${provider.id}`);
+    try {
+      const res = await fetch(
+        `/api/ai/credentials?provider=${encodeURIComponent(provider.id)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Could not remove API key.");
+      setModelsByProvider((cur) => {
+        const next = { ...cur };
+        delete next[provider.id];
+        return next;
+      });
+      setActionMessages((cur) => ({
+        ...cur,
+        [provider.id]: { success: true, text: `${provider.credentialVariable} removed.` },
+      }));
+      await loadHub();
+    } catch (err) {
+      setActionMessages((cur) => ({
+        ...cur,
+        [provider.id]: { success: false, text: err.message },
+      }));
+    } finally {
+      setLoadingAction("");
+    }
+  }
+
+  function toggleProviderEnabled(providerId) {
+    const disabled = new Set(routing?.settings?.disabledProviders || []);
+    if (providerId === "ollama") {
+      patchSettings({ enabled: !routing?.settings?.enabled });
+      return;
+    }
+    if (disabled.has(providerId)) disabled.delete(providerId);
+    else disabled.add(providerId);
+    patchSettings({ disabledProviders: Array.from(disabled) });
+  }
+
+  function selectDefaultModel(providerId, modelId) {
+    if (providerId === "ollama") {
+      patchSettings({ model: modelId });
+    } else {
+      patchSettings({
+        modelOverrides: { ...(routing?.settings?.modelOverrides || {}), [providerId]: modelId },
+      });
+    }
+    setNotice(`Selected ${modelId} for ${providerId}. Click Save AI Configuration to persist.`);
+  }
+
+  function getStatusMeta(provider) {
+    if (!provider.hasCredential && provider.credentialVariable) {
+      return { label: "Missing API Key", bg: "rgba(180,83,9,0.12)", color: "var(--warning)" };
+    }
+    if (!provider.enabled) {
+      return { label: "Disabled", bg: "rgba(100,116,139,0.14)", color: "var(--text-muted)" };
+    }
+    const st = provider.lastTest?.status;
+    if (st === "auth_failed") {
+      return { label: "Authentication Failed", bg: "rgba(220,38,38,0.12)", color: "var(--danger)" };
+    }
+    if (st === "model_unavailable") {
+      return { label: "Model Unavailable", bg: "rgba(220,38,38,0.12)", color: "var(--danger)" };
+    }
+    if (st === "rate_limited") {
+      return { label: "Rate Limited", bg: "rgba(180,83,9,0.12)", color: "var(--warning)" };
+    }
+    if (st === "quota_exhausted" || st === "billing") {
+      return { label: "Quota Exhausted", bg: "rgba(220,38,38,0.12)", color: "var(--danger)" };
+    }
+    if (st === "connection_failed") {
+      return { label: "Connection Failed", bg: "rgba(220,38,38,0.12)", color: "var(--danger)" };
+    }
+    if (provider.lastTest?.inferenceVerified || st === "inference_verified") {
+      return { label: "Inference Verified", bg: "rgba(21,128,61,0.14)", color: "var(--success)" };
+    }
+    if (st === "models_loaded" || provider.catalogMeta?.totalCount > 0) {
+      return { label: "Models Loaded", bg: "rgba(29,78,216,0.12)", color: "var(--accent-primary)" };
+    }
+    if (provider.lastTest?.success) {
+      return { label: "Connected", bg: "rgba(21,128,61,0.12)", color: "var(--success)" };
+    }
+    return { label: "Configured", bg: "rgba(21,128,61,0.12)", color: "var(--success)" };
+  }
+
+  const overview = useMemo(() => {
+    const configured = providers.filter((p) => p.hasCredential).length;
+    const connected = providers.filter((p) => p.lastTest?.success).length;
+    const verified = providers.filter((p) => p.lastTest?.inferenceVerified).length;
+    const totalCompatible = Object.values(modelsByProvider).reduce(
+      (acc, list) => acc + list.filter((m) => m.compatible !== false).length,
+      0
+    );
+    return { configured, connected, verified, totalCompatible };
+  }, [providers, modelsByProvider]);
+
+  const settings = routing?.settings;
+
   return (
-    <section className="cs-ai-hub">
+    <section className="cs-ai-hub" style={{ display: "grid", gap: 20 }}>
       <div className="cs-ai-hub-heading">
         <div>
-          <span className="cs-ai-hub-eyebrow">SERVER-SIDE AI ROUTING</span>
-          <h2>AI Hub</h2>
+          <span className="cs-ai-hub-eyebrow">CENTRALIZED SERVER-SIDE AI ROUTING</span>
+          <h2>AI Provider Management</h2>
           <p>
-            Only local models and templates are allowed. Cloud providers are
-            blocked. Secrets are never displayed or saved in this browser.
+            Configure, verify, and route CareerSphere AI features across local Ollama, offline rules, and authorized cloud providers. API keys remain server-only.
           </p>
         </div>
-        <button
-          type="button"
-          className="cs-ai-hub-refresh"
-          onClick={loadHub}
-          disabled={loading}
-        >
-          <RefreshCw size={15} />
-          Refresh
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="cs-ai-hub-refresh"
+            onClick={testAllConfigured}
+            disabled={loading || Boolean(loadingAction)}
+          >
+            {loadingAction === "bulk:conn" ? <LoaderCircle size={14} /> : <Play size={14} />}
+            Test All Providers
+          </button>
+          <button
+            type="button"
+            className="cs-ai-hub-refresh"
+            onClick={verifyAllEligible}
+            disabled={loading || Boolean(loadingAction)}
+          >
+            {loadingAction === "bulk:inf" ? <LoaderCircle size={14} /> : <ShieldCheck size={14} />}
+            Verify All Eligible AI Providers
+          </button>
+          <button
+            type="button"
+            className="cs-ai-hub-refresh"
+            onClick={loadHub}
+            disabled={loading}
+          >
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
       </div>
 
-      {error && (
-        <p className="cs-ai-hub-error" role="alert">
-          {error}
+      {bulkSummary && (
+        <p role="status" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--accent-primary)" }}>
+          {bulkSummary}
         </p>
       )}
 
-      {routing && (
-        <form className={ui.panel} onSubmit={save}>
-          <strong>
-            Local routing · {routing.limit} requests per user per minute
-          </strong>
-          <label>
-            <input
-              type="checkbox"
-              checked={routing.settings.enabled}
-              onChange={(e) =>
-                patch({
-                  enabled: e.target.checked,
-                  preferred: e.target.checked ? "ollama" : "rules",
-                })
-              }
-            />{" "}
-            Enable Ollama
-          </label>
-          <label>
-            First choice
-            <select
-              value={routing.settings.preferred}
-              onChange={(e) => patch({ preferred: e.target.value })}
-            >
-              <option value="ollama" disabled={!routing.settings.enabled}>
-                On-device AI
-              </option>
-              <option value="rules">Templates only</option>
-            </select>
-          </label>
-          <label>
-            Preferred model
-            <select
-              value={routing.settings.model}
-              disabled={!routing.installed.length}
-              onChange={(e) => patch({ model: e.target.value })}
-            >
-              {!routing.installed.some(
-                (m) => m.id === routing.settings.model,
-              ) && (
-                <option value={routing.settings.model}>
-                  Model unavailable
-                </option>
-              )}
-              {routing.installed.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={routing.settings.fallback}
-              onChange={(e) => patch({ fallback: e.target.checked })}
-            />{" "}
-            Try another installed model, then templates
-          </label>
-          <button disabled={saving}>
-            {saving ? "Saving…" : "Save routing"}
-          </button>
-          <span role="status">{notice}</span>
+      {/* Overview Stats */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+        <div className={ui.panel} style={{ padding: 14 }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Configured Providers</span>
+          <strong style={{ fontSize: 20 }}>{overview.configured} / {providers.length || 10}</strong>
+        </div>
+        <div className={ui.panel} style={{ padding: 14 }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Connected / Verified</span>
+          <strong style={{ fontSize: 20 }}>{overview.connected} / {overview.verified}</strong>
+        </div>
+        <div className={ui.panel} style={{ padding: 14 }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Default Provider</span>
+          <strong style={{ fontSize: 16 }}>{defaultProvider}</strong>
+        </div>
+        <div className={ui.panel} style={{ padding: 14 }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Routing Mode</span>
+          <strong style={{ fontSize: 16 }}>{settings?.routingMode || "auto"} {settings?.freeOnly ? "· Free-Only" : ""}</strong>
+        </div>
+      </div>
+
+      {error && <p className="cs-ai-hub-error" role="alert">{error}</p>}
+
+      {/* Global Routing & Cost Configuration */}
+      {settings && (
+        <form className={ui.panel} onSubmit={saveSettings} style={{ display: "grid", gap: 12, padding: 18 }}>
+          <strong style={{ fontSize: 15 }}>Global AI Configuration &amp; Cost Controls</strong>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+            <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+              Default Provider
+              <select
+                value={settings.preferred}
+                onChange={(e) => patchSettings({ preferred: e.target.value })}
+                style={{ height: 38, borderRadius: 8, padding: "0 10px", border: "1px solid var(--border-subtle)" }}
+              >
+                {providers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} {p.hasCredential ? "" : "(Missing Config)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+              Routing Mode
+              <select
+                value={settings.routingMode || "auto"}
+                onChange={(e) => patchSettings({ routingMode: e.target.value })}
+                style={{ height: 38, borderRadius: 8, padding: "0 10px", border: "1px solid var(--border-subtle)" }}
+              >
+                <option value="auto">Automatic — Recommended</option>
+                <option value="preferred">Preferred Provider (with fallback)</option>
+                <option value="strict">Strict Provider (no fallback)</option>
+                <option value="local">Local / Offline Only</option>
+                <option value="free-only">Free-Only Tier</option>
+              </select>
+            </label>
+          </div>
+
+          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 13 }}>
+            <label>
+              <input
+                type="checkbox"
+                checked={Boolean(settings.enabled)}
+                onChange={(e) => patchSettings({ enabled: e.target.checked })}
+              />{" "}
+              Enable Local Ollama
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={settings.freeOnly !== false}
+                onChange={(e) => patchSettings({ freeOnly: e.target.checked })}
+              />{" "}
+              Free-Only Policy ($0 protection)
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={Boolean(settings.allowPaid)}
+                onChange={(e) => patchSettings({ allowPaid: e.target.checked })}
+              />{" "}
+              Allow Paid API Usage
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={settings.fallback !== false}
+                onChange={(e) => patchSettings({ fallback: e.target.checked })}
+              />{" "}
+              Automatic Fallback
+            </label>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <button type="submit" className="cs-btn-royal" disabled={saving}>
+              {saving ? "Saving…" : "Save AI Configuration"}
+            </button>
+            {notice && <span role="status" style={{ fontSize: 13, color: "var(--success)" }}>{notice}</span>}
+          </div>
         </form>
       )}
-      <div className="cs-ai-provider-grid">
-        {loading && providers.length === 0 ? (
-          <p className="cs-ai-hub-loading">
-            <LoaderCircle size={16} /> Loading providers…
-          </p>
-        ) : (
-          providers.map((provider) => {
-            const action = actionMessages[provider.id];
-            const models = modelsByProvider[provider.id] || [];
 
-            return (
-              <article className="cs-ai-provider-card" key={provider.id}>
-                <header>
-                  <div>
-                    <h3>{provider.name}</h3>
-                    <span
-                      className={`cs-ai-provider-status${provider.configured ? " is-configured" : ""}`}
-                    >
-                      {provider.configured ? "Configured" : "Not configured"}
-                    </span>
-                    {provider.freeTierLabel && (
-                      <small className="cs-ai-free-tier-label">
-                        {provider.freeTierLabel}
-                      </small>
+      {/* 10 Provider Cards */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))", gap: 16 }}>
+        {providers.map((provider) => {
+          const catalog = modelsByProvider[provider.id] || [];
+          const compatibleList = catalog.filter((m) => m.compatible !== false && m.textGeneration !== false);
+          const freeList = compatibleList.filter((m) => m.free === true);
+          const isExpanded = expandedProvider === provider.id;
+          const baseList =
+            modelTab === "compatible"
+              ? compatibleList
+              : modelTab === "free"
+                ? freeList
+                : catalog;
+          const visibleModels = baseList.filter((m) =>
+            !modelQuery.trim()
+              ? true
+              : `${m.id} ${m.name}`.toLowerCase().includes(modelQuery.trim().toLowerCase())
+          );
+          const msg = actionMessages[provider.id];
+          const statusMeta = getStatusMeta(provider);
+          const isCloudWithKey = Boolean(provider.credentialVariable && provider.id !== "ollama" && provider.id !== "rules");
+          const totalDiscovered = catalog.length || provider.catalogMeta?.totalCount || provider.lastTest?.availableModels || 0;
+          const compatDiscovered = catalog.length ? compatibleList.length : provider.catalogMeta?.compatibleCount || provider.lastTest?.compatibleModels || 0;
+
+          return (
+            <article
+              key={provider.id}
+              className={ui.panel}
+              style={{ padding: 18, display: "grid", gap: 12, alignContent: "start" }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                <div>
+                  <strong style={{ fontSize: 16, display: "flex", alignItems: "center", gap: 6 }}>
+                    <Sparkles size={15} /> {provider.name}
+                    {provider.isDefault && (
+                      <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 9999, background: "rgba(29,78,216,0.12)", color: "var(--accent-primary)" }}>
+                        Default
+                      </span>
+                    )}
+                  </strong>
+                  <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--text-muted)" }}>
+                    {provider.description}
+                  </p>
+                </div>
+                <label style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+                  <input
+                    type="checkbox"
+                    checked={provider.enabled}
+                    onChange={() => toggleProviderEnabled(provider.id)}
+                  />{" "}
+                  Enabled
+                </label>
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 12, alignItems: "center" }}>
+                <span style={{ padding: "2px 8px", borderRadius: 9999, background: provider.hasCredential ? "rgba(21,128,61,0.12)" : "rgba(180,83,9,0.12)", color: provider.hasCredential ? "var(--success)" : "var(--warning)", fontWeight: 600 }}>
+                  {provider.hasCredential ? "SET" : "MISSING"}
+                </span>
+                <span style={{ padding: "2px 8px", borderRadius: 9999, background: statusMeta.bg, color: statusMeta.color, fontWeight: 600 }}>
+                  {statusMeta.label}
+                </span>
+                {provider.credentialVariable && (
+                  <code style={{ fontSize: 11.5, padding: "2px 6px", borderRadius: 6, background: "var(--bg-surface-muted)" }}>
+                    {provider.activeEnvKey || provider.credentialVariable}
+                  </code>
+                )}
+                {provider.freeTierLabel && (
+                  <span style={{ color: "var(--text-muted)" }}>{provider.freeTierLabel}</span>
+                )}
+              </div>
+
+              {!provider.hasCredential && provider.credentialVariable && (
+                <div style={{ fontSize: 12.5, padding: 10, borderRadius: 10, background: "var(--bg-surface-muted)", display: "grid", gap: 6 }}>
+                  <strong>{provider.name} is not configured.</strong>
+                  <span>
+                    Configure <code>{provider.credentialVariable}</code> to enable connectivity and model discovery.
+                  </span>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                    {isCloudWithKey && (
+                      <button
+                        type="button"
+                        className="cs-ai-hub-refresh"
+                        onClick={() => openKeyModal(provider)}
+                      >
+                        <KeyRound size={13} /> Configure API Key
+                      </button>
+                    )}
+                    {provider.setupUrl && (
+                      <a href={provider.setupUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-primary)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        Get API Key <ExternalLink size={12} />
+                      </a>
                     )}
                   </div>
-                  {provider.isDefault && (
-                    <span className="cs-ai-default-badge">Default</span>
-                  )}
-                </header>
-
-                <div className="cs-ai-provider-config">
-                  <span>
-                    {provider.credentialVariable
-                      ? provider.hasCredential
-                        ? "Key present · blocked"
-                        : "No key · blocked"
-                      : "Local · no key needed"}
-                  </span>
-                  <code>{usage.byProvider?.[provider.id] || 0} attempts</code>
                 </div>
+              )}
 
-                {provider.lastTest && (
-                  <p
-                    className={`cs-ai-last-test${provider.lastTest.success ? " is-success" : " is-error"}`}
-                  >
-                    {provider.lastTest.success ? (
-                      <CheckCircle2 size={14} />
-                    ) : (
-                      <CircleAlert size={14} />
-                    )}
-                    {provider.lastTest.success
-                      ? "Last test succeeded"
-                      : "Last test failed"}
-                    {provider.lastTest.testedAt
-                      ? ` · ${new Date(provider.lastTest.testedAt).toLocaleString()}`
-                      : ""}
-                  </p>
+              <div style={{ fontSize: 12.5, color: "var(--text-secondary)", display: "grid", gap: 2 }}>
+                <div><strong>Selected Model:</strong> {provider.defaultModel || "Auto (first compatible)"}</div>
+                <div><strong>Discovered Models:</strong> {totalDiscovered ? `${compatDiscovered} compatible / ${totalDiscovered} total` : "Not loaded yet"}</div>
+                {provider.lastTest?.lastConnectedAt && (
+                  <div><strong>Last Connection Test:</strong> {new Date(provider.lastTest.lastConnectedAt).toLocaleString()}</div>
                 )}
-
-                {action && (
-                  <p
-                    className={`cs-ai-provider-feedback${action.success ? " is-success" : " is-error"}`}
-                    role={action.success ? "status" : "alert"}
-                  >
-                    {action.success ? (
-                      <CheckCircle2 size={14} />
-                    ) : (
-                      <CircleAlert size={14} />
-                    )}
-                    {action.text}
-                  </p>
+                {provider.lastTest?.lastInferenceAt && (
+                  <div><strong>Last Inference Test:</strong> {new Date(provider.lastTest.lastInferenceAt).toLocaleString()}</div>
                 )}
-
-                {models.length > 0 && (
-                  <details className="cs-ai-model-list">
-                    <summary>Available models ({models.length})</summary>
-                    <ul>
-                      {models.map((model) => (
-                        <li key={model.id}>{model.name}</li>
-                      ))}
-                    </ul>
-                  </details>
+                {Number.isFinite(provider.lastTest?.durationMs) && (
+                  <div><strong>Response Latency:</strong> {provider.lastTest.durationMs} ms</div>
                 )}
+                {provider.lastTest?.replyPreview && (
+                  <div><strong>Last Response:</strong> &ldquo;{provider.lastTest.replyPreview}&rdquo;</div>
+                )}
+                {provider.lastTest?.error && !msg && (
+                  <div style={{ color: "var(--danger)" }}><strong>Error:</strong> {provider.lastTest.error}</div>
+                )}
+              </div>
 
+              {msg && (
+                <p
+                  role="status"
+                  style={{
+                    margin: 0,
+                    fontSize: 12.5,
+                    color: msg.success ? "var(--success)" : "var(--danger)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  {msg.success ? <CheckCircle2 size={14} /> : null}
+                  <span>{msg.text}</span>
+                </p>
+              )}
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 <button
                   type="button"
-                  className="cs-ai-provider-test"
-                  onClick={() => testProvider(provider.id)}
-                  disabled={
-                    !provider.configured || loadingProvider === provider.id
-                  }
+                  className="cs-ai-hub-refresh"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => runProviderConnection(provider.id, true)}
                 >
-                  {loadingProvider === provider.id ? (
-                    <>
-                      <LoaderCircle size={15} className="cs-spin" /> Testing…
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck size={15} /> Test Connection &amp; Load
-                      Models
-                    </>
-                  )}
+                  {loadingAction === `conn:${provider.id}` ? <LoaderCircle size={13} /> : <RefreshCw size={13} />}
+                  Test Connection &amp; Load Models
                 </button>
-                {!provider.configured && (
-                  <small className="cs-ai-config-hint">
-                    Set this variable on the server and restart the application.
-                  </small>
+                <button
+                  type="button"
+                  className="cs-ai-hub-refresh"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => runProviderInference(provider)}
+                >
+                  {loadingAction === `inf:${provider.id}` ? <LoaderCircle size={13} /> : <ShieldCheck size={13} />}
+                  Test AI Response
+                </button>
+                {isCloudWithKey && provider.hasCredential && (
+                  <>
+                    <button
+                      type="button"
+                      className="cs-ai-hub-refresh"
+                      disabled={Boolean(loadingAction)}
+                      onClick={() => openKeyModal(provider)}
+                    >
+                      <KeyRound size={13} /> Replace API Key
+                    </button>
+                    <button
+                      type="button"
+                      className="cs-ai-hub-refresh"
+                      disabled={Boolean(loadingAction)}
+                      onClick={() => removeProviderKey(provider)}
+                    >
+                      <Trash2 size={13} /> Remove API Key
+                    </button>
+                  </>
                 )}
-              </article>
-            );
-          })
-        )}
+                {catalog.length > 0 && (
+                  <button
+                    type="button"
+                    className="cs-ai-hub-refresh"
+                    onClick={() => setExpandedProvider(isExpanded ? "" : provider.id)}
+                  >
+                    {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                    Models ({catalog.length})
+                  </button>
+                )}
+              </div>
+
+              {isExpanded && catalog.length > 0 && (
+                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 10, display: "grid", gap: 8 }}>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="cs-ai-hub-refresh"
+                      onClick={() => setModelTab("compatible")}
+                      style={{ fontWeight: modelTab === "compatible" ? 700 : 500 }}
+                    >
+                      Compatible ({compatibleList.length})
+                    </button>
+                    {freeList.length > 0 && (
+                      <button
+                        type="button"
+                        className="cs-ai-hub-refresh"
+                        onClick={() => setModelTab("free")}
+                        style={{ fontWeight: modelTab === "free" ? 700 : 500 }}
+                      >
+                        Free Models ({freeList.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="cs-ai-hub-refresh"
+                      onClick={() => setModelTab("all")}
+                      style={{ fontWeight: modelTab === "all" ? 700 : 500 }}
+                    >
+                      All Discovered ({catalog.length})
+                    </button>
+                    <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 140 }}>
+                      <Search size={13} />
+                      <input
+                        type="search"
+                        placeholder="Filter models..."
+                        value={modelQuery}
+                        onChange={(e) => setModelQuery(e.target.value)}
+                        style={{ width: "100%", height: 30, fontSize: 12.5, padding: "0 8px", borderRadius: 6, border: "1px solid var(--border-subtle)" }}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ maxHeight: 200, overflow: "auto", display: "grid", gap: 6 }}>
+                    {visibleModels.slice(0, 60).map((m) => (
+                      <div
+                        key={m.id}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 8,
+                          fontSize: 12,
+                          padding: "6px 8px",
+                          borderRadius: 8,
+                          background: "var(--bg-app)",
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{m.id}</strong>
+                          <span style={{ color: "var(--text-muted)" }}>
+                            {m.category}
+                            {m.structuredOutput ? " · JSON" : ""}
+                            {m.reasoning ? " · Reasoning" : ""}
+                            {m.free === true ? " · Free" : m.free === false ? " · Paid" : ""}
+                            {m.contextWindow ? ` · ${m.contextWindow.toLocaleString()} ctx` : ""}
+                            {m.quantization ? ` · ${m.quantization}` : ""}
+                          </span>
+                        </div>
+                        <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            className="cs-ai-hub-refresh"
+                            title="Copy Model ID"
+                            onClick={() => navigator.clipboard?.writeText(m.id)}
+                          >
+                            <Copy size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="cs-ai-hub-refresh"
+                            disabled={m.compatible === false}
+                            onClick={() => selectDefaultModel(provider.id, m.id)}
+                          >
+                            {m.compatible === false ? "Incompatible" : "Use"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
 
-      <div className="cs-ai-usage-card">
-        <div>
-          <span className="cs-ai-hub-eyebrow">USAGE OVERVIEW</span>
-          <h3>AI request activity</h3>
-          {usageError && (
-            <p className="cs-ai-hub-error" role="status">
-              {usageError}
-            </p>
-          )}
-          {!usageError && (
-            <p>
-              {usage.successful} successful · {usage.failed} failed ·{" "}
-              {usage.total} total requests
-            </p>
-          )}
-          {usage.tokenCountsAvailable && (
-            <small>
-              Returned tokens: {usage.inputTokens ?? 0} input ·{" "}
-              {usage.outputTokens ?? 0} output
-            </small>
-          )}
-          <small>
-            {usage.retention || "No provider usage data has been returned yet."}
-          </small>
-          <small>
-            Estimated cost: unavailable; no verified pricing is configured.
-          </small>
-          {Object.keys(usage.byProvider || {}).length > 0 && (
-            <small>
-              By provider:{" "}
-              {Object.entries(usage.byProvider)
-                .map(([name, count]) => `${name} ${count}`)
-                .join(" · ")}
-            </small>
-          )}
-        </div>
-        <div className="cs-ai-usage-metrics">
-          <strong>{usage.total}</strong>
-          <span>Requests</span>
-        </div>
+      {/* Diagnostics */}
+      <div className={ui.panel} style={{ padding: 16, display: "grid", gap: 6 }}>
+        <strong style={{ fontSize: 14 }}>AI Usage &amp; Diagnostics</strong>
+        <span style={{ fontSize: 13, color: "var(--text-muted)" }}>
+          Total requests: {usage.total} · Successful: {usage.successful} · Failed: {usage.failed}
+        </span>
       </div>
 
-      <p className="cs-ai-hub-note">
-        Usage covers this server process. Saved user choices take priority when
-        enabled.
-      </p>
+      {/* Secure API Key Configuration Dialog */}
+      {keyModalProvider && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ai-key-dialog-title"
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.55)",
+            display: "grid",
+            placeItems: "center",
+            padding: 16,
+            zIndex: 1200,
+          }}
+        >
+          <form
+            onSubmit={saveProviderKey}
+            className={ui.panel}
+            style={{
+              width: "min(460px, 100%)",
+              padding: 22,
+              display: "grid",
+              gap: 14,
+              background: "var(--bg-surface)",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.25)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <h3 id="ai-key-dialog-title" style={{ margin: 0, fontSize: 17 }}>
+                {keyModalProvider.hasCredential ? "Replace" : "Configure"} {keyModalProvider.name} API Key
+              </h3>
+              <button
+                type="button"
+                className="cs-ai-hub-refresh"
+                aria-label="Close API key dialog"
+                onClick={() => !savingKey && setKeyModalProvider(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ fontSize: 13, color: "var(--text-secondary)", display: "grid", gap: 6 }}>
+              <div>
+                <strong>Environment Variable:</strong>{" "}
+                <code>{keyModalProvider.credentialVariable}</code>
+              </div>
+              <div>
+                <strong>Status:</strong>{" "}
+                {keyModalProvider.hasCredential
+                  ? "Configured (key is stored server-side and never shown in the browser)"
+                  : "Not configured"}
+              </div>
+              {keyModalProvider.setupUrl && (
+                <div>
+                  <a
+                    href={keyModalProvider.setupUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: "var(--accent-primary)", display: "inline-flex", alignItems: "center", gap: 4 }}
+                  >
+                    Get {keyModalProvider.name} API Key <ExternalLink size={12} />
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <label style={{ display: "grid", gap: 6, fontSize: 13 }}>
+              <span>API Key</span>
+              <div style={{ display: "flex", gap: 6 }}>
+                <input
+                  type={showKeyInput ? "text" : "password"}
+                  required
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={`Paste ${keyModalProvider.credentialVariable} here`}
+                  value={keyInput}
+                  onChange={(e) => {
+                    setKeyInput(e.target.value);
+                    setKeyError("");
+                  }}
+                  style={{
+                    flex: 1,
+                    height: 38,
+                    padding: "0 10px",
+                    borderRadius: 8,
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--input-bg)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+                <button
+                  type="button"
+                  className="cs-ai-hub-refresh"
+                  aria-label={showKeyInput ? "Hide API key" : "Show API key"}
+                  onClick={() => setShowKeyInput((v) => !v)}
+                >
+                  {showKeyInput ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </label>
+
+            {keyError && (
+              <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "var(--danger)" }}>
+                {keyError}
+              </p>
+            )}
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button
+                type="button"
+                className="cs-ai-hub-refresh"
+                disabled={savingKey}
+                onClick={() => setKeyModalProvider(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="cs-btn-royal"
+                disabled={savingKey || !keyInput.trim()}
+              >
+                {savingKey ? "Testing & Saving…" : "Save & Test Connection"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   );
 }

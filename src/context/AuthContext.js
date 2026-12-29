@@ -95,6 +95,16 @@ export function AuthProvider({ children }) {
 
     async function hydrateAuth() {
       try {
+        // Read local session first so guests without cookies do not trigger unnecessary network fetches.
+        const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+        if (!sessionData?.session) {
+          if (cancelled) return;
+          deactivateSupabaseUserData();
+          setDataStoreReady(false);
+          clearSession();
+          setServerAuthenticated(false);
+          return;
+        }
         const { data: supaData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
         // The admin layout handles its own cookie. Member state only follows Supabase.
         const me = supaData?.user
@@ -139,7 +149,8 @@ export function AuthProvider({ children }) {
 
     hydrateAuth();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSupaSession) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSupaSession) => {
+      if (cancelled || event === "INITIAL_SESSION") return;
       if (cancelled) return;
       if (nextSupaSession?.user) {
         void (async () => {

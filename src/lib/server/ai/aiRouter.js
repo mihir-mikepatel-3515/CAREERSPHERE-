@@ -45,11 +45,25 @@ function cancelled(signal) {
     throw new AIServiceError("Cancelled.", { code: "cancelled", status: 499 });
 }
 
-const CLOUD_PROVIDERS = ["gemini", "groq", "openai"];
+const ALL_CLOUD_PROVIDERS = [
+  "gemini",
+  "groq",
+  "openrouter",
+  "openai",
+  "anthropic",
+  "xai",
+  "deepseek",
+  "mistral",
+];
 const CLOUD_DEFAULT_MODELS = {
   gemini: "gemini-2.5-flash",
   groq: "llama-3.3-70b-versatile",
+  openrouter: "openrouter/free",
   openai: "gpt-4o-mini",
+  anthropic: "claude-3-5-haiku-latest",
+  xai: "grok-3-mini",
+  deepseek: "deepseek-chat",
+  mistral: "mistral-small-latest",
 };
 
 function splitIntoChunks(text, maxChars = 18000) {
@@ -106,17 +120,27 @@ export async function generateAI(input) {
   let reason = chosen === "rules" ? "" : "not_configured";
   const requestedProvider = chosen;
 
-  if (CLOUD_PROVIDERS.includes(chosen)) {
-    const candidates = [
-      chosen,
-      ...CLOUD_PROVIDERS.filter((id) => id !== chosen),
-    ].filter((id) => Boolean(getProviderApiKey(id)));
+  if (ALL_CLOUD_PROVIDERS.includes(chosen)) {
+    const orderedFallback = (settings.fallbackOrder || ALL_CLOUD_PROVIDERS).filter(
+      (id) => ALL_CLOUD_PROVIDERS.includes(id) && id !== chosen
+    );
+    const pool =
+      settings.routingMode === "strict" || !settings.fallback
+        ? [chosen]
+        : [chosen, ...orderedFallback];
+    const candidates = pool.filter((id) => isAvailable(id) && Boolean(getProviderApiKey(id)));
 
     for (const candidate of candidates) {
       cancelled(request.signal);
-      const model =
+      let model =
         (candidate === chosen && request.model) ||
+        settings.modelOverrides?.[candidate] ||
         CLOUD_DEFAULT_MODELS[candidate];
+      if (!model) {
+        const discovered = await getProviderModels(candidate, { compatibleOnly: true }).catch(() => []);
+        model = discovered[0]?.id || "";
+      }
+      if (!model) continue;
       const deadline = AbortSignal.timeout(45000);
       const signal = request.signal
         ? AbortSignal.any([request.signal, deadline])

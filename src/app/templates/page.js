@@ -3,7 +3,7 @@ import { Landing } from "../focus/Gallery";
 
 async function TemplateLibrary({ searchParams }) {
   const { type } = await searchParams;
-  const filter = ["portfolio", "resume", "cv"].includes(type) ? type : "all";
+  const filter = type === "portfolio" ? "portfolio" : "resume";
   return <Landing key={filter} all initialFilter={filter} />;
 }
 

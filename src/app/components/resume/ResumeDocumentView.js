@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
+import { getResumeTemplateMeta } from "@/data/resumeTemplates";
 import {
   DEFAULT_SECTION_ORDER,
   FONT_PRESETS,
@@ -134,8 +135,12 @@ export default function ResumeDocumentView({
     resolvedPhoto: storedPhotoUrl,
   });
 
+  const resolvedMeta = getResumeTemplateMeta(doc.templateId);
+  const rendererKey = TEMPLATE_COMPONENT_MAP[doc.templateId]
+    ? doc.templateId
+    : resolvedMeta?.rendererKey || "enhancv-classic-slate";
   const TemplateComponent =
-    TEMPLATE_COMPONENT_MAP[doc.templateId] || EnhancvDoubleContour;
+    TEMPLATE_COMPONENT_MAP[rendererKey] || EnhancvDoubleContour;
 
   return (
     <div

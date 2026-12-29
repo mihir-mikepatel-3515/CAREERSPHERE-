@@ -1,13 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
-  Bot,
+  ArrowUp,
   BriefcaseBusiness,
-  ChevronDown,
   FileText,
   LoaderCircle,
   Mic,
@@ -18,6 +15,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import AIProviderPicker from "@/app/components/ai/AIProviderPicker";
 import {
   createProfileProposals,
   prepareApprovedProfile,
@@ -36,17 +34,16 @@ import {
 import { getCurrentMember } from "@/lib/memberAuth";
 import { latestProfileState } from "@/lib/supabase/userDataSync";
 import ProposalCard, { issueFor } from "./ProposalCard";
+import DataApprovalModal from "./DataApprovalModal";
 import s from "./Focus.module.css";
 
 const MAX_WORDS = 5000;
 const PLACEHOLDER =
-  "Tell us about yourself, paste your background, or describe your experience, education, skills, and projects...";
+  "Describe your career background, work experience, education, skills, projects, or achievements. You can also paste information from your existing resume...";
 
-const AI_AGENTS = [
-  { id: "gemini", label: "Gemini" },
-  { id: "groq", label: "Groq / Llama" },
-  { id: "openai", label: "OpenAI / GPT" },
-  { id: "rules", label: "Local Smart Parser" },
+const FALLBACK_AGENTS = [
+  { id: "", label: "Auto AI (Recommended)", status: "connected", badge: "Auto", disabled: false },
+  { id: "rules", label: "Templates & Rules", status: "connected", badge: "Offline", disabled: false },
 ];
 
 const SAMPLE_BACKGROUND =
@@ -61,32 +58,6 @@ const SAMPLE_BACKGROUND =
 const wordCount = (text) =>
   typeof text === "string" && text.trim() ? text.trim().split(/\s+/).length : 0;
 
-function createMsg(role, text, jobs = null) {
-  return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, role, text, jobs };
-}
-
-function summarizeMissing(profile) {
-  const details = getProfileCompletionDetails(profile);
-  const info = profile.personalInfo || {};
-  const questions = [];
-  if (!info.fullName) questions.push("What name should appear on your documents?");
-  if (!info.email) questions.push("Which email should employers use?");
-  if (!info.mobile) questions.push("Which phone number should employers use?");
-  if (!info.city && !info.location) questions.push("Where are you based?");
-  const prompts = {
-    "professional-headline": "Which role are you targeting?",
-    "professional-summary": "What would you like employers to know about your background?",
-    "work-experience": "Would you like to add a role and employer?",
-    education: "Which qualification and institution would you like to list?",
-    "technical-skills": "Are there other skills you want to include?",
-    projects: "Is there a project you would like to highlight?",
-  };
-  for (const { id } of details.incompleteSections) if (prompts[id]) questions.push(prompts[id]);
-  return questions.length
-    ? questions.slice(0, 3).join(" ") + " Skip anything that doesn’t apply."
-    : "Your core profile is up to date.";
-}
-
 function parseJobSearchIntent(text) {
   const clean = String(text || "").trim();
   const match = clean.match(/^(?:find|search|show|get|look for)\s+(.+?)\s+jobs?(?:\s+in\s+(.+))?$/i);
@@ -99,44 +70,50 @@ function parseJobSearchIntent(text) {
 
 export const ReviewContext = createContext(null);
 
-export default function DashboardChat({ onProfileUpdated, returning, reviewing = false, embedded = false }) {
-  const router = useRouter();
-  const [proposals, setProposals, messages, setMessages] = useContext(ReviewContext);
-  const [canCheck, setCanCheck] = useState(false);
+export default function DashboardChat({
+  onProfileUpdated,
+  returning,
+  reviewing = false,
+  embedded = false,
+  sectionRef,
+}) {
+  const [proposals, setProposals] = useContext(ReviewContext);
   const saving = useRef(false);
   const valid = proposals.filter((item) => !issueFor(item));
 
   const [input, setInput] = useState("");
-  const [agent, setAgent] = useState("gemini");
+  const [agent, setAgent] = useState("");
+  const [availableAgents, setAvailableAgents] = useState(FALLBACK_AGENTS);
   const [entryMode, setEntryMode] = useState("text");
+  const [attachedFiles, setAttachedFiles] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [processingPhase, setProcessingPhase] = useState("");
   const [error, setError] = useState("");
+  const [micAlert, setMicAlert] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalError, setModalError] = useState("");
+  const [jobMatches, setJobMatches] = useState(null);
   const [editingIdx, setEditingIdx] = useState(-1);
   const [editValue, setEditValue] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
-  const [attachOpen, setAttachOpen] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [listening, setListening] = useState(false);
 
   const textareaRef = useRef(null);
-  const attachRef = useRef(null);
+  const attachInputRef = useRef(null);
   const pdfInputRef = useRef(null);
-  const txtInputRef = useRef(null);
   const recognitionRef = useRef(null);
+  const intentionalStopRef = useRef(false);
+  const speechBaseRef = useRef("");
+  const speechFinalRef = useRef("");
 
   const words = wordCount(input);
   const overLimit = words > MAX_WORDS;
   const wordTone = words >= MAX_WORDS ? "red" : words >= 4500 ? "amber" : "normal";
 
   async function loadApproved() {
-    const returningMember = await latestProfileState(getCurrentMember()?.id);
-    const profile = getProfileData();
-    const meaningful =
-      getProfileCompletionDetails(profile).percentage > 0 ||
-      Object.values(profile.personalInfo || {}).some((value) => typeof value === "string" && value.trim()) ||
-      Object.values(profile).some((value) => Array.isArray(value) && value.length > 0);
-    setCanCheck(returningMember || meaningful);
-    return profile;
+    await latestProfileState(getCurrentMember()?.id);
+    return getProfileData();
   }
 
   useEffect(() => {
@@ -148,6 +125,34 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
         loadApproved().catch(() => setError("Could not refresh your profile. Please reconnect."))
       );
     }
+    fetch("/api/ai/providers", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!Array.isArray(data?.providers)) return;
+        const eligible = data.providers
+          .filter((p) => p?.configured)
+          .map((p) => ({
+            id: p.id,
+            label: p.id === data.defaultProvider ? `${p.name} (Default)` : p.name,
+            status: "connected",
+            badge:
+              p.id === "ollama"
+                ? "Local"
+                : p.id === "rules"
+                  ? "Offline"
+                  : /free/i.test(p.freeTierLabel || "")
+                    ? "Free"
+                    : "",
+            disabled: false,
+          }));
+        if (eligible.length > 0) {
+          setAvailableAgents([
+            { id: "", label: "Auto AI (Recommended)", status: "connected", badge: "Auto", disabled: false },
+            ...eligible,
+          ]);
+        }
+      })
+      .catch(() => {});
   }, [reviewing]);
 
   useEffect(() => {
@@ -159,25 +164,26 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
   }, []);
 
   useEffect(() => {
-    function handleOutside(event) {
-      if (!attachRef.current?.contains(event.target)) {
-        setAttachOpen(false);
-      }
-    }
-    document.addEventListener("pointerdown", handleOutside);
-    return () => document.removeEventListener("pointerdown", handleOutside);
-  }, []);
-
-  useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 72), 220)}px`;
   }, [input]);
 
   useEffect(() => {
     return () => {
-      recognitionRef.current?.stop();
+      intentionalStopRef.current = true;
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // Ignore cleanup errors
+        }
+        recognitionRef.current = null;
+      }
     };
   }, []);
 
@@ -201,16 +207,16 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
     });
     if (classified.length > 0) {
       setProposals(classified.map((p, idx) => ({ ...p, _uid: `${Date.now()}-${idx}`, selected: true })));
-      if (!embedded) router.push("/candidate/profile");
-      return;
+      if (!reviewing) {
+        setModalError("");
+        setModalOpen(true);
+      }
+      return true;
     }
 
     if (rawProposals.length > 0 && hadExplicitInput) {
-      setMessages((prev) => [
-        ...prev,
-        createMsg("assistant", "Your profile is already up to date. No changes are required."),
-      ]);
-      return;
+      setSavedNotice("Your Master Profile is already up to date. No new information was found.");
+      return false;
     }
 
     const existingSkills = new Set(
@@ -223,175 +229,296 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
       .map(canonicalSkill)
       .filter(Boolean);
     if (mentionedTokens.length > 0 && mentionedTokens.some((t) => existingSkills.has(t))) {
-      setMessages((prev) => [
-        ...prev,
-        createMsg("assistant", "Your profile is already up to date. No changes are required."),
-      ]);
-      return;
+      setSavedNotice("Your Master Profile is already up to date. No new information was found.");
+      return false;
     }
 
-    setMessages((prev) => [
-      ...prev,
-      createMsg(
-        "assistant",
-        `${summarizeMissing(profile)} Try: "I am a Full Stack Developer at Acme with React and TypeScript" or "Find Remote React jobs".`
-      ),
-    ]);
+    setSavedNotice("Your Master Profile is already up to date. No new information was found.");
+    return false;
+  }
+
+  async function extractSingleFile(file) {
+    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    if (ext === ".txt") {
+      const textContent = (await file.text()).trim();
+      if (!textContent) {
+        throw new Error("The selected text file is empty.");
+      }
+      if (wordCount(textContent) > MAX_WORDS) {
+        throw new Error("The attached text file exceeds the 5,000-word limit.");
+      }
+      const extraction = await extractProfileFromText(textContent, { provider: agent });
+      return {
+        proposals: Array.isArray(extraction?.proposals) ? extraction.proposals : [],
+        explicitText: textContent,
+      };
+    }
+
+    const extraction = await extractProfileFromDocument(file, { provider: agent });
+    return {
+      proposals: Array.isArray(extraction?.proposals) ? extraction.proposals : [],
+      explicitText: true,
+    };
   }
 
   async function submitText(event) {
     event?.preventDefault();
     const text = input.trim();
-    if (!text || loading || overLimit) return;
+    const files = attachedFiles;
+    if ((!text && files.length === 0) || loading || overLimit) return;
+
+    if (listening && recognitionRef.current) {
+      intentionalStopRef.current = true;
+      recognitionRef.current.stop();
+      setListening(false);
+    }
 
     setError("");
     setSavedNotice("");
+    setJobMatches(null);
     setLoading(true);
+    setProcessingPhase("Reading your information...");
 
     try {
       const profile = await loadApproved();
 
-      const jobIntent = parseJobSearchIntent(text);
-      if (jobIntent) {
-        setMessages((prev) => [...prev, createMsg("user", text)]);
-        setInput("");
-        const params = new URLSearchParams();
-        if (jobIntent.q) params.set("q", jobIntent.q);
-        if (jobIntent.location) params.set("location", jobIntent.location);
-        params.set("limit", "4");
-        const res = await fetch(`/api/job-board?${params.toString()}`, { cache: "no-store" });
-        const payload = await res.json().catch(() => ({}));
-        const jobs = Array.isArray(payload?.jobs) ? payload.jobs.slice(0, 4) : [];
-        setMessages((prev) => [
-          ...prev,
-          createMsg(
-            "assistant",
-            jobs.length
-              ? `Here are matching jobs${jobIntent.location ? ` in ${jobIntent.location}` : ""}. Click any job to inspect match & tailor your Resume/CV:`
-              : `No live jobs matched "${jobIntent.q}"${jobIntent.location ? ` in ${jobIntent.location}` : ""}. Try broader terms on Find Jobs.`,
-            jobs
-          ),
-        ]);
-        return;
+      if (text && files.length === 0) {
+        const jobIntent = parseJobSearchIntent(text);
+        if (jobIntent) {
+          setInput("");
+          const params = new URLSearchParams();
+          if (jobIntent.q) params.set("q", jobIntent.q);
+          if (jobIntent.location) params.set("location", jobIntent.location);
+          params.set("limit", "4");
+          const res = await fetch(`/api/job-board?${params.toString()}`, { cache: "no-store" });
+          const payload = await res.json().catch(() => ({}));
+          const jobs = Array.isArray(payload?.jobs) ? payload.jobs.slice(0, 4) : [];
+          setJobMatches({
+            label: jobs.length
+              ? `Matching jobs${jobIntent.location ? ` in ${jobIntent.location}` : ""}:`
+              : `No live jobs matched "${jobIntent.q}"${jobIntent.location ? ` in ${jobIntent.location}` : ""}.`,
+            jobs,
+          });
+          return;
+        }
+
+        const order = skillOrderRequest(text, profile);
+        if (order) {
+          applyDiffResult([order], profile);
+          return;
+        }
+
+        const removals = detectRemovalProposals(text, profile);
+        if (removals.length > 0) {
+          applyDiffResult(removals, profile, true);
+          return;
+        }
       }
 
-      if (/^(what('?s| is) missing|check( my)? profile|missing|status)\b/i.test(text) && text.length < 60) {
-        setMessages((prev) => [...prev, createMsg("user", text), createMsg("assistant", summarizeMissing(profile))]);
-        setInput("");
-        return;
+      const collectedProposals = [];
+      let explicitHint = text || true;
+
+      for (const file of files) {
+        setProcessingPhase(`Extracting career details from ${file.name}...`);
+        const fileResult = await extractSingleFile(file);
+        collectedProposals.push(...fileResult.proposals);
+        if (!text && fileResult.explicitText) explicitHint = fileResult.explicitText;
       }
 
-      const order = skillOrderRequest(text, profile);
-      if (order) {
-        setMessages((prev) => [...prev, createMsg("user", text)]);
-        setInput("");
-        return applyDiffResult([order], profile);
+      if (text) {
+        setProcessingPhase("Extracting career details...");
+        const textExtraction = await extractProfileFromText(text, { provider: agent });
+        if (Array.isArray(textExtraction?.proposals)) {
+          collectedProposals.push(...textExtraction.proposals);
+        }
       }
 
-      const removals = detectRemovalProposals(text, profile);
-      if (removals.length > 0) {
-        setMessages((prev) => [...prev, createMsg("user", text)]);
+      setProcessingPhase("Checking existing profile information...");
+      const openedModal = applyDiffResult(collectedProposals, profile, explicitHint);
+      if (openedModal) {
+        setProcessingPhase("Preparing your review...");
+      } else {
         setInput("");
-        applyDiffResult(removals, profile, true);
-        return;
+        setAttachedFiles([]);
       }
-
-      const extraction = await extractProfileFromText(text, { provider: agent });
-      setMessages((prev) => [...prev, createMsg("user", text)]);
-      setInput("");
-      const extracted = Array.isArray(extraction?.proposals) ? extraction.proposals : [];
-      applyDiffResult(extracted, profile, text);
     } catch (err) {
-      setError(err?.message || "Unable to analyze your message right now.");
+      setError(err?.message || "Unable to analyze your input right now.");
     } finally {
       setLoading(false);
+      setProcessingPhase("");
     }
   }
 
-  async function handleFileUpload(event, expectedTypes) {
-    const file = event.target.files?.[0];
+  function handleAttachFileChange(event, expectedTypes) {
+    const selected = Array.from(event.target.files || []);
     event.target.value = "";
-    setAttachOpen(false);
-    if (!file || loading) return;
+    if (!selected.length || loading) return;
 
-    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    if (!expectedTypes.includes(ext)) {
-      setError(`Unsupported file type. Please choose ${expectedTypes.join(" or ").toUpperCase()}.`);
-      return;
+    const validFiles = [];
+    for (const file of selected) {
+      const dotIdx = file.name.lastIndexOf(".");
+      const ext = dotIdx !== -1 ? file.name.slice(dotIdx).toLowerCase() : "";
+      if (!expectedTypes.includes(ext)) {
+        setError(`Unsupported file type "${file.name}". Please choose ${expectedTypes.join(", ").toUpperCase()}.`);
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setError(`"${file.name}" exceeds 10 MB. Please choose a smaller file.`);
+        return;
+      }
+      validFiles.push(file);
     }
 
     setError("");
-    setSavedNotice("");
-    setLoading(true);
-    try {
-      const profile = await loadApproved();
-      if (ext === ".txt") {
-        const textContent = (await file.text()).trim();
-        if (!textContent) {
-          throw new Error("The selected text file is empty.");
+    setAttachedFiles((prev) => {
+      const existingNames = new Set(prev.map((f) => `${f.name}:${f.size}`));
+      const next = [...prev];
+      for (const file of validFiles) {
+        const key = `${file.name}:${file.size}`;
+        if (!existingNames.has(key)) {
+          next.push(file);
+          existingNames.add(key);
         }
-        if (wordCount(textContent) > MAX_WORDS) {
-          throw new Error("Your input exceeds the 5,000-word limit. Please shorten your text before continuing.");
-        }
-        setMessages((prev) => [...prev, createMsg("user", `Attached text file: ${file.name}`)]);
-        const extraction = await extractProfileFromText(textContent, { provider: agent });
-        const extracted = Array.isArray(extraction?.proposals) ? extraction.proposals : [];
-        applyDiffResult(extracted, profile, textContent);
-        return;
       }
-
-      setMessages((prev) => [...prev, createMsg("user", `Uploaded document: ${file.name}`)]);
-      const extraction = await extractProfileFromDocument(file, { provider: agent });
-      const extracted = Array.isArray(extraction?.proposals) ? extraction.proposals : [];
-      applyDiffResult(extracted, profile, true);
-    } catch (err) {
-      setError(err?.message || "Unable to parse this document.");
-    } finally {
-      setLoading(false);
-    }
+      return next;
+    });
   }
 
   function handleToggleSpeech() {
-    if (!speechSupported || loading) return;
+    if (loading) return;
+
     if (listening) {
-      recognitionRef.current?.stop();
+      intentionalStopRef.current = true;
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // Ignore stop errors
+        }
+        recognitionRef.current = null;
+      }
       setListening(false);
       return;
     }
+
+    if (typeof window === "undefined" || !window.isSecureContext) {
+      setMicAlert({
+        title: "Live speech recognition requires a secure context (HTTPS or localhost).",
+        detail: "Open CareerSphere over localhost or HTTPS to use voice dictation.",
+      });
+      return;
+    }
+
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
+    if (!speechSupported || !SpeechRecognition) {
+      setMicAlert({
+        title: "Live speech recognition is not supported in this browser.",
+        detail: "Please use Google Chrome, Microsoft Edge, or Safari, or type/paste your information.",
+      });
+      return;
+    }
+
     setError("");
+    setMicAlert(null);
+
+    if (recognitionRef.current) {
+      intentionalStopRef.current = true;
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore
+      }
+      recognitionRef.current = null;
+    }
+
+    intentionalStopRef.current = false;
     const recognition = new SpeechRecognition();
     recognition.lang = "en-US";
-    recognition.interimResults = false;
-    recognition.continuous = false;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    speechBaseRef.current = input.trim();
+    speechFinalRef.current = "";
+
     recognition.onresult = (event) => {
-      const transcript = Array.from(event.results)
-        .map((res) => res[0]?.transcript || "")
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const res = event.results[i];
+        const chunk = res?.[0]?.transcript || "";
+        if (!chunk) continue;
+        if (res.isFinal) {
+          speechFinalRef.current = [speechFinalRef.current, chunk.trim()].filter(Boolean).join(" ");
+        } else {
+          interim = [interim, chunk.trim()].filter(Boolean).join(" ");
+        }
+      }
+
+      const combined = [speechBaseRef.current, speechFinalRef.current, interim]
+        .filter(Boolean)
         .join(" ")
         .trim();
-      if (transcript) {
-        setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
-      }
+      setInput(combined);
     };
+
     recognition.onerror = (event) => {
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setError("Microphone permission was denied. You can type or paste your background instead.");
-      } else if (event.error !== "aborted") {
-        setError("Could not capture speech right now. Please try again.");
+      const code = event?.error || "unknown";
+      if (code === "aborted" && intentionalStopRef.current) {
+        return;
       }
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("SpeechRecognition error:", code);
+      }
+      if (code === "not-allowed") {
+        setMicAlert({
+          title: `Microphone or speech recognition access was denied (${code}).`,
+          detail: "Check browser site permissions and macOS → System Settings → Privacy & Security → Microphone → Google Chrome.",
+        });
+      } else if (code === "service-not-allowed") {
+        setMicAlert({
+          title: `The browser's speech recognition service is unavailable or restricted (${code}).`,
+          detail: "Verify Chrome speech recognition is allowed and not blocked by system or browser policy.",
+        });
+      } else if (code === "audio-capture") {
+        setMicAlert({
+          title: `No accessible microphone was detected (${code}).`,
+          detail: "Check that the correct microphone is connected and selected in Chrome and macOS Sound settings.",
+        });
+      } else if (code === "network") {
+        setMicAlert({
+          title: `Speech recognition encountered a network or service connection problem (${code}).`,
+          detail: "Check your internet connection and click Retry.",
+        });
+      } else if (code === "no-speech") {
+        setMicAlert({
+          title: `No speech was detected (${code}). Please try again.`,
+          detail: "Speak clearly into your microphone and click Retry.",
+        });
+      } else if (code !== "aborted") {
+        setMicAlert({
+          title: `Speech recognition stopped (${code}).`,
+          detail: "Please click Retry to start dictation again.",
+        });
+      }
+      recognitionRef.current = null;
       setListening(false);
     };
+
     recognition.onend = () => {
+      recognitionRef.current = null;
       setListening(false);
     };
+
     recognitionRef.current = recognition;
     setListening(true);
     try {
       recognition.start();
-    } catch {
+    } catch (err) {
+      recognitionRef.current = null;
       setListening(false);
-      setError("Could not start microphone input.");
+      setMicAlert({
+        title: `Could not start live speech recognition (${err?.name || "error"}).`,
+        detail: "Please click Retry or refresh the page.",
+      });
     }
   }
 
@@ -415,22 +542,24 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
     setEditValue("");
   }
 
-  async function applyProposals(list) {
-    if (loading || saving.current) return;
-    if (editingIdx !== -1) return setError("Finish editing before approving.");
-    list = list.filter((item) => !issueFor(item));
-    if (!list.length) return setError("Clarify the suggested information first.");
+  async function saveApprovedList(list) {
+    const validItems = list.filter((item) => !issueFor(item));
+    if (!validItems.length) {
+      setModalError("Select at least one valid item to save.");
+      return false;
+    }
     saving.current = true;
     setLoading(true);
     setSavedNotice("");
     setError("");
+    setModalError("");
     try {
       const regular = [];
       let currentProfile = await loadApproved();
       const before = embedded ? structuredClone(currentProfile) : null;
       let directChanges = 0;
 
-      for (const item of list) {
+      for (const item of validItems) {
         if (item.action === "REORDER") {
           const records = currentProfile[item.path];
           const ordered = orderedSkills(records, item.proposedValue);
@@ -456,27 +585,72 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
       if (regular.length) currentProfile = prepareApprovedProfile(currentProfile, regular);
       if (!regular.length && !directChanges) throw new Error("Clarify these suggestions before approving.");
       await commitApprovedProfile(currentProfile);
-
-      const appliedIds = new Set(list.map((i) => i._uid));
-      const remaining = proposals.filter((p) => !appliedIds.has(p._uid));
-      setProposals(remaining);
       onProfileUpdated?.(before, currentProfile);
-      if (remaining.length === 0) {
-        setMessages([]);
-        setInput("");
-        setError("");
-        setSavedNotice(embedded ? "Approved details saved to your Master Profile." : "");
-        setEditingIdx(-1);
-        setEditValue("");
-        if (!reviewing && !embedded) {
-          router.push("/candidate/profile");
-        }
-      }
+      return true;
     } catch (err) {
-      setError(err?.message || "Unable to save approved profile updates.");
+      const msg = err?.message || "Unable to save approved profile updates.";
+      setModalError(msg);
+      setError(msg);
+      return false;
     } finally {
       saving.current = false;
       setLoading(false);
+    }
+  }
+
+  async function handleApproveModalOne(item) {
+    if (loading || saving.current) return false;
+    const ok = await saveApprovedList([item]);
+    if (ok) {
+      setProposals((prev) =>
+        prev.map((p) => (p._uid === item._uid ? { ...p, ...item, saved: true, selected: false } : p))
+      );
+    }
+    return ok;
+  }
+
+  async function handleApproveModalAll(eligibleList, keepOpen = false) {
+    if (loading || saving.current) return [];
+    const ok = await saveApprovedList(eligibleList);
+    if (!ok) return [];
+
+    const savedSet = new Set(eligibleList.map((i) => i._uid));
+    const nextProposals = proposals.map((p) =>
+      savedSet.has(p._uid) ? { ...p, saved: true, selected: false } : p
+    );
+    const hasRemainingIncomplete = nextProposals.some(
+      (p) => !p.saved && Boolean(issueFor(p))
+    );
+
+    if (!keepOpen && !hasRemainingIncomplete) {
+      setProposals([]);
+      setModalOpen(false);
+      setInput("");
+      setAttachedFiles([]);
+      setError("");
+      setSavedNotice("Your Master Profile has been updated successfully.");
+      return eligibleList.map((i) => i._uid);
+    }
+
+    setProposals(nextProposals);
+    return eligibleList.map((i) => i._uid);
+  }
+
+  async function applyProposals(list) {
+    if (loading || saving.current) return;
+    if (editingIdx !== -1) return setError("Finish editing before approving.");
+    const ok = await saveApprovedList(list);
+    if (!ok) return;
+    const appliedIds = new Set(list.map((i) => i._uid));
+    const remaining = proposals.filter((p) => !appliedIds.has(p._uid));
+    setProposals(remaining);
+    if (remaining.length === 0) {
+      setInput("");
+      setAttachedFiles([]);
+      setError("");
+      setSavedNotice("Your Master Profile has been updated successfully.");
+      setEditingIdx(-1);
+      setEditValue("");
     }
   }
 
@@ -487,16 +661,34 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
 
   function handleRejectAll() {
     setProposals([]);
+    setModalOpen(false);
+    setModalError("");
     setEditingIdx(-1);
-    setMessages((prev) => [
-      ...prev,
-      createMsg("assistant", "Discarded those suggestions. Your saved Master Profile was not changed."),
-    ]);
   }
 
+  function handleModalCancel(hadSaved = false) {
+    setProposals([]);
+    setModalOpen(false);
+    setModalError("");
+    setInput("");
+    setAttachedFiles([]);
+    setError("");
+    if (hadSaved) {
+      setSavedNotice("Saved items were kept in your Master Profile.");
+    }
+  }
+
+  const isReviewMode = reviewing || (embedded && proposals.length > 0);
+
   return (
-    <section className={s.box + " " + s.assistant} aria-label="AI Career Assistant">
-      {reviewing || (embedded && proposals.length) ? (
+    <section
+      id="ai-composer-section"
+      data-tour="ai-composer"
+      ref={sectionRef}
+      className={`${isReviewMode ? s.box : s.composerCard} ${s.assistant} ${!isReviewMode ? s.assistantBare : ""}`}
+      aria-label="AI Career Assistant"
+    >
+      {isReviewMode ? (
         <header className={s.reviewHeader}>
           <h1>Please review the extracted information, fill in missing details or make corrections before continuing.</h1>
           <button
@@ -509,131 +701,20 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
           </button>
         </header>
       ) : (
-        <>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Sparkles size={18} />
-              <h2 style={{ margin: 0, fontSize: 18 }}>
-                {returning ? "Update your information" : "Tell us about yourself"}
-              </h2>
-            </div>
-            {canCheck && (
-              <button
-                type="button"
-                className={s.line}
-                style={{ padding: "6px 12px", fontSize: 13 }}
-                disabled={loading}
-                onClick={async () => {
-                  try {
-                    const profile = await loadApproved();
-                    setMessages((prev) => [...prev, createMsg("assistant", summarizeMissing(profile))]);
-                  } catch (err) {
-                    setError(err.message);
-                  }
-                }}
-              >
-                Check Missing Info
-              </button>
-            )}
+        <div className={s.composerTitleRow}>
+          <span className={s.composerIconBadge} aria-hidden="true">
+            <Sparkles size={18} />
+          </span>
+          <div>
+            <h2 className={s.composerHeading}>Update your information</h2>
+            <p className={s.composerSub}>
+              Tell us about your experience, education, skills, or achievements. We&apos;ll organize your information for you to review and approve.
+            </p>
           </div>
-
-          <div className={s.entryOptions} role="group" aria-label="Profile entry options">
-            <button
-              type="button"
-              className={`${s.line} ${entryMode === "text" ? s.entryTabActive : ""}`}
-              aria-pressed={entryMode === "text"}
-              onClick={() => {
-                setEntryMode("text");
-                textareaRef.current?.focus();
-              }}
-              disabled={loading}
-            >
-              <Sparkles size={15} strokeWidth={2} /> Tell us about yourself
-            </button>
-            <button
-              type="button"
-              className={`${s.line} ${entryMode === "upload" ? s.entryTabActive : ""}`}
-              aria-pressed={entryMode === "upload"}
-              onClick={() => {
-                setEntryMode("upload");
-                pdfInputRef.current?.click();
-              }}
-              disabled={loading}
-            >
-              <Upload size={15} strokeWidth={2} /> Upload CV
-            </button>
-            <Link href="/candidate/profile?mode=manual" className={s.line}>
-              <PenLine size={15} strokeWidth={2} /> Manually Enter Data
-            </Link>
-          </div>
-
-          {(messages.length > 0 || loading) && (
-            <div
-              role="log"
-              aria-live="polite"
-              style={{
-                display: "grid",
-                gap: 10,
-                maxHeight: 260,
-                overflowY: "auto",
-                padding: 12,
-                borderRadius: 10,
-                background: "var(--bg-app)",
-                border: "1px solid var(--border-subtle)",
-              }}
-            >
-              {messages.map((m) => (
-                <div
-                  key={m.id}
-                  style={{
-                    justifySelf: m.role === "user" ? "end" : "start",
-                    maxWidth: "88%",
-                    padding: "9px 12px",
-                    borderRadius: 10,
-                    fontSize: 14,
-                    lineHeight: 1.45,
-                    background: m.role === "user" ? "var(--accent-primary)" : "var(--bg-surface)",
-                    color: m.role === "user" ? "#fff" : "var(--text-primary)",
-                    border: m.role === "user" ? "none" : "1px solid var(--border-subtle)",
-                  }}
-                >
-                  {m.role === "assistant" && (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontWeight: 600, fontSize: 12, marginRight: 6 }}>
-                      <Bot size={13} /> AI
-                    </span>
-                  )}
-                  <span>{m.text}</span>
-                  {Array.isArray(m.jobs) && m.jobs.length > 0 && (
-                    <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-                      {m.jobs.map((job) => (
-                        <Link
-                          key={job.id}
-                          href={`/candidate/jobs/${encodeURIComponent(job.id)}`}
-                          className={s.line}
-                          style={{ padding: "8px 10px", fontSize: 13 }}
-                        >
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                            <BriefcaseBusiness size={14} />
-                            <strong>{job.title}</strong> · {job.company} ({job.location || "Remote"})
-                          </span>
-                          <span>View &amp; Tailor →</span>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-              {loading && (
-                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-secondary)" }}>
-                  <LoaderCircle size={14} className={s.spin} /> Analyzing against your Master Profile…
-                </div>
-              )}
-            </div>
-          )}
-        </>
+        </div>
       )}
 
-      {proposals.length > 0 && (
+      {reviewing && proposals.length > 0 && (
         <div
           inert={loading}
           aria-label="Review extracted information"
@@ -665,11 +746,6 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
             />
           ))}
           <div className={s.row}>
-            {!reviewing && !embedded && (
-              <button type="button" onClick={() => router.push("/candidate/profile")}>
-                Review changes
-              </button>
-            )}
             <button type="button" onClick={handleRejectAll}>
               <X size={15} /> Reject All
             </button>
@@ -677,9 +753,56 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
         </div>
       )}
 
+      {jobMatches && (
+        <div className={`auth-message is-success ${s.micAlert}`} role="status">
+          <div className={s.micAlertBody}>
+            <strong>{jobMatches.label}</strong>
+            {jobMatches.jobs.length > 0 && (
+              <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+                {jobMatches.jobs.map((job) => (
+                  <Link
+                    key={job.id}
+                    href={`/candidate/jobs/${encodeURIComponent(job.id)}`}
+                    className={s.entryPill}
+                  >
+                    <BriefcaseBusiness size={14} />
+                    <span>{job.title} · {job.company}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            data-composer-btn="true"
+            className={s.entryPill}
+            onClick={() => setJobMatches(null)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {overLimit && (
         <div className="auth-message is-error" role="alert">
           Your input exceeds the 5,000-word limit. Please shorten your text before continuing.
+        </div>
+      )}
+
+      {micAlert && (
+        <div className={`auth-message is-error ${s.micAlert}`} role="alert">
+          <div className={s.micAlertBody}>
+            <strong>{micAlert.title}</strong>
+            {micAlert.detail && <small>{micAlert.detail}</small>}
+          </div>
+          <div className={s.micAlertActions}>
+            <button type="button" data-composer-btn="true" className={s.entryPill} onClick={handleToggleSpeech}>
+              Retry
+            </button>
+            <button type="button" data-composer-btn="true" className={s.entryPill} onClick={() => setMicAlert(null)}>
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -698,37 +821,78 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
           <span>{savedNotice}</span>
           {!embedded && (
             <span style={{ display: "flex", gap: 10 }}>
-              <Link href="/candidate/resume">Open Resume / CV Builder →</Link>
+              <Link href="/candidate/resume">Open Resume Builder →</Link>
             </span>
           )}
         </div>
       )}
 
-      {!reviewing && !(embedded && proposals.length) && (
-        <form onSubmit={submitText}>
+      {!isReviewMode && (
+        <form onSubmit={submitText} className={s.composerForm}>
+          <input
+            ref={attachInputRef}
+            type="file"
+            multiple
+            accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            style={{ display: "none" }}
+            onChange={(e) => handleAttachFileChange(e, [".txt", ".pdf", ".docx"])}
+          />
           <input
             ref={pdfInputRef}
             type="file"
+            multiple
             accept=".pdf,.docx"
             style={{ display: "none" }}
-            onChange={(e) => handleFileUpload(e, [".pdf", ".docx"])}
+            onChange={(e) => handleAttachFileChange(e, [".pdf", ".docx"])}
           />
-          <input
-            ref={txtInputRef}
-            type="file"
-            accept=".txt,text/plain"
-            style={{ display: "none" }}
-            onChange={(e) => handleFileUpload(e, [".txt"])}
-          />
-          <div className={s.composer}>
+          <div className={`${s.composer} ${s.composerSurface}`}>
+            {attachedFiles.length > 0 && (
+              <div className={s.attachedCards}>
+                {attachedFiles.map((file) => {
+                  const ext = (file.name.split(".").pop() || "FILE").toUpperCase();
+                  const key = `${file.name}:${file.size}`;
+                  return (
+                    <div key={key} className={s.attachedCard} title={file.name}>
+                      <button
+                        type="button"
+                        data-composer-btn="true"
+                        className={s.attachedCardRemove}
+                        aria-label={`Remove ${file.name}`}
+                        onClick={() =>
+                          setAttachedFiles((prev) =>
+                            prev.filter((f) => `${f.name}:${f.size}` !== key)
+                          )
+                        }
+                        disabled={loading}
+                      >
+                        <X size={12} strokeWidth={2.5} />
+                      </button>
+                      <div className={s.attachedCardPreview}>
+                        <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
+                        <span className={s.attachedCardType}>{ext}</span>
+                      </div>
+                      <span className={s.attachedCardName}>{file.name}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             <textarea
               ref={textareaRef}
-              rows={2}
-              className={s.composerTextarea}
+              rows={4}
+              className={s.composerInputArea}
               aria-label="Career information"
               placeholder={PLACEHOLDER}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setInput(next);
+                if (listening) {
+                  speechBaseRef.current = next.trim();
+                  speechFinalRef.current = "";
+                }
+              }}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                   e.preventDefault();
@@ -737,107 +901,119 @@ export default function DashboardChat({ onProfileUpdated, returning, reviewing =
               }}
               disabled={loading}
             />
-            <div className={s.composerBar}>
-              <div className={s.composerLeft}>
-                <div className={s.attachWrap} ref={attachRef}>
-                  <button
-                    type="button"
-                    className={s.iconBtn}
-                    aria-label="Attach document or sample"
-                    aria-expanded={attachOpen}
-                    onClick={() => setAttachOpen((prev) => !prev)}
-                    disabled={loading}
-                  >
-                    <Plus size={18} strokeWidth={2} />
-                  </button>
-                  {attachOpen && (
-                    <div className={s.attachMenu} role="menu">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setAttachOpen(false);
-                          pdfInputRef.current?.click();
-                        }}
-                      >
-                        <Upload size={14} /> Attach PDF
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setAttachOpen(false);
-                          txtInputRef.current?.click();
-                        }}
-                      >
-                        <FileText size={14} /> Attach TXT
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setAttachOpen(false);
-                          setInput(SAMPLE_BACKGROUND);
-                          textareaRef.current?.focus();
-                        }}
-                      >
-                        <Sparkles size={14} /> Use sample information
-                      </button>
-                    </div>
-                  )}
-                </div>
 
-                <label className={s.agentSelectWrap}>
-                  <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
-                  <select
-                    aria-label="AI Agent"
-                    value={agent}
-                    onChange={(e) => setAgent(e.target.value)}
-                    disabled={loading}
-                  >
-                    {AI_AGENTS.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={15} strokeWidth={2} className={s.agentChevron} aria-hidden="true" />
-                </label>
+            <div className={s.composerToolbar}>
+              <div className={s.composerToolbarLeft}>
+                <button
+                  type="button"
+                  data-composer-btn="true"
+                  className={s.attachPillBtn}
+                  title="Attach .txt, .pdf, or .docx"
+                  onClick={() => attachInputRef.current?.click()}
+                  disabled={loading}
+                >
+                  <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Attach File</span>
+                </button>
+
+                <AIProviderPicker
+                  options={availableAgents}
+                  value={agent}
+                  onChange={(nextId) => setAgent(nextId)}
+                  disabled={loading}
+                  ariaLabel="AI Agent"
+                  headerLabel="AI Provider"
+                  placeholder="Auto AI (Recommended)"
+                />
               </div>
 
-              <div className={s.composerRight}>
-                <span className={s.wordCounter} data-tone={wordTone} aria-live="polite">
-                  {words.toLocaleString()} / 5,000 words
-                </span>
-                {speechSupported && (
-                  <button
-                    type="button"
-                    className={s.iconBtn}
-                    data-active={listening ? "true" : undefined}
-                    aria-label={listening ? "Stop voice input" : "Start voice input"}
-                    onClick={handleToggleSpeech}
-                    disabled={loading}
-                  >
-                    {listening ? <MicOff size={17} strokeWidth={2} /> : <Mic size={17} strokeWidth={2} />}
-                  </button>
+              <div className={s.composerActions}>
+                {listening && (
+                  <span className={s.listeningIndicator} aria-live="polite">
+                    <span className={s.listeningDot} aria-hidden="true" />
+                    Listening...
+                  </span>
                 )}
                 <button
-                  type="submit"
-                  className={s.extractBtn}
-                  aria-label="Extract Information"
-                  disabled={loading || !input.trim() || overLimit}
+                  type="button"
+                  data-composer-btn="true"
+                  className={`${s.iconBtn} ${listening ? s.micBtnListening : ""}`}
+                  data-active={listening ? "true" : undefined}
+                  title={listening ? "Stop recording" : "Voice Input"}
+                  aria-label={listening ? "Stop recording" : "Voice Input"}
+                  onClick={handleToggleSpeech}
+                  disabled={loading}
                 >
-                  <span>Extract</span>
+                  {listening ? <MicOff size={18} strokeWidth={2} /> : <Mic size={18} strokeWidth={2} />}
+                </button>
+
+                <button
+                  type="submit"
+                  data-composer-btn="true"
+                  className={s.extractBtn}
+                  title="Extract Information"
+                  aria-label="Extract Information"
+                  disabled={loading || overLimit || (!input.trim() && attachedFiles.length === 0)}
+                >
                   {loading ? (
-                    <LoaderCircle size={16} strokeWidth={2} className={s.spin} />
+                    <LoaderCircle size={20} strokeWidth={2.4} className={s.spin} />
                   ) : (
-                    <ArrowRight size={16} strokeWidth={2} />
+                    <ArrowUp size={22} strokeWidth={2.5} />
                   )}
                 </button>
               </div>
             </div>
           </div>
+
+          {loading && processingPhase && (
+            <div className={s.processingBar} role="status" aria-live="polite">
+              <LoaderCircle size={15} className={s.spin} aria-hidden="true" />
+              <span>{processingPhase}</span>
+            </div>
+          )}
+
+          <div className={s.composerFooterBar}>
+            <div className={s.composerFooterLinks}>
+              <button
+                type="button"
+                data-composer-btn="true"
+                className={`${s.entryPill} ${entryMode === "upload" ? s.entryTabActive : ""}`}
+                aria-pressed={entryMode === "upload"}
+                onClick={() => {
+                  setEntryMode("upload");
+                  pdfInputRef.current?.click();
+                }}
+                disabled={loading}
+              >
+                <Upload size={14} strokeWidth={2} /> Upload Resume
+              </button>
+              <Link href="/candidate/profile?mode=manual" className={s.entryPill}>
+                <PenLine size={14} strokeWidth={2} /> Enter Manually
+              </Link>
+            </div>
+
+            <span
+              className={s.wordCounter}
+              data-active={words > 0 ? "true" : undefined}
+              data-tone={wordTone}
+              aria-live="polite"
+            >
+              {words.toLocaleString()} / 5,000 words
+            </span>
+          </div>
         </form>
+      )}
+
+      {modalOpen && !reviewing && (
+        <DataApprovalModal
+          key={proposals.map((p) => p._uid).join(",")}
+          proposals={proposals}
+          saving={loading}
+          error={modalError}
+          onApproveOne={handleApproveModalOne}
+          onApproveAll={handleApproveModalAll}
+          onCancel={handleModalCancel}
+        />
       )}
     </section>
   );

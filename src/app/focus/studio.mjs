@@ -1,4 +1,4 @@
-import { RESUME_TEMPLATES } from "../../data/resumeTemplates.js";
+import { getResumeTemplateMeta } from "../../data/resumeTemplates.js";
 export const names = {
  professionalSummary:"Summary",workExperience:"Experience",education:"Education",technicalSkills:"Technical skills",
  projects:"Projects",certifications:"Certifications",languages:"Languages",achievements:"Achievements",
@@ -6,21 +6,32 @@ export const names = {
 };
 export const extras=["Career objective","Professional skills","Awards","Research","Teaching experience","Volunteer experience","Professional memberships","Conferences","Courses","Interests","References","Fellowships","Research interests","Custom section"];
 export function styleFor(id,c={}){
- const t=RESUME_TEMPLATES.find(x=>x.id===id)||RESUME_TEMPLATES[0];
- const academic=id.endsWith("double-rule-serif"), technical=t.category==="Technical", executive=t.category==="Executive";
- const serif=academic||executive||/serif|botanical/.test(id);
- return {layout:t.twoColumn?"Double":"Single",side:t.sidebarSide==="left"?"Left":"Right",width:34,
- font:serif?"Georgia":technical?"Verdana":"Arial",size:technical?13:14,weight:400,line:1.4,space:6,gap:16,margin:t.category==="Minimal"?54:40,
- headingSize:16,headings:serif?"Title":"Uppercase",divider:academic?"double":/timeline|monogram/.test(id)?"none":"solid",
- header:/banner|monogram/.test(id)?"Band":/frame/.test(id)?"Box":"Rule",headerAlign:serif?"center":"left",align:"left",
- contact:"Inline",skills:technical?"List":"Inline",date:"Original",bullet:"•",photo:"Right",paperSize:"a4",showPhoto:true,
- accentColor:t.defaultAccent,headingColor:"#162940",ink:"#243549",initials:false,numbers:false,
+ const t=getResumeTemplateMeta(id);
+ const resolvedId=t.id;
+ const academic=t.type==="cv"||resolvedId==="harvard-classic"||resolvedId==="elegant"||resolvedId==="academic-research-cv";
+ const technical=resolvedId==="technical"||resolvedId==="precision-ats"||t.category==="Technical";
+ const serif=t.fontFamily==="Georgia"||resolvedId==="harvard-classic"||resolvedId==="elegant"||resolvedId==="creative"||resolvedId==="academic-research-cv"||resolvedId==="research-scientist-cv";
+ const header=t.headerVariant||(resolvedId==="corporate"||resolvedId==="international-professional-cv"?"Band":resolvedId==="elegant"||resolvedId==="research-scientist-cv"?"Box":"Rule");
+ return {layout:t.twoColumn?"Double":"Single",side:t.sidebarSide==="left"?"Left":"Right",width:resolvedId==="half-tone"||resolvedId==="executive"?36:34,
+ layoutFamily:t.layoutFamily||"classic",
+ font:t.fontFamily||(serif?"Georgia":technical?"Verdana":"Inter, Arial"),size:technical?13:14,weight:400,line:1.4,space:6,gap:15,margin:resolvedId==="minimal"||resolvedId==="traditional"?52:38,
+ headingSize:15.5,headings:serif?"Title":"Uppercase",divider:academic?"double":resolvedId==="minimal"||resolvedId==="pastel"?"none":"solid",
+ header,
+ headerAlign:resolvedId==="harvard-classic"||resolvedId==="academic-research-cv"||resolvedId==="elegant"?"center":"left",align:"left",
+ contact:"Inline",skills:t.twoColumn||technical?"List":"Inline",date:"Original",bullet:"•",photo:t.sidebarSide==="left"?"Left":"Right",paperSize:"a4",showPhoto:t.supportsPhoto&&resolvedId!=="international-professional-cv",
+ accentColor:t.defaultAccent,headingColor:"#162940",ink:"#243549",initials:resolvedId==="minimal"||resolvedId==="polished",numbers:t.type==="cv",
  ...c};
 }
 export function sections(id,p,c){
+ const t=getResumeTemplateMeta(id);
+ const resolvedId=t.id;
  const extra=(p.customResumeSections||[]).map((item,i)=>["custom:"+i,item.sectionTitle||"Custom section"]);
  const labels={...names,...Object.fromEntries(extra)};
- const first=/tech|engineering|geometric/.test(id)?["technicalSkills","projects"]:/executive|masthead|frame-box/.test(id)?["achievements"]:/college|double-rule|timeline/.test(id)?["education","publicationsResearch"]:[];
+ const first=
+   resolvedId==="technical"||resolvedId==="precision-ats"||resolvedId==="research-scientist-cv"?["technicalSkills","projects","workExperience"]:
+   resolvedId==="harvard-classic"||resolvedId==="graduate"||resolvedId==="university-graduate-cv"?["education","workExperience","projects"]:
+   resolvedId==="academic-research-cv"||resolvedId==="teaching-education-cv"?["education","publicationsResearch","workExperience"]:
+   resolvedId==="executive"||resolvedId==="authority"||resolvedId==="contemporary"||resolvedId==="header-ats"?["achievements","workExperience","projects"]:[];
  const keys=[...new Set([...(c.order||[]),"professionalSummary",...first,...Object.keys(labels)])].filter(k=>Object.hasOwn(labels,k)&&k!=="customResumeSections");
  return keys.map(key=>({key,title:c.titles?.[key]||labels[key],hidden:c.hidden?.includes(key),secondary:c.columns?.[key]??["technicalSkills","certifications","languages","additionalInformation","achievements"].includes(key)}));
 }

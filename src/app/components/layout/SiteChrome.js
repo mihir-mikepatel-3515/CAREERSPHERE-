@@ -4,6 +4,7 @@ import { Suspense, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { SiteNotice } from "@/context/Website";
 import Navbar from "./Navbar";
+import Footer from "./Footer";
 import ThemeToggle from "@/app/components/common/ThemeToggle";
 import { scrollAndFocusTarget } from "@/lib/scrollToField";
 import GenerationStatus from "../ai/GenerationStatus";
@@ -55,11 +56,38 @@ function SiteChromeContent({ children }) {
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/resume/");
 
+  const hasPageFooter =
+    pathname === "/" ||
+    pathname === "/about" ||
+    pathname === "/contact" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
+    pathname === "/faq" ||
+    pathname === "/help" ||
+    pathname === "/resources" ||
+    pathname === "/templates" ||
+    pathname === "/jobs" ||
+    pathname === "/cover-letter-examples" ||
+    pathname === "/resume-examples" ||
+    pathname.startsWith("/templates/") ||
+    pathname.startsWith("/jobs/") ||
+    pathname.startsWith("/resume-examples/") ||
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/portfolio/") ||
+    pathname.startsWith("/resume/");
+
+  const showGlobalFooter =
+    pathname !== "/document-print" &&
+    !pathname.startsWith("/candidate") &&
+    !pathname.startsWith("/admin") &&
+    !hasPageFooter;
+
   return (
     <>
       {!hideNavbar && <><Navbar /><SiteNotice /></>}
       {isBareAuthOrPublicRoute && <ThemeToggle className="cs-global-theme-toggle" />}
       {children}
+      {showGlobalFooter && <Footer />}
       {pathname!=="/document-print"&&<><GenerationStatus /><CookieConsent /></>}
     </>
   );

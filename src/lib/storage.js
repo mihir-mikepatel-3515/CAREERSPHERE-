@@ -212,6 +212,71 @@ export function saveApplication(application) {
   };
 }
 
+export function upsertApplication(application) {
+  if (!application?.jobId) {
+    return {
+      success: false,
+      message: "Job information is missing.",
+      application: null,
+      applications: getApplications(),
+      updated: false,
+    };
+  }
+
+  const applications = getApplications();
+  const targetIndex = applications.findIndex(
+    (item) =>
+      String(item.jobId) === String(application.jobId) ||
+      (application.id && String(item.id) === String(application.id))
+  );
+
+  if (targetIndex === -1) {
+    const created = saveApplication(application);
+    return { ...created, updated: false };
+  }
+
+  const existing = applications[targetIndex];
+  const now = new Date().toISOString();
+  const nextStatus = application.status || existing.status || "Application Opened";
+  const nextAppliedAt =
+    confirmedDate(existing) ||
+    (isConfirmedStatus(nextStatus) ? application.appliedAt || now : null);
+
+  const updatedRecord = {
+    ...existing,
+    ...application,
+    id: existing.id,
+    jobId: existing.jobId,
+    candidateId: existing.candidateId || getCurrentMember()?.id,
+    status: nextStatus,
+    appliedAt: nextAppliedAt,
+    updatedAt: now,
+    timeline: [
+      ...(Array.isArray(existing.timeline) ? existing.timeline : []),
+      {
+        status: nextStatus,
+        date: now,
+        note: application.note || application.notes || `Application updated (${nextStatus}).`,
+      },
+    ],
+  };
+
+  const updated = applications.map((item, idx) =>
+    idx === targetIndex ? updatedRecord : item
+  );
+  const success = writeStorage(getStorageKey(APPLICATIONS_KEY), updated);
+
+  return {
+    success,
+    message: success
+      ? "Your application record has been updated."
+      : "Unable to update your application in this browser.",
+    application: success ? updatedRecord : existing,
+    applications: success ? updated : applications,
+    updated: true,
+  };
+}
+
 export function updateApplicationStatus(applicationId, nextStatus, note = "") {
   const applications = getApplications();
   const targetIndex = applications.findIndex(

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { MotionConfig, motion } from "motion/react";
 
-const EASE_OUT = [0.16, 1, 0.3, 1];
+const EASE_ROYAL = [0.22, 1, 0.36, 1];
 
 export function MotionProvider({ children }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
@@ -15,7 +15,7 @@ export function MotionFadeIn({ children, className = "", delay = 0, y = 10 }) {
       className={className}
       initial={{ opacity: 0, y }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, delay, ease: EASE_OUT }}
+      transition={{ duration: 0.28, delay, ease: EASE_ROYAL }}
     >
       {children}
     </motion.div>
@@ -26,10 +26,10 @@ export function MotionReveal({ children, className = "", delay = 0 }) {
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 10 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.28, delay, ease: EASE_OUT }}
+      transition={{ duration: 0.28, delay, ease: EASE_ROYAL }}
     >
       {children}
     </motion.div>
@@ -42,7 +42,7 @@ export function MotionStaggerItem({ children, className = "", index = 0 }) {
       className={className}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, delay: Math.min(index * 0.035, 0.28), ease: EASE_OUT }}
+      transition={{ duration: 0.24, delay: Math.min(index * 0.03, 0.24), ease: EASE_ROYAL }}
     >
       {children}
     </motion.div>

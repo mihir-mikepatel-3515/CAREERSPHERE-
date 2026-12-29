@@ -1,4 +1,4 @@
-import { AIServiceError, providerHttpError } from "./aiErrors";
+import { AIServiceError, providerHttpError } from "./aiErrors.js";
 
 export async function fetchProviderJson(providerName, url, options) {
   let response;

@@ -11,21 +11,45 @@ function getModelCache() {
   return globalThis.__careerSphereAIModelCache;
 }
 
-export async function getProviderModels(providerId, { refresh = false } = {}) {
+export async function getProviderModels(providerId, { refresh = false, compatibleOnly = false } = {}) {
   const cache = getModelCache();
   const cached = cache.get(providerId);
 
-  if (providerId !== "ollama" && !refresh && cached && Date.now() - cached.loadedAt < MODEL_CACHE_MS) {
-    return cached.models;
+  let entry = cached;
+  if (providerId === "ollama" || refresh || !cached || Date.now() - cached.loadedAt >= MODEL_CACHE_MS) {
+    try {
+      const models = await listProviderModels(providerId, { includeAll: true });
+      entry = { models, loadedAt: Date.now(), stale: false };
+      cache.set(providerId, entry);
+    } catch (err) {
+      if (cached?.models?.length) {
+        entry = { ...cached, stale: true };
+        cache.set(providerId, entry);
+      } else {
+        throw err;
+      }
+    }
   }
 
-  const models = await listProviderModels(providerId);
-  cache.set(providerId, { models, loadedAt: Date.now() });
-  return models;
+  const list = entry?.models || [];
+  return compatibleOnly ? list.filter((m) => m.compatible !== false && m.textGeneration !== false) : list;
+}
+
+export function getProviderCatalogMeta(providerId) {
+  const cached = getModelCache().get(providerId);
+  if (!cached) return { loadedAt: null, stale: false, totalCount: 0, compatibleCount: 0 };
+  const totalCount = cached.models?.length || 0;
+  const compatibleCount = (cached.models || []).filter((m) => m.compatible !== false && m.textGeneration !== false).length;
+  return {
+    loadedAt: cached.loadedAt ? new Date(cached.loadedAt).toISOString() : null,
+    stale: Boolean(cached.stale),
+    totalCount,
+    compatibleCount,
+  };
 }
 
 export async function resolveProviderModel(providerId, requestedModel, feature) {
-  const models = await getProviderModels(providerId);
+  const models = await getProviderModels(providerId, { compatibleOnly: true });
   if (!models.length) {
     throw new AIServiceError(
       "No text-generation models are currently available for this provider.",
@@ -40,7 +64,7 @@ export async function resolveProviderModel(providerId, requestedModel, feature) 
     const match = models.find((item) => item.id === requested);
     if (!match) {
       throw new AIServiceError(
-        "The selected model is not available for this provider account. Refresh the model list and choose another model.",
+        "The selected model is not available or is incompatible with text generation. Refresh the model list and choose another model.",
         { code: "unsupported_model", status: 400 }
       );
     }

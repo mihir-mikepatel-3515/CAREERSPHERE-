@@ -4,7 +4,7 @@ import Footer from "@/app/components/layout/Footer";
 export const metadata = {
   title: "Frequently Asked Questions",
   description:
-    "Common questions about CareerSphere Resume Builder, CV Builder, PDF exports, and Job Search.",
+    "Common questions about CareerSphere Resume Builder, PDF exports, and Job Search.",
 };
 
 const FAQS = [
@@ -18,7 +18,7 @@ const FAQS = [
   },
   {
     q: "How do I download my Resume or CV as a PDF?",
-    a: "Open your document in the Resume Builder, CV Builder, or Dashboard My Documents section and click Download PDF to print or save a clean A4 PDF.",
+    a: "Open your document in the Resume Builder or Dashboard My Documents section and click Download PDF to print or save a clean A4 PDF.",
   },
   {
     q: "Where do my saved resumes and CVs appear?",
@@ -38,7 +38,7 @@ export default function FaqPage() {
           <span className="section-eyebrow">FAQ</span>
           <h1>Frequently Asked Questions</h1>
           <p>
-            Clear answers about CareerSphere&apos;s Resume Builder, CV Builder,
+            Clear answers about CareerSphere&apos;s Resume Builder,
             and Job Search tools.
           </p>
         </div>

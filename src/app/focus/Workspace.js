@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Bookmark,
   ChevronRight,
   LayoutDashboard,
   FileText,
@@ -14,6 +15,7 @@ import {
   Settings,
   Eye,
   Pencil,
+  Play,
   Trash2,
   PlusCircle,
 } from "lucide-react";
@@ -31,26 +33,33 @@ import { getCurrentMember } from "@/lib/memberAuth";
 import { forPrint } from "./document.mjs";
 import { useAuth } from "@/context/AuthContext";
 import DashboardChat, { ReviewContext } from "./DashboardChat";
+import OnboardingWizard from "../components/onboarding/OnboardingWizard";
+import GuidedTour from "../components/onboarding/GuidedTour";
+import {
+  persistOnboardingState,
+  readOnboardingState,
+  shouldAutoLaunchOnboarding,
+} from "@/lib/onboardingState";
 import s from "./Focus.module.css";
 
 const navigation = [
   ["dashboard", "Dashboard", LayoutDashboard],
-  ["resume", "Resume / CV Builder", FileText],
+  ["resume", "Resume Builder", FileText],
   ["cover-letters", "Cover Letters", Mail],
   ["portfolio", "Online Portfolio", Globe],
-  ["documents","Saved Documents",FileText],
   ["jobs", "Jobs", BriefcaseBusiness],
+  ["documents", "Saved Documents", Bookmark],
   ["settings", "Settings", Settings],
 ];
 
 const ROUTE_LABELS = {
   dashboard: "Dashboard",
   profile: "Master Profile",
-  resume: "Resume / CV Builder",
-  cv: "Resume / CV Builder",
+  resume: "Resume Builder",
+  cv: "Resume Builder",
   "cover-letters": "Cover Letters",
   portfolio: "Online Portfolio",
-  jobs: "Find My Job",
+  jobs: "Jobs",
   applications: "Applications",
   documents: "Saved Documents",
   "saved-jobs": "Saved Jobs",
@@ -73,7 +82,7 @@ function buildBreadcrumbSegments(pathname, searchParams) {
     .filter(Boolean);
   const sub = parts.slice(1); // strip "candidate"
   if (!sub.length || sub[0] === "dashboard") {
-    return [{ label: "Dashboard", href: "/candidate/dashboard", current: true }];
+    return [];
   }
 
   const segments = [{ label: "Dashboard", href: "/candidate/dashboard", current: false }];
@@ -83,7 +92,7 @@ function buildBreadcrumbSegments(pathname, searchParams) {
     const hasId = Boolean(searchParams?.get("id"));
     const hasTemplate = Boolean(searchParams?.get("template"));
     segments.push({
-      label: "Resume / CV Builder",
+      label: "Resume Builder",
       href: "/candidate/resume",
       current: !hasId && !hasTemplate,
     });
@@ -107,7 +116,7 @@ function buildBreadcrumbSegments(pathname, searchParams) {
   }
 
   if (section === "jobs") {
-    segments.push({ label: "Find My Job", href: "/candidate/jobs", current: sub.length === 1 });
+    segments.push({ label: "Jobs", href: "/candidate/jobs", current: sub.length === 1 });
     if (sub[1] === "preferences") {
       segments.push({ label: "Preferences", href: null, current: true });
     } else if (sub.length >= 2) {
@@ -184,20 +193,21 @@ function CandidateBreadcrumbInner() {
   }
 
   const segments = buildBreadcrumbSegments(pathname, searchParams);
+  if (isDashboard || segments.length <= 1) {
+    return null;
+  }
 
   return (
     <div className={s.breadcrumbBar}>
-      {!isDashboard && (
-        <button
-          type="button"
-          className={s.backBtn}
-          aria-label="Go back"
-          title="Go back"
-          onClick={handleBack}
-        >
-          <ArrowLeft size={16} />
-        </button>
-      )}
+      <button
+        type="button"
+        className={s.backBtn}
+        aria-label="Go back"
+        title="Go back"
+        onClick={handleBack}
+      >
+        <ArrowLeft size={16} />
+      </button>
       <nav aria-label="Breadcrumb" className={s.breadcrumbNav}>
         <ol className={s.breadcrumbList}>
           {segments.map((seg, idx) => (
@@ -222,7 +232,7 @@ function CandidateBreadcrumbInner() {
 
 function CandidateBreadcrumb() {
   return (
-    <Suspense fallback={<div className={s.breadcrumbBar} style={{ minHeight: 36 }} />}>
+    <Suspense fallback={null}>
       <CandidateBreadcrumbInner />
     </Suspense>
   );
@@ -355,6 +365,7 @@ function MemberWorkspace({ children }) {
             <Link
               key={id}
               href={"/candidate/" + id}
+              data-tour={`nav-${id}`}
               aria-current={group === id ? "page" : undefined}
             >
               <Icon size={18} />
@@ -406,10 +417,54 @@ export default function Library() {
   const [materials, setMaterials] = useState({});
   const [apps, setApps] = useState([]);
   const [displayName, setDisplayName] = useState("");
+  const router = useRouter();
   const [profile, setProfile] = useState(null);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const [onboardingState, setOnboardingState] = useState(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showTour, setShowTour] = useState(false);
   const dialogRef = useRef(null);
+  const composerSectionRef = useRef(null);
+  const searchParams = useSearchParams();
+
+  function scrollToComposer() {
+    const target = composerSectionRef.current || document.getElementById("ai-composer-section");
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function getFirstMissingSection(currentProfile) {
+    const p = currentProfile || {};
+    const info = p.personalInfo || {};
+    if (!info.fullName?.trim() || !info.email?.trim() || !info.mobile?.trim() || !(info.location?.trim() || info.city?.trim())) {
+      return "personal-information";
+    }
+    if (!String(p.professionalSummary || p.summary || "").trim()) {
+      return "professional-summary";
+    }
+    if (!Array.isArray(p.workExperience) || p.workExperience.length === 0) {
+      return "work-experience";
+    }
+    if (!Array.isArray(p.education) || p.education.length === 0) {
+      return "education";
+    }
+    if ((!Array.isArray(p.technicalSkills) || p.technicalSkills.length === 0) && (!Array.isArray(p.softSkills) || p.softSkills.length === 0)) {
+      return "technical-skills";
+    }
+    if (!Array.isArray(p.projects) || p.projects.length === 0) {
+      return "projects";
+    }
+    if (!Array.isArray(p.certifications) || p.certifications.length === 0) {
+      return "certifications";
+    }
+    return "additional-information";
+  }
+
+  function handleCheckMissingInfo() {
+    const latest = getProfileData() || profile;
+    const firstMissing = getFirstMissingSection(latest);
+    router.push(`/candidate/profile?mode=manual&section=${encodeURIComponent(firstMissing)}&missing=true`);
+  }
 
   const refresh = useCallback(() => {
     try {
@@ -456,6 +511,25 @@ export default function Library() {
     }
   }, [previewDoc]);
 
+  useEffect(() => {
+    if (!profile || !docs) return;
+    const member = getCurrentMember();
+    const state = readOnboardingState(member?.id);
+    const pct = getProfileCompletionDetails(profile)?.percentage || 0;
+    const replay = searchParams?.get("replayTour") === "1";
+    queueMicrotask(() => {
+      setOnboardingState(state);
+      if (replay) {
+        setShowOnboarding(false);
+        setShowTour(true);
+        return;
+      }
+      if (shouldAutoLaunchOnboarding({ state, progressPercentage: pct, hasDocs: docs.length > 0 })) {
+        setShowOnboarding(true);
+      }
+    });
+  }, [profile, docs, searchParams]);
+
   function docHref(doc, extra = "") {
     const isCv = doc.kind === "cv" || doc.resumeFormat === "academic-cv";
     return `/candidate/${isCv ? "cv" : "resume"}?id=${encodeURIComponent(doc.id)}${extra}`;
@@ -468,234 +542,305 @@ export default function Library() {
   }
 
   const progress = profile && getProfileCompletionDetails(profile);
+  const memberId = getCurrentMember()?.id;
+  const firstName = String(displayName || "").trim().split(/\s+/)[0] || "";
+  const isReturning = Boolean(progress?.percentage || profile?.updatedAt || docs?.length);
+  const recentDocs = Array.isArray(docs) ? docs.slice(0, 3) : [];
+  const recentApps = Array.isArray(apps) ? apps.slice(0, 3) : [];
+
   return (
     <div className={s.wrap}>
-      <div>
-        <h1>Welcome back{displayName ? `, ${displayName}` : ""}</h1>
-      </div>
-      {progress && docs && (
-        <Journey
-          progress={progress}
-          profile={profile}
-          docs={docs}
-          coverLetters={materials.coverLetters || []}
-          portfolios={materials.portfolios || []}
+      {/* 1. Welcome Header */}
+      <header className={`${s.welcomeHeader} ${s.dashSection} ${s.dashSection1}`}>
+        <div className={s.welcomeTitleWrap}>
+          <h1 className={s.welcomeTitle}>
+            {isReturning
+              ? `Welcome back${firstName ? `, ${firstName}` : ""}!`
+              : `Welcome to CareerSphere${firstName ? `, ${firstName}` : ""}!`}
+          </h1>
+          <p className={s.welcomeSub}>Your next career opportunity starts here.</p>
+        </div>
+        <button
+          type="button"
+          className={s.tourBtn}
+          onClick={() => {
+            setShowOnboarding(false);
+            setShowTour(true);
+          }}
+        >
+          <Play size={14} aria-hidden="true" />
+          Guided Tour
+        </button>
+      </header>
+
+      {showOnboarding && (
+        <OnboardingWizard
+          memberId={memberId}
+          initialState={onboardingState}
+          onComplete={(next) => {
+            setOnboardingState(next || readOnboardingState(memberId));
+            setShowOnboarding(false);
+            const cur = next || readOnboardingState(memberId);
+            if (!cur.tour_completed && !cur.tour_skipped) {
+              setShowTour(true);
+            }
+          }}
+          onSkip={(next) => {
+            setOnboardingState(next || readOnboardingState(memberId));
+            setShowOnboarding(false);
+            const cur = next || readOnboardingState(memberId);
+            if (!cur.tour_completed && !cur.tour_skipped) {
+              setShowTour(true);
+            }
+          }}
         />
       )}
-      <DashboardChat onProfileUpdated={refresh} returning={Boolean(progress?.percentage || profile?.updatedAt)} />
+      <GuidedTour
+        open={showTour && !showOnboarding}
+        progressPercentage={progress?.percentage || 0}
+        onClose={() => setShowTour(false)}
+        onComplete={() => {
+          void persistOnboardingState({ tour_completed: true }, memberId);
+        }}
+        onSkip={() => {
+          void persistOnboardingState({ tour_skipped: true }, memberId);
+        }}
+      />
 
-      <section id="my-documents" className={s.box} aria-label="My Documents">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>My Documents</h2>
-          {docs?.length > 0 && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link href="/candidate/resume" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
-              + New Resume
-            </Link>
-            <Link href="/candidate/resume?kind=cv" className={s.line} style={{ padding: "6px 12px", fontSize: 13 }}>
-              + New CV
-            </Link>
-          </div>}
+      {/* 2. Update Your Information — Primary AI Composer */}
+      <div className={`${s.dashSection} ${s.dashSection2}`}>
+        <DashboardChat
+          sectionRef={composerSectionRef}
+          onProfileUpdated={refresh}
+          returning={isReturning}
+        />
+      </div>
+
+      {/* 3. Your Career Journey */}
+      {progress && docs && (
+        <div className={`${s.dashSection} ${s.dashSection3}`}>
+          <Journey
+            progress={progress}
+            profile={profile}
+            docs={docs}
+            coverLetters={materials.coverLetters || []}
+            portfolios={materials.portfolios || []}
+            onCompleteProfile={scrollToComposer}
+            onCheckMissingInfo={handleCheckMissingInfo}
+          />
         </div>
+      )}
 
-        {!docs ? (
-          <p>Loading documents…</p>
-        ) : !docs.length ? (
-          <Empty icon={FileText} href={progress?.resumeUnlocked ? "/candidate/resume" : "/candidate/profile"}
-            action={progress?.resumeUnlocked ? "Create a resume" : "Build Master Profile"}>
-            {progress?.resumeUnlocked ? "Turn your approved profile into a document you can edit and download." : "Reach 50% profile completion to start a resume or CV."}
-          </Empty>
-        ) : (
-          <div style={{ display: "grid", gap: 10 }}>
-            {docs.map((doc) => {
-              const isCv = doc.kind === "cv" || doc.resumeFormat === "academic-cv";
-              return (
-                <article
-                  key={doc.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
-                    gap: 12,
-                    padding: "12px 14px",
-                    borderRadius: 10,
-                    border: "1px solid var(--border-subtle)",
-                    background: "var(--bg-app)",
-                  }}
-                >
-                  <div style={{ display: "grid", gap: 3 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <strong>{doc.title || (isCv ? "Untitled CV" : "Untitled Resume")}</strong>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 700,
-                          padding: "2px 8px",
-                          borderRadius: 999,
-                          background: "color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface))",
-                          color: "var(--accent-primary)",
-                        }}
-                      >
-                        {isCv ? "CV" : "Resume"}
-                      </span>
+      {/* 4 & 5. My Documents and Application History (2-column balanced grid) */}
+      <div className={`${s.bottomGrid} ${s.dashSection} ${s.dashSection4}`}>
+        <section id="my-documents" className={s.bottomCard} aria-label="My Documents">
+          <div className={s.bottomCardHead}>
+            <h2>My Documents</h2>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {docs?.length > 0 && (
+                <Link href="/candidate/resume" className={s.line} style={{ padding: "5px 10px", fontSize: 12.5 }}>
+                  + New Resume
+                </Link>
+              )}
+              <Link href="/candidate/documents" className={s.line} style={{ padding: "5px 10px", fontSize: 12.5 }}>
+                View All Documents
+              </Link>
+            </div>
+          </div>
+
+          {!docs ? (
+            <p style={{ margin: 0, color: "var(--text-muted)" }}>Loading documents…</p>
+          ) : !recentDocs.length ? (
+            <Empty
+              icon={FileText}
+              href={progress?.resumeUnlocked ? "/candidate/resume" : "/candidate/profile"}
+              action={progress?.resumeUnlocked ? "Create a resume" : "Build Master Profile"}
+            >
+              {progress?.resumeUnlocked
+                ? "Turn your approved profile into an ATS-ready resume."
+                : "Reach 50% profile completion to create your first resume."}
+            </Empty>
+          ) : (
+            <div style={{ display: "grid", gap: 10 }}>
+              {recentDocs.map((doc) => {
+                const isCv = doc.kind === "cv" || doc.resumeFormat === "academic-cv";
+                return (
+                  <article key={doc.id} className={s.itemRow}>
+                    <div style={{ display: "grid", gap: 2 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <strong>{doc.title || "Untitled Resume"}</strong>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: 999,
+                            background: "color-mix(in srgb, var(--accent-primary) 12%, var(--bg-surface))",
+                            color: "var(--accent-primary)",
+                          }}
+                        >
+                          {isCv ? "CV" : "Resume"}
+                        </span>
+                      </div>
+                      <small style={{ color: "var(--text-secondary)" }}>
+                        Updated {formatDate(doc.updatedAt)}
+                      </small>
                     </div>
-                    <small style={{ color: "var(--text-secondary)" }}>
-                      Last modified: {formatDate(doc.updatedAt)}
-                    </small>
-                  </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      className={s.line}
-                      style={{ padding: "6px 10px", fontSize: 13 }}
-                      onClick={() => setPreviewDoc(doc)}
-                    >
-                      <Eye size={14} /> Preview
-                    </button>
-                    <Link
-                      href={docHref(doc)}
-                      className={s.line}
-                      style={{ padding: "6px 10px", fontSize: 13 }}
-                    >
-                      <Pencil size={14} /> Edit
-                    </Link>
-                    <button type="button" className={s.line} onClick={() => {
-                      duplicateResumeVersion(doc.id);
-                      refresh();
-                    }}>Duplicate</button>
-                    <DownloadPdf doc={doc} />
-                    {confirmDeleteId === doc.id ? (
-                      <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                        <button
-                          type="button"
-                          className={s.primary}
-                          style={{ padding: "6px 10px", fontSize: 12, background: "#dc2626", borderColor: "#dc2626" }}
-                          onClick={() => handleDelete(doc.id)}
-                        >
-                          Confirm Delete
-                        </button>
-                        <button
-                          type="button"
-                          style={{ padding: "6px 8px", fontSize: 12 }}
-                          onClick={() => setConfirmDeleteId("")}
-                        >
-                          Cancel
-                        </button>
-                      </span>
-                    ) : (
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <button
                         type="button"
                         className={s.line}
-                        style={{ padding: "6px 10px", fontSize: 13 }}
-                        onClick={() => setConfirmDeleteId(doc.id)}
+                        style={{ padding: "5px 10px", fontSize: 12.5 }}
+                        onClick={() => setPreviewDoc(doc)}
                       >
-                        <Trash2 size={14} /> Delete
+                        <Eye size={13} /> Preview
                       </button>
+                      <Link
+                        href={docHref(doc)}
+                        className={s.line}
+                        style={{ padding: "5px 10px", fontSize: 12.5 }}
+                      >
+                        <Pencil size={13} /> Edit
+                      </Link>
+                      <DownloadPdf doc={doc} />
+                      {confirmDeleteId === doc.id ? (
+                        <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                          <button
+                            type="button"
+                            className={s.primary}
+                            style={{ padding: "5px 9px", fontSize: 12, background: "#dc2626", borderColor: "#dc2626" }}
+                            onClick={() => handleDelete(doc.id)}
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            style={{ padding: "5px 8px", fontSize: 12 }}
+                            onClick={() => setConfirmDeleteId("")}
+                          >
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={s.line}
+                          aria-label={`Delete ${doc.title || "document"}`}
+                          style={{ padding: "5px 9px", fontSize: 12.5 }}
+                          onClick={() => setConfirmDeleteId(doc.id)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section id="application-history" className={s.bottomCard} aria-label="Application History">
+          <div className={s.bottomCardHead}>
+            <h2>Application History · {completedCount(apps)} completed</h2>
+            <Link href="/candidate/applications" className={s.line} style={{ padding: "5px 10px", fontSize: 12.5 }}>
+              View All Applications
+            </Link>
+          </div>
+
+          {!recentApps.length ? (
+            <Empty icon={BriefcaseBusiness} href="/candidate/jobs" action="Find jobs">
+              Choose a role to prepare your application and track it here.
+            </Empty>
+          ) : (
+            <div style={{ display: "grid", gap: 10 }}>
+              {recentApps.map((app) => (
+                <article key={app.id} className={s.itemRow}>
+                  <div style={{ display: "grid", gap: 2 }}>
+                    <strong>{app.jobTitle || "Job Application"}</strong>
+                    <small style={{ color: "var(--text-secondary)" }}>
+                      {app.company || "Employer"}{app.location ? ` · ${app.location}` : ""} · {formatDate(app.updatedAt)}
+                    </small>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <select
+                      aria-label={`Application status for ${app.jobTitle || "job"}`}
+                      value={app.status || "Saved"}
+                      onChange={(e) => {
+                        updateApplicationStatus(app.id, e.target.value);
+                        refresh();
+                      }}
+                      style={{ width: "auto", padding: "5px 9px", fontSize: 12.5 }}
+                    >
+                      {APPLICATION_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                    {app.jobId && !String(app.jobId).startsWith("EXT-") && (
+                      <Link
+                        href={`/candidate/jobs/${encodeURIComponent(app.jobId)}`}
+                        className={s.line}
+                        style={{ padding: "5px 9px", fontSize: 12.5 }}
+                      >
+                        View details
+                      </Link>
                     )}
                   </div>
                 </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section id="application-history" className={s.box} aria-label="Application History">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Application History · {completedCount(apps)} completed</h2>
-          {apps.length > 0 && <Link href="/candidate/applications" className={s.line}>View applications →</Link>}
-        </div>
-
-        {!apps.length ? (
-          <Empty icon={BriefcaseBusiness} href="/candidate/jobs" action="Find jobs">Choose a role to prepare your application and track it here.</Empty>
-        ) : (
-          <div style={{ display: "grid", gap: 10 }}>
-            {apps.map((app) => (
-              <article
-                key={app.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: 10,
-                  padding: "10px 14px",
-                  borderRadius: 10,
-                  border: "1px solid var(--border-subtle)",
-                  background: "var(--bg-app)",
-                }}
-              >
-                <div style={{ display: "grid", gap: 2 }}>
-                  <strong>{app.jobTitle || "Job Application"}</strong>
-                  <small style={{ color: "var(--text-secondary)" }}>
-                    {app.company || "Employer"}{app.location ? ` · ${app.location}` : ""} · Updated {formatDate(app.updatedAt)}
-                  </small>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <select
-                    aria-label={`Application status for ${app.jobTitle || "job"}`}
-                    value={app.status || "Saved"}
-                    onChange={(e) => {
-                      updateApplicationStatus(app.id, e.target.value);
-                      refresh();
-                    }}
-                    style={{ width: "auto", padding: "6px 10px", fontSize: 13 }}
-                  >
-                    {APPLICATION_STATUS_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
-                  {app.resumeId && (
-                    <Link
-                      href={`/candidate/${app.documentType === "CV" ? "cv" : "resume"}?id=${encodeURIComponent(app.resumeId)}`}
-                      className={s.line}
-                      style={{ padding: "6px 10px", fontSize: 13 }}
-                    >
-                      Open Document
-                    </Link>
-                  )}
-                  {app.jobId && !String(app.jobId).startsWith("EXT-") && (
-                    <Link
-                      href={`/candidate/jobs/${encodeURIComponent(app.jobId)}`}
-                      className={s.line}
-                      style={{ padding: "6px 10px", fontSize: 13 }}
-                    >
-                      View Job
-                    </Link>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
 
       {previewDoc && (
         <dialog
           ref={dialogRef}
           closedby="any"
           onClose={() => setPreviewDoc(null)}
+          onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
           aria-label="Document preview"
           style={{
             margin: "auto",
             width: "min(840px, 95vw)",
             maxHeight: "92dvh",
-            borderRadius: 12,
+            borderRadius: 20,
             border: "1px solid var(--border-subtle)",
             background: "var(--bg-surface)",
             color: "var(--text-primary)",
-            padding: 16,
+            boxShadow: "0 20px 50px rgba(15, 23, 42, 0.16)",
+            padding: 24,
+            position: "relative",
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <strong>{previewDoc.title || "Document Preview"}</strong>
-            <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, gap: 12 }}>
+            <strong style={{ fontSize: 18, fontWeight: 700 }}>{previewDoc.title || "Document Preview"}</strong>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <Link href={docHref(previewDoc)} className={s.primary} style={{ padding: "6px 12px" }}>
                 Edit Document
               </Link>
-              <button type="button" onClick={() => dialogRef.current?.close()}>
-                Close
+              <button
+                type="button"
+                aria-label="Close"
+                title="Close"
+                onClick={() => dialogRef.current?.close()}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: "50%",
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--text-secondary)",
+                  fontSize: 20,
+                  lineHeight: 1,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                }}
+              >
+                ×
               </button>
             </div>
           </div>

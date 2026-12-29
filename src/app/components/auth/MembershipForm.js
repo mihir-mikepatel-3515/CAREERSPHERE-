@@ -103,7 +103,8 @@ function MembershipFormContent({ mode = "register" }) {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [error, setError] = useState(() => oauthErrorParam);
+  const [error, setError] = useState("");
+  const [googleError, setGoogleError] = useState(() => oauthErrorParam);
   const [confirmationEmail, setConfirmationEmail] = useState("");
   const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -113,6 +114,7 @@ function MembershipFormContent({ mode = "register" }) {
   async function handleGoogleAuth() {
     if (googleLoading || loading) return;
     setError("");
+    setGoogleError("");
     setGoogleLoading(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -124,14 +126,34 @@ function MembershipFormContent({ mode = "register" }) {
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`;
       const { data, error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo },
+        options: { redirectTo, skipBrowserRedirect: true },
       });
       if (oauthErr || !data?.url) {
         throw new Error(oauthErr?.message || "Unable to start Google sign-in right now.");
       }
+
+      // Verify Supabase accepts the OAuth request before navigating away so provider errors stay inline.
+      try {
+        const probe = await fetch(data.url, { method: "GET", redirect: "manual" });
+        if (!probe.ok && probe.type !== "opaqueredirect" && !(probe.status >= 300 && probe.status < 400)) {
+          const payload = await probe.json().catch(() => null);
+          const rawMsg = payload?.msg || payload?.error_description || payload?.message || "";
+          if (/provider is not enabled/i.test(rawMsg)) {
+            throw new Error("Google sign-in is not enabled in Supabase yet. Configure Google Client ID & Secret in Supabase Auth.");
+          }
+          throw new Error(rawMsg || "Unable to start Google sign-in right now.");
+        }
+      } catch (probeErr) {
+        // Network/CORS errors on redirect mean the browser should follow the OAuth URL directly.
+        if (probeErr instanceof Error && !/fetch|network|cors/i.test(probeErr.message)) {
+          throw probeErr;
+        }
+      }
+
+      window.location.assign(data.url);
     } catch (err) {
       const msg = err?.message || "Unable to start Google sign-in.";
-      setError(msg);
+      setGoogleError(msg);
       toast.error(msg);
       setGoogleLoading(false);
     }
@@ -348,6 +370,11 @@ function MembershipFormContent({ mode = "register" }) {
                   )}
                   <span>{googleLoading ? "Connecting to Google..." : "Continue with Google"}</span>
                 </button>
+                {googleError && (
+                  <div className="auth-message is-error" role="alert" style={{ marginTop: 10 }}>
+                    {googleError}
+                  </div>
+                )}
                 <div className="auth-divider" role="separator">
                   <span>or</span>
                 </div>

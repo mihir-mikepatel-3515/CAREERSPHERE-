@@ -35,7 +35,7 @@
 .status {
   position: fixed;
   inset: auto 16px 16px auto;
-  z-index: 9999;
+  z-index: var(--z-toast, 120);
   max-width: calc(100vw - 32px);
 }
 .status progress {

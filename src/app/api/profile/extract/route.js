@@ -12,7 +12,19 @@ const MAX_WORDS = 5000;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_JSON_BODY_LENGTH = 512 * 1024;
 const MAX_PROPOSALS = 100;
-const SUPPORTED_PROVIDERS = new Set(["", "gemini", "groq", "openai", "rules", "ollama"]);
+const SUPPORTED_PROVIDERS = new Set([
+  "",
+  "gemini",
+  "groq",
+  "openai",
+  "anthropic",
+  "openrouter",
+  "xai",
+  "deepseek",
+  "mistral",
+  "rules",
+  "ollama",
+]);
 
 function countWords(text) {
   return typeof text === "string" && text.trim() ? text.trim().split(/\s+/).length : 0;
@@ -31,7 +43,8 @@ class CareerSphereError extends Error {
 
 
 const ALLOWED_PATHS = new Set([
-  "personalInfo.city", "personalInfo.country", "personalInfo.nationality", "personalInfo.gender",
+  "personalInfo.city", "personalInfo.state", "personalInfo.country", "personalInfo.countryCode",
+  "personalInfo.nationality", "personalInfo.gender",
   "personalInfo.fullName",
   "personalInfo.email",
   "personalInfo.mobile",
@@ -39,6 +52,10 @@ const ALLOWED_PATHS = new Set([
   "personalInfo.address",
   "personalInfo.dateOfBirth",
   "personalInfo.headline",
+  "personalInfo.linkedin",
+  "personalInfo.github",
+  "personalInfo.portfolio",
+  "personalInfo.website",
   "professionalHeadline",
   "professionalSummary",
   "workExperience",
@@ -74,17 +91,21 @@ and convert it into profile suggestions.
 IMPORTANT RULES:
 1. Never invent names, employers, dates, degrees, skills, achievements,
    certifications, job titles, or other facts.
-2. Only extract information explicitly stated or clearly supported by
-   the user's text.
-3. Do not turn career interests into work experience or proven skills.
-4. Do not assume that studying a subject means the user has professional
-   experience in that subject.
-5. Preserve the user's original meaning.
-6. If a date, qualification, employer, or other fact is unclear, do not
-   guess. Explain the uncertainty in the proposal.
-7. Do not create DELETE suggestions just because information is absent.
-8. Do not create duplicate suggestions for the same fact.
-9. Return only valid JSON. Do not include Markdown or explanations outside JSON.
+2. Extract EVERY relevant detail explicitly stated or clearly supported by
+   the user's text across ALL 7 Master Profile sections:
+   - Personal Information (fullName, email, mobile, countryCode, city, state, country, location, headline, linkedin, github, portfolio, website)
+   - Professional Summary (professionalHeadline, professionalSummary)
+   - Work Experience (extract EVERY job separately; do not merge jobs; preserve full responsibilities and achievements)
+   - Education (extract EVERY qualification separately)
+   - Skills (technicalSkills and softSkills — extract every distinct skill)
+   - Projects (extract EVERY project separately with full description and technologies)
+   - Additional Information (certifications, languages, achievements, internshipsTraining, publicationsResearch, volunteerExperience, professionalMemberships, careerPreferences, additionalInformation, customResumeSections)
+3. Preserve partially complete records (e.g. an experience missing company or an education missing institution) as separate proposals so the user can complete them during review. Do not drop partial records.
+4. Do not unnecessarily summarize detailed responsibilities or project descriptions into one sentence.
+5. If a date, qualification, employer, or other fact is unclear, do not guess. Leave unavailable fields empty or null.
+6. Do not create DELETE suggestions just because information is absent.
+7. Do not create duplicate suggestions for the same fact.
+8. Return only valid JSON. Do not include Markdown or explanations outside JSON.
 
 Return this structure:
 {
@@ -115,10 +136,18 @@ Allowed profile paths:
 personalInfo.fullName
 personalInfo.email
 personalInfo.mobile
+personalInfo.countryCode
+personalInfo.city
+personalInfo.state
+personalInfo.country
 personalInfo.location
 personalInfo.address
 personalInfo.dateOfBirth
 personalInfo.headline
+personalInfo.linkedin
+personalInfo.github
+personalInfo.portfolio
+personalInfo.website
 professionalHeadline
 professionalSummary
 workExperience
@@ -146,7 +175,7 @@ supportingDocuments
 
 Use these exact data conventions from CareerSphere's profile forms:
 
-- personal information: one factual field per proposal. Allowed personal fields include fullName, email, mobile, location, address, dateOfBirth, and headline.
+- personal information: one factual field per proposal. Allowed personal fields include fullName, email, mobile, countryCode, city, state, country, location, address, dateOfBirth, headline, linkedin, github, portfolio, and website.
 - professionalHeadline: a concise headline only when supported by the text.
 - professionalSummary: a factual summary based only on supplied information.
 - workExperience: one object per separate job. Use company, jobTitle, employmentType, industry, location, startDate, endDate, isCurrent, responsibilities, achievements, technologies, salary, and salaryCurrency only when explicitly provided. Do not infer salary.
@@ -203,16 +232,12 @@ function cleanProposal(proposal) {
     return null;
   }
 
-  const field = String(proposal.field || "").trim();
-  const fieldLabel = String(proposal.fieldLabel || "").trim();
+  const field = String(proposal.field || proposal.path.split(".").pop() || "detail").trim();
+  const fieldLabel = String(proposal.fieldLabel || field).trim();
 
-  let explanation = String(proposal.explanation || "").trim();
+  let explanation = String(proposal.explanation || "Extracted from the provided career information.").trim();
   let question = String(proposal.question || "").trim();
   let action = proposal.action;
-
-  if (!field || !fieldLabel || !explanation) {
-    return null;
-  }
 
   const arraySections = new Set([
     "workExperience",
@@ -270,15 +295,27 @@ function cleanProposal(proposal) {
       typeof value === "object" &&
       !Array.isArray(value);
 
-    const missingFields = isValidObject
-      ? (requiredFields[proposal.path] || []).filter(
+    const reqKeys = requiredFields[proposal.path] || [];
+    const presentReqFields = isValidObject
+      ? reqKeys.filter(
           (key) =>
-            typeof value[key] !== "string" ||
-            !value[key].trim()
+            typeof value[key] === "string" &&
+            value[key].trim().length > 0
         )
       : [];
+    const hasAnyValue =
+      isValidObject &&
+      Object.values(value).some((v) =>
+        typeof v === "string"
+          ? v.trim().length > 0
+          : Array.isArray(v)
+            ? v.length > 0
+            : Boolean(v)
+      );
 
-    if (!isValidObject || missingFields.length > 0) {
+    // Allow partial records (e.g. degree without institution, jobTitle without company)
+    // to remain approvable with action = "ADD" as long as at least one required/non-empty field exists.
+    if (!isValidObject || (reqKeys.length > 0 ? presentReqFields.length === 0 : !hasAnyValue)) {
       action = "NEEDS_CLARIFICATION";
 
       if (!isValidObject) {
@@ -288,6 +325,7 @@ function cleanProposal(proposal) {
         explanation +=
           " The extracted information is text rather than a complete profile record.";
       } else {
+        const missingFields = reqKeys.filter((key) => !presentReqFields.includes(key));
         question =
           question ||
           `Please provide: ${missingFields.join(", ")}.`;
@@ -379,10 +417,55 @@ async function analyzeCareerParts(userParts, options) {
 }
 
 async function analyzeCareerText(description, options) {
-  return analyzeCareerParts(
-    [{ text: `Extract career profile suggestions from this text:\n\n${description}` }],
-    options
-  );
+  const words = countWords(description);
+  if (words <= 1400) {
+    return analyzeCareerParts(
+      [{ text: `Extract career profile suggestions from this text:\n\n${description}` }],
+      options
+    );
+  }
+
+  // Split long inputs on paragraph boundaries so large CVs/paragraphs don't truncate mid-JSON.
+  const paragraphs = description.split(/\n{2,}/).filter((p) => p.trim());
+  const chunks = [];
+  let current = [];
+  let currentWords = 0;
+  for (const para of paragraphs) {
+    const pw = countWords(para);
+    if (current.length > 0 && currentWords + pw > 1100) {
+      chunks.push(current.join("\n\n"));
+      current = [para];
+      currentWords = pw;
+    } else {
+      current.push(para);
+      currentWords += pw;
+    }
+  }
+  if (current.length > 0) chunks.push(current.join("\n\n"));
+
+  const merged = [];
+  const seen = new Set();
+  let lastMeta = { provider: options.provider || "", model: options.model || "", fallbackUsed: false, requestedProvider: options.provider || "", fallbackReason: "" };
+
+  for (const chunk of chunks) {
+    const res = await analyzeCareerParts(
+      [{ text: `Extract career profile suggestions from this text:\n\n${chunk}` }],
+      options
+    );
+    lastMeta = res;
+    for (const p of res.proposals) {
+      const sig = `${p.path}:${typeof p.proposedValue === "object" ? JSON.stringify(p.proposedValue) : String(p.proposedValue || "").trim().toLowerCase()}`;
+      if (!seen.has(sig)) {
+        seen.add(sig);
+        merged.push(p);
+      }
+    }
+  }
+
+  return {
+    ...lastMeta,
+    proposals: merged.slice(0, MAX_PROPOSALS),
+  };
 }
 
 async function analyzeCareerPdf(buffer, options) {

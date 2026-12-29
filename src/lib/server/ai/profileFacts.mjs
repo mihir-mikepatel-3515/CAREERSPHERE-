@@ -181,25 +181,48 @@ export function extractFacts(raw, model = {}) {
   for (const m of text.matchAll(
     /\b(?:I (?:work|worked) as|I am|I'm)\s+(?:an? )?([^.;,\n]{2,60}?)\s+at\s+([^.;,\n]{2,70}?)(?= (?:from|since|for|and|where|in) |[.;,\n]|$)/gi,
   )) {
-    add("workExperience", { jobTitle: m[1], company: m[2] });
+    add("workExperience", { jobTitle: m[1].trim(), company: m[2].trim() });
   }
   for (const m of text.matchAll(
-    /\b(?:I (?:earned|completed|hold|have) (?:an? )?)([^,.;\n]{2,70}?) (?:from|at) ([^,.;\n]{2,70}?)(?= in \d|[.,;\n]|$)/gi,
+    /\b(?:I have|with)\s+([a-z0-9+.-]+(?:\s+years?|\s+yrs?|\s+months?))\s+(?:of\s+)?experience\s+as\s+(?:an?\s+)?([^.;,\n]{2,65}?)(?=[.;,\n]|$)/gi,
+  )) {
+    const title = m[2].trim();
+    const duration = m[1].trim();
+    add("workExperience", { jobTitle: title, responsibilities: `${duration} of experience` });
+    collect("professionalHeadline", title);
+  }
+  for (const m of text.matchAll(
+    /\b(?:I (?:earned|completed|hold|have) (?:an? )?)([^,.;\n]{2,70}?)\s+(?:from|at)\s+([^,.;\n]{2,70}?)(?:\s+in\s+(\d{4}))?(?=[.,;\n]|$)/gi,
   )) {
     if (
-      /\b(degree|bachelor|master|diploma|phd|bsc|msc|mba|btech)\b/i.test(m[1])
+      /\b(degree|bachelor|master|diploma|phd|bsc|msc|mba|b\.?tech|m\.?tech|b\.?e\.?|bca|mca)\b/i.test(m[1])
     )
-      add("education", { degree: m[1], institution: m[2] });
+      add("education", {
+        degree: m[1].trim(),
+        institution: m[2].trim(),
+        ...(m[3] ? { endDate: m[3] } : {}),
+      });
+  }
+  for (const m of text.matchAll(
+    /\b(?:I (?:earned|completed|hold|have|did) (?:my |an? )?)?(b\.?tech|m\.?tech|b\.?e\.?|m\.?e\.?|b\.?sc|m\.?sc|bca|mca|mba|bachelor(?:'s)?|master(?:'s)?|diploma|phd)\s+(?:in|of)\s+([^.,;\n]{2,65}?)(?:\s+in\s+(\d{4}))?(?=[.,;\n]|$)/gi,
+  )) {
+    add("education", {
+      degree: m[1].trim(),
+      fieldOfStudy: m[2].trim(),
+      ...(m[3] ? { endDate: m[3] } : {}),
+    });
   }
   for (const [key, pattern] of [
     [
       "technicalSkills",
-      /\b(?:my technical skills (?:are|include)|I use|I am skilled in|my skills include) ([^.;\n]+)/i,
+      /\b(?:my technical skills (?:are|include)|I work with|I use|I am skilled in|experienced (?:with|in)|proficient in|technologies(?:\s+include)?|tech stack(?:\s+is)?|my skills include)\s+([^\n;]+?)(?=\.(?:\s|$)|[;\n]|$)/gi,
     ],
-    ["languages", /\bI speak ([^.;\n]+)/i],
-    ["softSkills", /\bmy soft skills (?:are|include) ([^.;\n]+)/i],
+    ["languages", /\bI speak ([^\n;]+?)(?=\.(?:\s|$)|[;\n]|$)/gi],
+    ["softSkills", /\bmy soft skills (?:are|include) ([^\n;]+?)(?=\.(?:\s|$)|[;\n]|$)/gi],
   ]) {
-    collect(key, text.match(pattern)?.[1]);
+    for (const m of text.matchAll(pattern)) {
+      collect(key, m[1]);
+    }
   }
   for (const match of text.matchAll(
     /https:\/\/(?:www\.)?(linkedin\.com|github\.com)\/[^\s"<>]+/gi,
@@ -215,12 +238,29 @@ export function extractFacts(raw, model = {}) {
     add("projects", { projectName: m[1].trim(), description: m[2].trim() });
   }
   for (const m of text.matchAll(
+    /\b(?:I (?:have )?(?:built|created|developed|designed|launched))\s+([^.;\n]{4,120})(?=[.;\n]|$)/gi,
+  )) {
+    const phrase = m[1].trim();
+    if (!/\s(?:[-–:]|that|which|to)\s/i.test(phrase)) {
+      add("projects", { projectName: phrase.slice(0, 60), description: phrase });
+    }
+  }
+  for (const m of text.matchAll(
+    /\b(?:I am |I'm )?looking for\s+([^.;\n]{2,70}?)\s+(?:roles?|jobs?|opportunities|positions?)\s+in\s+([^.;\n]{2,60})(?=[.;\n]|$)/gi,
+  )) {
+    preferences.targetJobTitles = m[1].trim();
+    preferences.preferredLocations = m[2].trim();
+  }
+  for (const m of text.matchAll(
     /\b(?:certified in|certification[:\s]+|earned (?:the )?certification[:\s]+)([^,.;\n]{2,70}?)(?:\s+(?:from|by)\s+([^,.;\n]{2,60}))?(?=[.,;\n]|$)/gi,
   )) {
     add("certifications", {
       certificateName: m[1].trim(),
       ...(m[2] ? { issuingOrganization: m[2].trim() } : {}),
     });
+  }
+  if (text.length >= 40 && !text.includes(":") && !proposals.some((p) => p.path === "professionalSummary")) {
+    collect("professionalSummary", text.slice(0, 500));
   }
   // The model may only suggest short verbatim phrases, never credentials or invented records.
   for (const [key, phrase] of Object.entries(model || {})) {

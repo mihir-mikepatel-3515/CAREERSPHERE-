@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
-import { getProviderModels } from "@/lib/server/ai/modelRegistry";
+import { getProviderCatalogMeta, getProviderModels } from "@/lib/server/ai/modelRegistry";
 import { getProviderConfig } from "@/lib/server/ai/providerConfig";
 import { getAdminSessionUser, getRequestSessionUser } from "@/lib/server/authStore";
 import { enforceAIReadRateLimit } from "@/lib/server/ai/requestValidator";
@@ -14,7 +14,10 @@ export async function GET(request) {
     return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   }
 
-  const provider = new URL(request.url).searchParams.get("provider") || "";
+  const url = new URL(request.url);
+  const provider = url.searchParams.get("provider") || "";
+  const refresh = url.searchParams.get("refresh") === "1";
+  const compatibleOnly = url.searchParams.get("compatibleOnly") === "1";
   if (!getProviderConfig(provider)) {
     return NextResponse.json(
       { error: "Choose a supported AI provider." },
@@ -24,8 +27,12 @@ export async function GET(request) {
 
   try {
     enforceAIReadRateLimit(user.id, "models");
-    const models = await getProviderModels(provider);
-    return NextResponse.json({ provider, models });
+    const models = await getProviderModels(provider, { refresh, compatibleOnly });
+    return NextResponse.json({
+      provider,
+      models,
+      meta: getProviderCatalogMeta(provider),
+    });
   } catch (error) {
     return NextResponse.json(
       {

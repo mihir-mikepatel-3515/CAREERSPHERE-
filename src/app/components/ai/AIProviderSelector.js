@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import AIProviderPicker from "./AIProviderPicker";
 
 export default function AIProviderSelector({
   onChange,
@@ -136,8 +136,7 @@ export default function AIProviderSelector({
     }
   }
 
-  function handleProviderChange(event) {
-    const nextProvider = event.target.value;
+  function handleProviderChange(nextProvider) {
     setProvider(nextProvider);
     setModels([]);
     setModelsProvider("");
@@ -147,8 +146,7 @@ export default function AIProviderSelector({
     savePreference({ provider: nextProvider, model: "" });
   }
 
-  function handleModelChange(event) {
-    const nextModel = event.target.value;
+  function handleModelChange(nextModel) {
     setModel(nextModel);
     onChange?.({ provider, model: nextModel });
     savePreference({ provider, model: nextModel });
@@ -163,58 +161,76 @@ export default function AIProviderSelector({
     onStatusChange?.({ message: statusMessage, error: Boolean(error) });
   }, [error, statusMessage, onStatusChange]);
 
+  const providerOptions = [
+    {
+      id: "",
+      label: loadingProviders ? "Loading providers…" : "Automatic",
+      status: "connected",
+      badge: "Auto",
+      disabled: false,
+    },
+    ...providers.map((item) => ({
+      id: item.id,
+      label: item.name,
+      status: item.configured ? "connected" : "muted",
+      badge: !item.configured
+        ? "No key"
+        : item.id === "ollama"
+          ? "Local"
+          : item.id === "rules"
+            ? "Offline"
+            : /free/i.test(item.freeTierLabel || "")
+              ? "Free"
+              : "",
+      disabled: !item.configured,
+    })),
+  ];
+
+  const modelOptions = [
+    {
+      id: "",
+      label: !provider
+        ? "Uses administrator default"
+        : loadingModels
+          ? "Loading available models…"
+          : visibleModels.length
+            ? "Choose a model"
+            : "No models available",
+      status: visibleModels.length ? "connected" : "limited",
+      badge: "Auto",
+      disabled: false,
+    },
+    ...visibleModels.map((item) => ({
+      id: item.id,
+      label: item.name,
+      status: "connected",
+      badge: item.free === true ? "Free" : "",
+      disabled: false,
+    })),
+  ];
+
   const providerControl = (
-    <label className={inline ? "cs-ai-composer-picker" : undefined}>
-      <span className={inline ? "cs-ai-sr-only" : undefined}>AI Provider</span>
-      <span className={inline ? "cs-ai-composer-select-wrap" : undefined}>
-        <select
-          aria-label="AI Provider"
-          value={provider}
-          onChange={handleProviderChange}
-          disabled={disabled || loadingProviders}
-        >
-          <option value="">
-            {loadingProviders ? "Loading providers…" : "Automatic"}
-          </option>
-          {providers.map((item) => (
-            <option key={item.id} value={item.id} disabled={!item.configured}>
-              {item.name}
-              {item.freeTierLabel ? ` · ${item.freeTierLabel}` : ""}
-              {item.configured ? "" : " (not configured)"}
-            </option>
-          ))}
-        </select>
-        {inline && <ChevronDown size={15} aria-hidden="true" />}
-      </span>
-    </label>
+    <AIProviderPicker
+      options={providerOptions}
+      value={provider}
+      onChange={handleProviderChange}
+      disabled={disabled || loadingProviders}
+      ariaLabel="AI Provider"
+      headerLabel="AI Provider"
+      placeholder="Automatic"
+    />
   );
 
   const modelControl = (
-    <label className={inline ? "cs-ai-composer-picker" : undefined}>
-      <span className={inline ? "cs-ai-sr-only" : undefined}>AI Model</span>
-      <span className={inline ? "cs-ai-composer-select-wrap" : undefined}>
-        <select
-          aria-label="AI Model"
-          value={model}
-          onChange={handleModelChange}
-          disabled={disabled || !provider || loadingModels || visibleModels.length === 0}
-        >
-          <option value="">
-            {!provider
-              ? "Uses administrator default"
-              : loadingModels
-                ? "Loading available models…"
-                : visibleModels.length
-                  ? "Choose a model"
-                  : "No models available"}
-          </option>
-          {visibleModels.map((item) => (
-            <option key={item.id} value={item.id}>{item.name}</option>
-          ))}
-        </select>
-        {inline && <ChevronDown size={15} aria-hidden="true" />}
-      </span>
-    </label>
+    <AIProviderPicker
+      options={modelOptions}
+      value={model}
+      onChange={handleModelChange}
+      disabled={disabled || !provider || loadingModels || visibleModels.length === 0}
+      ariaLabel="AI Model"
+      headerLabel="AI Model"
+      placeholder="Choose a model"
+    />
   );
 
   if (inline) {

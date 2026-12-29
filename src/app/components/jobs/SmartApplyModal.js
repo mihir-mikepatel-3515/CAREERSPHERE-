@@ -333,7 +333,7 @@ export default function SmartApplyModal({ job, profile, initialResumeId, onClose
                   </select>
                 </div>
               )}
-            {step==="upload" && uploadedFile && <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Save this file privately with my application and in My Library</label>}
+            {step==="upload" && uploadedFile && <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Save this file privately with my application and in Saved Documents</label>}
             <small>Next, review your profile and documents for {job.company}. You’ll attach files on the employer’s website.</small>
           </div>}
 
@@ -344,7 +344,7 @@ export default function SmartApplyModal({ job, profile, initialResumeId, onClose
                 <div><strong>Position:</strong> {job.title}</div>
                 <div><strong>Company:</strong> {job.company}</div>
                 <div>
-                  <strong>Resume / CV:</strong>{" "}
+                  <strong>Resume:</strong>{" "}
                   {selectedResume ? selectedResume.title : uploadedFile ? uploadedFile.name : "Skipped (apply directly)"}
                 </div>
                 <div>

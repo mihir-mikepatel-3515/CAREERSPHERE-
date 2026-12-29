@@ -30,7 +30,7 @@ export const jobSearchQuerySchema = z.object({
   skills: z.string().trim().max(200).optional(),
   salaryMin: z.coerce.number().nonnegative().optional(),
   salaryMax: z.coerce.number().nonnegative().optional(),
-  sort: z.enum(["newest", "relevance", "salary", "nearest", "deadline", "recommended"]).default("relevance"),
+  sort: z.enum(["best-match", "newest", "relevance", "salary", "salary-desc", "salary-asc", "nearest", "deadline", "recommended"]).default("relevance"),
 });
 
 const cursorSchema = z.object({

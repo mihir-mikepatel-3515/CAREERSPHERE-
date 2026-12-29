@@ -1,112 +1,243 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Columns2, Palette, ChevronDown } from "lucide-react";
+import { ChevronDown, Eye } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import Workflow from "./Workflow";
 import HeroDemo from "./HeroDemo";
-import TemplateCarousel from "./TemplateCarousel";
-import PortfolioHeroDemo from "./PortfolioHeroDemo";
-import PortfolioCarousel from "./PortfolioCarousel";
 import { PORTFOLIO_TEMPLATES } from "@/data/portfolioTemplates";
-import PortfolioPreview from "@/app/components/portfolio/PortfolioPreview";
+import PortfolioPreviewCard from "@/app/components/portfolio/PortfolioPreviewCard";
+import { NEUTRAL_PORTFOLIO_PREVIEW_PROFILE } from "@/data/portfolioPreviewSample";
 import v from "./Welcome.module.css";
 import { useWebsite } from "@/context/Website";
 import Link from "next/link";
 import Footer from "@/app/components/layout/Footer";
-import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
+import { getSampleProfile } from "@/data/templateSamples";
 import StudioPaper from "./StudioPaper";
-import {palette} from "./StudioTools";
+import TemplatePreviewModal from "./TemplatePreviewModal";
+import WishlistHeartButton from "@/app/components/wishlist/WishlistHeartButton";
 import s from "./Focus.module.css";
 
-const choices = [
-  ["classic-slate", "Classic", "Simple, single-column work history"],
-  ["modern-cyan-banner", "Modern", "Bright heading and spacious sections"],
-  ["executive-navy-sidebar", "Executive", "Navy sidebar for senior roles"],
-  ["google-tech-bar", "Technical", "Compact technical experience"],
-  ["timeline-accent", "Fresher", "A timeline for projects and placements"],
-  ["google-college-stripe", "Student", "Education and campus projects"],
-  ["botanical-editorial", "Creative", "An editorial layout with personality"],
-  [
-    "high-performer-photo",
-    "Contemporary",
-    "Portrait with clear section dividers",
-  ],
-  ["dark-sidebar-left", "Skills First", "Skills in a prominent left column"],
-  ["double-rule-serif", "Academic CV", "Serif type for academic records"],
-  ["swiss-rules", "Professional CV", "Structured experience with fine rules"],
-  ["navy-top-banner", "International CV", "Strong title and contact header"],
-];
-export const designs = choices.map(([key, name, description]) => ({
-  ...RESUME_TEMPLATES.find((t) => t.id === "enhancv-" + key),
-  name,
-  description,
-  type: name.endsWith("CV") ? "cv" : "resume",
-}));
-for(const template of RESUME_TEMPLATES){
-  if(!designs.some(x=>x.id===template.id))designs.push({...template,type:/serif|pulse|editorial-quad|sky-sidebar/.test(template.id)?"cv":"resume"});
-}
-export const sample = {
-  personalInfo: {
-    fullName: "Alex Morgan",
-    email: "alex@example.org",
-    location: "Ahmedabad, India",
-  },
-  professionalHeadline: "Product Designer",
-  professionalSummary:
-    "I design digital tools that make public services easier to use.",
-  workExperience: [
-    {
-      jobTitle: "Product Designer",
-      company: "Design Studio",
-      startDate: "2022",
-      isCurrent: true,
-      responsibilities:
-        "Led user research and prototyping for an accessible transit app.\nCreated a shared component library.",
-    },
-  ],
-  education: [
-    { degree: "BA Design", institution: "School of Design", endDate: "2021" },
-  ],
-  technicalSkills: ["Research", "Illustration", "Figma", "Prototyping"],
-  projects: [
-    {
-      projectName: "City map",
-      description: "Accessible wayfinding for local commuters.",
-    },
-  ],
-};
+import { designs, sample, url } from "./galleryData";
 
-export function Gallery({ type, choose, small = false, profile,selected }) {
-  const [preview,setPreview]=useState(null);
-  const [filter,setFilter]=useState("All styles");
-  const [colors,setColors]=useState({});
-  const { hiddenTemplates=[] }=useWebsite();
-  const active=designs.filter(d=>!hiddenTemplates.includes(d.id)&&(!type||type===d.type));
-  const options=small?[...active.filter(d=>d.type==="resume").slice(0,4),...active.filter(d=>d.type==="cv").slice(0,2)]:
-    active.filter(d=>filter==="All styles"||filter===d.category||filter===(d.twoColumn?"Double Column":"Single Column")||(filter==="ATS-Friendly"&&!d.twoColumn));
-  const source=profile?.personalInfo?.fullName?profile:sample;
-  return <>
-    {!small&&<div className={s.row}>{["All styles","Single Column","Double Column","Modern","Minimal","Technical","Executive","Academic","Creative","Professional","ATS-Friendly"].map(t=>
-      <button key={t} aria-pressed={filter===t} onClick={()=>setFilter(t)}>{t}</button>)}</div>}
-    <div className={s.gallery+" "+v.samples}>
-    {options.map(d=>{
-      const design={...d,accent:colors[d.id]};
-      return <article key={d.id} className={v.tile}>
-        <button onClick={()=>setPreview(design)} aria-label={"Preview "+d.name}>
-          <Sheet design={design} profile={source}/>
-          <strong>{selected===d.id?"✓ ":""}{d.name}</strong>
-        </button>
-        <small>{d.category} · {d.twoColumn?"Double":"Single"} column</small>
-        {!small&&<div className={s.row}>{palette(d.id).map(color=>
-          <button key={color} style={{background:color,width:22,height:22,padding:0,borderRadius:"50%"}} aria-label={d.name+" "+color} onClick={()=>setColors({...colors,[d.id]:color})}/>)}</div>}
-        {choose?<button className={s.line} onClick={()=>choose(d.id,design.accent)} aria-label={"Use "+d.name}>Use This Template →</button>:<Link href={url(design)}>Use This Template →</Link>}
-      </article>
-    })}
-    {!options.length&&<button className={s.line} onClick={()=>setFilter("All styles")}>No matching designs · Clear style filter</button>}
+const STYLE_FILTERS = ["All", "ATS-Friendly", "Modern", "Minimal", "Executive", "Creative"];
+
+function matchesStyleFilter(design, filter) {
+  if (!filter || filter === "All" || filter === "All Templates") return true;
+  if (Array.isArray(design.styleFilters) && design.styleFilters.includes(filter)) return true;
+  const cat = design.category || "";
+  if (cat === filter) return true;
+  if (filter === "ATS-Friendly") {
+    return Boolean(design.atsFriendly);
+  }
+  if (filter === "Modern") {
+    return cat === "Modern" || cat === "Technical";
+  }
+  if (filter === "Minimal" || filter === "Minimalist") {
+    return cat === "Minimal" || cat === "Minimalist" || (!design.twoColumn && cat === "Simple");
+  }
+  if (filter === "Executive") {
+    return cat === "Executive" || cat === "Professional";
+  }
+  if (filter === "Creative") {
+    return cat === "Creative" || Boolean(design.twoColumn && cat === "Modern");
+  }
+  return false;
+}
+
+function LazySheet({ design, profile }) {
+  const hostRef = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || visible) return undefined;
+    if (typeof IntersectionObserver === "undefined") {
+      const id = requestAnimationFrame(() => setVisible(true));
+      return () => cancelAnimationFrame(id);
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "320px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+
+  return (
+    <div ref={hostRef} className={v.tplPaperSlot}>
+      {visible ? <Sheet design={design} profile={profile} /> : <div className={v.tplPaperSkeleton} aria-hidden="true" />}
     </div>
-    {preview&&<Preview design={preview} profile={source} choose={choose} close={()=>setPreview(null)}/>}
-  </>;
+  );
+}
+
+export function Gallery({
+  type,
+  choose,
+  small = false,
+  profile,
+  selected,
+  libraryMode = false,
+}) {
+  const [previewIdx, setPreviewIdx] = useState(-1);
+  const [filter, setFilter] = useState("All");
+  const [colors, setColors] = useState({});
+  const { hiddenTemplates = [] } = useWebsite();
+
+  const active = designs.filter((d) => !hiddenTemplates.includes(d.id) && (!type || type === d.type));
+  const options = small
+    ? [...active.filter((d) => d.type === "resume").slice(0, 4), ...active.filter((d) => d.type === "cv").slice(0, 2)]
+    : libraryMode
+      ? active
+      : active.filter((d) => matchesStyleFilter(d, filter));
+
+  return (
+    <>
+      {!small && !libraryMode && (
+        <div className={v.tplFilterWrap}>
+          <div className={s.styleFilterBar} role="group" aria-label="Filter templates by style">
+            {STYLE_FILTERS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                data-composer-btn="true"
+                className={s.styleChip}
+                aria-pressed={filter === t}
+                onClick={() => setFilter(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className={v.tplGrid}>
+        {options.map((d, idx) => {
+          const activeAccent = colors[d.id] || d.defaultAccent;
+          const design = { ...d, accent: activeAccent };
+          const cardProfile = profile?.personalInfo?.fullName
+            ? profile
+            : getSampleProfile(d.sampleKey);
+          const swatches = d.palette || [d.defaultAccent];
+
+          return (
+            <article
+              key={d.id}
+              className={v.tplCard}
+              data-selected={selected === d.id ? "true" : undefined}
+            >
+              <div className={v.tplPreviewBox}>
+                <WishlistHeartButton
+                  overlay
+                  itemType="template"
+                  itemId={d.id}
+                  title={d.name}
+                  subtitle={d.type === "cv" ? "CV Template" : "Resume Template"}
+                  meta={{ kind: d.type === "cv" ? "cv" : "resume" }}
+                />
+                <button
+                  type="button"
+                  className={v.tplThumbTrigger}
+                  onClick={() => setPreviewIdx(idx)}
+                  aria-label={`Preview ${d.name} template`}
+                >
+                  <LazySheet design={design} profile={cardProfile} />
+                </button>
+
+                <div className={v.tplHoverActions}>
+                  {choose ? (
+                    <button
+                      type="button"
+                      className={v.tplPrimaryCta}
+                      onClick={() => choose(d.id, activeAccent)}
+                    >
+                      Use This Template
+                    </button>
+                  ) : (
+                    <Link className={v.tplPrimaryCta} href={url(design)}>
+                      Use This Template
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    className={v.tplPreviewBtn}
+                    onClick={() => setPreviewIdx(idx)}
+                    aria-label={`Full preview of ${d.name}`}
+                  >
+                    <Eye size={14} aria-hidden="true" /> Preview
+                  </button>
+                </div>
+
+                <div className={v.tplBottomBar}>
+                  {d.monochrome ? (
+                    <span className={v.tplMonoLabel}>Monochrome</span>
+                  ) : (
+                    <div className={v.tplSwatches} role="group" aria-label={`${d.name} colors`}>
+                      {swatches.map((color) => (
+                        <button
+                          key={color}
+                          type="button"
+                          className={v.tplSwatch}
+                          data-active={activeAccent === color ? "true" : undefined}
+                          style={{ background: color }}
+                          aria-label={`${d.name} color ${color}`}
+                          onClick={() => setColors((prev) => ({ ...prev, [d.id]: color }))}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  <span className={v.tplFormatBadge}>PDF</span>
+                </div>
+              </div>
+
+              <div className={v.tplCardFooter}>
+                <div className={v.tplCardTitleRow}>
+                  <strong>{selected === d.id ? "✓ " : ""}{d.name}</strong>
+                  <div className={v.tplMobileActions}>
+                    <button type="button" onClick={() => setPreviewIdx(idx)}>Preview</button>
+                    {choose ? (
+                      <button type="button" onClick={() => choose(d.id, activeAccent)}>Use</button>
+                    ) : (
+                      <Link href={url(design)}>Use</Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+        {!options.length && (
+          <button
+            type="button"
+            className={s.line}
+            onClick={() => setFilter(libraryMode ? "All Templates" : "All")}
+          >
+            No matching templates · Clear filter
+          </button>
+        )}
+      </div>
+
+      {previewIdx >= 0 && options[previewIdx] && (
+        <TemplatePreviewModal
+          designs={options}
+          index={previewIdx}
+          profile={profile}
+          colors={colors}
+          onSelectColor={(id, col) => setColors((prev) => ({ ...prev, [id]: col }))}
+          onNavigate={(nextIdx) => setPreviewIdx(nextIdx)}
+          choose={choose}
+          urlFor={url}
+          onClose={() => setPreviewIdx(-1)}
+        />
+      )}
+    </>
+  );
 }
 const LANDING_FAQS = [
   {
@@ -131,9 +262,17 @@ const LANDING_FAQS = [
   },
   {
     q: "How much of my Master Profile must I complete before using the Career Kit?",
-    a: "You need at least 50% Master Profile completion to unlock the Resume / CV Builder, Cover Letter Builder, and Online Portfolio. Job search is always open.",
+    a: "You need at least 50% Master Profile completion to unlock the Resume Builder, Cover Letter Builder, and Online Portfolio. Job search is always open.",
   },
 ];
+
+const SHOWCASE_RESUME_IDS = [
+  "ats-essential",
+  "modern-professional",
+  "executive",
+];
+
+const SHOWCASE_PORTFOLIO_IDS = ["minimal", "editorial", "bento"];
 
 function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState(0);
@@ -179,7 +318,7 @@ function FaqAccordion() {
   );
 }
 
-export function Landing({ all = false, demos, initialFilter = "all" }) {
+export function Landing({ all = false, demos, initialFilter = "resume" }) {
   const { currentUser } = useAuth();
   const buildHref =
     currentUser?.role === "admin"
@@ -199,108 +338,154 @@ export function Landing({ all = false, demos, initialFilter = "all" }) {
       : currentUser
         ? "/candidate/portfolio"
         : "/register?next=%2Fcandidate%2Fportfolio";
-  const [templateFilter, setTemplateFilter] = useState(initialFilter);
+  const [templateFilter, setTemplateFilter] = useState(
+    initialFilter === "portfolio" ? "portfolio" : "resume"
+  );
+  const [homePreview, setHomePreview] = useState(null);
+  const showcaseResumes = SHOWCASE_RESUME_IDS.map((id) => designs.find((d) => d.id === id)).filter(Boolean);
+  const showcasePortfolios = SHOWCASE_PORTFOLIO_IDS.map((id) => PORTFOLIO_TEMPLATES.find((t) => t.id === id)).filter(Boolean);
   return (
     <div className={s.public}>
-      <main className={all ? s.wrap : s.wrap + " " + v.home}>
+      <main className={all ? `${s.wrap} ${v.libraryMain}` : `${s.wrap} ${v.home}`}>
         {all ? (
           <>
-            <h1>Resume, CV and Portfolio templates</h1>
-            <p>Choose a design to get started. You can change it later.</p>
-            <div className={s.row} role="group" aria-label="Filter templates by document type">
-              {[
-                ["all", "All"],
-                ["resume", "Resume"],
-                ["cv", "CV"],
-                ["portfolio", "Portfolio"],
-              ].map(([key, text]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={templateFilter === key ? s.primary : s.line}
-                  aria-pressed={templateFilter === key}
-                  onClick={() => setTemplateFilter(key)}
-                >
-                  {text}
-                </button>
-              ))}
+            <header className={v.libraryHeader}>
+              <h1>
+                {templateFilter === "portfolio"
+                  ? "Personal Online Portfolio Templates"
+                  : "Professional Resume Templates"}
+              </h1>
+              <p>
+                {templateFilter === "portfolio"
+                  ? "Responsive website layouts that turn your approved projects and experience into a live portfolio."
+                  : "Choose a professional design that matches your career, customize it with your Master Profile, and create a job-ready document in minutes."}
+              </p>
+            </header>
+
+            <div className={s.filterStack}>
+              <div className={s.segmentedControl} role="group" aria-label="Filter templates by type">
+                {[
+                  ["resume", "Resume"],
+                  ["portfolio", "Portfolio"],
+                ].map(([key, text]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    data-composer-btn="true"
+                    className={s.segmentedBtn}
+                    aria-pressed={templateFilter === key}
+                    onClick={() => setTemplateFilter(key)}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
             </div>
             {templateFilter === "portfolio" ? (
               <div className={s.gallery + " " + v.samples}>
                 {PORTFOLIO_TEMPLATES.map((tpl) => (
-                  <article key={tpl.id} className={v.tile}>
-                    <div className={v.portfolioMiniFrame} aria-hidden="true">
-                      <PortfolioPreview profile={sample} template={tpl.id} isMiniature />
-                    </div>
-                    <strong>{tpl.name}</strong>
-                    <small>{tpl.description}</small>
-                    <Link href={`/candidate/portfolio?template=${encodeURIComponent(tpl.id)}`}>
-                      Use This Template →
-                    </Link>
-                  </article>
+                  <PortfolioPreviewCard
+                    key={tpl.id}
+                    templateId={tpl.id}
+                    profile={NEUTRAL_PORTFOLIO_PREVIEW_PROFILE}
+                    href={`/candidate/portfolio?template=${encodeURIComponent(tpl.id)}`}
+                    ariaLabel={`Use ${tpl.name} portfolio template`}
+                  />
                 ))}
               </div>
             ) : (
-              <Gallery type={templateFilter === "all" ? undefined : templateFilter} />
+              <Gallery type="resume" libraryMode />
             )}
           </>
         ) : (
           <>
-            <div className={v.showcase}>
-              <header>
-                <h1>Land more interviews with <br />CareerSphere’s AI Resume Builder</h1>
+            <Workflow steps={demos} />
+
+            <section className={v.careerKitSection} aria-labelledby="career-kit-title">
+              <div className={v.careerKitLeft}>
+                <h2 id="career-kit-title">Build a Standout Career Kit in Minutes</h2>
                 <p>
-                  Build an ATS-ready resume from your Master Profile. Tailor it to a job, create a matching cover letter and publish your portfolio.
+                  Create a polished resume, tailored cover letter, and live personal portfolio—all synced effortlessly from one profile.
                 </p>
                 <div className={s.row}>
                   <Link className={s.primary} href={buildHref}>
                     Build My Resume →
                   </Link>
-                  <Link href={importHref}>Import Existing Resume</Link>
-                </div>
-                <small>✓ Review every AI suggestion　 ✓ Download as PDF</small>
-              </header>
-              <HeroDemo />
-            </div>
-            <section className={v.collection} aria-label="Resume Templates">
-              <h2>Pick a template and build your resume in minutes</h2>
-              <TemplateCarousel />
-              <ul className={v.benefits}>
-                <li><CheckCircle2 />ATS-friendly layouts</li>
-                <li><Palette />Custom fonts and colors</li>
-                <li><Columns2 />One or two columns</li>
-              </ul>
-              <Link href="/templates">Browse Resume &amp; CV Templates →</Link>
-            </section>
-            <Workflow steps={demos} />
-            <div className={v.showcase} aria-label="Online Portfolio Builder">
-              <header>
-                <h2>Your resume deserves its own website.</h2>
-                <p>
-                  Transform your professional experience into a beautiful, shareable online portfolio. No coding required.
-                </p>
-                <div className={s.row}>
-                  <Link className={s.primary} href={portfolioHref}>
-                    Create My Portfolio →
+                  <Link className={s.line} href={importHref}>
+                    Import Existing Resume
                   </Link>
-
                 </div>
-              </header>
-              <PortfolioHeroDemo />
-            </div>
-            <section className={v.collection} aria-label="Portfolio Templates">
-              <h2>Choose a style for your portfolio</h2>
-              <PortfolioCarousel />
-              <Link href="/templates?type=portfolio">Browse Portfolio Templates →</Link>
+                <small className={v.trustLine}>✓ Review every AI suggestion　 ✓ Download as PDF</small>
+              </div>
+              <div className={v.careerKitRight}>
+                <HeroDemo />
+              </div>
             </section>
-            <section className={v.paths} aria-label="Explore career tools">
-              {[
-                ["Check your resume","Review wording, formatting and job keywords.","/candidate/ats"],
-                ["Write a cover letter","Match your resume and address the hiring team.","/candidate/cover-letters"],
-                ["Publish your work","Turn approved projects into a shareable site.","/candidate/portfolio"],
-                ["Explore job openings","Search by role, location and remote options.","/jobs"]
-              ].map(([title,detail,href])=><Link key={href} href={href}><strong>{title} →</strong><span>{detail}</span></Link>)}
+
+            <section className={v.collection} aria-labelledby="resume-showcase-title">
+              <div className={v.sectionHead}>
+                <h2 id="resume-showcase-title">Pick a Template and Build Your Resume in Minutes</h2>
+                <p>Choose an ATS-friendly, modern, or executive layout backed by your Master Profile.</p>
+              </div>
+              <div className={v.threeColGrid}>
+                {showcaseResumes.map((d) => (
+                  <article key={d.id} className={v.showcaseCard}>
+                    <button
+                      type="button"
+                      className={v.showcaseThumbBtn}
+                      onClick={() => setHomePreview(d)}
+                      aria-label={`Preview ${d.name} template`}
+                    >
+                      <Sheet design={d} profile={sample} />
+                    </button>
+                    <div className={v.showcaseCardMeta}>
+                      <strong>{d.name}</strong>
+                      <span>{d.category} · {d.twoColumn ? "Double column" : "ATS-Friendly"}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <Link className={v.sectionCta} href="/templates">
+                Browse All Resume &amp; CV Templates →
+              </Link>
+              {homePreview && (
+                <Preview design={homePreview} profile={sample} close={() => setHomePreview(null)} />
+              )}
             </section>
+
+            <section className={v.portfolioSection} aria-labelledby="portfolio-showcase-title">
+              <div className={v.sectionHead}>
+                <h2 id="portfolio-showcase-title">Your Resume Deserves Its Own Website</h2>
+                <p>
+                  Transform your approved career information into a clean, shareable online portfolio without writing code.
+                </p>
+                <div className={s.row} style={{ justifyContent: "center" }}>
+                  <Link className={s.primary} href={portfolioHref}>
+                    Create Portfolio →
+                  </Link>
+                  <Link className={s.line} href="/templates?type=portfolio">
+                    Browse Portfolio Templates →
+                  </Link>
+                </div>
+              </div>
+              <div className={v.threeColGrid}>
+                {showcasePortfolios.map((tpl) => (
+                  <div key={tpl.id} className={v.showcaseCard}>
+                    <PortfolioPreviewCard
+                      templateId={tpl.id}
+                      profile={NEUTRAL_PORTFOLIO_PREVIEW_PROFILE}
+                      href={`/candidate/portfolio?template=${encodeURIComponent(tpl.id)}`}
+                      ariaLabel={`Use ${tpl.name} portfolio template`}
+                    />
+                    <div className={v.showcaseCardMeta}>
+                      <strong>{tpl.name}</strong>
+                      <span>{tpl.category || "Portfolio"}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
             <FaqAccordion />
           </>
         )}
@@ -308,9 +493,6 @@ export function Landing({ all = false, demos, initialFilter = "all" }) {
       <Footer />
     </div>
   );
-}
-export function url(d) {
-  return "/candidate/" + d.type + "?template=" + d.id+(d.accent?"&accent="+encodeURIComponent(d.accent):"");
 }
 export function Sheet({ design, profile = sample }) {
   const ref = useRef(null);
@@ -343,13 +525,14 @@ export function Preview({ design, profile, close,choose }) {
       className={v.dialog}
       ref={ref}
       onClose={close}
+      onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
       aria-label={design.name + " preview"}
     >
       <div>
         <strong>{design.name}</strong>
         {choose?<button onClick={()=>choose(design.id,design.accent)}>Use This Template</button>:<Link href={url(design)}>Use Template</Link>}
-        <button type="button" onClick={() => ref.current.close()}>
-          Close
+        <button type="button" className={v.dialogCloseBtn} aria-label="Close" title="Close" onClick={() => ref.current.close()}>
+          ×
         </button>
       </div>
       <div style={{overflow:"auto"}}><StudioPaper template={design.id} profile={profile} customization={design.accent?{accentColor:design.accent}:{}} /></div>

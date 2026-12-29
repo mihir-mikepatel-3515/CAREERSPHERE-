@@ -1,4 +1,11 @@
 import { stripHtml } from "@/lib/sanitizeText";
+import { getRequestSessionUser } from "@/lib/server/authStore";
+import {
+  computeJobMatch,
+  hasMeaningfulProfile,
+  RECOMMENDED_THRESHOLD,
+  sortJobs,
+} from "@/lib/jobs/match-score.mjs";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
@@ -120,29 +127,127 @@ async function search(request,params) {
         distance:nearby ? haversineKm(filters.userLat, filters.userLon, place.lat, place.lon, true) : null,
       }
     ]));
-    const {data,error}=await supabase.rpc("discover_jobs",{f:filters,cities,start_at:offset});
-    if (error) throw error;
-    const jobs=data.slice(0,20).map(mapJob).filter(isValidActiveJob);
-    const nextCursor=data.length>20 ? String(offset+20) : null;
-    let inventoryStatus=null;
-    if (!jobs.length && !offset) {
-      const check=async region=>{
-        const result=await supabase.rpc("discover_jobs",{f:{region},cities,start_at:0});
-        if(result.error)throw result.error;
-        return result.data.length>0;
-      };
-      inventoryStatus={available:await check("worldwide"),gujarat:await check("gujarat")};
+    const sessionUser = await getRequestSessionUser(request).catch(() => null);
+    let masterProfile = null;
+    if (sessionUser?.id) {
+      const { data: profileRows } = await supabase
+        .from("user_data")
+        .select("data")
+        .eq("user_id", sessionUser.id)
+        .eq("data_key", `careersphere-profile-${sessionUser.id}`)
+        .limit(1);
+      masterProfile = profileRows?.[0]?.data || null;
     }
-    return Response.json({
-      success: true,
-      jobs,
-      page: filters.page,
-      pageSize: 20,
-      nextCursor,
-      hasMore: Boolean(nextCursor),
-      inventoryStatus,
-      mode: "supabase",
-    },{headers:{"Cache-Control":request.method==="POST"||nearby||filters.skills?"private, no-store":"public, max-age=30, stale-while-revalidate=60"}});
+
+    const useServerPoolRanking =
+      ["best-match", "recommended", "salary-desc", "salary-asc", "salary"].includes(filters.sort) ||
+      (filters.sort === "relevance" && (Boolean(filters.q) || hasMeaningfulProfile(masterProfile))) ||
+      Boolean(params.get("recommended"));
+
+    const rpcFilters = {
+      ...filters,
+      sort: ["best-match", "salary-desc", "salary-asc"].includes(filters.sort)
+        ? "relevance"
+        : filters.sort,
+    };
+
+    let jobs = [];
+    let nextCursor = null;
+    let partialCoverage = false;
+    let closestAlternatives = false;
+
+    if (useServerPoolRanking) {
+      const poolRows = [];
+      const maxPool = 100;
+      for (let start = 0; start < maxPool; start += 20) {
+        const { data: chunk, error: chunkErr } = await supabase.rpc("discover_jobs", {
+          f: rpcFilters,
+          cities,
+          start_at: start,
+        });
+        if (chunkErr) throw chunkErr;
+        if (!Array.isArray(chunk) || chunk.length === 0) break;
+        poolRows.push(...chunk.slice(0, 20));
+        if (chunk.length <= 20) break;
+        if (start + 20 >= maxPool) partialCoverage = true;
+      }
+
+      const seen = new Set();
+      const deduped = [];
+      for (const row of poolRows) {
+        const mapped = mapJob(row);
+        if (!isValidActiveJob(mapped)) continue;
+        const dedupeKey = `${mapped.title}|${mapped.company}|${mapped.city}|${mapped.state}`.toLowerCase().trim();
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        const match = masterProfile ? computeJobMatch(mapped, masterProfile) : null;
+        deduped.push({ ...mapped, match });
+      }
+
+      let candidatePool = sortJobs(deduped, filters.sort, {
+        query: filters.q || "",
+        profile: masterProfile,
+      });
+
+      if (filters.sort === "recommended" || params.get("recommended") === "1") {
+        const strongPool = candidatePool.filter(
+          (j) => (j.match?.matchScore ?? 0) >= RECOMMENDED_THRESHOLD
+        );
+        if (strongPool.length > 0) {
+          candidatePool = strongPool;
+        } else if (candidatePool.length > 0) {
+          closestAlternatives = true;
+          candidatePool = candidatePool.filter((j) => (j.match?.matchScore ?? 0) > 0).slice(0, 10);
+        }
+      }
+
+      jobs = candidatePool.slice(offset, offset + 20);
+      nextCursor = candidatePool.length > offset + 20 ? String(offset + 20) : null;
+    } else {
+      const { data, error } = await supabase.rpc("discover_jobs", {
+        f: rpcFilters,
+        cities,
+        start_at: offset,
+      });
+      if (error) throw error;
+      jobs = data.slice(0, 20).map((row) => {
+        const mapped = mapJob(row);
+        return masterProfile ? { ...mapped, match: computeJobMatch(mapped, masterProfile) } : mapped;
+      }).filter(isValidActiveJob);
+      nextCursor = data.length > 20 ? String(offset + 20) : null;
+    }
+
+    let inventoryStatus = null;
+    if (!jobs.length && !offset) {
+      const check = async (region) => {
+        const result = await supabase.rpc("discover_jobs", { f: { region }, cities, start_at: 0 });
+        if (result.error) throw result.error;
+        return result.data.length > 0;
+      };
+      inventoryStatus = { available: await check("worldwide"), gujarat: await check("gujarat") };
+    }
+    return Response.json(
+      {
+        success: true,
+        jobs,
+        page: filters.page,
+        pageSize: 20,
+        nextCursor,
+        hasMore: Boolean(nextCursor),
+        partialCoverage,
+        closestAlternatives,
+        inventoryStatus,
+        mode: "supabase",
+      },
+      {
+        headers: {
+          "Cache-Control":
+            sessionUser || request.method === "POST" || nearby || filters.skills
+              ? "private, no-store"
+              : "public, max-age=30, stale-while-revalidate=60",
+        },
+      }
+    );
   } catch (error) {
     console.error("Job board query failed:", error);
     return Response.json({

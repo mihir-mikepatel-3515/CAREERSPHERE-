@@ -126,44 +126,66 @@ export default function Workflow({ steps }) {
     function syncMotion() {
       if (motion.matches) setPlaying(false);
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-      syncVisibility();
-    });
+    function onOtherDemoPlay(event) {
+      if (event?.detail && event.detail !== "workflow") {
+        setPlaying(false);
+      }
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        syncVisibility();
+      },
+      { threshold: 0.25 }
+    );
     observer.observe(section.current);
     syncMotion();
     motion.addEventListener("change", syncMotion);
     document.addEventListener("visibilitychange", syncVisibility);
+    window.addEventListener("cs-demo-play", onOtherDemoPlay);
     return () => {
       observer.disconnect();
       motion.removeEventListener("change", syncMotion);
       document.removeEventListener("visibilitychange", syncVisibility);
+      window.removeEventListener("cs-demo-play", onOtherDemoPlay);
     };
   }, []);
 
-  function move(offset) {
-    setSelectedStill(!playing);
+  function move(offset, manual = false) {
+    if (manual) {
+      setPlaying(false);
+      setSelectedStill(true);
+    } else {
+      setSelectedStill(!playing);
+    }
     setIndex(previous => (previous + offset + steps.length) % steps.length);
   }
 
   return <section ref={section} aria-labelledby="workflow-title" className={s.workflow}
     style={{ "--cycle": duration + "ms", "--play-state": running ? "running" : "paused" }}>
-    <header>
-      <h2 id="workflow-title">How CareerSphere Works — One Profile, Complete Career Kit</h2>
-      <p>See how your single Master Profile powers your Resume, CV, Cover Letter, Live Portfolio, and Job Search.</p>
-    </header>
     <div className={s.showcase}>
-      <div className={s.steps} role="group" aria-label="Walkthrough steps">
-        {steps.map(({ id, title, description }, i) => {
-          const Icon = icons[id];
-          const selected = i === index;
-          return <button type="button" key={id} aria-pressed={selected} aria-controls="workflow-stage"
-            onClick={() => { setPlaying(false); setSelectedStill(true); setIndex(i); }}>
-            <span className={s.icon}><Icon size={19} /></span>
-            <span><strong>{title}</strong><small>{description}</small></span>
-            {selected && <span className={s.timer} aria-hidden="true" onAnimationEnd={() => move(1)} />}
-          </button>;
-        })}
+      <div className={s.leftCol}>
+        <header className={s.introHeader}>
+          <span className={s.eyebrow}>How CareerSphere Works</span>
+          <h1 id="workflow-title">One Profile, Complete Career Kit</h1>
+          <p>Enter your career details once and power your Resume, Academic CV, Cover Letter, Live Portfolio, and Job Search.</p>
+        </header>
+        <div className={s.steps} role="group" aria-label="Walkthrough steps">
+          {steps.map(({ id, title, description }, i) => {
+            const Icon = icons[id];
+            const selected = i === index;
+            return <button type="button" key={id} aria-pressed={selected} aria-controls="workflow-stage"
+              onClick={() => { setPlaying(false); setSelectedStill(true); setIndex(i); }}>
+              <span className={s.icon}><Icon size={19} /></span>
+              <span><strong>{title}</strong><small>{description}</small></span>
+              {selected && <span className={s.timer} aria-hidden="true" onAnimationEnd={() => move(1)} />}
+            </button>;
+          })}
+        </div>
+        <div className={s.ctaRow}>
+          {ready ? <Link className={s.start} href={isAuthenticated ? "/candidate/dashboard" : "/register"}>Get Started →</Link>
+            : <span className={s.start} aria-busy="true">Get Started →</span>}
+        </div>
       </div>
       <div className={s.frame}>
         <div className={s.chrome}><span /><span /><span /><b>CareerSphere</b><small>Demo</small></div>
@@ -174,16 +196,19 @@ export default function Workflow({ steps }) {
         </div>
         <div className={s.controls}>
           <span aria-live={playing ? "off" : "polite"}>{index + 1} / {steps.length}</span>
-          <button type="button" aria-label="Previous step" onClick={() => move(-1)}><ChevronLeft size={19} /></button>
-          <button type="button" onClick={() => { setSelectedStill(false); setPlaying(value => !value); }}>
+          <button type="button" aria-label="Previous step" onClick={() => move(-1, true)}><ChevronLeft size={19} /></button>
+          <button type="button" onClick={() => {
+            const nextPlaying = !playing;
+            if (nextPlaying) window.dispatchEvent(new CustomEvent("cs-demo-play", { detail: "workflow" }));
+            setSelectedStill(false);
+            setPlaying(nextPlaying);
+          }}>
             {playing ? <Pause size={15} /> : <Play size={15} />}{playing ? "Pause" : "Play"}
           </button>
-          <button type="button" aria-label="Next step" onClick={() => move(1)}><ChevronRight size={19} /></button>
+          <button type="button" aria-label="Next step" onClick={() => move(1, true)}><ChevronRight size={19} /></button>
         </div>
       </div>
     </div>
     <p className={s.audience}>Built for Students · Graduates · Professionals · Job Seekers · Academics</p>
-    {ready ? <Link className={s.start} href={isAuthenticated ? "/candidate/dashboard" : "/register"}>Get Started Free →</Link>
-      : <span className={s.start} aria-busy="true">Get Started Free →</span>}
   </section>;
 }

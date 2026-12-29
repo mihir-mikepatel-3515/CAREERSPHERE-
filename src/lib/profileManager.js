@@ -830,7 +830,6 @@ function getRecordProposalIssue(section, proposedValue) {
 
   const missingFields = requiredFields.filter((field) => {
     const value = proposedValue[field];
-
     return typeof value !== "string" || !value.trim();
   });
 

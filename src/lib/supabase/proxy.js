@@ -2,17 +2,36 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import { getSupabasePublicConfig } from "./config.mjs";
 
+const PROXY_FETCH_TIMEOUT_MS = 3000;
+
+export function hasSupabaseAuthCookie(request) {
+  return request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token"));
+}
+
+function fetchWithTimeout(input, init = {}) {
+  const timeoutSignal = AbortSignal.timeout(PROXY_FETCH_TIMEOUT_MS);
+  const signal = init.signal
+    ? AbortSignal.any([init.signal, timeoutSignal])
+    : timeoutSignal;
+  return fetch(input, { ...init, signal });
+}
+
 export async function refreshSupabaseSession(request) {
   let supabaseResponse = NextResponse.next({
     request,
   });
 
   const config = getSupabasePublicConfig();
-  if (!config) {
+  if (!config || !hasSupabaseAuthCookie(request)) {
     return { supabaseResponse, user: null };
   }
 
   const supabase = createServerClient(config.url, config.key, {
+    global: {
+      fetch: fetchWithTimeout,
+    },
     cookies: {
       getAll() {
         return request.cookies.getAll();

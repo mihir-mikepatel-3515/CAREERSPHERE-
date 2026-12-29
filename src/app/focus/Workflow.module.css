@@ -1,21 +1,55 @@
 .workflow {
-  --tint: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-surface));
+  --tint: color-mix(in srgb, var(--accent-primary) 7%, var(--bg-surface));
   --edge: color-mix(in srgb, var(--accent-primary) 32%, var(--border-subtle));
   display: grid;
   grid-template-columns: minmax(0,1fr);
   gap: 20px;
-  padding: clamp(24px, 4vw, 54px) 0 20px;
+  padding: clamp(28px, 3vw, 44px) 0 48px;
   color: var(--text-primary);
 }
-.workflow header { display: grid; text-align: center; gap: 10px; }
-.workflow header h2 { font-size: clamp(24px, 2.45vw, 32px); line-height: 1.2; letter-spacing: -.035em; text-wrap: balance; }
-.workflow header p { font-size: 16px; text-wrap: balance; }
+.leftCol {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+.introHeader {
+  display: grid;
+  text-align: left;
+  gap: 8px;
+}
+.eyebrow {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+.introHeader h1 {
+  font-size: clamp(28px, 3.2vw, 42px);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  text-wrap: balance;
+  margin: 0;
+}
+.introHeader p {
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  margin: 0;
+}
+.ctaRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+}
 .showcase {
   display: grid;
-  grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
-  gap: clamp(16px, 3vw, 34px);
+  grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
+  gap: clamp(20px, 3vw, 40px);
   align-items: center;
-  margin-top: 8px;
 }
 .steps { display: grid; gap: 9px; min-width: 0; }
 .workflow button, .workflow .start {
@@ -172,8 +206,8 @@
 .scene :is(.meter div, .entry svg, .templates span, .sheet, .badge, .address, .query span, .results, .job) {
   animation-play-state: var(--play-state);
 }
-.workflow .audience { text-align: center; font-size: 14px; text-wrap: balance; }
-.workflow .start { justify-self: center; padding: 13px 23px; text-decoration: none; font-weight: 650; border: none; }
+.workflow .audience { text-align: center; font-size: 13.5px; color: var(--text-secondary); margin: 4px 0 0; text-wrap: balance; }
+.workflow .start { display: inline-flex; align-items: center; justify-content: center; padding: 12px 22px; text-decoration: none; font-weight: 650; border: none; }
 .workflow .start:hover { background: var(--accent-hover); }
 @media (max-width: 800px) {
   .showcase { grid-template-columns: minmax(0,1fr); max-width: 560px; width: 100%; justify-self: center; }

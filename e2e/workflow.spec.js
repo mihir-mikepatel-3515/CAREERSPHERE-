@@ -78,7 +78,20 @@ test("portfolio gallery opens directly and preserves the selected design", async
   await page.getByRole("button", { name: /necessary only/i }).click();
   await page.getByRole("link", { name: "Browse Portfolio Templates →" }).click();
   await expect(page.getByRole("button", { name: "Portfolio", exact: true })).toHaveAttribute("aria-pressed", "true");
-  for (const id of ["folio-bento", "folio-aurora", "folio-arcade", "r2p-dark-elegance"]) {
-    await expect(page.getByRole('main').locator('article > a[href="/candidate/portfolio?template=' + id + '"]')).toBeVisible();
+  for (const id of [
+    "editorial",
+    "developer",
+    "minimal",
+    "executive",
+    "bento",
+    "dark-studio",
+    "creative-studio",
+    "product-designer",
+    "swiss-grid",
+    "personal-brand",
+    "timeline",
+    "academic",
+  ]) {
+    await expect(page.getByRole("main").locator(`a[href="/candidate/portfolio?template=${id}"]`)).toBeVisible();
   }
 });

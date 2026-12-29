@@ -1,6 +1,6 @@
 "use client";
 
-import { designs } from "../../focus/Gallery";
+import { designs } from "../../focus/galleryData";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin/apiClient";

@@ -30,7 +30,12 @@ import { getCurrentMember } from "@/lib/memberAuth";
 import { getSavedJobs } from "@/lib/storage";
 import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import { getProfileData } from "@/lib/profileManager";
-import { computeJobMatchScore } from "@/lib/jobs/match-score.mjs";
+import {
+  computeJobMatch,
+  hasMeaningfulProfile,
+  RECOMMENDED_THRESHOLD,
+  sortJobs,
+} from "@/lib/jobs/match-score.mjs";
 import { buildExternalPortalLinks, getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
 import { GUJARAT_DISTRICTS } from "@/lib/jobs/gujarat-locations.mjs";
 import { useToast } from "@/context/ToastContext";
@@ -207,7 +212,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [workMode, setWorkMode] = useState(() => searchParams.get("workMode") || "");
   const [salaryMin, setSalaryMin] = useState(() => searchParams.get("salaryMin") || "");
   const [days, setDays] = useState(() => searchParams.get("days") || "");
-  const [sortBy, setSortBy] = useState(() => searchParams.get("sort") || "relevance");
+  const [sortBy, setSortBy] = useState(() => searchParams.get("sort") || "best-match");
+  const [openMatchId, setOpenMatchId] = useState(null);
   const [district, setDistrict] = useState(() => searchParams.get("district") || "");
   const [education, setEducation] = useState(() => searchParams.get("education") || "");
   const [sourceFilter, setSourceFilter] = useState(() => searchParams.get("sourceFilter") || "");
@@ -237,12 +243,20 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [importError,setImportError]=useState("");
   const [importedJob, setImportedJob] = useState(null);
 
-  // Hydrate profile, saved jobs, and stored location
+  // Hydrate profile, saved jobs, and stored location + live Master Profile sync
   useEffect(() => {
     let active = true;
+    const syncProfile = () => {
+      if (!active) return;
+      const latest = getProfileData();
+      setProfile(latest);
+      if (!searchParams.get("sort") && !hasMeaningfulProfile(latest)) {
+        setSortBy((cur) => (cur === "best-match" ? "newest" : cur));
+      }
+    };
     queueMicrotask(() => {
       if (!active) return;
-      setProfile(getProfileData());
+      syncProfile();
       if(searchParams.get("region")==="near-me"&&searchParams.get("apply")==="1"&&resumeLocation()){
         setDetectedLoc(resumeLocation());setLocationInput(resumeLocation().displayLabel);
         setRegion("near-me");setSortBy("nearest");
@@ -264,8 +278,14 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         setSavedIds(getSavedJobs().map((j) => String(j.id || j._id || "")));
       }
     });
+    window.addEventListener("careersphere:profile-updated", syncProfile);
+    window.addEventListener("storage", syncProfile);
+    window.addEventListener("focus", syncProfile);
     return () => {
       active = false;
+      window.removeEventListener("careersphere:profile-updated", syncProfile);
+      window.removeEventListener("storage", syncProfile);
+      window.removeEventListener("focus", syncProfile);
     };
   }, [searchParams]);
 
@@ -302,6 +322,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         const skills=terms.flat().filter(t=>typeof t==="string" && t.trim()).join(",").slice(0,200);
         if(skills) params.set("skills",skills);
       }
+      if (categoryTab === "recommended") params.set("recommended", "1");
       if (categoryTab === "government") params.set("sector", "government");
       else if (categoryTab === "private") params.set("sector", "private");
       else if (categoryTab === "remote") params.set("workMode", "remote");
@@ -479,7 +500,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         }
       );
       if (!res.ok) throw new Error();
-      toast?.success?.(isSaved ? "Removed from Saved Jobs." : "Saved to My Library.");
+      toast?.success?.(isSaved ? "Removed from Saved Jobs." : "Saved to Saved Documents.");
     } catch {
       setSavedIds(prev=>isSaved?[...prev,id]:prev.filter(x=>x!==id));
       toast?.error?.("Could not update saved job.");
@@ -495,17 +516,28 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     </button>;
   }
 
-  // Enrich jobs with lightweight Master Profile match scores
+  // Enrich jobs with deterministic Master Profile match scores & sorting
+  const profileReady = useMemo(() => hasMeaningfulProfile(profile), [profile]);
   const enrichedJobs = useMemo(() => {
     const list = jobs.map((job) => {
-      const match = profile ? computeJobMatchScore(job, profile) : null;
-      return { ...job, match };
+      const matchObj = profileReady
+        ? computeJobMatch(job, profile, { userLocation: detectedLoc?.displayLabel || locationInput })
+        : null;
+      return {
+        ...job,
+        matchDetails: matchObj,
+        match: matchObj?.matchScore ?? null,
+      };
     });
-    if (region!=="near-me" && (categoryTab === "recommended" || sortBy === "recommended")) {
-      return [...list].sort((a, b) => (b.match ?? 0) - (a.match ?? 0));
+    if (region === "near-me" && sortBy === "nearest") return list;
+    const effectiveSort = categoryTab === "recommended" ? "recommended" : sortBy;
+    const sorted = sortJobs(list, effectiveSort, { query: keyword, profile });
+    if (categoryTab === "recommended" && profileReady) {
+      const strong = sorted.filter((j) => (j.match ?? 0) >= RECOMMENDED_THRESHOLD);
+      if (strong.length > 0) return strong;
     }
-    return list;
-  }, [jobs, profile, categoryTab, sortBy, region]);
+    return sorted;
+  }, [jobs, profile, profileReady, categoryTab, sortBy, region, keyword, detectedLoc, locationInput]);
 
   useEffect(()=>{
     const refresh=()=>{
@@ -742,13 +774,24 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
         >
-          <option value="relevance">Most relevant</option>
-          {region==="near-me" && <option value="nearest">Nearest first</option>}
-          <option value="recommended">Best profile match</option>
-          <option value="newest">Recently posted</option>
-          <option value="salary">Highest salary</option>
+          <option value="best-match">Best Match (Profile)</option>
+          <option value="relevance">Most Relevant</option>
+          <option value="newest">Newest First</option>
+          <option value="salary-desc">Salary: High to Low</option>
+          <option value="salary-asc">Salary: Low to High</option>
+          {region === "near-me" && <option value="nearest">Nearest first</option>}
           <option value="deadline">Application deadline</option>
         </select>
+
+        {!profileReady && basePath === "/candidate/jobs" && (
+          <Link
+            href="/candidate/profile?section=skills&missing=true"
+            className={styles.secondaryBtn}
+            style={{ fontSize: 12.5, whiteSpace: "nowrap" }}
+          >
+            Add skills to unlock Best Match →
+          </Link>
+        )}
 
         <button
           type="button"
@@ -962,7 +1005,76 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                       </div>
                     </div>
 
-                    {heart(job)}
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                      {job.matchDetails?.matchScore !== null && job.matchDetails?.matchScore !== undefined && (
+                        <div style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            className={styles.badge}
+                            aria-expanded={openMatchId === job.id}
+                            aria-label={`${job.matchDetails.matchScore}% Match — Why this job matches your profile`}
+                            onClick={() => setOpenMatchId((cur) => (cur === job.id ? null : job.id))}
+                            style={{
+                              cursor: "pointer",
+                              fontWeight: 700,
+                              background:
+                                job.matchDetails.tier === "strong"
+                                  ? "rgba(21, 128, 61, 0.14)"
+                                  : job.matchDetails.tier === "good"
+                                    ? "rgba(29, 78, 216, 0.12)"
+                                    : job.matchDetails.tier === "potential"
+                                      ? "rgba(180, 83, 9, 0.12)"
+                                      : "var(--bg-subtle, #f1f5f9)",
+                              color:
+                                job.matchDetails.tier === "strong"
+                                  ? "var(--success, #15803d)"
+                                  : job.matchDetails.tier === "good"
+                                    ? "var(--accent-primary, #1d4ed8)"
+                                    : job.matchDetails.tier === "potential"
+                                      ? "var(--warning, #b45309)"
+                                      : "var(--text-muted, #64748b)",
+                            }}
+                          >
+                            <Sparkles size={11} /> {job.matchDetails.matchScore}% Match
+                          </button>
+                          {openMatchId === job.id && (
+                            <div
+                              role="region"
+                              aria-label="Why this job matches your profile"
+                              style={{
+                                position: "absolute",
+                                right: 0,
+                                top: "calc(100% + 6px)",
+                                width: 260,
+                                padding: 12,
+                                borderRadius: 12,
+                                background: "var(--bg-surface, #ffffff)",
+                                border: "1px solid var(--border-default, #e2e8f0)",
+                                boxShadow: "0 12px 32px rgba(15, 23, 42, 0.14)",
+                                zIndex: 60,
+                                fontSize: 12,
+                                display: "grid",
+                                gap: 6,
+                              }}
+                            >
+                              <strong>Why this job matches your profile</strong>
+                              {job.matchDetails.matchedReasons.length > 0 ? (
+                                <ul style={{ margin: 0, paddingLeft: 16, display: "grid", gap: 3 }}>
+                                  {job.matchDetails.matchedReasons.map((reason, idx) => (
+                                    <li key={idx}>{reason}</li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <span style={{ color: "var(--text-muted)" }}>
+                                  Limited profile overlap — consider adding matching skills.
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {heart(job)}
+                    </div>
                   </div>
 
                   <div className={styles.jobMetaRow}>

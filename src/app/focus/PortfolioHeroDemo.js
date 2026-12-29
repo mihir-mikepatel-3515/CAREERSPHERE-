@@ -34,12 +34,14 @@ const SCENES = [
 ];
 
 const PORTFOLIO_DESIGNS = [
-  { id: "bento", name: "Bento Grid", accent: "#2563eb", bg: "#f8fafc", ink: "#0f172a", cardBg: "#ffffff", layout: "bento" },
-  { id: "aurora", name: "Aurora", accent: "#7c3aed", bg: "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%)", ink: "#1e1b4b", cardBg: "#ffffff", layout: "aurora" },
-  { id: "terminal", name: "Terminal Arcade", accent: "#22c55e", bg: "#0b1120", ink: "#e2e8f0", cardBg: "#111827", layout: "terminal" },
-  { id: "classic", name: "Classic Professional", accent: "#1e3a8a", bg: "#ffffff", ink: "#1e293b", cardBg: "#f8fafc", layout: "classic" },
-  { id: "minimal", name: "Fresh Minimal", accent: "#0f766e", bg: "#fafafa", ink: "#18181b", cardBg: "#ffffff", layout: "minimal" },
-  { id: "dark", name: "Dark Elegance", accent: "#38bdf8", bg: "#0f172a", ink: "#f8fafc", cardBg: "#1e293b", layout: "dark" },
+  { id: "swiss-grid", name: "Swiss Grid", accent: "#dc2626", bg: "#ffffff", ink: "#111111", cardBg: "#f7f7f5", layout: "classic" },
+  { id: "editorial-author", name: "Editorial Author", accent: "#9a3412", bg: "#faf9f6", ink: "#1c1917", cardBg: "#f3f0e8", layout: "minimal" },
+  { id: "studio-timeline", name: "Studio Timeline", accent: "#b45309", bg: "#f5f4f0", ink: "#292524", cardBg: "#ffffff", layout: "classic" },
+  { id: "photo-led-index", name: "Photo-Led Index", accent: "#18181b", bg: "#111111", ink: "#f5f5f5", cardBg: "#1a1a1a", layout: "dark" },
+  { id: "brand-studio", name: "Brand Studio", accent: "#4f46e5", bg: "#fffdf9", ink: "#111827", cardBg: "#ffffff", layout: "aurora" },
+  { id: "visual-carousel", name: "Visual Carousel", accent: "#2563eb", bg: "#f8fafc", ink: "#0f172a", cardBg: "#ffffff", layout: "aurora" },
+  { id: "bento-grid", name: "Bento Grid", accent: "#2563eb", bg: "#f1f5f9", ink: "#0f172a", cardBg: "#ffffff", layout: "bento" },
+  { id: "dark-mono", name: "Dark Mono", accent: "#22d3ee", bg: "#0b0f19", ink: "#f8fafc", cardBg: "#111827", layout: "terminal" },
 ];
 
 const DEVICES = [

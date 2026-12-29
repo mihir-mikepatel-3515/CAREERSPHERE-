@@ -4,18 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { PORTFOLIO_TEMPLATES } from "@/data/portfolioTemplates";
-import PortfolioPreview from "@/app/components/portfolio/PortfolioPreview";
-import { sample } from "./Gallery";
+import PortfolioPreviewCard from "@/app/components/portfolio/PortfolioPreviewCard";
+import { NEUTRAL_PORTFOLIO_PREVIEW_PROFILE } from "@/data/portfolioPreviewSample";
 import v from "./Welcome.module.css";
-
-const FEATURED_PORTFOLIO_IDS = [
-  ["folio-bento", "Bento Grid", "Modular card-based grid for product designers and developers."],
-  ["folio-aurora", "Aurora", "Modern dark gradient dashboard for technology and AI roles."],
-  ["folio-arcade", "Terminal Arcade", "Developer terminal rail with command prompt and stack matrix."],
-  ["r2p-classic-pro", "Classic Professional", "Structured corporate layout with clean architectural lines."],
-  ["r2p-fresh-minimal", "Fresh Minimal", "Content-focused minimal grid with crisp typography."],
-  ["r2p-dark-elegance", "Dark Elegance", "Premium dark gallery layout with widescreen project plates."],
-];
 
 const INTERVAL_MS = 3800;
 
@@ -25,10 +16,11 @@ export default function PortfolioCarousel() {
 
   const items = useMemo(
     () =>
-      FEATURED_PORTFOLIO_IDS.map(([id, displayName, shortDesc]) => {
-        const meta = PORTFOLIO_TEMPLATES.find((t) => t.id === id) || PORTFOLIO_TEMPLATES[0];
-        return { ...meta, id, displayName, shortDesc };
-      }),
+      PORTFOLIO_TEMPLATES.map((meta) => ({
+        ...meta,
+        displayName: meta.name,
+        shortDesc: meta.description,
+      })),
     []
   );
 
@@ -39,8 +31,6 @@ export default function PortfolioCarousel() {
   const [pausedByInteraction, setPausedByInteraction] = useState(false);
   const [inView, setInView] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [preview, setPreview] = useState(null);
-  const dialogRef = useRef(null);
 
   const total = items.length;
   const activeDot = total ? ((index % total) + total) % total : 0;
@@ -97,12 +87,6 @@ export default function PortfolioCarousel() {
     const frame = requestAnimationFrame(() => setInstant(false));
     return () => cancelAnimationFrame(frame);
   }, [instant]);
-
-  useEffect(() => {
-    if (preview && dialogRef.current && !dialogRef.current.open) {
-      dialogRef.current.showModal();
-    }
-  }, [preview]);
 
   function step(delta) {
     if (!total) return;
@@ -170,38 +154,15 @@ export default function PortfolioCarousel() {
           }}
         >
           {extended.map((item, i) => (
-            <article key={`${item.id}-${i}`} className={`${v.tile} ${v.carouselCard}`}>
-              <div
-                role="button"
-                tabIndex={0}
-                className={v.carouselPreviewBtn}
-                onClick={() => setPreview(item)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setPreview(item);
-                  }
-                }}
-                aria-label={`Preview ${item.displayName} portfolio template`}
-              >
-                <div className={v.portfolioMiniFrame} aria-hidden="true" style={{ pointerEvents: "none" }}>
-                  <PortfolioPreview
-                    profile={sample}
-                    template={item.id}
-                    isMiniature
-                    customizations={{
-                      title: sample.personalInfo.fullName,
-                      tagline: sample.professionalHeadline,
-                    }}
-                  />
-                </div>
-                <strong>{item.displayName}</strong>
-              </div>
-              <small>{item.shortDesc}</small>
-              <Link href={`/candidate/portfolio?template=${encodeURIComponent(item.id)}`}>
-                Use This Template →
-              </Link>
-            </article>
+            <PortfolioPreviewCard
+              key={`${item.id}-${i}`}
+              templateId={item.id}
+              profile={NEUTRAL_PORTFOLIO_PREVIEW_PROFILE}
+              href={`/candidate/portfolio?template=${encodeURIComponent(item.id)}`}
+              className={v.carouselCard}
+              eager
+              ariaLabel={`Use ${item.displayName} portfolio template`}
+            />
           ))}
         </div>
       </div>
@@ -254,35 +215,6 @@ export default function PortfolioCarousel() {
         </div>
       </div>
 
-      {preview && (
-        <dialog
-          ref={dialogRef}
-          closedby="any"
-          className={v.dialog}
-          onClose={() => setPreview(null)}
-          aria-label={`${preview.displayName} portfolio preview`}
-        >
-          <div>
-            <strong>{preview.displayName}</strong>
-            <Link href={`/candidate/portfolio?template=${encodeURIComponent(preview.id)}`}>
-              Use This Template
-            </Link>
-            <button type="button" onClick={() => dialogRef.current?.close()}>
-              Close
-            </button>
-          </div>
-          <div style={{ overflow: "auto", maxHeight: "76dvh", borderRadius: 10 }}>
-            <PortfolioPreview
-              profile={sample}
-              template={preview.id}
-              customizations={{
-                title: sample.personalInfo.fullName,
-                tagline: sample.professionalHeadline,
-              }}
-            />
-          </div>
-        </dialog>
-      )}
     </div>
   );
 }

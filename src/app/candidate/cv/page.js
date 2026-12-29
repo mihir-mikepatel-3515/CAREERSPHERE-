@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 export const instant = false;
-export const metadata = { title: "Resume / CV Builder" };
+export const metadata = { title: "Resume Builder" };
 
 export default async function CvRedirectPage({ searchParams }) {
   await connection();

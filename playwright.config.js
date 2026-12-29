@@ -6,7 +6,7 @@ const headedChrome = process.env.PW_HEADED_CHROME === "1";
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: !headedChrome,
-  workers: headedChrome ? 1 : undefined,
+  workers: headedChrome || process.env.CI ? 1 : undefined,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: "list",

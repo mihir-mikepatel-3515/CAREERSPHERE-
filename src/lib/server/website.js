@@ -33,10 +33,18 @@ export async function publishedWebsite() {
   cacheTag("site-copy");
   cacheLife({stale:30,revalidate:120,expire:3600});
   if (!getSupabaseServerConfig()) return defaults;
-  const db = createSupabaseAdminClient();
-  const {data,error} = await db.from("site_revisions").select("content").eq("published",true)
-    .order("id",{ascending:false}).limit(1).maybeSingle();
-  if (error) console.warn("Website content unavailable. Using built-in copy.");
-  const parsed = documentSchema.safeParse(data?.content);
-  return parsed.success ? parsed.data : defaults;
+  try {
+    const db = createSupabaseAdminClient();
+    const {data,error} = await db.from("site_revisions").select("content").eq("published",true)
+      .order("id",{ascending:false}).limit(1).maybeSingle();
+    if (error) {
+      console.warn("Website content unavailable. Using built-in copy.");
+      return defaults;
+    }
+    const parsed = documentSchema.safeParse(data?.content);
+    return parsed.success ? parsed.data : defaults;
+  } catch {
+    console.warn("Website content unavailable. Using built-in copy.");
+    return defaults;
+  }
 }

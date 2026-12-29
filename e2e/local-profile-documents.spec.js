@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
 // Opt in because this test registers two disposable local accounts and requires Chrome.
-const origin = "http://localhost:3001";
+const localOrigins = ["http://localhost:3001", "http://localhost:3000"];
 test.use({ trace: "off", video: "off", screenshot: "off" });
 
 async function register(api) {
@@ -26,7 +26,7 @@ async function register(api) {
 test("local review, saved resume and CV, private PDF downloads", async ({ page, browser, baseURL }) => {
   test.skip(process.env.E2E_LOCAL_DOCUMENTS !== "1", "Requires disposable local registration and visible Chrome");
   test.setTimeout(180000);
-  expect(baseURL).toBe(origin);
+  expect(localOrigins).toContain(baseURL);
   expect(process.env.PW_HEADED_CHROME).toBe("1");
   expect(process.env.NEXT_PUBLIC_SUPABASE_URL).toBe("http://127.0.0.1:54321");
   const api = page.request;
@@ -54,7 +54,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   const approve = page.getByRole("button", { name: "Approve All", exact: true });
   let saves = 0;
   page.on("request", request => {
-    if (request.method() === "PUT" && request.url() === origin + "/api/user-data" &&
+    if (request.method() === "PUT" && request.url() === baseURL + "/api/user-data" &&
         request.postDataJSON().key === profileKey) saves++;
   });
   await approve.evaluate(button => { button.click(); button.click(); });
@@ -121,7 +121,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     const download = page.waitForEvent("download", { timeout: 45000 });
     await page.getByRole("button", { name: "Download PDF", exact: true }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toBe("Synthetic " + kind + ".pdf");
+    expect(file.suggestedFilename()).toBe(kind === "cv" ? "Edited_Candidate_CV.pdf" : "Edited_Candidate_Resume.pdf");
     const pdf = (await readFile(await file.path())).toString("latin1");
     expect(pdf.startsWith("%PDF-")).toBe(true);
     const pages = pdf.match(/\/Type\s*\/Page\b/g) || [];
@@ -131,7 +131,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   const documents = (await read("careersphere-resumes-" + id)).resumes;
   expect(documents).toHaveLength(2);
   await page.goto("/candidate/dashboard");
-  await expect(page.getByRole("link", { name: /New Tailored Resume|Create Cover Letter/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Match a cover letter|New Resume/ }).first()).toBeVisible();
   await sidebar.getByRole("link", { name: "Jobs", exact: true }).click();
   const jobs = page.getByRole("navigation", { name: "Jobs", exact: true });
   await expect(jobs.getByRole("link")).toHaveCount(3);

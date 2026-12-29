@@ -68,7 +68,6 @@ const VIEW_PREF_KEY = "careersphere-library-view";
 const TABS = [
   { id: "all", label: "All Items" },
   { id: "resumes", label: "Resumes" },
-  { id: "cvs", label: "CVs" },
   { id: "cover-letters", label: "Cover Letters" },
   { id: "portfolios", label: "Portfolios" },
   { id: "saved-jobs", label: "Saved Jobs" },
@@ -397,7 +396,7 @@ export default function DocumentsLibraryClient() {
 
   const visibleItems = useMemo(() => {
     let source = unifiedItems;
-    if (activeTab === "resumes") source = unifiedItems.filter((i) => i.itemType === "resume");
+    if (activeTab === "resumes") source = unifiedItems.filter((i) => i.itemType === "resume" || i.itemType === "cv");
     else if (activeTab === "cvs") source = unifiedItems.filter((i) => i.itemType === "cv");
     else if (activeTab === "cover-letters") source = unifiedItems.filter((i) => i.itemType === "cover-letter");
     else if (activeTab === "portfolios") source = unifiedItems.filter((i) => i.itemType === "portfolio");
@@ -593,7 +592,7 @@ export default function DocumentsLibraryClient() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerCopy}>
-          <h1>My Library</h1>
+          <h1>Saved Documents</h1>
           <p>All your career documents, portfolios, and saved opportunities in one place.</p>
         </div>
       </header>
@@ -604,7 +603,7 @@ export default function DocumentsLibraryClient() {
           <a href={"/api/jobs/applications/"+encodeURIComponent(item.id)+"/resume"}>Download resume · {item.jobTitle} · {item.company}</a>
         </p>)}
       </details>}
-      <div className={styles.tabsBar} role="tablist" aria-label="My Library categories">
+      <div className={styles.tabsBar} role="tablist" aria-label="Saved Documents categories">
         {TABS.map((tab) => (
           <button
             key={tab.id}

@@ -1,12 +1,20 @@
-import { AIServiceError } from "../aiErrors";
+import { AIServiceError } from "../aiErrors.js";
 import {
   fetchProviderJson,
   normalizeChatMessages,
-  normalizeModels,
   readChatCompletion,
-} from "../providerUtils";
+} from "../providerUtils.js";
 
-const NON_CHAT_MODEL = /(embed|moderation|whisper|audio|transcri|tts|realtime|ocr|image)/i;
+const NON_CHAT_MODEL = /(embed|moderation|whisper|audio|transcri|tts|realtime|ocr|image|imagine)/i;
+
+function isOpenRouterFree(item) {
+  const id = String(item?.id || "");
+  if (id.endsWith(":free") || id === "openrouter/free") return true;
+  if (item?.pricing && item.pricing.prompt !== undefined && item.pricing.completion !== undefined) {
+    return String(item.pricing.prompt) === "0" && String(item.pricing.completion) === "0";
+  }
+  return null;
+}
 
 export async function listModels(provider, apiKey) {
   const result = await fetchProviderJson(
@@ -15,19 +23,57 @@ export async function listModels(provider, apiKey) {
     { headers: { Authorization: `Bearer ${apiKey}` } }
   );
 
-  return normalizeModels(
-    result.data?.filter((item) => {
-      if (provider.id === "openrouter") return true;
-      if (NON_CHAT_MODEL.test(item.id || "")) return false;
-      if (item.capabilities?.completion_chat === false) return false;
-      if (Array.isArray(item.output_modalities) && !item.output_modalities.includes("text")) {
-        return false;
-      }
-      return true;
-    }),
-    (item) => item.id,
-    (item) => item.name || item.id
-  );
+  const rows = Array.isArray(result.data) ? result.data : [];
+  const seen = new Set();
+  const normalized = [];
+  for (const item of rows) {
+    const id = String(item?.id || "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+
+    const nonText =
+      NON_CHAT_MODEL.test(id) ||
+      item.capabilities?.completion_chat === false ||
+      (Array.isArray(item.output_modalities) && !item.output_modalities.includes("text"));
+    const compatible = !nonText;
+
+    const free =
+      provider.id === "openrouter"
+        ? isOpenRouterFree(item)
+        : provider.id === "groq"
+          ? true
+          : false;
+
+    const pricing =
+      provider.id === "openrouter" && item.pricing
+        ? {
+            prompt: item.pricing.prompt ?? null,
+            completion: item.pricing.completion ?? null,
+          }
+        : null;
+
+    normalized.push({
+      id,
+      name: item.name || id,
+      category: /embed/i.test(id)
+        ? "embedding"
+        : /whisper|audio|transcri|tts/i.test(id)
+          ? "audio"
+          : /image|imagine/i.test(id)
+            ? "media"
+            : /reason/i.test(id)
+              ? "reasoning"
+              : "chat",
+      compatible,
+      textGeneration: compatible,
+      reasoning: /reason|r1|grok-3-mini|grok-4/i.test(id),
+      free,
+      pricing,
+      contextWindow: Number.isFinite(item.context_length) ? item.context_length : null,
+    });
+  }
+
+  return normalized.sort((a, b) => Number(b.compatible) - Number(a.compatible) || a.id.localeCompare(b.id));
 }
 
 export async function generate(provider, apiKey, {

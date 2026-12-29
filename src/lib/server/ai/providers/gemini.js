@@ -1,5 +1,5 @@
-import { AIServiceError } from "../aiErrors";
-import { fetchProviderJson, normalizeModels } from "../providerUtils";
+import { AIServiceError } from "../aiErrors.js";
+import { fetchProviderJson } from "../providerUtils.js";
 
 const NAME = "Google Gemini";
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
@@ -12,30 +12,45 @@ function headers(apiKey) {
 }
 
 export async function listModels(apiKey) {
-  const models = [];
+  const all = [];
   let pageToken = "";
 
-  for (let page = 0; page < 5; page += 1) {
+  for (let page = 0; page < 20; page += 1) {
     const url = new URL(`${BASE_URL}/models`);
+    url.searchParams.set("pageSize", "100");
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const result = await fetchProviderJson(NAME, url.toString(), {
       headers: headers(apiKey),
     });
 
-    models.push(
-      ...(result.models || []).filter((item) =>
-        item.supportedGenerationMethods?.includes("generateContent")
-      )
-    );
+    all.push(...(Array.isArray(result.models) ? result.models : []));
     pageToken = result.nextPageToken || "";
     if (!pageToken) break;
   }
 
-  return normalizeModels(
-    models,
-    (item) => item.name?.replace(/^models\//, ""),
-    (item) => item.displayName || item.name?.replace(/^models\//, "")
-  );
+  const seen = new Set();
+  const normalized = [];
+  for (const item of all) {
+    const id = String(item?.name || "").replace(/^models\//, "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const methods = Array.isArray(item.supportedGenerationMethods) ? item.supportedGenerationMethods : [];
+    const supportsContent = methods.includes("generateContent");
+    const isSpecialized = /(embedding|imagen|veo|aqa|tts|audio)/i.test(id);
+    const compatible = supportsContent && !isSpecialized;
+    normalized.push({
+      id,
+      name: item.displayName || id,
+      category: /embedding/i.test(id) ? "embedding" : isSpecialized ? "specialized" : "chat",
+      compatible,
+      textGeneration: compatible,
+      reasoning: /thinking|pro/i.test(id),
+      free: null,
+      pricing: null,
+      contextWindow: Number.isFinite(item.inputTokenLimit) ? item.inputTokenLimit : null,
+    });
+  }
+  return normalized.sort((a, b) => Number(b.compatible) - Number(a.compatible) || a.id.localeCompare(b.id));
 }
 
 export async function generate(apiKey, {

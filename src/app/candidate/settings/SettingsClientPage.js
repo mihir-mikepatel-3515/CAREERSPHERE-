@@ -362,9 +362,8 @@ export default function CandidateSettingsPage() {
           </p>
         </div>
 
-        <Link href="/candidate/dashboard" className="cs-settings-back">
-          <ArrowLeft size={17} />
-          Back to Dashboard
+        <Link href="/candidate/dashboard?replayTour=1" className="cs-settings-back">
+          Replay Guided Tour
         </Link>
       </section>
 

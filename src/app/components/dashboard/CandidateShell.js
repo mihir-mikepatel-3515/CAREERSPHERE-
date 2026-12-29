@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
+import Footer from "../layout/Footer";
 import { getCurrentMember, logoutMember } from "@/lib/memberAuth";
 import { NotificationsContext, useWorkspaceNotifications } from "./useWorkspaceNotifications";
 import CandidateIdentity from "../layout/CandidateIdentity";
@@ -793,6 +794,7 @@ const requiredCompletion = resumeThreshold;
           ) : (
             <NotificationsContext.Provider value={notifications}>{children}</NotificationsContext.Provider>
           )}
+          <Footer />
         </main>
       </div>
     </div>

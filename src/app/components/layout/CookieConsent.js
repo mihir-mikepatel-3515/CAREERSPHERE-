@@ -35,7 +35,7 @@ export default function CookieConsent() {
 
   if (!open) return null;
   return (
-    <aside role="dialog" aria-label="Cookie and diagnostics preferences" aria-modal="false" style={{ position: "fixed", zIndex: 2000, inset: "auto 16px 16px", maxWidth: 620, marginLeft: "auto", padding: 18, border: "1px solid var(--border-subtle)", borderRadius: 14, background: "var(--bg-surface)", color: "var(--text-primary)", boxShadow: "0 12px 40px rgba(0,0,0,.18)" }}>
+    <aside role="dialog" aria-label="Cookie and diagnostics preferences" aria-modal="false" style={{ position: "fixed", zIndex: 900, inset: "auto 16px 16px", maxWidth: 620, marginLeft: "auto", padding: 18, border: "1px solid var(--border-subtle)", borderRadius: 14, background: "var(--bg-surface)", color: "var(--text-primary)", boxShadow: "0 12px 40px rgba(0,0,0,.18)" }}>
       <h2 style={{ margin: "0 0 7px", fontSize: 17 }}>Your privacy choices</h2>
       <p style={{ margin: "0 0 14px", color: "var(--text-secondary)", fontSize: 13, lineHeight: 1.5 }}>
         CareerSphere uses necessary cookies for Supabase sign-in and security. Optional diagnostics help us find errors and are sent only if you accept them. <Link href="/privacy">Read our privacy policy</Link>.

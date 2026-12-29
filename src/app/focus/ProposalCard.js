@@ -41,18 +41,44 @@ function Values({ value, old, field, edit, update, required = [] }) {
   </div>;
 }
 
+const FRIENDLY_REQUIRED = {
+  company: "the company name",
+  jobTitle: "the job title",
+  institution: "the institution name",
+  degree: "the degree or qualification",
+  skillName: "the skill name",
+  projectName: "the project name",
+  description: "a description",
+  certificateName: "the certification name",
+  issuingOrganization: "the issuing organization",
+  language: "the language",
+  title: "the title",
+  organization: "the organization",
+};
+
 export function issueFor(item) {
   const section = item.path?.split(".")[0] || item.section;
   if (item.action === "DELETE" || item.action === "REORDER") return "";
   const value = item.proposedValue;
-  const missing = (REQUIRED_RECORD_FIELDS[section] || []).filter(key => !present(value?.[key]));
-  if (missing.length) return "Please add " + missing.map(label).join(", ") + ".";
-  if (!present(value) || item.action === "NEEDS_CLARIFICATION") return "Please clarify this detail before approval.";
+  const required = REQUIRED_RECORD_FIELDS[section] || [];
+  if (required.length && value && typeof value === "object" && !Array.isArray(value)) {
+    const missing = required.filter((key) => !present(value[key]));
+    if (missing.length > 0) {
+      return `Please enter ${FRIENDLY_REQUIRED[missing[0]] || label(missing[0]).toLowerCase()}.`;
+    }
+  }
+  if (!present(value) || item.action === "NEEDS_CLARIFICATION") {
+    return "Please complete the required details before approval.";
+  }
   const email = item.path === "personalInfo.email" ? value : value?.email;
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Please enter a valid email address.";
   const phone = item.path === "personalInfo.mobile" ? value : value?.mobile;
-  if (phone && !/^\+?[\d ()-]+$/.test(phone) || phone && !/^\d{7,15}$/.test(String(phone).replace(/\D/g,""))) return "Check the phone number.";
-  if (value?.startDate && value.endDate && Date.parse(value.startDate) > Date.parse(value.endDate)) return "End date must follow start date.";
+  if ((phone && !/^\+?[\d ()-]+$/.test(phone)) || (phone && !/^\d{7,15}$/.test(String(phone).replace(/\D/g, "")))) {
+    return "Please enter a valid phone number.";
+  }
+  if (value?.startDate && value.endDate && Date.parse(value.startDate) > Date.parse(value.endDate)) {
+    return "End date cannot be earlier than start date.";
+  }
   return "";
 }
 

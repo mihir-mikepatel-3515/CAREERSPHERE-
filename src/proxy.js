@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { refreshSupabaseSession } from "@/lib/supabase/proxy";
+import { hasSupabaseAuthCookie, refreshSupabaseSession } from "@/lib/supabase/proxy";
 import { resolveSupabaseRole } from "@/lib/supabase/userMapper";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/server/adminSession";
 
@@ -51,8 +51,12 @@ export async function proxy(request) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  // Normal member routes use ONLY the Supabase SSR session (never cs_admin_session)
-  const { supabaseResponse, user: supabaseUser } = await refreshSupabaseSession(request);
+  // Normal member routes use ONLY the Supabase SSR session (never cs_admin_session).
+  // Guests without an sb-*-auth-token cookie skip remote Supabase calls completely.
+  const hasAuthCookie = hasSupabaseAuthCookie(request);
+  const { supabaseResponse, user: supabaseUser } = hasAuthCookie
+    ? await refreshSupabaseSession(request)
+    : { supabaseResponse: NextResponse.next({ request }), user: null };
   const activeRole = supabaseUser ? resolveSupabaseRole(supabaseUser) : "";
   const activeUserId = supabaseUser && activeRole !== "admin" ? supabaseUser.id : "";
   const isMemberAuthenticated = Boolean(activeUserId);
@@ -99,6 +103,6 @@ export async function proxy(request) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|woff|woff2|ttf|eot)$).*)",
   ],
 };

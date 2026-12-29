@@ -275,7 +275,57 @@ export function filterAndClassifyProposals(rawProposals = [], profile = {}) {
       continue;
     }
 
+    if (path.startsWith("personalInfo.") && path !== "personalInfo.headline") {
+      const subKey = path.slice("personalInfo.".length);
+      const inc = String(item.proposedValue || "").trim();
+      const existingVal = String(profile?.personalInfo?.[subKey] || "").trim();
+      if (!inc) continue;
+      if (existingVal && inc.toLowerCase() === existingVal.toLowerCase()) continue;
+      out.push({
+        ...item,
+        action: existingVal ? "UPDATE" : "ADD",
+        oldValue: existingVal || null,
+      });
+      continue;
+    }
+
     const inc = item.proposedValue;
+    if ((path === "projects" || path === "certifications" || path === "languages" || path === "achievements" || path === "internshipsTraining" || path === "publicationsResearch") && inc && typeof inc === "object") {
+      const idKeys = {
+        projects: ["projectName"],
+        certifications: ["certificateName", "issuingOrganization"],
+        languages: ["language"],
+        achievements: ["title", "issuingOrganization"],
+        internshipsTraining: ["title", "organization"],
+        publicationsResearch: ["title"],
+      }[path];
+      const existingArr = Array.isArray(profile?.[path]) ? profile[path] : [];
+      const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+      const match = existingArr.find((rec) =>
+        idKeys.every((k) => inc[k] && norm(rec?.[k]) === norm(inc[k]))
+      );
+      if (match) {
+        const changes = Object.entries(inc).filter(([k, v]) => {
+          if (v == null || v === "" || ["id", "createdAt", "updatedAt"].includes(k)) return false;
+          return norm(v) !== norm(match[k]);
+        });
+        if (!changes.length) continue;
+        out.push({
+          ...item,
+          action: "UPDATE",
+          recordId: match.id,
+          oldValue: match,
+          proposedValue: {
+            ...Object.fromEntries(idKeys.map((k) => [k, match[k]])),
+            ...Object.fromEntries(changes),
+          },
+        });
+        continue;
+      }
+      out.push({ ...item, action: item.action === "NEEDS_CLARIFICATION" ? "NEEDS_CLARIFICATION" : "ADD", oldValue: null });
+      continue;
+    }
+
     if ((path === "workExperience" || path === "education") && inc && typeof inc === "object") {
       const work = path === "workExperience";
       const organization = work ? "company" : "institution";

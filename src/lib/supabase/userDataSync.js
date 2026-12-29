@@ -14,6 +14,7 @@ const APP_DATA_PREFIXES = [
   "careersphere-interviews-",
   "careersphere-ai-agent-chat-",
   "careersphere-career-plan-",
+  "careersphere-wishlist-",
 ];
 const SINGLE_USER_DATA_KEYS = new Set([
   "careersphere-public-resumes",
@@ -24,6 +25,7 @@ let hydratedUserId = "";
 let applyingCloudData = false;
 let installed = false;
 const pendingWrites = new Map();
+const inFlightHydrations = new Map();
 let nativeSetItem;
 let nativeRemoveItem;
 
@@ -169,41 +171,55 @@ async function flushOutbox(userId) {
 export async function hydrateSupabaseUserData(userId) {
   if (typeof window === "undefined" || !userId) return { success: false };
   installWriteThrough();
-  activeUserId = String(userId);
+  const normalizedId = String(userId);
+  activeUserId = normalizedId;
   if (hydratedUserId === activeUserId) {
     void flushOutbox(activeUserId);
     return { success: true };
   }
-  const response = await fetch("/api/user-data", { cache: "no-store" }).catch(() => null);
-  if (!response?.ok) return { success: false };
-  const result = await response.json().catch(() => ({}));
-  if (activeUserId !== String(userId)) return { success: false };
-  hydratedUserId = activeUserId;
-
-  applyingCloudData = true;
-  try {
-    for (const row of result.rows || []) {
-      if (!isCareerSphereDataKey(row?.data_key)) continue;
-      if (!SINGLE_USER_DATA_KEYS.has(row.data_key) && !row.data_key.endsWith("-" + activeUserId)) continue;
-      if (readOutbox(activeUserId).some(entry => entry.key === row.data_key) || pendingWrites.has(row.data_key)) continue;
-      const local = window.localStorage.getItem(row.data_key);
-      if (local !== null && row.data_key !== "careersphere-profile-" + activeUserId &&
-          row.data_key !== "careersphere-resumes-" + activeUserId &&
-          row.data_key !== "careersphere-cover-letters-" + activeUserId &&
-          row.data_key !== "careersphere-portfolios-" + activeUserId) continue;
-      nativeSetItem.call(
-        window.localStorage,
-        row.data_key,
-        JSON.stringify(row.data)
-      );
-    }
-  } finally {
-    applyingCloudData = false;
+  const existingHydration = inFlightHydrations.get(normalizedId);
+  if (existingHydration) {
+    return existingHydration;
   }
+  const task = (async () => {
+    const response = await fetch("/api/user-data", { cache: "no-store" }).catch(() => null);
+    if (!response?.ok) return { success: false };
+    const result = await response.json().catch(() => ({}));
+    if (activeUserId !== normalizedId) return { success: false };
+    hydratedUserId = activeUserId;
 
-  await flushOutbox(activeUserId);
-  window.dispatchEvent(new Event("careersphere-user-data-ready"));
-  return { success: true };
+    applyingCloudData = true;
+    try {
+      for (const row of result.rows || []) {
+        if (!isCareerSphereDataKey(row?.data_key)) continue;
+        if (!SINGLE_USER_DATA_KEYS.has(row.data_key) && !row.data_key.endsWith("-" + activeUserId)) continue;
+        if (readOutbox(activeUserId).some(entry => entry.key === row.data_key) || pendingWrites.has(row.data_key)) continue;
+        const local = window.localStorage.getItem(row.data_key);
+        if (local !== null && row.data_key !== "careersphere-profile-" + activeUserId &&
+            row.data_key !== "careersphere-resumes-" + activeUserId &&
+            row.data_key !== "careersphere-cover-letters-" + activeUserId &&
+            row.data_key !== "careersphere-portfolios-" + activeUserId &&
+            row.data_key !== "careersphere-wishlist-" + activeUserId) continue;
+        nativeSetItem.call(
+          window.localStorage,
+          row.data_key,
+          JSON.stringify(row.data)
+        );
+      }
+    } finally {
+      applyingCloudData = false;
+    }
+
+    await flushOutbox(activeUserId);
+    window.dispatchEvent(new Event("careersphere-user-data-ready"));
+    return { success: true };
+  })().finally(() => {
+    if (inFlightHydrations.get(normalizedId) === task) {
+      inFlightHydrations.delete(normalizedId);
+    }
+  });
+  inFlightHydrations.set(normalizedId, task);
+  return task;
 }
 
 export function deactivateSupabaseUserData() {

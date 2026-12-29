@@ -2,24 +2,24 @@
 
 import Link from "next/link";
 
-const QUICK_LINKS = [
-  { label: "Home", href: "/" },
-  { label: "Resume / CV Builder", href: "/candidate/resume" },
-  { label: "Find Jobs", href: "/jobs" },
-  { label:"Cover letters", href:"/candidate/cover-letters" },
-  { label:"Online portfolio", href:"/candidate/portfolio" },
-  { label:"Career resources", href:"/resources" },
-  { label: "Templates", href: "/templates" },
+const PRODUCT_LINKS = [
+  { label: "Resume Builder", href: "/candidate/resume" },
+  { label: "Resume Builder", href: "/candidate/resume" },
+  { label: "Cover Letter Builder", href: "/candidate/cover-letters" },
+  { label: "Portfolio Builder", href: "/candidate/portfolio" },
+  { label: "Job Finder", href: "/jobs" },
 ];
 
-const SUPPORT_LINKS = [
+const RESOURCE_LINKS = [
+  { label: "Resume Templates", href: "/templates" },
+  { label: "Portfolio Templates", href: "/templates?type=portfolio" },
+  { label: "Frequently Asked Questions", href: "/faq" },
+  { label: "Career Resources", href: "/resources" },
+];
+
+const COMPANY_LEGAL_LINKS = [
   { label: "About Us", href: "/about" },
   { label: "Contact Us", href: "/contact" },
-  { label: "Help & Support", href: "/help" },
-  { label: "FAQ", href: "/faq" },
-];
-
-const LEGAL_LINKS = [
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms and Conditions", href: "/terms" },
 ];
@@ -36,14 +36,27 @@ export default function Footer() {
           </Link>
 
           <p>
-            Build ATS-friendly resumes and CVs in minutes, and discover your
-            next job opportunity.
+            One Master Profile for ATS-ready resumes, academic CVs, tailored
+            cover letters, a live online portfolio, and job search.
           </p>
         </div>
 
         <div className="footer-links">
-          <h3>Quick Links</h3>
-          {QUICK_LINKS.map((item) => (
+          <h3>Products</h3>
+          {PRODUCT_LINKS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              prefetch={!item.href.startsWith("/candidate/")}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="footer-links">
+          <h3>Resources</h3>
+          {RESOURCE_LINKS.map((item) => (
             <Link key={item.href} href={item.href}>
               {item.label}
             </Link>
@@ -51,17 +64,8 @@ export default function Footer() {
         </div>
 
         <div className="footer-links">
-          <h3>Support &amp; Company</h3>
-          {SUPPORT_LINKS.map((item) => (
-            <Link key={item.href} href={item.href}>
-              {item.label}
-            </Link>
-          ))}
-        </div>
-
-        <div className="footer-links">
-          <h3>Legal</h3>
-          {LEGAL_LINKS.map((item) => (
+          <h3>Company &amp; Legal</h3>
+          {COMPANY_LEGAL_LINKS.map((item) => (
             <Link key={item.href} href={item.href}>
               {item.label}
             </Link>

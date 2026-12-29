@@ -22,6 +22,7 @@ export default function PortfolioEditor({
   value = {},
   onChange,
   projects = [],
+  initialPanel = "content",
   onAISelectionChange,
   onAIImprove,
   aiLoading = false,
@@ -31,7 +32,7 @@ export default function PortfolioEditor({
   onDiscardAISuggestion,
 }) {
   const [mediaError,report]=useState("");
-  const [activePanel, setActivePanel] = useState("content");
+  const [activePanel, setActivePanel] = useState(initialPanel || "content");
   const [selectedProjectKey, setSelectedProjectKey] = useState("");
 
   function update(field, nextValue) {
@@ -368,11 +369,49 @@ export default function PortfolioEditor({
             className="cs-studio-toggle-row"
             onClick={() => update("showPhoto", value.showPhoto === false)}
           >
-            <span>Show Master Profile photo</span>
+            <span>Show profile photo</span>
             {value.showPhoto !== false ? <Eye size={17} /> : <EyeOff size={17} />}
           </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <label className="resume-view-button" style={{ cursor: "pointer" }}>
+              {value.portfolioPhoto ? "Replace Photo" : "Upload Photo"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                style={{ display: "none" }}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  report("");
+                  try {
+                    if (file.size > 5000000) throw Error("Choose an image smaller than 5 MB.");
+                    const image = await createImageBitmap(file);
+                    const canvas = document.createElement("canvas");
+                    const scale = Math.min(1, 512 / Math.max(image.width, image.height));
+                    canvas.width = Math.max(1, Math.round(image.width * scale));
+                    canvas.height = Math.max(1, Math.round(image.height * scale));
+                    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+                    image.close();
+                    const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+                    onChange({ ...value, portfolioPhoto: dataUrl, showPhoto: true });
+                  } catch (err) {
+                    report(err.message || "Could not load photo.");
+                  }
+                }}
+              />
+            </label>
+            {(value.portfolioPhoto || value.showPhoto !== false) && (
+              <button
+                type="button"
+                className="resume-view-button"
+                onClick={() => onChange({ ...value, portfolioPhoto: "", showPhoto: false })}
+              >
+                Remove Photo
+              </button>
+            )}
+          </div>
           <p style={{ fontSize: 12.5, color: "var(--text-secondary)", margin: 0 }}>
-            Your Master Profile photo appears in the portfolio hero when enabled, or falls back to your initials.
+            Profile photos are completely optional. If hidden or removed, templates show your initials cleanly.
           </p>
           {mediaError&&<small role="alert">{mediaError}</small>}
           {projectOptions.map(({key,label})=><div key={key}>

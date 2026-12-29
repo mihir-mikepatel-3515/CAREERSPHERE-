@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useWebsite } from "@/context/Website";
-import { designs, Preview, sample, Sheet, url } from "./Gallery";
+import { Preview, Sheet } from "./Gallery";
+import { designs, sample, url } from "./galleryData";
 import v from "./Welcome.module.css";
 
 const CAROUSEL_KEYS = [

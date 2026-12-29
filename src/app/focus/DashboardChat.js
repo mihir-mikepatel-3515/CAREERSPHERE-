@@ -165,6 +165,7 @@ export default function DashboardChat({
     event?.stopPropagation?.();
     const trimmed = input.trim();
     if (!trimmed || overLimit || improving || loading) return;
+    setImproveReview(null);
     setImproving(true);
     setImproveError("");
     try {
@@ -388,6 +389,7 @@ export default function DashboardChat({
 
   async function submitText(event) {
     event?.preventDefault();
+    if (improving) return;
     if (pendingReview) return setModalOpen(true);
     const text = input.trim();
     const files = attachedFiles;
@@ -1137,6 +1139,8 @@ export default function DashboardChat({
               value={input}
               onChange={(e) => {
                 const next = e.target.value;
+                setImproveReview(null);
+                setImproveError("");
                 setInput(next);
                 if (listening) {
                   speechBaseRef.current = next.trim();
@@ -1305,7 +1309,7 @@ export default function DashboardChat({
             </div>
           )}
 
-          {improveReview && (
+          {improveReview && improveReview.original === input && (
             <div className={s.improveReviewCard} role="region" aria-label="Review improved text">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <strong style={{ fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>

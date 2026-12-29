@@ -8,6 +8,7 @@ import {
   getPortfolioTemplateMeta,
   resolvePortfolioTemplateId,
 } from "@/data/portfolioTemplates";
+import { documentPhoto } from "@/lib/documentPhoto";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
 import { safeExternalHref } from "@/lib/utils";
 import "./portfolioWebsite.css";
@@ -215,7 +216,11 @@ export default function PortfolioPreview({
 
   const [activeTag, setActiveTag] = useState("All");
 
-  const [photoUrl, setPhotoUrl] = useState("");
+  const photoRef = customizations.showPhoto === true
+    ? documentPhoto(customizations.portfolioPhoto || info.profilePhoto) : "";
+  const [localPhoto, setLocalPhoto] = useState(null);
+  const photoUrl = photoRef.startsWith("idb:")
+    ? localPhoto?.ref === photoRef ? localPhoto.url : "" : photoRef;
   const [selectedCaseStudy, setSelectedCaseStudy] = useState(null);
   const [drawerFullscreen, setDrawerFullscreen] = useState(false);
   const [contactForm, setContactForm] = useState({ name: "", email: "", message: "" });
@@ -224,39 +229,20 @@ export default function PortfolioPreview({
   useEffect(() => {
     let cancelled = false;
     let objectUrl = "";
-    async function loadPhoto() {
-      const ref =
-        customizations.portfolioPhoto !== undefined
-          ? customizations.portfolioPhoto
-          : info.profilePhoto;
-      if (!ref || customizations.showPhoto !== true) {
-        setPhotoUrl("");
-        return;
+    if (!photoRef.startsWith("idb:")) return;
+    getProfilePhoto(photoRef).then(url => {
+      if (!url) return;
+      if (cancelled) URL.revokeObjectURL(url);
+      else {
+        objectUrl = url;
+        setLocalPhoto({ref:photoRef,url});
       }
-      if (typeof ref === "string" && (ref.startsWith("data:") || ref.startsWith("http"))) {
-        setPhotoUrl(ref);
-        return;
-      }
-      if (typeof ref === "string" && ref.startsWith("idb:")) {
-        try {
-          const url = await getProfilePhoto(ref);
-          if (cancelled) {
-            if (url) URL.revokeObjectURL(url);
-            return;
-          }
-          objectUrl = url || "";
-          setPhotoUrl(objectUrl);
-        } catch {
-          if (!cancelled) setPhotoUrl("");
-        }
-      }
-    }
-    loadPhoto();
+    }).catch(() => { if (!cancelled) setLocalPhoto(null); });
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [info.profilePhoto, customizations.portfolioPhoto, customizations.showPhoto, isMiniature]);
+  }, [photoRef]);
 
   const projectTags = useMemo(() => {
     const set = new Set(["All"]);

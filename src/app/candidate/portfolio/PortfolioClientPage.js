@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
+import { watchAccountPhoto } from "@/lib/documentPhoto";
 import { resolveEmbeddedPhoto, downloadPortfolioHtml } from "@/lib/portfolioExport";
 import DownloadPdf from "@/app/focus/DownloadPdf";
 import {
@@ -62,7 +63,7 @@ import { NEUTRAL_PORTFOLIO_PREVIEW_PROFILE } from "@/data/portfolioPreviewSample
 
 const DEFAULT_CUSTOMIZATIONS = {
   title: "My Professional Portfolio",
-  showPhoto:false,
+  showPhoto:true,
   tagline: "",
   about: "",
   featuredProjects: "",
@@ -239,6 +240,12 @@ export default function PortfolioPage() {
     };
   }, [loadVersion]);
 
+  useEffect(() => watchAccountPhoto(currentUser?.id, () => {
+    const profilePhoto = getProfileData().personalInfo?.profilePhoto || "";
+    setProfile(previous => previous && previous.personalInfo?.profilePhoto !== profilePhoto
+      ? {...previous, personalInfo:{...previous.personalInfo, profilePhoto}} : previous);
+  }), [currentUser?.id]);
+
   const filteredTemplates = useMemo(() => {
     if (activeFilter === "All") return PORTFOLIO_TEMPLATES;
     return PORTFOLIO_TEMPLATES.filter((item) => item.category === activeFilter);
@@ -288,10 +295,7 @@ export default function PortfolioPage() {
         (targetId === activePortfolioId ? customizations : target?.customizations || {});
       let photo = "";
       if (!remove && !options.skipPhoto && targetCustom.showPhoto === true) {
-        const ref =
-          targetCustom.portfolioPhoto !== undefined
-            ? targetCustom.portfolioPhoto
-            : profile?.personalInfo?.profilePhoto;
+        const ref = targetCustom.portfolioPhoto || profile?.personalInfo?.profilePhoto;
         if (ref) {
           photo = await resolveEmbeddedPhoto(ref);
           if (!photo) {

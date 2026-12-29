@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { safeExternalHref } from "@/lib/utils";
 import "./portfolioLayouts.css";
 
@@ -28,17 +28,21 @@ function link(url,label){
   return href && <a href={href} target="_blank" rel="noreferrer">{label} ↗</a>;
 }
 
-function Identity({design,name,headline,photo,description,social,availability}){
+function Identity({design,name,headline,photo,description,social,availability,showPhoto}){
   const title=<h1>{name}</h1>;
   const role=headline&&<strong className="kit-role">{headline}</strong>;
-  const portrait=photo&&<img className="kit-portrait" src={photo} alt={name}/>;
+  const [failed, setFailed] = useState(null);
   const intro=description&&<p>{description}</p>;
   const initials=name.split(/\s+/).slice(0,2).map(part=>part[0]).join("");
+  const fallback = design==="glass" ? "kit-orb" : design==="executive" ? "kit-seal" : "kit-avatar";
+  const portrait = photo && failed !== photo
+    ? <img className="kit-portrait" src={photo} alt={name} referrerPolicy="no-referrer" onError={() => setFailed(photo)}/>
+    : showPhoto && initials && <b className={fallback}>{initials}</b>;
   switch(design){
-    case "developer": return <aside>{portrait||<b className="kit-avatar">{initials}</b>}{title}{role}{intro}{social}</aside>;
+    case "developer": return <aside>{portrait}{title}{role}{intro}{social}</aside>;
     case "creative-studio":return <header>{role}{title}<div className="kit-pair">{intro}{portrait}</div></header>;
-    case "glass":return <header>{portrait||<b className="kit-orb">{initials}</b>}<div>{role}{title}{intro}</div></header>;
-    case "executive":return <header><div>{role}{title}{intro}</div>{portrait||<b className="kit-seal">{initials}</b>}</header>;
+    case "glass":return <header>{portrait}<div>{role}{title}{intro}</div></header>;
+    case "executive":return <header><div>{role}{title}{intro}</div>{portrait}</header>;
     case "terminal":return <header><code>$ whoami</code>{title}{role}{intro}{portrait}</header>;
     case "editorial":return <header>{title}<div className="kit-pair">{portrait}{role}{intro}</div></header>;
     case "dark-studio":return <header>{portrait}{role}{title}{intro}{availability&&<span>{availability}</span>}</header>;
@@ -89,7 +93,7 @@ export default function PortfolioLayouts({design,settings,name,headline,photo,ab
       section?.focus({preventScroll:true});
       section?.scrollIntoView({block:"start"});
     }}>{label(key)}</a>)}</nav>;
-  const identity=<Identity {...{design,name,headline,photo,social,availability}} description={inlineBio&&about}/>;
+  const identity=<Identity showPhoto={settings.showPhoto} {...{design,name,headline,photo,social,availability}} description={inlineBio&&about}/>;
   const content=keys.map(key=><section tabIndex={-1} data-part={key} id={prefix+key} key={key}>
     <h2>{label(key)}</h2>{blocks[key]}</section>);
   return <div className="kit" data-nav={side?"side":"top"} data-background={settings.background} data-animate={settings.animations!==false}>

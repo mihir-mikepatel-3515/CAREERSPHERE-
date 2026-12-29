@@ -391,6 +391,7 @@ export default function PortfolioEditor({
           <button
             type="button"
             className="cs-studio-toggle-row"
+            aria-pressed={value.showPhoto === true}
             onClick={() => update("showPhoto", value.showPhoto !== true)}
           >
             <span>Show profile photo</span>
@@ -398,7 +399,7 @@ export default function PortfolioEditor({
           </button>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <label className="resume-view-button" style={{ cursor: "pointer" }}>
-              {value.portfolioPhoto ? "Replace Photo" : "Upload Photo"}
+              Change Photo
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -406,6 +407,7 @@ export default function PortfolioEditor({
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  e.target.value = "";
                   report("");
                   try {
                     if (file.size > 5000000) throw Error("Choose an image smaller than 5 MB.");
@@ -424,6 +426,10 @@ export default function PortfolioEditor({
                 }}
               />
             </label>
+            <button type="button" className="resume-view-button"
+              onClick={() => onChange({ ...value, portfolioPhoto: "", showPhoto: true })}>
+              Reset to Account Profile Photo
+            </button>
             {(value.portfolioPhoto || value.showPhoto === true) && (
               <button
                 type="button"
@@ -435,7 +441,7 @@ export default function PortfolioEditor({
             )}
           </div>
           <p style={{ fontSize: 12.5, color: "var(--text-secondary)", margin: 0 }}>
-            Profile photos are completely optional. If hidden or removed, templates show your initials cleanly.
+            Changes apply only to this portfolio. Publish again to update the public photo.
           </p>
           {mediaError&&<small role="alert">{mediaError}</small>}
           {projectOptions.map(({key,label})=><div key={key}>

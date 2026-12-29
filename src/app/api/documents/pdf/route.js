@@ -85,10 +85,12 @@ export async function POST(request) {
     await page.goto(origin + "/document-print", { waitUntil: "domcontentloaded" });
     await page.waitForSelector("html[data-print-ready]", { state: "attached" });
     await page.evaluate(detail => window.dispatchEvent(new CustomEvent("render-document", { detail })), {
-      portfolio: type === "portfolio" ? doc : undefined,
+      portfolio: type === "portfolio" ? {
+        ...doc, customizations: {...doc.customizations, portfolioPhoto:doc.customizations?.showPhoto ? photoData : ""}
+      } : undefined,
       letter: type === "cover-letter" ? doc : undefined,
       snapshot: doc.snapshot, selectedTemplate: doc.selectedTemplate || "enhancv-classic-slate",
-      customization: {...doc.customization,photoData:doc.snapshot?.personalInfo?.profilePhoto?photoData:""}, legacyProfile: type === "portfolio" || !doc.snapshot ? profile : undefined,
+      customization: {...doc.customization,photoData:type==="resume"?photoData:""}, legacyProfile: type === "portfolio" || !doc.snapshot ? profile : undefined,
     });
     await page.waitForSelector(".resume-print-sheet .resume-sheet",{state:"attached"});
     await page.evaluate(async () => {

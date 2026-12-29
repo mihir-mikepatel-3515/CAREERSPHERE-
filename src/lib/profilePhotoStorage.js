@@ -1,6 +1,8 @@
 
 "use client";
 
+import { getCurrentMember } from "./memberAuth";
+
 const DATABASE_NAME = "careersphere-media";
 const DATABASE_VERSION = 1;
 const PHOTO_STORE = "profilePhotos";
@@ -120,6 +122,7 @@ export async function saveProfilePhoto(file, previousReference = "") {
 
   const photoRecord = {
     id,
+    owner: getCurrentMember()?.id,
     blob: file,
     fileName: file.name,
     fileType: file.type,
@@ -188,7 +191,7 @@ export async function getProfilePhoto(photoReference) {
       const record = request.result;
       database.close();
 
-      if (!record?.blob) {
+      if (!record?.blob || (record.owner && record.owner !== getCurrentMember()?.id)) {
         resolve(null);
         return;
       }

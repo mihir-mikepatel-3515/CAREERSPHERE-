@@ -19,7 +19,7 @@ export function styleFor(id,c={}){
  headingSize:15.5,headings:serif?"Title":"Uppercase",divider:academic?"double":resolvedId==="polished"?"none":"solid",
  header,
  headerAlign:resolvedId==="ivy-league"?"center":"left",align:"left",
- contact:"Inline",skills:t.twoColumn||technical?"List":"Inline",date:"Short",density:technical?"compact":"standard",bullet:"•",photo:t.sidebarSide==="left"?"Left":"Right",paperSize:"a4",showPhoto:Boolean(t.supportsPhoto),
+ contact:"Inline",skills:t.twoColumn||technical?"List":"Inline",date:"Short",density:technical?"compact":"standard",bullet:"•",photo:t.sidebarSide==="left"?"Left":"Right",paperSize:"a4",
  accentColor:t.defaultAccent,headingColor:"#162940",ink:"#243549",initials:false,numbers:resolvedId==="research",
  ...(t.monochrome?{headingColor:"#171717",ink:"#171717"}:{}),
  ...(resolvedId==="research"?{headingSize:18,size:15,margin:50,line:1.35}:{}),
@@ -27,7 +27,7 @@ export function styleFor(id,c={}){
  ...(resolvedId==="clinical"?{contact:"Stacked",size:13}:{}),
  ...(resolvedId==="elegant"?{gap:22,margin:50}:{}),
  ...(resolvedId==="polished"?{margin:44,headings:"Title"}:{}),
- ...c};
+ ...c,showPhoto:t.supportsPhoto && c.showPhoto!==false};
 }
 export function sections(id,p,c){
  const t=getResumeTemplateMeta(id);

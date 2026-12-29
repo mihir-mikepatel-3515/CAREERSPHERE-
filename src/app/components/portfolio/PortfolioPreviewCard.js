@@ -85,6 +85,7 @@ export default function PortfolioPreviewCard({
               profile={effectiveProfile}
               template={meta.id}
               customizations={{
+                showPhoto: true,
                 ...customizations,
                 themeMode: "default",
                 accentColor: "",
@@ -117,13 +118,14 @@ export default function PortfolioPreviewCard({
   }
 
   return (
-    <button
-      type="button"
-      className={cardClasses}
-      onClick={onClick}
-      aria-label={ariaLabel || `Select ${meta.name} portfolio template`}
-    >
+    <article className={cardClasses}>
       {content}
-    </button>
+      <button
+        type="button"
+        className={styles.previewAction}
+        onClick={onClick}
+        aria-label={ariaLabel || `Select ${meta.name} portfolio template`}
+      />
+    </article>
   );
 }

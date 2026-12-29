@@ -1,5 +1,6 @@
 "use client";
 
+import {resumePhoto, documentPhoto} from "@/lib/documentPhoto";
 import {resolveEmbeddedPhoto} from "@/lib/portfolioExport";
 import { useState } from "react";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
@@ -20,6 +21,7 @@ export function buildPdfFilename(doc, candidateName = "") {
   const isCoverLetter = doc?.type === "cover-letter" || (!doc?.selectedTemplate && doc?.body !== undefined);
   const isCv = doc?.kind === "cv" || doc?.resumeFormat === "academic-cv";
   const prefix = safeFilenamePart(candidateName || doc?.snapshot?.personalInfo?.fullName || doc?.title || "CareerSphere");
+  if (doc?.type === "portfolio") return `${prefix || "CareerSphere"}_Portfolio.pdf`;
   if (isCoverLetter) return `${prefix || "CareerSphere"}_Cover_Letter.pdf`;
   return `${prefix || "CareerSphere"}_${isCv ? "CV" : "Resume"}.pdf`;
 }
@@ -43,10 +45,13 @@ export default function DownloadPdf({ doc, type = "resume", candidateName = "", 
     setBusy(true);
     setError("");
     try {
-      if (!await confirmDocumentSave(getCurrentMember()?.id,type==="cover-letter"?"cover-letters":"resumes")) throw new Error("Wait for your changes to sync and retry.");
+      if (!await confirmDocumentSave(getCurrentMember()?.id,type==="portfolio"?"portfolios":type==="cover-letter"?"cover-letters":"resumes")) throw new Error("Wait for your changes to sync and retry.");
       let photoData="";
-      const photo=doc.snapshot?.personalInfo?.profilePhoto;
-      if(photo && doc.customization?.studio && doc.customization.showPhoto!==false){
+      const profile = getProfileData();
+      const photo = type === "portfolio" && doc.customizations?.showPhoto
+        ? documentPhoto(doc.customizations.portfolioPhoto || profile.personalInfo?.profilePhoto)
+        : type === "resume" && doc.customization?.studio && resumePhoto(doc, profile);
+      if(photo){
         photoData=await resolveEmbeddedPhoto(photo);
         if(!photoData)throw Error("Photo unavailable on this device. Upload it again or select No Photo.");
       }

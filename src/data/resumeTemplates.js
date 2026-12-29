@@ -20,7 +20,7 @@ export const RESUME_TEMPLATES = designs.map(([id,name,category,headerVariant,fon
   return {
     id,name,type:"resume",category,headerVariant,fontFamily,defaultAccent,priority,rail,
     width:width||32,sidebarSide:sidebarSide?.toLowerCase(),layoutFamily:id,twoColumn:!!width,atsFriendly,
-    supportsPhoto:!!width && id!=="compact",monochrome:["single-column","ivy-league"].includes(id),
+    supportsPhoto:!atsFriendly,monochrome:["single-column","ivy-league"].includes(id),
     styleFilters:["All",category,width?"Two Column":"Single Column",...(atsFriendly?["ATS-Friendly"]:[])],
     palette:[defaultAccent],sampleKey:"software-developer",exportFormats:["PDF","DOCX"]
   };

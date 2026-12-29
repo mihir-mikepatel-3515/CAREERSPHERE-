@@ -1,5 +1,6 @@
 "use client";
 
+import { documentPhoto } from "./documentPhoto";
 import { getProfilePhoto } from "./profilePhotoStorage";
 import { getPortfolioTemplateMeta } from "@/data/portfolioTemplates";
 
@@ -24,7 +25,8 @@ function safeUrl(value) {
 }
 
 export async function resolveEmbeddedPhoto(photoRef) {
-  if (!photoRef || typeof photoRef !== "string") return "";
+  photoRef = documentPhoto(photoRef);
+  if (!photoRef) return "";
   if (photoRef.startsWith("data:image/")) return photoRef;
   try {
     let targetUrl = photoRef;
@@ -60,7 +62,7 @@ export async function downloadPortfolioHtml(portfolio, source) {
   const summary = custom.about || profile?.professionalSummary || "";
   const location = [info.city, info.country].filter(Boolean).join(", ") || info.location || "";
   const showPhoto = custom.showPhoto === true;
-  const photoRef = custom.portfolioPhoto !== undefined ? custom.portfolioPhoto : info.profilePhoto;
+  const photoRef = custom.portfolioPhoto || info.profilePhoto;
   const photoDataUrl = showPhoto ? await resolveEmbeddedPhoto(photoRef) : "";
   const initials = (name.match(/\p{L}/gu) || ["C"]).slice(0, 2).join("").toUpperCase();
   const visible = new Set(Array.isArray(custom.visibleSections) ? custom.visibleSections : ["about", "experience", "education", "skills", "projects", "contact"]);

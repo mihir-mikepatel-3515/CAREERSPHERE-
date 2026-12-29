@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import { documentPhoto } from "@/lib/documentPhoto";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
 import { resolveEnhancvTemplateId } from "@/data/resumeTemplates";
 import { content, sections, styleFor } from "./studio.mjs";
@@ -105,11 +106,13 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
      action(head,"personalInfo",0);
      if(photo&&c.showPhoto){
        const image=document.createElement("img");
-       image.src=photo;image.alt="";image.style.order=c.photo==="Left"?-1:1;head.append(image);
+       image.src=photo;image.alt="";
+       image.style.order=c.photo==="Left"||resolvedId==="timeline"?-1:1;
+       (resolvedId==="crest" && rail ? rail : head).append(image);
      }
      const info=node(head,"info");
      const a=p.personalInfo;
-     if(resolvedId==="clinical"||resolvedId==="modern")node(info,"badge",a.fullName?.split(/\s+/).map(w=>w[0]).join("").slice(0,3));
+     if(!photo && (resolvedId==="clinical"||resolvedId==="modern"))node(info,"badge",a.fullName?.split(/\s+/).map(w=>w[0]).join("").slice(0,3));
      if(resolvedId==="polished")node(info,"role",p.professionalHeadline);
      node(info,"name",a.fullName);
      if(resolvedId!=="polished")node(info,"role",p.professionalHeadline);
@@ -242,17 +245,18 @@ export default function StudioPaper({profile,template,customization,onEdit,thumb
        }
      }
    };
-   const key=profile?.personalInfo?.profilePhoto;
-   const hosted=typeof key==="string"&&key.startsWith(process.env.NEXT_PUBLIC_SUPABASE_URL+"/storage/v1/object/public/profile-photos/");
-   const initial=customization?.photoData||(hosted?key:"");
+   const key=c.showPhoto ? documentPhoto(customization?.photoData || profile?.personalInfo?.profilePhoto) : "";
+   const initial=key.startsWith("idb:") ? "" : key;
+   const failed=()=>{url="";draw("")};
+   root.addEventListener("error",failed,true);
    draw(initial);
    if(document.fonts.status==="loading")document.fonts.ready.then(()=>draw(url||initial));
-   if(key&&!hosted&&customization?.showPhoto!==false&&!customization?.photoData)
+   if(key.startsWith("idb:"))
      getProfilePhoto(key).then(photo=>{
        if(disposed&&photo)URL.revokeObjectURL(photo);
        else if(photo){url=photo;draw(photo)}
      }).catch(()=>{});
-   return ()=>{disposed=true;if(url)URL.revokeObjectURL(url)};
+   return ()=>{disposed=true;root.removeEventListener("error",failed,true);if(url)URL.revokeObjectURL(url)};
  },[profile,template,customization,onEdit,thumbnail]);
  function edit(e){
    const el=e.target.closest("[data-field]");

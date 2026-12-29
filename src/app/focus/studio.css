@@ -9,7 +9,13 @@
 .folio-sheet + .folio-sheet {margin-top:18px}
 .folio .folio-head {display:flex;align-items:center;gap:16px;text-align:var(--ha);padding-bottom:14px;border-bottom:2.5px solid var(--accent)}
 .folio .folio-info {min-width:0;flex:1}
-.folio .folio-head img {width:84px;height:84px;border-radius:50%;object-fit:cover}
+.folio .folio-head img {flex:none;width:84px;height:84px;border-radius:50%;object-fit:cover}
+.folio[data-design=timeline] .folio-head:has(img) {flex-direction:column;text-align:center;gap:6px}
+.folio[data-design=timeline] .folio-head:has(img) .folio-info {flex:auto}
+.folio[data-design=compact] .folio-head img {width:66px;height:66px;border-radius:10px}
+.folio[data-design=modern] .folio-head img {border-radius:6px}
+.folio[data-design=polished] .folio-head img {height:108px;border-radius:14px}
+.folio:is([data-design=elegant],[data-design=crest]) .folio-rail>img {border-radius:8px;aspect-ratio:4/5}
 .folio .folio-name {font-size:2.3em;font-weight:bold;line-height:1.15;letter-spacing:-.03em}
 .folio .folio-role {font-size:1.2em;font-weight:600;color:var(--accent);margin-top:2px}
 .folio .folio-contact {white-space:pre-line;font-size:.9em;padding-top:5px;color:#475569}
@@ -281,6 +287,8 @@
 .folio[data-design=research] .folio-heading{font-style:italic;text-transform:none;border-bottom:1px solid var(--accent);color:var(--accent)}
 .folio[data-design=research] .folio-record[data-section=publicationsResearch]{padding-left:24px;text-indent:-24px}
 .folio[data-design=clinical] .folio-info{display:grid;grid-template-columns:auto 1fr 38%;align-items:center;gap:0 14px}
+.folio[data-design=clinical] .folio-head:has(img) .folio-info {grid-template-columns:1fr 38%}
+.folio[data-design=clinical] .folio-head:has(img) .folio-contact {grid-column:2}
 .folio[data-design=clinical] .folio-badge{grid-row:1/3;border-radius:50%;color:var(--accent);border-color:currentColor;margin:0}
 .folio[data-design=clinical] .folio-contact{grid-column:3;grid-row:1/3;text-align:right}
 .folio[data-design=clinical] .folio-name{font-size:1.9em}

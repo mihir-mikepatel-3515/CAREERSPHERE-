@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect, useEffectEvent, useRef } from "react";
+import { Suspense, useMemo, useState, useEffect, useEffectEvent, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import JobReturn from "../components/jobs/JobReturn";
@@ -10,6 +10,8 @@ import { getProfileData, saveProfileData } from "@/lib/profileManager";
 import { saveApplication, getApplications } from "@/lib/storage";
 import { completedCount } from "@/lib/jobs/completion.mjs";
 import { getCurrentMember } from "@/lib/memberAuth";
+import { documentPhoto, watchAccountPhoto } from "@/lib/documentPhoto";
+import { getResumeTemplateMeta } from "@/data/resumeTemplates";
 import { saveProfilePhoto } from "@/lib/profilePhotoStorage";
 import {
   getResumeCollection,
@@ -375,7 +377,16 @@ function Editor({ kind, params }) {
   );
   const academic = docKind === "cv";
   const label = academic ? "CV" : reusable ? "Profile" : "Resume";
-  const [doc, setDoc] = useState(null);
+  const [draftDoc, setDoc] = useState(null);
+  const doc = useMemo(() => {
+    if (reusable || !draftDoc?.snapshot) return draftDoc;
+    const snapshot = draftDoc.snapshot;
+    const ref = draftDoc.customization?.photoSource === "custom"
+      ? snapshot.personalInfo?.profilePhoto : getProfileData().personalInfo?.profilePhoto;
+    return { ...draftDoc, snapshot: { ...snapshot, personalInfo: {
+      ...snapshot.personalInfo, profilePhoto: documentPhoto(ref),
+    } } };
+  }, [draftDoc, reusable]);
   const [uploading, setUploading] = useState(false);
   const [panel,setPanel]=useState(params.get("review")==="ats"?"ATS Check":"");
   const [step, setStep] = useState(0);
@@ -488,7 +499,11 @@ function Editor({ kind, params }) {
         }
       }
     });
-    return () => {cancelled=true;window.removeEventListener("resize", resize)};
+    const unsubscribe = reusable ? null : watchAccountPhoto(getCurrentMember()?.id, () => {
+      setDoc(previous => previous && previous.customization?.photoSource !== "custom"
+        && previous.customization?.showPhoto !== false ? {...previous} : previous);
+    });
+    return () => {cancelled=true;unsubscribe?.();window.removeEventListener("resize", resize)};
   }, [params, reusable, kind]);
 
   function save(next) {
@@ -570,6 +585,11 @@ function Editor({ kind, params }) {
     setMode("edit");
   }
   const p = doc?.snapshot;
+  const photoEnabled = getResumeTemplateMeta(template).supportsPhoto;
+  function setPhoto(profilePhoto, photoSource, showPhoto) {
+    save({ ...doc, snapshot: { ...p, personalInfo: { ...p.personalInfo, profilePhoto } },
+      customization: { ...doc.customization, studio:true, photoSource, showPhoto } });
+  }
   function change(patch) {
     let snapshot = p;
     if (reusable) {
@@ -644,7 +664,7 @@ function Editor({ kind, params }) {
         )}
         <Gallery
           type="resume"
-          profile={p||getProfileData()} selected={template}
+          profile={p && doc.customization?.showPhoto === false ? {...p,personalInfo:{...p.personalInfo,profilePhoto:""}} : p||getProfileData()} selected={template}
           choose={(id,accent) => {
             const chosenDesign = designs.find((d) => d.id === id);
             const nextKind = doc?.kind || (chosenDesign?.type === "cv" ? "cv" : "resume");
@@ -729,6 +749,7 @@ function Editor({ kind, params }) {
               className={s.primary}
               onClick={async () => {
                 await document.fonts.ready;
+                await Promise.all(Array.from(document.querySelectorAll(".folio img"), image => image.decode().catch(() => null)));
                 window.print();
               }}
             >
@@ -854,10 +875,10 @@ function Editor({ kind, params }) {
             <button onClick={() => setMode("gallery")}>Change template</button>
             <button onClick={() => move(1)}>AI Improve</button>
             <DownloadPdf doc={doc}/>
-            <button aria-pressed={doc.customization?.showPhoto!==false} onClick={()=>{
+            {photoEnabled && <button aria-pressed={!!p.personalInfo.profilePhoto && doc.customization?.showPhoto!==false} onClick={()=>{
               if(!p.personalInfo.profilePhoto){move(0);requestAnimationFrame(()=>{const file=fields.current?.querySelector('input[type=file]');if(file){file.closest('details').open=true;file.focus()}});return}
               save({...doc,customization:{...doc.customization,studio:true,showPhoto:doc.customization?.showPhoto===false}})
-            }}>{!p.personalInfo.profilePhoto?"Add photo":doc.customization?.showPhoto===false?"No Photo · Enable":"With Photo · Hide"}</button>
+            }}>{!p.personalInfo.profilePhoto?"Add photo":doc.customization?.showPhoto===false?"No Photo · Enable":"With Photo · Hide"}</button>}
             <ProfileUpdate apply={(before, after) => {
               const snapshot = applyDocumentChanges(p, before, after, academic);
               setSkillText(skills(snapshot));
@@ -967,19 +988,19 @@ function Editor({ kind, params }) {
               </label>
             ))}
             <label>
-              Photo for compatible designs
+              {reusable ? "Account profile photo" : "Change Photo"}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  e.target.value = "";
                   setUploading(true);
                   try {
                     const profilePhoto = await saveProfilePhoto(file);
-                    change({
-                      personalInfo: { ...p.personalInfo, profilePhoto },
-                    });
+                    if (reusable) change({ personalInfo: { ...p.personalInfo, profilePhoto } });
+                    else setPhoto(profilePhoto, "custom", true);
                   } catch (error) {
                     setStatus(error.message);
                   } finally {
@@ -988,9 +1009,13 @@ function Editor({ kind, params }) {
                 }}
               />
             </label>
+            {!reusable && !photoEnabled && <p>This design is photo-free. Your photo preference is kept for compatible designs.</p>}
+            {!reusable && <button type="button" onClick={() => setPhoto(getProfileData().personalInfo?.profilePhoto || "", "account", true)}>
+              Reset to Account Profile Photo
+            </button>}
             {p.personalInfo.profilePhoto && (
               <>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+                {!reusable && photoEnabled && <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={doc.customization?.showPhoto !== false}
@@ -1005,15 +1030,13 @@ function Editor({ kind, params }) {
                     }
                   />
                   Show Profile Photo
-                </label>
+                </label>}
                 <button
                   onClick={() =>
-                    change({
-                      personalInfo: { ...p.personalInfo, profilePhoto: "" },
-                    })
+                    reusable ? change({ personalInfo: { ...p.personalInfo, profilePhoto: "" } }) : setPhoto("", "account", false)
                   }
                 >
-                  Remove photo from draft
+                  {reusable ? "Remove photo from draft" : "Remove Photo from Resume"}
                 </button>
               </>
             )}

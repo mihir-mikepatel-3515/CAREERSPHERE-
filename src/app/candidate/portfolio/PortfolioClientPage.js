@@ -60,16 +60,9 @@ import PortfolioPreviewCard from "@/app/components/portfolio/PortfolioPreviewCar
 import WishlistHeartButton from "@/app/components/wishlist/WishlistHeartButton";
 import { NEUTRAL_PORTFOLIO_PREVIEW_PROFILE } from "@/data/portfolioPreviewSample";
 
-const PHOTO_PORTFOLIO_TEMPLATES = new Set([
-  "editorial",
-  "dark-studio",
-  "bento",
-  "executive",
-  "developer",
-]);
-
 const DEFAULT_CUSTOMIZATIONS = {
   title: "My Professional Portfolio",
+  showPhoto:false,
   tagline: "",
   about: "",
   featuredProjects: "",
@@ -293,12 +286,8 @@ export default function PortfolioPage() {
       const targetCustom =
         options.customizationsOverride ||
         (targetId === activePortfolioId ? customizations : target?.customizations || {});
-      const targetTpl = resolvePortfolioTemplateId(
-        targetId === activePortfolioId ? selectedTemplate : target?.selectedTemplate
-      );
-
       let photo = "";
-      if (!remove && !options.skipPhoto && targetCustom.showPhoto !== false && PHOTO_PORTFOLIO_TEMPLATES.has(targetTpl)) {
+      if (!remove && !options.skipPhoto && targetCustom.showPhoto === true) {
         const ref =
           targetCustom.portfolioPhoto !== undefined
             ? targetCustom.portfolioPhoto
@@ -607,9 +596,7 @@ export default function PortfolioPage() {
     const resolvedId = resolvePortfolioTemplateId(id);
     const nextCustomizations = {
       ...customizations,
-      themeMode: "default",
-      accentColor: "",
-      visualMode: "",
+
     };
     setSelectedTemplate(resolvedId);
     setCustomizations(nextCustomizations);
@@ -1237,7 +1224,7 @@ export default function PortfolioPage() {
                   ariaLabel={`Preview ${tpl.name} portfolio template`}
                 />
                 <div className={pf.tplFooter}>
-                  <h3 className={pf.tplName}>{tpl.name}</h3>
+                  <h3 className={pf.tplName}>{tpl.name} · {tpl.category}</h3>
                   <div className={pf.tplActions}>
                     <button
                       type="button"

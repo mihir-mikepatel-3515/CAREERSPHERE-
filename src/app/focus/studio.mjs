@@ -13,14 +13,20 @@ export function styleFor(id,c={}){
  const technical=resolvedId==="compact";
  const serif=t.fontFamily==="Georgia"||resolvedId==="ivy-league"||resolvedId==="elegant";
  const header=t.headerVariant||"Rule";
- return {layout:t.twoColumn?"Double":"Single",side:t.sidebarSide==="left"?"Left":"Right",width:resolvedId==="crest"?36:34,
+ return {layout:t.twoColumn?"Double":"Single",side:t.sidebarSide==="left"?"Left":"Right",width:t.width,
  layoutFamily:t.layoutFamily||"classic",
  font:t.fontFamily||(serif?"Georgia":technical?"Verdana":"Inter, Arial"),size:technical?12.8:14,weight:400,line:technical?1.28:1.4,space:technical?4:6,gap:technical?11:15,margin:resolvedId==="polished"||resolvedId==="ivy-league"?48:technical?28:38,
  headingSize:15.5,headings:serif?"Title":"Uppercase",divider:academic?"double":resolvedId==="polished"?"none":"solid",
  header,
- headerAlign:resolvedId==="ivy-league"||resolvedId==="elegant"?"center":"left",align:"left",
+ headerAlign:resolvedId==="ivy-league"?"center":"left",align:"left",
  contact:"Inline",skills:t.twoColumn||technical?"List":"Inline",date:"Short",density:technical?"compact":"standard",bullet:"•",photo:t.sidebarSide==="left"?"Left":"Right",paperSize:"a4",showPhoto:Boolean(t.supportsPhoto),
- accentColor:t.defaultAccent,headingColor:"#162940",ink:"#243549",initials:resolvedId==="polished",numbers:false,
+ accentColor:t.defaultAccent,headingColor:"#162940",ink:"#243549",initials:false,numbers:resolvedId==="research",
+ ...(t.monochrome?{headingColor:"#171717",ink:"#171717"}:{}),
+ ...(resolvedId==="research"?{headingSize:18,size:15,margin:50,line:1.35}:{}),
+ ...(resolvedId==="technical"?{skills:"Compact",gap:12,line:1.32}:{}),
+ ...(resolvedId==="clinical"?{contact:"Stacked",size:13}:{}),
+ ...(resolvedId==="elegant"?{gap:22,margin:50}:{}),
+ ...(resolvedId==="polished"?{margin:44,headings:"Title"}:{}),
  ...c};
 }
 export function sections(id,p,c){
@@ -28,12 +34,9 @@ export function sections(id,p,c){
  const resolvedId=t.id;
  const extra=(p.customResumeSections||[]).map((item,i)=>["custom:"+i,item.sectionTitle||"Custom section"]);
  const labels={...names,...Object.fromEntries(extra)};
- const first=
-   resolvedId==="compact"?["technicalSkills","projects","workExperience"]:
-   resolvedId==="ivy-league"?["education","workExperience","projects"]:
-   resolvedId==="crest"?["achievements","workExperience","projects"]:[];
+ const first=t.priority||[];
  const keys=[...new Set([...(c.order||[]),"professionalSummary",...first,...Object.keys(labels)])].filter(k=>Object.hasOwn(labels,k)&&k!=="customResumeSections");
- return keys.map(key=>({key,title:c.titles?.[key]||labels[key],hidden:c.hidden?.includes(key),secondary:c.columns?.[key]??["technicalSkills","certifications","languages","additionalInformation","achievements"].includes(key)}));
+ return keys.map(key=>({key,title:c.titles?.[key]||labels[key],hidden:c.hidden?.includes(key),secondary:c.columns?.[key]??(t.rail||["technicalSkills","certifications","languages","additionalInformation","achievements"]).includes(key)}));
 }
 function date(value,format){
  return formatResumeDate(value, format);

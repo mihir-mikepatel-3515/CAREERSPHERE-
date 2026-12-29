@@ -36,8 +36,8 @@ export function Writer({value="",apply,task="Improve wording",profile}){
 
 const controls={
  layout:["Single","Double"],side:["Left","Right"],width:[25,46,1],paperSize:["a4","letter"],margin:[22,74,2],
- header:["Band","Rule","Box","Plain"],headerAlign:["left","center","right"],align:["left","justify","center"],
- font:["Arial","Georgia","Verdana","Times New Roman","Courier New"],size:[12,18,1],weight:[400,700,100],headingSize:[14,23,1],
+ header:["Split","Stripe","Band","Rule","Box","Plain"],headerAlign:["left","center","right"],align:["left","justify","center"],
+ font:["Inter, Arial","Arial","Georgia","Verdana","Times New Roman","Courier New"],size:[12,18,1],weight:[400,700,100],headingSize:[14,23,1],
  line:[1.15,1.85,.05],space:[2,14,1],gap:[6,28,1],headings:["Title","Uppercase"],divider:["none","solid","double","dotted"],
  contact:["Inline","Stacked"],skills:["Inline","List","Compact"],bullet:["•","–","▪","›"],date:["Original","Short","Long"],photo:["Left","Right"]
 };

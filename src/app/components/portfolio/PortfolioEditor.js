@@ -1,4 +1,5 @@
 "use client";
+import PortfolioProjects from "./PortfolioProjects";
 import TextPolish from "@/app/components/ai/TextPolish";
 
 import { useState } from "react";
@@ -13,7 +14,7 @@ const DEFAULT_SECTIONS = [
   ["skills", "Skills"],
   ["projects", "Projects"],
   ["certifications", "Certifications"],
-  ["testimonials", "Testimonials & Impact"],
+  ["testimonials", "Achievements"],
   ["contact", "Contact Information"],
 ];
 
@@ -40,7 +41,7 @@ export default function PortfolioEditor({
     onChange({ ...value, [field]: nextValue });
   }
 
-  const projectOptions = projects
+  const projectOptions = [...projects,...(value.selectedProjects||[])]
     .map((project, index) => ({
       project,
       key: String(project?.id || project?.projectName || project?.name || project?.title || project?.description || project?.projectDescription || index),
@@ -83,6 +84,7 @@ export default function PortfolioEditor({
       <div className="wx-studio-chips" role="tablist" aria-label="Portfolio editor panels">
         {[
           ["content", "Content"],
+          ["projects","Projects"],
           ["appearance", "Appearance"],
           ["sections", "Sections"],
           ["media", "Media"],
@@ -100,6 +102,7 @@ export default function PortfolioEditor({
         ))}
       </div>
 
+      {activePanel === "projects" && <PortfolioProjects value={value} update={update}/>}
       {activePanel === "content" && (
         <>
           <div className="cs-studio-section-toggles">
@@ -297,6 +300,10 @@ export default function PortfolioEditor({
             </select>
           </label>
 
+          {Object.entries({navigation:["Default","Top","Side"],projectStyle:["Default","Grid","List"],background:["Default","Plain","Tint","Dots"]}).map(([key,options])=>
+            <label key={key} className="cs-studio-field">{{navigation:"Navigation",projectStyle:"Project layout",background:"Background"}[key]}
+              <select value={value[key]||"Default"} onChange={e=>update(key,e.target.value)}>{options.map(item=><option key={item}>{item}</option>)}</select>
+            </label>)}
           <label className="cs-studio-field">
             <span>Card corner radius</span>
             <select
@@ -327,6 +334,12 @@ export default function PortfolioEditor({
             <strong>Show, hide &amp; reorder sections</strong>
           </div>
 
+          <strong>Public contact details</strong>
+          {Object.entries({showEmail:"Email",showPhone:"Phone",showLocation:"Location",showSocial:"Social links"}).map(([key,label])=>
+            <label key={key}><input type="checkbox" checked={value[key]===true} onChange={e=>update(key,e.target.checked)}/> {label}</label>)}
+          {value.showSocial && ["github","linkedin","website"].map(key=><label key={key} className="cs-studio-field">{key} URL
+            <input type="url" placeholder="Use profile link" value={value.social?.[key]||""} onChange={e=>update("social",{...value.social,[key]:e.target.value})}/>
+          </label>)}
           <label>Custom heading<input value={value.extraTitle||""} onChange={e=>update("extraTitle",e.target.value)}/></label>
           <label>Custom content<textarea value={value.extraBody||""} onChange={e=>update("extraBody",e.target.value)}/></label>
           {sectionOrder.map((key, idx) => {
@@ -378,10 +391,10 @@ export default function PortfolioEditor({
           <button
             type="button"
             className="cs-studio-toggle-row"
-            onClick={() => update("showPhoto", value.showPhoto === false)}
+            onClick={() => update("showPhoto", value.showPhoto !== true)}
           >
             <span>Show profile photo</span>
-            {value.showPhoto !== false ? <Eye size={17} /> : <EyeOff size={17} />}
+            {value.showPhoto === true ? <Eye size={17} /> : <EyeOff size={17} />}
           </button>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <label className="resume-view-button" style={{ cursor: "pointer" }}>
@@ -411,7 +424,7 @@ export default function PortfolioEditor({
                 }}
               />
             </label>
-            {(value.portfolioPhoto || value.showPhoto !== false) && (
+            {(value.portfolioPhoto || value.showPhoto === true) && (
               <button
                 type="button"
                 className="resume-view-button"
@@ -462,7 +475,7 @@ export default function PortfolioEditor({
             fontStyle: "sans",
             cardRadius: "14px",
             animations: true,
-            showPhoto: true,
+            showPhoto: false,
             sectionOrder: DEFAULT_SECTIONS.map(([key]) => key),
             visibleSections: DEFAULT_SECTIONS.map(([key]) => key),
           })

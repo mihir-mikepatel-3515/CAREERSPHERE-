@@ -49,14 +49,17 @@ export async function resolveEmbeddedPhoto(photoRef) {
   }
 }
 
-export async function downloadPortfolioHtml(portfolio, profile) {
+export async function downloadPortfolioHtml(portfolio, source) {
+  const {publication}=await import("./publication.mjs");
+  const {profile}=publication(source,portfolio.customizations||{});
+  if(portfolio.customizations?.showPhoto===true)profile.personalInfo.profilePhoto=source.personalInfo?.profilePhoto;
   const info = profile?.personalInfo || {};
   const custom = portfolio?.customizations || {};
   const name = info.fullName || portfolio?.title || "Candidate";
   const headline = custom.tagline || profile?.professionalHeadline || info.headline || "";
   const summary = custom.about || profile?.professionalSummary || "";
   const location = [info.city, info.country].filter(Boolean).join(", ") || info.location || "";
-  const showPhoto = custom.showPhoto !== false;
+  const showPhoto = custom.showPhoto === true;
   const photoRef = custom.portfolioPhoto !== undefined ? custom.portfolioPhoto : info.profilePhoto;
   const photoDataUrl = showPhoto ? await resolveEmbeddedPhoto(photoRef) : "";
   const initials = (name.match(/\p{L}/gu) || ["C"]).slice(0, 2).join("").toUpperCase();
@@ -137,7 +140,7 @@ export async function downloadPortfolioHtml(portfolio, profile) {
   </header>
   ${visible.has("about")&&summary ? `<section><h2>About</h2><p style="margin:0;">${escapeHtml(summary)}</p></section>` : ""}
   ${visible.has("skills")&&skills.length ? `<section><h2>Skills</h2><div class="chips">${skills.map((s) => `<span class="chip">${escapeHtml(s)}</span>`).join("")}</div></section>` : ""}
-  ${visible.has("projects")&&projects.length ? `<section><h2>Projects</h2><div class="grid">${projects.map((p) => `<article class="card">${/^data:image\/(jpeg|png|webp);base64,/.test(custom.projectImages?.[p.id||p.projectName])?`<img width="100%" alt="" src="${escapeHtml(custom.projectImages[p.id||p.projectName])}">`:""}<h3>${escapeHtml(p.projectName)}</h3>${p.role ? `<small>${escapeHtml(p.role)}</small>` : ""}<p style="margin:0;font-size:14px;">${escapeHtml(p.description || "")}</p></article>`).join("")}</div></section>` : ""}
+  ${visible.has("projects")&&projects.length ? `<section><h2>Projects</h2><div class="grid">${projects.map((p) => `<article class="card">${/^data:image\/(jpeg|png|webp);base64,/.test(p.image)?`<img width="100%" alt="" src="${escapeHtml(p.image)}">`:""}<h3>${escapeHtml(p.projectName)}</h3>${p.role ? `<small>${escapeHtml(p.role)}</small>` : ""}<p style="margin:0;font-size:14px;">${escapeHtml(p.description || "")}</p></article>`).join("")}</div></section>` : ""}
   ${visible.has("experience")&&experience.length ? `<section><h2>Experience</h2><div class="grid">${experience.map((w) => `<article class="card"><h3>${escapeHtml(w.jobTitle)}</h3><small>${escapeHtml(w.company || "")}${w.startDate ? ` · ${escapeHtml(w.startDate)} – ${w.isCurrent ? "Present" : escapeHtml(w.endDate || "")}` : ""}</small><p style="margin:0;font-size:14px;">${escapeHtml(w.responsibilities || "")}</p></article>`).join("")}</div></section>` : ""}
   ${visible.has("education")&&education.length ? `<section><h2>Education</h2><div class="grid">${education.map((e) => `<article class="card"><h3>${escapeHtml(e.degree)}</h3><small>${escapeHtml(e.institution || "")}${e.endDate ? ` · ${escapeHtml(e.endDate)}` : ""}</small></article>`).join("")}</div></section>` : ""}
 </div>

@@ -228,3 +228,61 @@
 @media screen {
  .resume-print-sheet:has(.folio) {display:block!important;position:fixed!important;top:0;left:-5000px;visibility:hidden;pointer-events:none}
 }
+
+/* Measured in both the editor and the print route. */
+.folio .folio-columns .folio-body{line-height:var(--line)}
+.folio .folio-rail>img{display:block;width:85%;aspect-ratio:1;object-fit:cover;border-radius:50%;margin:8px auto 20px}
+.folio .folio-rail>.folio-contact{line-height:1.75;padding-bottom:14px;border-bottom:1px solid currentColor}
+.folio[data-design=single-column] .folio-heading{border:0;letter-spacing:0;padding-bottom:0}
+.folio[data-design=single-column] .folio-head{padding-bottom:0}
+.folio[data-design=single-column] .folio-meta{font-style:normal}
+.folio[data-design=ivy-league] .folio-name{font-weight:400;letter-spacing:.045em;font-size:2.15em;text-transform:uppercase}
+.folio[data-design=ivy-league] .folio-head{border-bottom:1px solid var(--accent)}
+.folio[data-design=ivy-league] .folio-heading{font:small-caps bold var(--heading) Georgia;text-align:center;border-bottom:1px solid var(--accent);letter-spacing:.13em}
+.folio[data-design=double-column] .folio-rail{background:var(--accent);color:white;padding:22px 16px}
+.folio[data-design=double-column] .folio-rail :is(.folio-heading,.folio-contact,.folio-meta){color:inherit;border-color:#ffffff70}
+.folio[data-design=double-column] .folio-name{font-size:2.7em;line-height:1.05}
+.folio[data-design=double-column] .folio-main .folio-heading{color:var(--accent);border:0}
+.folio[data-design=elegant] .folio-sheet{outline:none}
+.folio[data-design=elegant] .folio-rail{background:transparent;border-inline-end:1px solid var(--accent);padding-inline:0 18px}
+.folio[data-design=elegant] .folio-name{font:normal 3.9em/1 Georgia;max-width:9ch}
+.folio[data-design=elegant] .folio-role{margin-top:14px;letter-spacing:.13em;text-transform:uppercase;font-size:.9em}
+.folio[data-design=elegant] .folio-heading{font:italic var(--heading) Georgia;text-align:left;border:0;color:var(--accent)}
+.folio[data-design=crest] .folio-head{padding:28px;border-radius:0}
+.folio[data-design=crest] :is(.folio-name,.folio-heading){font-family:Georgia}
+.folio[data-design=crest] .folio-main>.folio-body[data-section=professionalSummary]{font:italic 1.15em/1.5 Georgia;padding-block:8px}
+.folio[data-design=crest] .folio-rail{border-top:4px solid var(--accent);margin-top:var(--gap);background:transparent;padding:0}
+.folio[data-design=crest] .folio-heading{border-width:1px;letter-spacing:.12em}
+.folio[data-design=timeline] .folio-heading{border:none;color:var(--accent);padding-bottom:5px}
+.folio[data-design=timeline] :is([data-section=workExperience],[data-section=education]){margin-left:12px;border-left:1px solid var(--accent);padding-inline-start:18px}
+.folio[data-design=timeline] .folio-record{position:relative;padding-top:12px}
+.folio[data-design=timeline] .folio-record::before{content:"";position:absolute;left:-5px;top:1.25em;width:9px;height:9px;background:var(--accent);border-radius:50%}
+.folio[data-design=timeline] .folio-meta{font: .9em/1.6 Arial;color:var(--accent);font-variant-numeric:tabular-nums}
+.folio[data-design=modern] .folio-name{font-size:2.8em;text-transform:uppercase;letter-spacing:-.07em}
+.folio[data-design=modern] .folio-badge{background:var(--accent);color:white;border:0;float:right;padding:16px}
+.folio[data-design=modern] .folio-heading{background:var(--accent);color:white;padding:6px 9px;border:0;margin-top:var(--gap)}
+.folio[data-design=modern] .folio-rail{padding-bottom:10px}
+.folio[data-design=polished] .folio-head{padding:18px 0 28px}
+.folio[data-design=polished] .folio-name{font-size:3.65em;letter-spacing:-.06em;line-height:1.02;margin-block:9px}
+.folio[data-design=polished] .folio-heading{border-bottom:none;letter-spacing:-.03em;font-size:calc(var(--heading)*1.3);color:var(--accent)}
+.folio[data-design=polished] .folio-rail{background:transparent;padding:0 14px 0 0;border-top:10px solid var(--accent)}
+.folio[data-design=polished] .folio-record[data-section=projects]{font:italic 1.35em Georgia}
+.folio[data-design=compact] .folio-columns{gap:16px}
+.folio[data-design=compact] .folio-rail{background:transparent;border-left:1px solid var(--accent);padding-right:0}
+.folio[data-design=compact] .folio-heading{color:var(--accent);font-size:calc(var(--heading)*.91);border-width:1px}
+.folio[data-design=compact] .folio-name{font-size:1.85em}
+.folio[data-design=technical] :is(.folio-heading,.folio-role,.folio-contact){font-family:"Courier New",monospace}
+.folio[data-design=technical] .folio-heading{border:0;padding-left:0;color:var(--accent)}
+.folio[data-design=technical] .folio-heading::before{content:"// ";font-weight:400}
+.folio[data-design=technical] .folio-meta{margin:0;text-align:left;padding:0}
+.folio[data-design=technical] .folio-body[data-section=technicalSkills]{background:color-mix(in srgb,var(--accent) 7%,white);padding:8px}
+.folio[data-design=research] .folio-head{border-top:5px double var(--accent);padding-top:18px}
+.folio[data-design=research] .folio-name{font-size:2.45em;font-weight:400}
+.folio[data-design=research] .folio-heading{font-style:italic;text-transform:none;border-bottom:1px solid var(--accent);color:var(--accent)}
+.folio[data-design=research] .folio-record[data-section=publicationsResearch]{padding-left:24px;text-indent:-24px}
+.folio[data-design=clinical] .folio-info{display:grid;grid-template-columns:auto 1fr 38%;align-items:center;gap:0 14px}
+.folio[data-design=clinical] .folio-badge{grid-row:1/3;border-radius:50%;color:var(--accent);border-color:currentColor;margin:0}
+.folio[data-design=clinical] .folio-contact{grid-column:3;grid-row:1/3;text-align:right}
+.folio[data-design=clinical] .folio-name{font-size:1.9em}
+.folio[data-design=clinical] .folio-rail{margin-top:var(--gap);border-radius:16px}
+.folio[data-design=clinical] .folio-heading{color:var(--accent);border:0;text-transform:none}

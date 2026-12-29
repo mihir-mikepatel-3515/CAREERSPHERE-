@@ -461,7 +461,7 @@ function Editor({ kind, params }) {
         setTemplate(chosenTemplate);
         const existingProfile = getProfileData();
         if (chosenTemplate && hasMeaningfulProfile(existingProfile)) {
-          const draft = documentProfile(existingProfile, effectiveKind==="cv");
+          const draft = documentProfile(existingProfile, effectiveKind==="cv" || chosenTemplate==="research");
           const snapshot = listing ? tailorDocument(draft, listing) : draft;
           setSkillText(skills(snapshot));
           const createdId = createResumeId();
@@ -547,7 +547,7 @@ function Editor({ kind, params }) {
   function start(source, overrideTemplate = "", overrideKind = "",accent) {
     const activeKind = overrideKind || docKind;
     const isAcademic = activeKind === "cv";
-    const draft = documentProfile(source, isAcademic);
+    const draft = documentProfile(source, isAcademic || overrideTemplate==="research");
     const snapshot = job && source ? tailorDocument(draft, job) : draft;
     setSkillText(skills(snapshot));
     const id = createResumeId();
@@ -643,8 +643,7 @@ function Editor({ kind, params }) {
           </div>
         )}
         <Gallery
-          type={docKind==="cv"?"cv":"resume"}
-          libraryMode
+          type="resume"
           profile={p||getProfileData()} selected={template}
           choose={(id,accent) => {
             const chosenDesign = designs.find((d) => d.id === id);
@@ -652,7 +651,13 @@ function Editor({ kind, params }) {
             setDocKind(nextKind);
             setTemplate(id);
             if (doc) {
-              save({ ...doc, kind: nextKind, selectedTemplate: id,customization:{...doc.customization,studio:true,...(accent?{accentColor:accent}:{})} });
+              const snapshot = {...doc.snapshot};
+              if(id==="research" && !snapshot.publicationsResearch?.length && !doc.customization?.researchInitialized) {
+                snapshot.publicationsResearch = documentProfile(getProfileData(),true).publicationsResearch;
+              }
+              save({ ...doc, snapshot, kind: nextKind, selectedTemplate: id,customization:{...doc.customization,studio:true,
+                researchInitialized:doc.customization?.researchInitialized || id==="research" || doc.selectedTemplate==="research",
+                accentColor:accent||chosenDesign.defaultAccent} });
               setMode("edit");
             } else {
               const existingProfile = getProfileData();

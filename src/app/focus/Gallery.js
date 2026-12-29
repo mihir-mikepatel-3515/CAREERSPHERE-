@@ -20,7 +20,7 @@ import s from "./Focus.module.css";
 
 import { designs, sample, url } from "./galleryData";
 
-const STYLE_FILTERS = ["All", "ATS-Friendly", "Modern", "Minimal", "Executive", "Creative"];
+const STYLE_FILTERS = ["All", "Single Column", "Two Column", "ATS-Friendly", "Creative"];
 
 function matchesStyleFilter(design, filter) {
   if (!filter || filter === "All" || filter === "All Templates") return true;
@@ -40,7 +40,7 @@ function matchesStyleFilter(design, filter) {
     return cat === "Executive" || cat === "Professional";
   }
   if (filter === "Creative") {
-    return cat === "Creative" || Boolean(design.twoColumn && cat === "Modern");
+    return cat === "Creative";
   }
   return false;
 }
@@ -193,7 +193,7 @@ export function Gallery({
                   </button>
                 </div>
 
-                <span className={v.tplNameOverlay}>{selected === d.id ? "✓ " : ""}{d.name}</span>
+                <span className={v.tplNameOverlay}>{selected === d.id ? "✓ " : ""}{d.name}{choose && <small> · {d.category}</small>}</span>
               </div>
 
               <div className={v.tplMobileActions}>

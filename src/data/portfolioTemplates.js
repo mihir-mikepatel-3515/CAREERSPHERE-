@@ -1,12 +1,12 @@
 /**
  * Centralized CareerSphere Online Portfolio Template Registry
- * Exactly 8 distinct, editorial-grade portfolio templates.
+ * Exactly 12 distinct, editorial-grade portfolio templates.
  */
 
 export const PORTFOLIO_TEMPLATES = [
   {
     id: "editorial",
-    name: "Editorial",
+    name: "Editorial Magazine",
     category: "Editorial",
     architecture: "editorial",
     layoutStyle: "editorial",
@@ -21,7 +21,7 @@ export const PORTFOLIO_TEMPLATES = [
   },
   {
     id: "developer",
-    name: "Developer",
+    name: "GitHub Developer",
     category: "Developer",
     architecture: "developer",
     layoutStyle: "developer",
@@ -36,7 +36,7 @@ export const PORTFOLIO_TEMPLATES = [
   },
   {
     id: "minimal",
-    name: "Minimal",
+    name: "Developer Minimal",
     category: "Minimal",
     architecture: "minimal",
     layoutStyle: "minimal",
@@ -51,7 +51,7 @@ export const PORTFOLIO_TEMPLATES = [
   },
   {
     id: "executive",
-    name: "Executive",
+    name: "Corporate Executive",
     category: "Professional",
     architecture: "executive",
     layoutStyle: "executive",
@@ -66,7 +66,7 @@ export const PORTFOLIO_TEMPLATES = [
   },
   {
     id: "bento",
-    name: "Bento",
+    name: "Modern Bento Grid",
     category: "Developer",
     architecture: "bento",
     layoutStyle: "bento",
@@ -81,7 +81,7 @@ export const PORTFOLIO_TEMPLATES = [
   },
   {
     id: "dark-studio",
-    name: "Dark Studio",
+    name: "Dark Premium",
     category: "Creative",
     architecture: "dark-studio",
     layoutStyle: "dark-studio",
@@ -96,8 +96,8 @@ export const PORTFOLIO_TEMPLATES = [
   },
   {
     id: "swiss-grid",
-    name: "Swiss Grid",
-    category: "Minimal",
+    name: "Neo-Brutalist",
+    category: "Creative",
     architecture: "swiss-grid",
     layoutStyle: "swiss-grid",
     defaultTheme: "light",
@@ -111,7 +111,7 @@ export const PORTFOLIO_TEMPLATES = [
   },
   {
     id: "timeline",
-    name: "Timeline",
+    name: "Interactive Timeline",
     category: "Professional",
     architecture: "timeline",
     layoutStyle: "timeline",
@@ -124,6 +124,15 @@ export const PORTFOLIO_TEMPLATES = [
       "Career journey and experience-focused storytelling with structured vertical timeline and numbered case studies.",
     supportedSections: ["about", "experience", "projects", "education", "skills", "certifications", "contact"],
   },
+  ...[
+    ["creative-studio","Creative Agency","Creative","light","#c34218","sans","Asymmetric project grid"],
+    ["glass","Glassmorphism","Creative","dark","#a4f3df","sans","Layered glass panels"],
+    ["terminal","Terminal Developer","Developer","dark","#96ec93","mono","Keyboard accessible command navigation"],
+    ["showcase","Designer Showcase","Creative","light","#82462e","serif","Visual portfolio and case studies"],
+  ].map(([id,name,category,defaultTheme,defaultAccent,fontFamily,description])=>({
+    id,name,category,defaultTheme,defaultAccent,fontFamily,description,badge:category,bestFor:description,
+    architecture:id,layoutStyle:id,supportedSections:["about","projects","experience","education","skills","certifications","testimonials","contact"]
+  })),
 ];
 
 export const PORTFOLIO_TEMPLATE_IDS = PORTFOLIO_TEMPLATES.map((t) => t.id);

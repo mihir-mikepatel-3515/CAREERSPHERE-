@@ -95,8 +95,13 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
    const el=node(root,"sheet");
    el.style.width=width+"px";
    el.style.height=height+"px";
+   const body=node(el,"columns");
+   const main=node(body,"main");
+   const rail=double?node(body,"rail"):null;
    if(!index){
-     const head=node(el,"head");
+     const inside=double && ["double-column","elegant","polished"].includes(resolvedId);
+     const head=node(inside?main:el,"head");
+     if(!inside)el.prepend(head);
      action(head,"personalInfo",0);
      if(photo&&c.showPhoto){
        const image=document.createElement("img");
@@ -104,14 +109,14 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
      }
      const info=node(head,"info");
      const a=p.personalInfo;
-     if(id==="pure-minimal"||id.endsWith("monogram-header"))node(info,"badge",a.fullName?.split(/\s+/).map(w=>w[0]).join("").slice(0,3));
+     if(resolvedId==="clinical"||resolvedId==="modern")node(info,"badge",a.fullName?.split(/\s+/).map(w=>w[0]).join("").slice(0,3));
+     if(resolvedId==="polished")node(info,"role",p.professionalHeadline);
      node(info,"name",a.fullName);
-     node(info,"role",p.professionalHeadline);
-     node(info,"contact",[a.email,a.mobile,[a.city,a.country].filter(Boolean).join(", ")||a.location,...Object.values(p.socialLinks||{}).filter(x=>typeof x==="string")].filter(Boolean).join(c.contact==="Stacked"?"\n":"   ·   "));
+     if(resolvedId!=="polished")node(info,"role",p.professionalHeadline);
+     const contacts=inside && resolvedId!=="polished"?rail:info;
+     if(contacts===rail && head.querySelector("img"))rail.append(head.querySelector("img"));
+     node(contacts,"contact",[a.email,a.mobile,[a.city,a.country].filter(Boolean).join(", ")||a.location,...Object.values(p.socialLinks||{}).filter(x=>typeof x==="string")].filter(Boolean).join(contacts===rail||c.contact==="Stacked"?"\n":"   ·   "));
    }
-   const body=node(el,"columns");
-   const main=node(body,"main");
-   const rail=double?node(body,"rail"):null;
    if(c.numbers)node(el,"number",String(index+1));
    pages.push([main,rail]);
    return pages[index];
@@ -122,7 +127,7 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
    let n=0,box=page(0)[col];
    function fits(){return box.scrollHeight<=box.clientHeight+1}
    function advance(){box=page(++n)[col]}
-   for(const s of list){
+   sectionsLoop: for(const s of list){
      if(double&&Number(s.secondary)!==col)continue;
      const rows=content(p,s.key,c);
      if(!rows.length)continue;
@@ -130,9 +135,16 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
      action(heading,s.key,0);
      for(const [j,row] of rows.entries()){
        let item=node(box,row.kind,row.text);
+       item.dataset.section=s.key;
        action(item,s.key,row.index);
+       if(row.kind==="record" && rows[j+1]?.index===row.index && !thumbnail){
+         const probe=node(box,rows[j+1].kind,rows[j+1].text);
+         const move=!fits() && box.childElementCount>(j?2:3) && item.offsetHeight+probe.offsetHeight<box.clientHeight*0.75;
+         probe.remove();
+         if(move){advance();if(!j)box.append(heading);box.append(item);}
+       }
        if(fits())continue;
-       if(thumbnail) return;
+       if(thumbnail){item.remove();if(!j)heading.remove();break sectionsLoop;}
        const continueHere=item.offsetHeight>box.clientHeight*.7&&box.clientHeight-(box.scrollHeight-item.offsetHeight)>100;
        item.remove();
        if(!j)heading.remove();
@@ -154,6 +166,7 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
          item.textContent=chars.slice(0,lo).join("");
          advance();
          item=node(box,row.kind,chars.slice(lo).join(""));
+         item.dataset.section=s.key;
          action(item,s.key,row.index);
        }
      }
@@ -193,6 +206,7 @@ export default function StudioPaper({profile,template,customization,onEdit,thumb
    const draw=photo=>{
      if(disposed)return;
      delete root.dataset.overflow;
+     delete root.dataset.pages;
      let activeStyle={...c};
      applyStyle(activeStyle);
      layout(root,profile,template,activeStyle,photo,!!onEdit,thumbnail);
@@ -230,7 +244,9 @@ export default function StudioPaper({profile,template,customization,onEdit,thumb
    };
    const key=profile?.personalInfo?.profilePhoto;
    const hosted=typeof key==="string"&&key.startsWith(process.env.NEXT_PUBLIC_SUPABASE_URL+"/storage/v1/object/public/profile-photos/");
-   draw(customization?.photoData||(hosted?key:""));
+   const initial=customization?.photoData||(hosted?key:"");
+   draw(initial);
+   if(document.fonts.status==="loading")document.fonts.ready.then(()=>draw(url||initial));
    if(key&&!hosted&&customization?.showPhoto!==false&&!customization?.photoData)
      getProfilePhoto(key).then(photo=>{
        if(disposed&&photo)URL.revokeObjectURL(photo);

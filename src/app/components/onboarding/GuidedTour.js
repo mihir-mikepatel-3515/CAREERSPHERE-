@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
 import styles from "./Onboarding.module.css";
 
 const SAMPLE_CAREER_TEXT =
@@ -9,53 +8,49 @@ const SAMPLE_CAREER_TEXT =
 
 const TOUR_STEPS = [
   {
-    id: "enter",
-    selector: '[data-tour="ai-composer"]',
-    title: "Enter Your Career Information",
-    description:
-      "Type or paste your career paragraph, attach a resume, choose an AI Agent, or try sample text below. The AI Composer stays interactive while the tour is open.",
-  },
-  {
-    id: "review",
-    selector: '[data-tour="ai-composer"]',
-    title: "Review & Approve Extracted Data",
-    description:
-      "Click Extract Information to review structured fields. Edit any detail, approve individual sections, or click Approve All to save to your Master Profile.",
-  },
-  {
     id: "profile",
     selector: '[data-tour="master-profile"]',
-    title: "Build Your Master Profile",
+    title: "Master Profile",
     description:
-      "Your approved details update your Master Profile and completion percentage immediately.",
+      "Complete core details (Personal Information, Professional Headline, Professional Summary, Work Experience, Education) to hit 50%.",
   },
   {
-    id: "improve",
-    selector: '[data-tour="career-kit-resume"]',
-    title: "Resume Builder & AI Text Improvement",
+    id: "ai-entry",
+    selector: '[data-tour="ai-composer"]',
+    title: "AI Quick Entry / Upload Resume",
     description:
-      "Once your Master Profile reaches 50% completion, unlock Resume Builder. You can also test live AI text improvement right here.",
+      "Paste your background or upload an existing resume to reach 50% quickly. Review and approve extracted data before saving.",
+  },
+  {
+    id: "resume",
+    selector: '[data-tour="career-kit-resume"]',
+    title: "Resume Builder",
+    gateBadge: true,
+    description:
+      "Build ATS-friendly and modern resumes synced directly from your Master Profile, with PDF and Word (.docx) exports.",
   },
   {
     id: "cover",
     selector: '[data-tour="career-kit-cover"]',
-    title: "Tailored Cover Letters",
+    title: "Cover Letters",
+    gateBadge: true,
     description:
-      "Generate and download tailored cover letters aligned with your Master Profile and target roles.",
+      "Generate tailored cover letters aligned with your Master Profile and target roles.",
   },
   {
     id: "portfolio",
     selector: '[data-tour="career-kit-portfolio"]',
-    title: "Online Portfolio Studio",
+    title: "Online Portfolio",
+    gateBadge: true,
     description:
-      "Showcase your projects, skills, and experience on a live shareable portfolio website or exportable HTML.",
+      "Publish a shareable live portfolio website or export a self-contained offline HTML portfolio.",
   },
   {
-    id: "resume",
+    id: "jobs",
     selector: '[data-tour="career-kit-jobs"]',
-    title: "Discover Matching Jobs",
+    title: "Jobs",
     description:
-      "Explore personalized Gujarat-first, India, and remote job opportunities matched to your approved Master Profile.",
+      "Discover roles matched to your Master Profile with match scores and staleness indicators once ready.",
   },
 ];
 
@@ -68,13 +63,6 @@ export default function GuidedTour({
 }) {
   const [stepIdx, setStepIdx] = useState(0);
   const [rect, setRect] = useState(null);
-
-  // Interactive Step 5 AI Text Improvement state
-  const [draftText, setDraftText] = useState("I make websites and work with React and fix bugs.");
-  const [improvedText, setImprovedText] = useState("");
-  const [improving, setImproving] = useState(false);
-  const [improveError, setImproveError] = useState("");
-  const [acceptedText, setAcceptedText] = useState("");
   const [blockedByModal, setBlockedByModal] = useState(false);
 
   const measure = useCallback(() => {
@@ -154,40 +142,17 @@ export default function GuidedTour({
     textarea.focus();
   }
 
-  async function handleTourImprove() {
-    const text = draftText.trim();
-    if (!text || improving) return;
-    setImproving(true);
-    setImproveError("");
-    try {
-      const res = await fetch("/api/resume/assist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          summary: text,
-          action: "Improve Professional Summary",
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.suggestion) {
-        throw new Error(json.error || "Unable to improve text right now.");
-      }
-      setImprovedText(json.suggestion);
-    } catch (err) {
-      setImproveError(err.message || "AI improvement failed. Your original text is preserved.");
-    } finally {
-      setImproving(false);
-    }
-  }
-
   const popTop = rect
-    ? rect.top + rect.height + 14 + 260 < window.innerHeight
+    ? rect.top + rect.height + 14 + 280 < window.innerHeight
       ? rect.top + rect.height + 14
-      : Math.max(16, rect.top - 260)
+      : Math.max(16, Math.min(window.innerHeight - 300, rect.top - 260))
     : 100;
   const popLeft = rect
-    ? Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - 380))
+    ? Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - 382))
     : Math.max(12, (window.innerWidth - 360) / 2);
+  const roundedPct = Math.round(Number(progressPercentage) || 0);
+  const remainingPct = Math.max(0, 50 - roundedPct);
+  const isUnlocked = roundedPct >= 50;
 
   return (
     <>
@@ -210,7 +175,7 @@ export default function GuidedTour({
           display: blockedByModal ? "none" : undefined,
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <span className={styles.stepPill}>{stepIdx + 1} / {TOUR_STEPS.length}</span>
           <button
             type="button"
@@ -224,12 +189,49 @@ export default function GuidedTour({
           </button>
         </div>
 
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{step.title}</h3>
+        {!isUnlocked && (
+          <div
+            style={{
+              display: "grid",
+              gap: 3,
+              padding: "7px 10px",
+              borderRadius: 10,
+              background: "var(--bg-app)",
+              border: "1px solid var(--border-subtle)",
+              fontSize: 12,
+            }}
+          >
+            <strong style={{ color: "var(--accent-primary)" }}>
+              Profile: {roundedPct}% / 50% required
+            </strong>
+            <span style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>
+              Add {remainingPct}% more to unlock Resume Builder, Cover Letters &amp; Online Portfolio.
+            </span>
+          </div>
+        )}
+
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{step.title}</h3>
+          {step.gateBadge && (
+            <span
+              style={{
+                padding: "2px 8px",
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 700,
+                background: isUnlocked ? "rgba(21, 128, 61, 0.12)" : "rgba(180, 83, 9, 0.12)",
+                color: isUnlocked ? "var(--success, #15803d)" : "var(--warning, #b45309)",
+              }}
+            >
+              {isUnlocked ? "Unlocked" : "Locked until 50%"}
+            </span>
+          )}
+        </div>
         <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)", lineHeight: 1.5 }}>
           {step.description}
         </p>
 
-        {step.id === "enter" && (
+        {step.id === "ai-entry" && (
           <div style={{ display: "grid", gap: 6 }}>
             <button
               type="button"
@@ -242,103 +244,6 @@ export default function GuidedTour({
             <small style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
               Sample data is not saved until you extract and approve it.
             </small>
-          </div>
-        )}
-
-        {step.id === "profile" && (
-          <div style={{ fontSize: 12.5, padding: "8px 10px", borderRadius: 8, background: "var(--bg-app)" }}>
-            Current Master Profile completion: <strong>{progressPercentage}%</strong>
-          </div>
-        )}
-
-        {step.id === "improve" && (
-          <div style={{ display: "grid", gap: 8 }}>
-            <textarea
-              rows={3}
-              className={styles.textarea}
-              style={{ fontSize: 12.5, padding: 8 }}
-              aria-label="Text to improve with AI"
-              value={draftText}
-              onChange={(e) => {
-                setDraftText(e.target.value);
-                setImproveError("");
-              }}
-            />
-            <button
-              type="button"
-              className={styles.primaryBtn}
-              style={{ height: 32, fontSize: 12.5, justifySelf: "start" }}
-              onClick={handleTourImprove}
-              disabled={improving || !draftText.trim()}
-            >
-              {improving ? <LoaderCircle size={13} /> : <Sparkles size={13} />}
-              {improving ? " Improving..." : " Improve with AI"}
-            </button>
-
-            {improveError && (
-              <p role="alert" style={{ margin: 0, fontSize: 12, color: "var(--danger)" }}>
-                {improveError}
-              </p>
-            )}
-
-            {improvedText && (
-              <div style={{ display: "grid", gap: 6, padding: 8, borderRadius: 8, background: "var(--bg-app)", border: "1px solid var(--border-subtle)" }}>
-                <strong style={{ fontSize: 12 }}>Improved Text:</strong>
-                <textarea
-                  rows={3}
-                  className={styles.textarea}
-                  style={{ fontSize: 12.5, padding: 6 }}
-                  aria-label="Improved text suggestion"
-                  value={improvedText}
-                  onChange={(e) => setImprovedText(e.target.value)}
-                />
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className={styles.primaryBtn}
-                    style={{ height: 28, padding: "0 10px", fontSize: 12 }}
-                    onClick={() => {
-                      setDraftText(improvedText);
-                      setAcceptedText(improvedText);
-                      setImprovedText("");
-                    }}
-                  >
-                    <Check size={12} /> Accept
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    style={{ height: 28, padding: "0 10px", fontSize: 12 }}
-                    onClick={handleTourImprove}
-                    disabled={improving}
-                  >
-                    <RefreshCw size={12} /> Regenerate
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    style={{ height: 28, padding: "0 10px", fontSize: 12 }}
-                    onClick={() => setImprovedText("")}
-                  >
-                    Reject
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {acceptedText && !improvedText && (
-              <p role="status" style={{ margin: 0, fontSize: 12, color: "var(--success)" }}>
-                Improvement accepted!
-              </p>
-            )}
-          </div>
-        )}
-
-        {step.id === "resume" && (
-          <div style={{ fontSize: 12.5, padding: "8px 10px", borderRadius: 8, background: "var(--bg-app)" }}>
-            {progressPercentage >= 50
-              ? `Profile is ${progressPercentage}% complete — Resume Builder is unlocked!`
-              : `Profile is ${progressPercentage}% complete — reach 50% to unlock Resume Builder.`}
           </div>
         )}
 
@@ -358,9 +263,14 @@ export default function GuidedTour({
               onClick={() => {
                 onComplete?.();
                 onClose?.();
+                const targetEl =
+                  document.querySelector('[data-tour="master-profile"]') ||
+                  document.querySelector('#ai-composer-section textarea[aria-label="Career information"]');
+                targetEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+                if (targetEl && typeof targetEl.focus === "function") targetEl.focus();
               }}
             >
-              I&apos;m Ready!
+              Start Completing Profile
             </button>
           ) : (
             <button type="button" className={styles.primaryBtn} style={{ height: 34 }} onClick={() => setStepIdx((i) => i + 1)}>

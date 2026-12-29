@@ -24,11 +24,12 @@ test("personal aliases retain canonical destinations across edits",()=>{
 test("partial approval keeps every row and counts each once",()=>{
   const rows=Array.from({length:47},(_,i)=>({_uiKey:String(i),selected:true,saved:i<35}));
   const result=groupSession(rows,()=>true);
-  assert.deepEqual(Object.values(result).map(list=>list.length),[35,0,12,0,0]);
+  assert.deepEqual(Object.values(result).map(list=>list.length),[35,0,12,0,0,0]);
   rows[35].selected=false;
   rows[36].saveError="offline";
   rows[37].valid=true;
-  assert.deepEqual(Object.values(groupSession(rows,row=>!row.valid)).map(list=>list.length),[35,1,9,1,1]);
+  rows[38].rejected=true;
+  assert.deepEqual(Object.values(groupSession(rows,row=>!row.valid)).map(list=>list.length),[35,1,8,1,1,1]);
 });
 
 test("builder requires verified progress of at least 50 percent",()=>{

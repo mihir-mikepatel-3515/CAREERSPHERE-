@@ -1,6 +1,6 @@
 /**
  * Centralized CareerSphere Online Portfolio Template Registry
- * Exactly 12 distinct, editorial-grade portfolio templates.
+ * Exactly 8 distinct, editorial-grade portfolio templates.
  */
 
 export const PORTFOLIO_TEMPLATES = [
@@ -95,36 +95,6 @@ export const PORTFOLIO_TEMPLATES = [
     supportedSections: ["about", "projects", "experience", "skills", "education", "contact"],
   },
   {
-    id: "creative-studio",
-    name: "Creative Studio",
-    category: "Creative",
-    architecture: "creative-studio",
-    layoutStyle: "creative-studio",
-    defaultTheme: "light",
-    defaultAccent: "#4f46e5",
-    fontFamily: "sans",
-    badge: "Brand & Storytelling",
-    bestFor: "Agencies, Freelancers, Brand Designers, Marketing Professionals",
-    description:
-      "Expressive visual storytelling with oversized display typography, filterable project tags, and bold contact CTA.",
-    supportedSections: ["about", "projects", "skills", "experience", "testimonials", "contact"],
-  },
-  {
-    id: "product-designer",
-    name: "Product Designer",
-    category: "Professional",
-    architecture: "product-designer",
-    layoutStyle: "product-designer",
-    defaultTheme: "light",
-    defaultAccent: "#0f766e",
-    fontFamily: "sans",
-    badge: "UX Case Studies",
-    bestFor: "Product Designers, UX Designers, Product Managers",
-    description:
-      "UX case-study presentation highlighting project objectives, responsibilities, technologies, and measurable outcomes.",
-    supportedSections: ["about", "projects", "experience", "skills", "education", "contact"],
-  },
-  {
     id: "swiss-grid",
     name: "Swiss Grid",
     category: "Minimal",
@@ -140,21 +110,6 @@ export const PORTFOLIO_TEMPLATES = [
     supportedSections: ["about", "projects", "experience", "education", "skills", "certifications", "contact"],
   },
   {
-    id: "personal-brand",
-    name: "Personal Brand",
-    category: "Editorial",
-    architecture: "personal-brand",
-    layoutStyle: "personal-brand",
-    defaultTheme: "light",
-    defaultAccent: "#2563eb",
-    fontFamily: "sans",
-    badge: "Interactive Showcase",
-    bestFor: "Digital Creatives, Consultants, Independent Makers",
-    description:
-      "Strong hero introduction, interactive featured-project carousel with keyboard/swipe controls, and contact CTA.",
-    supportedSections: ["about", "projects", "skills", "experience", "education", "contact"],
-  },
-  {
     id: "timeline",
     name: "Timeline",
     category: "Professional",
@@ -168,21 +123,6 @@ export const PORTFOLIO_TEMPLATES = [
     description:
       "Career journey and experience-focused storytelling with structured vertical timeline and numbered case studies.",
     supportedSections: ["about", "experience", "projects", "education", "skills", "certifications", "contact"],
-  },
-  {
-    id: "academic",
-    name: "Academic",
-    category: "Editorial",
-    architecture: "academic",
-    layoutStyle: "academic",
-    defaultTheme: "light",
-    defaultAccent: "#1e3a8a",
-    fontFamily: "serif",
-    badge: "Research & Academia",
-    bestFor: "Researchers, Professors, Lecturers, Scientists, PhD Candidates",
-    description:
-      "Scholarly personal website featuring biography, research interests, education, publications, teaching, and awards.",
-    supportedSections: ["about", "education", "experience", "projects", "certifications", "contact"],
   },
 ];
 
@@ -234,60 +174,65 @@ export const PORTFOLIO_VISUAL_MODES = [
 ];
 
 const LEGACY_PORTFOLIO_MAP = {
-  // Previous 12 IDs -> new 12 IDs
+  // Removed 4 -> mapped cleanly to the 8 core templates
+  "creative-studio": "bento",
+  "product-designer": "swiss-grid",
+  "personal-brand": "editorial",
+  "academic": "executive",
+  // Previous IDs -> 8 core IDs
   "editorial-author": "editorial",
   "dark-mono": "developer",
   "bento-grid": "bento",
   "photo-led-index": "dark-studio",
-  "brand-studio": "creative-studio",
-  "visual-carousel": "personal-brand",
+  "brand-studio": "bento",
+  "visual-carousel": "editorial",
   "studio-timeline": "timeline",
   "executive-profile": "executive",
   "digital-resume": "minimal",
-  "case-study-pro": "product-designer",
-  "academic-scholar": "academic",
+  "case-study-pro": "swiss-grid",
+  "academic-scholar": "executive",
   // Legacy Wix-inspired IDs
   "wix-web-dev": "developer",
-  "wix-ux-product": "product-designer",
+  "wix-ux-product": "swiss-grid",
   "wix-ai-engineer": "developer",
   "wix-saas-architect": "timeline",
-  "wix-graphic-brand": "creative-studio",
+  "wix-graphic-brand": "bento",
   "wix-brand-identity": "swiss-grid",
   "wix-packaging-print": "swiss-grid",
   "wix-photography": "dark-studio",
   "wix-editorial-photo": "dark-studio",
-  "wix-motion-animation": "personal-brand",
+  "wix-motion-animation": "editorial",
   "wix-film-director": "dark-studio",
   "wix-architecture": "timeline",
   "wix-fashion-modeling": "dark-studio",
-  "wix-art-illustration": "creative-studio",
+  "wix-art-illustration": "bento",
   "wix-copywriter-editorial": "editorial",
-  "wix-marketing-director": "creative-studio",
+  "wix-marketing-director": "bento",
   "wix-executive-resume": "executive",
   "wix-management-consultant": "executive",
-  "wix-freelancer-agency": "creative-studio",
+  "wix-freelancer-agency": "bento",
   "wix-minimalist-bio": "minimal",
   // Legacy folio-* & r2p-* IDs
   "folio-bento": "bento",
-  "folio-aurora": "creative-studio",
+  "folio-aurora": "bento",
   "folio-arcade": "developer",
-  "r2p-creative-playful": "personal-brand",
+  "r2p-creative-playful": "editorial",
   "r2p-classic-pro": "executive",
   "r2p-fresh-minimal": "minimal",
   "r2p-dark-elegance": "developer",
   // Generic legacy keys
   software: "developer",
   data: "developer",
-  creative: "creative-studio",
-  designer: "product-designer",
+  creative: "bento",
+  designer: "swiss-grid",
   photography: "dark-studio",
-  bold: "creative-studio",
+  bold: "bento",
   premium: "executive",
   modern: "bento",
   elegant: "editorial",
   student: "minimal",
   consultant: "executive",
-  freelancer: "creative-studio",
+  freelancer: "bento",
   compact: "bento",
 };
 

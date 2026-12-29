@@ -111,18 +111,27 @@ export default function PortfolioEditor({
             {aiError && <p className="resume-ai-error" role="alert">{aiError}</p>}
             {aiSuggestion && (
               <div className="cs-studio-ai-suggestion" aria-live="polite">
-                <strong>Draft: {aiSuggestion.label}</strong>
-                <p>{aiSuggestion.text}</p>
+                <strong>AI Improvement: {aiSuggestion.label}</strong>
+                <div style={{ display: "grid", gap: "6px", margin: "6px 0" }}>
+                  <div style={{ padding: "6px 8px", borderRadius: "6px", background: "var(--bg-app)", border: "1px solid var(--border-subtle)" }}>
+                    <small style={{ display: "block", fontWeight: 700, color: "var(--text-secondary)" }}>Before</small>
+                    <p style={{ margin: "2px 0 0" }}>{aiSuggestion.originalValue || "(Empty)"}</p>
+                  </div>
+                  <div style={{ padding: "6px 8px", borderRadius: "6px", background: "var(--bg-surface)", border: "1px solid var(--accent-primary)" }}>
+                    <small style={{ display: "block", fontWeight: 700, color: "var(--accent-primary)" }}>After</small>
+                    <p style={{ margin: "2px 0 0" }}>{aiSuggestion.text}</p>
+                  </div>
+                </div>
                 <small>
                   Generated with {aiSuggestion.provider}
-                  {aiSuggestion.fallbackUsed ? " (fallback provider)" : ""}. Review before accepting.
+                  {aiSuggestion.fallbackUsed ? " (fallback provider)" : ""}. Review before applying.
                 </small>
                 <div>
                   <button type="button" className="resume-view-button" onClick={onAcceptAISuggestion}>
-                    Use suggestion
+                    Apply
                   </button>
                   <button type="button" className="resume-view-button" onClick={onDiscardAISuggestion}>
-                    Discard
+                    Keep Original
                   </button>
                 </div>
               </div>

@@ -12,6 +12,7 @@ import phoneStyles from "./Phone.module.css";
 import Verification from "./Verification";
 import { registerSchema, formatZodError } from "@/lib/authValidation";
 import { useAuth } from "@/context/AuthContext";
+import { recordLoginEvent } from "@/lib/onboardingState";
 import { useToast } from "@/context/ToastContext";
 import {
   buildCandidateJobSearchUrl,
@@ -201,8 +202,26 @@ function MembershipFormContent({ mode = "register" }) {
 
   // Route Guard: redirect logged-in users once server cookie session is active (prevents proxy loops)
   useEffect(() => {
+    const target = getPostAuthTarget();
+    try {
+      const uid = currentUser?.id;
+      if (uid && target.includes("template=")) {
+        const parsedTarget = new URL(target, window.location.origin);
+        const tpl = parsedTarget.searchParams.get("template");
+        const acc = parsedTarget.searchParams.get("accent") || "";
+        if (tpl) {
+          window.localStorage.setItem(
+            `careersphere-pending-template-${uid}`,
+            JSON.stringify({ template: tpl, accent: acc, next: target })
+          );
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     if (ready && currentUser && serverAuthenticated && !cameFromConfirmation && !loading) {
-      router.replace(getPostAuthTarget());
+      router.replace(target);
     }
   }, [ready, currentUser, serverAuthenticated, cameFromConfirmation, loading, router, getPostAuthTarget]);
 
@@ -267,7 +286,29 @@ function MembershipFormContent({ mode = "register" }) {
     }
 
     toast.success(`Welcome back, ${res.user?.name || "Member"}!`);
-    router.replace(getPostAuthTarget());
+    const target = getPostAuthTarget();
+    const uid = res.user?.id;
+    if (uid) recordLoginEvent(uid);
+    if ((res.profileCompletion ?? 0) < 50) {
+      try {
+        if (uid && target.includes("template=")) {
+          const parsedTarget = new URL(target, window.location.origin);
+          const tpl = parsedTarget.searchParams.get("template");
+          const acc = parsedTarget.searchParams.get("accent") || "";
+          if (tpl) {
+            window.localStorage.setItem(
+              `careersphere-pending-template-${uid}`,
+              JSON.stringify({ template: tpl, accent: acc, next: target })
+            );
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      router.replace("/candidate/dashboard?welcomeTour=1");
+      return;
+    }
+    router.replace(target);
   }
 
   return (

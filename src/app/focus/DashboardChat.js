@@ -18,6 +18,8 @@ import {
   X,
 } from "lucide-react";
 import AIProviderPicker from "@/app/components/ai/AIProviderPicker";
+import DataMismatchModal from "@/app/components/common/DataMismatchModal";
+import { detectDataMismatches } from "@/lib/dataMismatch";
 import {
   createProfileProposals,
   prepareApprovedProfile,
@@ -93,9 +95,15 @@ export default function DashboardChat({
   const [loading, setLoading] = useState(false);
   const [processingPhase, setProcessingPhase] = useState("");
   const [error, setError] = useState("");
+  const [profileError, setProfileError] = useState(null);
+  const [improving, setImproving] = useState(false);
+  const [improveError, setImproveError] = useState("");
+  const [improveReview, setImproveReview] = useState(null);
+  const [improveUndo, setImproveUndo] = useState(null);
   const [micAlert, setMicAlert] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalError, setModalError] = useState("");
+  const [mismatchState, setMismatchState] = useState(null);
   const [jobMatches, setJobMatches] = useState(null);
   const [editingIdx, setEditingIdx] = useState(-1);
   const [editValue, setEditValue] = useState("");
@@ -110,6 +118,7 @@ export default function DashboardChat({
   const intentionalStopRef = useRef(false);
   const speechBaseRef = useRef("");
   const speechFinalRef = useRef("");
+  const lastProfileLoadRef = useRef(0);
 
   const words = wordCount(input);
   const overLimit = words > MAX_WORDS;
@@ -121,10 +130,103 @@ export default function DashboardChat({
     return profile;
   },[]);
   const loadApproved=useCallback(async()=>{
+    lastProfileLoadRef.current = Date.now();
     const returning=await latestProfileState(getCurrentMember()?.id);
     onLoginState?.(returning);
+    setProfileError(null);
     return getProfileData();
   },[onLoginState]);
+
+  const handleProfileLoadFailure = useCallback((err) => {
+    if (err?.code === "SESSION_CHANGED") return;
+    const isAuthError = err?.status === 401 || err?.code === "AUTH_REQUIRED";
+    setProfileError({
+      message: isAuthError
+        ? "Your session expired. Please sign in again."
+        : "Could not load your profile right now.",
+      isAuthError,
+    });
+  }, []);
+
+  const handleSignInAgain = useCallback(() => {
+    try {
+      const uid = getCurrentMember()?.id || "guest";
+      if (input.trim()) {
+        window.sessionStorage.setItem(`careersphere-composer-draft-${uid}`, input);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    window.location.href = "/login?next=%2Fcandidate%2Fdashboard";
+  }, [input]);
+
+  const handleImproveText = useCallback(async (event) => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    const trimmed = input.trim();
+    if (!trimmed || overLimit || improving || loading) return;
+    setImproving(true);
+    setImproveError("");
+    try {
+      const res = await fetch("/api/resume/assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(120_000),
+        body: JSON.stringify({
+          summary: input,
+          action: "Improve Text",
+          provider: agent || "",
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.suggestion) {
+        const fallbackMsg =
+          res.status === 401
+            ? "Please sign in again to improve your text."
+            : res.status === 429
+              ? "AI rate limit reached. Please wait a moment and retry."
+              : res.status === 413
+                ? "Your text is too large for a single request. Try trimming it slightly."
+                : res.status >= 500
+                  ? "The AI writing service is temporarily unavailable. Please retry."
+                  : "Unable to improve text right now. Please retry.";
+        throw new Error(json?.error || fallbackMsg);
+      }
+      setImproveReview({
+        original: input,
+        suggestion: json.suggestion,
+        provider: json.provider || "",
+        fallbackUsed: Boolean(json.fallbackUsed),
+        fallbackReason: json.fallbackReason || "",
+      });
+    } catch (err) {
+      const isTimeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+      setImproveError(
+        isTimeout
+          ? "AI improvement timed out. Please retry with Auto AI or a faster provider."
+          : err?.message || "Unable to improve text right now. Your original draft is unchanged."
+      );
+    } finally {
+      setImproving(false);
+    }
+  }, [input, overLimit, improving, loading, agent]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const uid = getCurrentMember()?.id || "guest";
+    try {
+      const savedAgent = window.localStorage.getItem(`careersphere-ai-provider-${uid}`);
+      if (savedAgent !== null) queueMicrotask(() => setAgent(savedAgent));
+      const draftKey = `careersphere-composer-draft-${uid}`;
+      const savedDraft = window.sessionStorage.getItem(draftKey);
+      if (savedDraft) {
+        window.sessionStorage.removeItem(draftKey);
+        queueMicrotask(() => setInput((cur) => cur || savedDraft));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "upload") {
@@ -132,9 +234,15 @@ export default function DashboardChat({
     }
     if (!reviewing) {
       queueMicrotask(() =>
-        loadApproved().catch(() => setError("Could not refresh your profile. Please reconnect."))
+        loadApproved().catch(handleProfileLoadFailure)
       );
     }
+    const onReady = () => {
+      if (!reviewing && Date.now() - lastProfileLoadRef.current > 2000) {
+        loadApproved().catch(handleProfileLoadFailure);
+      }
+    };
+    window.addEventListener("careersphere-user-data-ready", onReady);
     memberRequest("/api/ai/providers")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -159,11 +267,15 @@ export default function DashboardChat({
           setAvailableAgents([
             { id: "", label: "Auto AI (Recommended)", status: "connected", badge: "Auto", disabled: false },
             ...eligible,
+            { id: "apyhub", label: "ApyHub Paraphrase", status: "connected", badge: "Optional", disabled: false },
           ]);
         }
       })
       .catch(() => {});
-  }, [reviewing,loadApproved]);
+    return () => {
+      window.removeEventListener("careersphere-user-data-ready", onReady);
+    };
+  }, [reviewing, loadApproved, handleProfileLoadFailure]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -556,7 +668,7 @@ export default function DashboardChat({
     setEditValue("");
   }
 
-  async function saveApprovedList(list, reportFailure) {
+  async function saveApprovedList(list, reportFailure, skipMismatchCheck = false) {
     const validItems = list.filter((item) => !issueFor(item));
     if (!validItems.length) {
       setModalError("Select at least one valid item to save.");
@@ -570,6 +682,14 @@ export default function DashboardChat({
     try {
       const regular = [];
       let currentProfile = await loadApproved();
+
+      if (!skipMismatchCheck) {
+        const { conflicts } = detectDataMismatches(validItems, currentProfile);
+        if (conflicts.length > 0) {
+          setMismatchState({ conflicts, pendingList: validItems });
+          return "mismatch";
+        }
+      }
       const before = embedded ? structuredClone(currentProfile) : null;
       let directChanges = 0;
 
@@ -621,33 +741,130 @@ export default function DashboardChat({
     }
   }
 
-  async function approveSession(batch) {
+  async function approveSession(batch, onProgress) {
     if (saving.current || loading) return false;
     const keys = new Set(batch.map(item => item._uiKey));
     const eligible = proposals.filter(item => keys.has(item._uiKey) && !item.saved && item.selected && !issueFor(item));
     if (!eligible.length) return false;
-    let failure = "";
-    const ok = await saveApprovedList(eligible, message => { failure = message; });
-    const attempted = new Set(eligible.map(item => item._uiKey));
-    setProposals(previous => previous.map(item => {
-      if (item.saved || !attempted.has(item._uiKey)) return item;
-      return ok
-        ? { ...item, saved: true, selected: false, saveError: "" }
-        : { ...item, saveError: failure || "Could not save this change. Please retry." };
-    }));
-    if (ok) {
-      setInput("");
-      setAttachedFiles([]);
-      setSavedNotice("Your Master Profile has been updated successfully.");
+
+    saving.current = true;
+    setLoading(true);
+    setSavedNotice("");
+    setError("");
+    setModalError("");
+
+    const total = eligible.length;
+    const succeededKeys = new Set();
+    const failedMap = new Map();
+
+    try {
+      let currentProfile = await loadApproved();
+      const before = embedded ? structuredClone(currentProfile) : null;
+      const { conflicts } = detectDataMismatches(eligible, currentProfile);
+      const criticalConflictUids = new Set(
+        conflicts.filter(c => c.severity === "critical").map(c => c.uid)
+      );
+      if (criticalConflictUids.size > 0 && eligible.length === 1) {
+        setMismatchState({ conflicts, pendingList: eligible });
+        return false;
+      }
+
+      let workingProfile = structuredClone(currentProfile);
+      let appliedCount = 0;
+
+      for (let i = 0; i < eligible.length; i += 1) {
+        const item = eligible[i];
+        onProgress?.(i + 1, total);
+        if (criticalConflictUids.has(item._uid)) {
+          failedMap.set(item._uiKey, "Identity conflict — review before approving.");
+          continue;
+        }
+        try {
+          if (item.action === "REORDER") {
+            const records = workingProfile[item.path];
+            const ordered = orderedSkills(records, item.proposedValue);
+            if (!ordered || records.some((record, idx) => canonicalSkill(record) !== canonicalSkill(item.oldValue[idx]))) {
+              failedMap.set(item._uiKey, "Skills changed. Review latest order and retry.");
+              continue;
+            }
+            workingProfile[item.path] = ordered;
+            succeededKeys.add(item._uiKey);
+            appliedCount += 1;
+          } else if (item.action === "DELETE" && !item.recordId && (item.path === "technicalSkills" || item.path === "softSkills")) {
+            const target = String(item.oldValue || item.proposedValue || "").trim().toLowerCase();
+            if (Array.isArray(workingProfile[item.path])) {
+              workingProfile[item.path] = workingProfile[item.path].filter((entry) => {
+                const name = (typeof entry === "string" ? entry : entry?.skillName || entry?.name || "").trim().toLowerCase();
+                return name !== target;
+              });
+            }
+            succeededKeys.add(item._uiKey);
+            appliedCount += 1;
+          } else {
+            const single = createProfileProposals([item], "AI_TEXT", true, workingProfile);
+            if (single.success) {
+              workingProfile = prepareApprovedProfile(workingProfile, [item]);
+              succeededKeys.add(item._uiKey);
+              appliedCount += 1;
+            } else if (single.unchanged) {
+              succeededKeys.add(item._uiKey);
+            } else {
+              failedMap.set(item._uiKey, single.message || "Could not apply this change.");
+            }
+          }
+        } catch (itemErr) {
+          failedMap.set(item._uiKey, itemErr?.message || "Could not apply this change.");
+        }
+      }
+
+      if (appliedCount > 0) {
+        await commitApprovedProfile(workingProfile);
+        onProfileUpdated?.(before, workingProfile);
+      }
+
+      setProposals(previous => previous.map(item => {
+        if (item.saved) return item;
+        if (succeededKeys.has(item._uiKey)) {
+          return { ...item, saved: true, selected: false, saveError: "" };
+        }
+        if (failedMap.has(item._uiKey)) {
+          return { ...item, saveError: failedMap.get(item._uiKey) };
+        }
+        return item;
+      }));
+
+      if (succeededKeys.size > 0 && failedMap.size === 0) {
+        setSavedNotice("Your Master Profile has been updated successfully.");
+        return true;
+      }
+      if (succeededKeys.size > 0 && failedMap.size > 0) {
+        setModalError(`Saved ${succeededKeys.size} items; ${failedMap.size} need review or retry.`);
+        return true;
+      }
+      if (failedMap.size > 0) {
+        setModalError(`Could not save ${failedMap.size} items. Review errors or click Retry All Failed.`);
+      }
+      return false;
+    } catch (err) {
+      const msg = err?.message || "Unable to save approved profile updates.";
+      setModalError(msg);
+      const attempted = new Set(eligible.map(item => item._uiKey));
+      setProposals(previous => previous.map(item => {
+        if (item.saved || !attempted.has(item._uiKey)) return item;
+        return { ...item, saveError: msg };
+      }));
+      return false;
+    } finally {
+      saving.current = false;
+      setLoading(false);
     }
-    return ok;
   }
 
   async function applyProposals(list) {
     if (loading || saving.current) return;
     if (editingIdx !== -1) return setError("Finish editing before approving.");
     const ok = await saveApprovedList(list);
-    if (!ok) return;
+    if (!ok || ok === "mismatch") return;
     const appliedIds = new Set(list.map((i) => i._uid));
     const remaining = proposals.filter((p) => !appliedIds.has(p._uid));
     setProposals(remaining);
@@ -807,6 +1024,32 @@ export default function DashboardChat({
         </div>
       )}
 
+      {profileError && (
+        <div className="auth-message is-error" role="alert" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <span>{profileError.message}</span>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <button
+              type="button"
+              data-composer-btn="true"
+              className={s.entryPill}
+              onClick={() => loadApproved().catch(handleProfileLoadFailure)}
+            >
+              Retry
+            </button>
+            {profileError.isAuthError && (
+              <button
+                type="button"
+                data-composer-btn="true"
+                className={s.entryPill}
+                onClick={handleSignInAgain}
+              >
+                Sign In Again
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="auth-message is-error" role="alert">
           {error}
@@ -887,6 +1130,7 @@ export default function DashboardChat({
             <textarea
               ref={textareaRef}
               rows={4}
+              readOnly={loading || improving}
               className={s.composerInputArea}
               aria-label="Career information"
               placeholder={PLACEHOLDER}
@@ -925,8 +1169,16 @@ export default function DashboardChat({
                 <AIProviderPicker
                   options={availableAgents}
                   value={agent}
-                  onChange={(nextId) => setAgent(nextId)}
-                  disabled={loading}
+                  onChange={(nextId) => {
+                    setAgent(nextId);
+                    try {
+                      const uid = getCurrentMember()?.id || "guest";
+                      window.localStorage.setItem(`careersphere-ai-provider-${uid}`, nextId);
+                    } catch {
+                      // ignore storage errors
+                    }
+                  }}
+                  disabled={loading || improving}
                   ariaLabel="AI Agent"
                   headerLabel="AI Provider"
                   placeholder="Auto AI (Recommended)"
@@ -998,15 +1250,129 @@ export default function DashboardChat({
               </Link>
             </div>
 
-            <span
-              className={s.wordCounter}
-              data-active={words > 0 ? "true" : undefined}
-              data-tone={wordTone}
-              aria-live="polite"
-            >
-              {words.toLocaleString()} / 5,000 words
-            </span>
+            <div className={s.composerRightGroup}>
+              {improveUndo !== null && (
+                <button
+                  type="button"
+                  data-composer-btn="true"
+                  className={s.entryPill}
+                  onClick={() => {
+                    setInput(improveUndo);
+                    setImproveUndo(null);
+                  }}
+                >
+                  Undo
+                </button>
+              )}
+              <button
+                type="button"
+                data-composer-btn="true"
+                className={s.improveTextBtn}
+                onClick={handleImproveText}
+                disabled={improving || loading || overLimit || !input.trim()}
+                title={
+                  overLimit
+                    ? `Trim ${(words - MAX_WORDS).toLocaleString()} words to improve`
+                    : !input.trim()
+                      ? "Enter or paste text to improve"
+                      : "Polish grammar, clarity, and phrasing without changing facts"
+                }
+              >
+                {improving ? (
+                  <LoaderCircle size={14} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>{improving ? "Professionally rewriting your text…" : "Improve Text"}</span>
+              </button>
+              <span
+                className={s.wordCounter}
+                data-active={words > 0 ? "true" : undefined}
+                data-tone={wordTone}
+                aria-live="polite"
+              >
+                {words.toLocaleString()} / 5,000 words
+              </span>
+            </div>
           </div>
+
+          {improveError && (
+            <div className="auth-message is-error" role="alert" style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <span>{improveError}</span>
+              <button type="button" data-composer-btn="true" className={s.entryPill} onClick={handleImproveText} disabled={improving}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {improveReview && (
+            <div className={s.improveReviewCard} role="region" aria-label="Review improved text">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <strong style={{ fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Sparkles size={14} aria-hidden="true" /> Review Improved Text
+                </strong>
+                {improveReview.provider && (
+                  <small style={{ color: "var(--text-secondary)", fontSize: 12 }}>
+                    Provider: {improveReview.provider}
+                    {improveReview.fallbackUsed
+                      ? improveReview.fallbackReason
+                        ? ` (fallback: ${improveReview.fallbackReason})`
+                        : " (fallback)"
+                      : ""}
+                  </small>
+                )}
+              </div>
+              <small style={{ color: "var(--text-muted)", fontSize: 11.5 }}>
+                Submitted text is processed by an external AI provider. Avoid sharing sensitive personal IDs.
+              </small>
+              <div className={s.improveCompareGrid}>
+                <div className={s.improveCompareBox}>
+                  <strong style={{ display: "block", fontSize: 11, textTransform: "uppercase", color: "var(--text-secondary)", marginBottom: 4 }}>
+                    Original ({wordCount(improveReview.original).toLocaleString()} words)
+                  </strong>
+                  {improveReview.original}
+                </div>
+                <div className={`${s.improveCompareBox} ${s.improveCompareBoxAfter}`}>
+                  <strong style={{ display: "block", fontSize: 11, textTransform: "uppercase", color: "var(--accent-primary)", marginBottom: 4 }}>
+                    Improved ({wordCount(improveReview.suggestion).toLocaleString()} words)
+                  </strong>
+                  {improveReview.suggestion}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  data-composer-btn="true"
+                  className={s.entryPill}
+                  style={{ background: "var(--accent-primary)", color: "#ffffff", borderColor: "var(--accent-primary)" }}
+                  onClick={() => {
+                    setImproveUndo(input);
+                    setInput(improveReview.suggestion);
+                    setImproveReview(null);
+                  }}
+                >
+                  Apply Improved Text
+                </button>
+                <button
+                  type="button"
+                  data-composer-btn="true"
+                  className={s.entryPill}
+                  onClick={() => setImproveReview(null)}
+                >
+                  Keep Original
+                </button>
+                <button
+                  type="button"
+                  data-composer-btn="true"
+                  className={s.entryPill}
+                  onClick={handleImproveText}
+                  disabled={improving}
+                >
+                  Regenerate
+                </button>
+              </div>
+            </div>
+          )}
         </form>
       )}
 
@@ -1021,6 +1387,38 @@ export default function DashboardChat({
           onCancel={handleModalCancel}
         />
       )}
+
+      <DataMismatchModal
+        key={mismatchState?.conflicts?.map((c) => c.id).join(",") || "closed"}
+        open={Boolean(mismatchState?.conflicts?.length)}
+        conflicts={mismatchState?.conflicts || []}
+        onCancel={() => setMismatchState(null)}
+        onConfirm={async (resolutions) => {
+          const state = mismatchState;
+          setMismatchState(null);
+          if (!state) return;
+          const byUid = new Map(state.conflicts.map((c) => [c.uid, resolutions[c.id]]));
+          const resolvedList = state.pendingList.flatMap((item) => {
+            const res = byUid.get(item._uid);
+            if (!res) return [item];
+            if (res.action === "keep_current" || res.action === "exclude") return [];
+            if (res.action === "edit") return [{ ...item, proposedValue: res.editedValue }];
+            return [item];
+          });
+          if (!resolvedList.length) {
+            setSavedNotice("Kept your existing approved Master Profile values.");
+            return;
+          }
+          const ok = await saveApprovedList(resolvedList, undefined, true);
+          if (ok) {
+            setProposals([]);
+            setModalOpen(false);
+            setInput("");
+            setAttachedFiles([]);
+            setSavedNotice("Your Master Profile has been updated successfully.");
+          }
+        }}
+      />
     </section>
   );
 }

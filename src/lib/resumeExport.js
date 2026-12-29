@@ -5,6 +5,12 @@ import {
   TWO_COLUMN_TEMPLATE_IDS,
   resolveEnhancvTemplateId,
 } from "@/data/resumeTemplates";
+import {
+  buildCoverLetterDocxBytes,
+  buildDocxFilename,
+  buildResumeDocxBytes,
+  DOCX_MIME,
+} from "@/lib/exportDocx.mjs";
 
 function safeText(value) {
   return typeof value === "string" || typeof value === "number"
@@ -529,10 +535,12 @@ export function downloadResumeDoc({ title, profile, customization, selectedTempl
 </body>
 </html>`;
 
+  const bytes = buildResumeDocxBytes({ profile, customization, title });
+  const candidateName = safeText(customization?.contactName) || safeText(info.fullName) || title || "CareerSphere";
   triggerDownload(
-    toSafeFilename(title, "doc"),
-    html,
-    "application/msword;charset=utf-8"
+    buildDocxFilename(candidateName, "resume"),
+    bytes,
+    DOCX_MIME
   );
 }
 
@@ -613,9 +621,19 @@ export function downloadCoverLetterDoc({ letter, profile, todayStr }) {
 </body>
 </html>`;
 
+  const bytes = buildCoverLetterDocxBytes({
+    letter: {
+      ...letter,
+      date: todayStr || letter?.date,
+      body: [letter?.salutation || "Dear Hiring Manager,", letter?.opening, letter?.body, letter?.closing, `${letter?.signOff || "Sincerely,"}\n${fullName}`]
+        .filter(Boolean)
+        .join("\n\n"),
+    },
+    profile,
+  });
   triggerDownload(
-    toSafeFilename(letter?.title || "cover-letter", "doc"),
-    html,
-    "application/msword;charset=utf-8"
+    buildDocxFilename(fullName, "cover-letter"),
+    bytes,
+    DOCX_MIME
   );
 }

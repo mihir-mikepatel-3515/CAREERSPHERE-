@@ -267,7 +267,17 @@ export function extractFacts(raw, model = {}) {
       ...(m[2] ? { issuingOrganization: m[2].trim() } : {}),
     });
   }
-  if (text.length >= 40 && !text.includes(":") && !proposals.some((p) => p.path === "professionalSummary")) {
+  const extractedName = proposals.find((p) => p.path === "personalInfo.fullName")?.proposedValue || "";
+  const extraNames = [...text.matchAll(/\b(?:my name is|name:|candidate:|profile for)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/gi)].map((m) => m[1].trim().toLowerCase());
+  const hasMixedIdentity = extraNames.some((n) => extractedName && n !== extractedName.toLowerCase());
+
+  if (
+    text.length >= 40 &&
+    !hasMixedIdentity &&
+    !text.includes(":") &&
+    !proposals.some((p) => p.path === "professionalSummary") &&
+    proposals.length >= 2
+  ) {
     collect("professionalSummary", text.slice(0, 500));
   }
   // The model may only suggest short verbatim phrases, never credentials or invented records.

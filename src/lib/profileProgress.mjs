@@ -200,6 +200,10 @@ export function profileProgress(profile) {
   };
 }
 
+export function computeProfileCompletion(profile) {
+  return profileProgress(profile);
+}
+
 export function getUnlockThresholds() {
   return { resume: 50, portfolio: 50 };
 }

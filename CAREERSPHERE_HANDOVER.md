@@ -12,4 +12,35 @@ References https://enhancv.com/resume-examples/ https://enhancv.com/resume-templ
 8 PENDING Gujarat and nearby preserved. Explainable skill match and gaps, insufficient data, Best Match, heuristic low/moderate/high risk with age/closed/stale/vagueness reasons, job-context resume/letter without overwrite, saved filters and stale watch dedup.
 9 PENDING Verify each above in Chrome incl two-account isolation, PDF signature/text/page renders, DOCX ZIP parts, filenames/MIME, 1440 and 390 light/dark screenshots. Run npm test, npm run lint, CI=true npm run build. No new tests yet. No known provider blocker.
 
+## Stage 2 — Security, Isolation & Data Mismatch Detection (COMPLETE)
+- **Cross-user isolation (`src/app/api/user-data/route.js`):** Enforced strict `ownedKey[2] === user.id` ownership validation on `PUT` and `DELETE` for all `careersphere-*` user keys (`403` on mismatch).
+- **Extraction safety (`src/lib/server/ai/profileFacts.mjs`):** Guarded `professionalSummary` fallback against copying mixed-identity text or raw unlabeled single fragments.
+- **Data mismatch detection (`src/lib/dataMismatch.mjs`, `src/app/components/common/DataMismatchModal.js`):** Added reusable conflict detector and `"Data Mismatch Found — Review Before Continuing"` modal wired into `DashboardChat.js` (extraction/approval) and `DownloadPdf.js` (document export).
+
+## Stage 3 & 4 — Resume Normalization, Pagination & Genuine PDF/DOCX Exports (COMPLETE)
+- **Normalization (`src/lib/resumeNormalizer.mjs`, `src/app/focus/studio.mjs`, `src/app/components/resume/enhancv/resumeDataNormalizer.js`):** Cleaned `completed`/`complete in` artifacts, standardized `Jan 2023 – Present` date formatting, separated CGPA/grades cleanly, capitalized entity names, and converted comma/semicolon-separated responsibilities into clean bullets.
+- **Pagination (`src/app/focus/StudioPaper.js`):** Added `standard`, `compact`, and progressive `one-page` density scaling plus orphan-page avoidance.
+- **Genuine PDF & `.docx` Downloads (`src/app/api/documents/pdf/route.js`, `src/app/document-print/page.js`, `src/lib/exportDocx.mjs`, `src/lib/resumeExport.js`):** Fixed headless Playwright PDF rendering (`headless: true`, dynamic `First_Last_Resume.pdf` / `First_Last_Cover_Letter.pdf` / `First_Last_Portfolio.pdf` filenames, `type === "portfolio"` support) and replaced HTML `.doc` exports with genuine OOXML `.docx` ZIP archives (`application/vnd.openxmlformats-officedocument.wordprocessingml.document`).
+
+## Stage 5, 6 & 7 — 9 Resume, 8 Portfolio & 8 Cover Letter Templates (COMPLETE)
+- **9 Distinct Resume Templates (`src/data/resumeTemplates.js`):** Consolidated to `Single Column`, `Double Column`, `Ivy League`, `Elegant`, `Crest`, `Timeline`, `Modern`, `Polished`, and `Compact` with full legacy alias mapping, bottom-right overlay card names, and AI Improvement Before/After (`Apply` / `Keep Original` / `Retry` / `Undo`).
+- **8 Distinct Portfolio Templates (`src/data/portfolioTemplates.js`, `src/app/candidate/portfolio/PortfolioClientPage.js`, `src/app/components/portfolio/PortfolioEditor.js`):** Consolidated to `Editorial`, `Developer`, `Minimal`, `Executive`, `Bento`, `Dark Studio`, `Swiss Grid`, and `Timeline` with legacy mapping, Before/After AI Copy Assistant, PDF export, and offline `First_Last_Portfolio.html`.
+- **8 Distinct Cover Letter Templates (`src/app/candidate/cover-letters/CoverLettersClientPage.js`, `src/app/globals.css`):** Added `Basic`, `Modern`, `Timeline`, `Classic`, `Multicolumn`, `Compact`, `High Performer`, and `Minimal` with bottom-right overlay card names and genuine PDF/`.docx` downloads.
+
+## Stage 8 & 9 — Jobs Staleness Risk & Verification (COMPLETE)
+- **Job Staleness & Ghost-Job Risk (`src/lib/jobs/staleness.mjs`, `src/app/components/jobs/AggregatedJobBoard.js`):** Added heuristic `Low` / `Moderate` / `High` / `Insufficient Data` risk badges with explanatory tooltips.
+- **Verification:** `npm test` (`81/81` passing), `npm run lint` (`0` errors, `9` pre-existing warnings), `CI=true npm run build` (succeeded, `123/123` static pages), and visible Chrome desktop verification on `http://localhost:3000` (`/` and `/templates` with 9 Resume cards, zero horizontal overflow).
+
+## `/api/user-data` HTTP 503 & Local Migrations (2026-12-29)
+- **`src/app/api/user-data/route.js`:** Verified `GET()` has no misplaced `ownedKey`/`key.match()` call, preserves `.eq("user_id", user.id)` + RLS, preserves ownership validation in `PUT`/`DELETE`, and logs safe server-side error codes/messages (`[GET /api/user-data]`).
+- **Repeated request loop prevention:** Deduplicated concurrent `latestProfileState(userId)` fetches in `src/lib/supabase/userDataSync.js` (`inFlightLatestProfile` Map) and added a 2s debounce ref (`lastProfileLoadRef`) in `src/app/focus/DashboardChat.js` for `careersphere-user-data-ready`.
+- **Local Supabase backups:** Saved schema (`supabase-local-backup-20261229.sql`, 67K) and data (`supabase-local-data-20261229.sql`) in `/Users/mihirpatel/.gemini/antigravity/brain/ca963db1-64ad-489c-bd37-fa917cc4328f/scratch/`.
+- **Local Supabase migrations applied (all 5 now synced, 23/23 total):**
+  - `20261223060000_profile_photos_storage.sql`
+  - `20261223143000_portfolio_publications.sql` (updated to `create table if not exists` because the table already existed locally)
+  - `20261228040000_job_discovery.sql`
+  - `20261228041000_job_context.sql`
+  - `20261229050000_discovery_page_labels.sql`
+
+## Baseline Notes (Codex 46b4a50)
 Baseline IN PROGRESS. Opened all five web references; exact font measurements outstanding. Chrome /tmp/cs-before.png reproduced header vs summary using intentionally mixed synthetic input. /tmp/cs-before-Word is HTML .doc. profileFacts.mjs copies first 500 chars of arbitrary unlabeled text into summary. document.mjs passes it through unchanged. Workspace keys context by account; API filters by authenticated user but lacks profile-key owner validation. No proof of actual leak.

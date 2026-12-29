@@ -1,5 +1,5 @@
 -- Only the publication route may project approved fields into the public snapshot.
-create table public.portfolio_publications (
+create table if not exists public.portfolio_publications (
   owner_id uuid not null references auth.users(id) on delete cascade,
   portfolio_id text not null check (length(portfolio_id) between 1 and 128),
   slug text not null unique default ('site-' || gen_random_uuid()::text),

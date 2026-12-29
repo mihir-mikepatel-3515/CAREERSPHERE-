@@ -13,6 +13,7 @@ import {
 } from "@/lib/server/authStore";
 import { demoEnabled, demoMisconfigured, demoAddress } from "@/lib/server/demoRegistration";
 import { setAdminSessionCookie, signAdminSessionToken } from "@/lib/server/adminSession";
+import { computeProfileCompletion } from "@/lib/profileProgress.mjs";
 
 export async function POST(request) {
   if (demoMisconfigured()) {
@@ -116,9 +117,18 @@ export async function POST(request) {
       }, { onConflict: "user_id,data_key" });
       if (markerError) console.warn("Could not record member sign-in.");
     }
+    const { data: profileEntry } = await supabase
+      .from("user_data")
+      .select("data")
+      .eq("user_id", data.user.id)
+      .eq("data_key", `careersphere-profile-${data.user.id}`)
+      .maybeSingle();
+    const profileCompletion = computeProfileCompletion(profileEntry?.data).percentage;
+
     return NextResponse.json({
       success: true,
       user: sanitizeServerUser(mapped),
+      profileCompletion,
     });
   } catch {
     console.error("Sign-in failed unexpectedly", { scope });

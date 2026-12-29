@@ -1,7 +1,8 @@
-export const groups = ["Approved", "Ready", "Needs information", "Failed", "Skipped"];
+export const groups = ["Approved", "Ready", "Needs information", "Failed", "Skipped", "Rejected"];
 
 export function approvalStatus(item, issueFor) {
   if (item.saved) return "Approved";
+  if (item.rejected) return "Rejected";
   if (!item.selected) return "Skipped";
   if (item.saveError) return "Failed";
   return issueFor(item) ? "Needs information" : "Ready";

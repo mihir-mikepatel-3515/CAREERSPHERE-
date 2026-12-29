@@ -30,6 +30,7 @@ import DeferredPreview from "../components/resume/DeferredPreview";
 import { duplicateResumeVersion, deleteResumeVersion, listResumes } from "@/services/resumeService";
 import { getApplications, updateApplicationStatus } from "@/lib/storage";
 import { getProfileData, getProfileCompletionDetails, getUnlockThresholds } from "@/lib/profileManager";
+import { computeProfileCompletion } from "@/lib/profileProgress.mjs";
 import { getCurrentMember } from "@/lib/memberAuth";
 import { forPrint } from "./document.mjs";
 import { useAuth } from "@/context/AuthContext";
@@ -37,6 +38,9 @@ import DashboardChat, { ReviewContext } from "./DashboardChat";
 import OnboardingWizard from "../components/onboarding/OnboardingWizard";
 import GuidedTour from "../components/onboarding/GuidedTour";
 import {
+  getLoginEventId,
+  hasTourBeenShownForLogin,
+  markTourShownForLogin,
   persistOnboardingState,
   readOnboardingState,
   shouldAutoLaunchOnboarding,
@@ -456,6 +460,9 @@ export default function Library() {
   const [onboardingState, setOnboardingState] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showTour, setShowTour] = useState(false);
+  const [unlockBanner, setUnlockBanner] = useState("");
+  const dismissedVisitForUserRef = useRef("");
+  const prevPctRef = useRef(null);
   const dialogRef = useRef(null);
   const composerSectionRef = useRef(null);
   const searchParams = useSearchParams();
@@ -546,9 +553,30 @@ export default function Library() {
   useEffect(() => {
     if (!profile || !docs) return;
     const member = getCurrentMember();
+    const uid = member?.id || "guest";
+    const loginEventId = getLoginEventId(uid, member?.lastSignInAt || member?.last_sign_in_at || "");
     const state = readOnboardingState(member?.id);
-    const pct = getProfileCompletionDetails(profile)?.percentage || 0;
+    const pct = computeProfileCompletion(profile).percentage;
     const replay = searchParams?.get("replayTour") === "1";
+    const welcomeTour = searchParams?.get("welcomeTour") === "1";
+
+    if (welcomeTour) {
+      router.replace("/candidate/dashboard", { scroll: false });
+    }
+
+    // One-time unlock celebration banner when crossing 50%
+    const prev = prevPctRef.current;
+    prevPctRef.current = pct;
+    if (pct >= 50 && prev !== null && prev < 50 && typeof window !== "undefined") {
+      const notifiedKey = `careersphere-unlocked-notified-${uid}`;
+      if (!window.localStorage.getItem(notifiedKey)) {
+        window.localStorage.setItem(notifiedKey, "1");
+        queueMicrotask(() => {
+          setUnlockBanner(`Profile reached ${pct}% — Resume Builder, Cover Letters & Online Portfolio are now unlocked!`);
+        });
+      }
+    }
+
     queueMicrotask(() => {
       setOnboardingState(state);
       if (replay) {
@@ -558,9 +586,24 @@ export default function Library() {
       }
       if (shouldAutoLaunchOnboarding({ state, progressPercentage: pct, hasDocs: docs.length > 0 })) {
         setShowOnboarding(true);
+        return;
+      }
+      if (pct < 50) {
+        const alreadyShownThisLogin = hasTourBeenShownForLogin(uid, loginEventId);
+        if (!alreadyShownThisLogin && (welcomeTour || !dismissedVisitForUserRef.current)) {
+          const modalOpen = Boolean(
+            typeof document !== "undefined" && document.querySelector('[role="dialog"][aria-modal="true"]')
+          );
+          if (!modalOpen) {
+            markTourShownForLogin(uid, loginEventId);
+            setShowTour(true);
+          }
+        }
+      } else {
+        setShowTour(false);
       }
     });
-  }, [profile, docs, searchParams]);
+  }, [profile, docs, searchParams, router]);
 
   function docHref(doc, extra = "") {
     const isCv = doc.kind === "cv" || doc.resumeFormat === "academic-cv";
@@ -612,30 +655,79 @@ export default function Library() {
           onComplete={(next) => {
             setOnboardingState(next || readOnboardingState(memberId));
             setShowOnboarding(false);
-            const cur = next || readOnboardingState(memberId);
-            if (!cur.tour_completed && !cur.tour_skipped) {
+            const loginEventId = getLoginEventId(memberId, getCurrentMember()?.lastSignInAt || "");
+            if ((progress?.percentage || 0) < 50 && !hasTourBeenShownForLogin(memberId, loginEventId)) {
+              markTourShownForLogin(memberId, loginEventId);
               setShowTour(true);
             }
           }}
           onSkip={(next) => {
             setOnboardingState(next || readOnboardingState(memberId));
             setShowOnboarding(false);
-            const cur = next || readOnboardingState(memberId);
-            if (!cur.tour_completed && !cur.tour_skipped) {
+            const loginEventId = getLoginEventId(memberId, getCurrentMember()?.lastSignInAt || "");
+            if ((progress?.percentage || 0) < 50 && !hasTourBeenShownForLogin(memberId, loginEventId)) {
+              markTourShownForLogin(memberId, loginEventId);
               setShowTour(true);
             }
           }}
         />
       )}
+      {unlockBanner && (
+        <div
+          role="status"
+          style={{
+            padding: "10px 14px",
+            borderRadius: 10,
+            background: "rgba(21, 128, 61, 0.12)",
+            border: "1px solid rgba(21, 128, 61, 0.3)",
+            color: "var(--success, #15803d)",
+            fontWeight: 600,
+            fontSize: 13.5,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+            marginBottom: 12,
+          }}
+        >
+          <span>{unlockBanner}</span>
+          <button
+            type="button"
+            onClick={() => setUnlockBanner("")}
+            style={{ background: "transparent", border: 0, cursor: "pointer", fontWeight: 700, color: "inherit" }}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>
+      )}
       {showTour && <GuidedTour
         open={showTour && !showOnboarding}
         progressPercentage={progress?.percentage || 0}
-        onClose={() => setShowTour(false)}
+        onClose={() => {
+          const uid = memberId || "guest";
+          const loginEventId = getLoginEventId(uid, getCurrentMember()?.lastSignInAt || "");
+          markTourShownForLogin(uid, loginEventId);
+          dismissedVisitForUserRef.current = uid;
+          setShowTour(false);
+        }}
         onComplete={() => {
-          void persistOnboardingState({ tour_completed: true }, memberId);
+          const uid = memberId || "guest";
+          const loginEventId = getLoginEventId(uid, getCurrentMember()?.lastSignInAt || "");
+          markTourShownForLogin(uid, loginEventId);
+          dismissedVisitForUserRef.current = uid;
+          if ((progress?.percentage || 0) >= 50) {
+            void persistOnboardingState({ tour_completed: true }, memberId);
+          }
         }}
         onSkip={() => {
-          void persistOnboardingState({ tour_skipped: true }, memberId);
+          const uid = memberId || "guest";
+          const loginEventId = getLoginEventId(uid, getCurrentMember()?.lastSignInAt || "");
+          markTourShownForLogin(uid, loginEventId);
+          dismissedVisitForUserRef.current = uid;
+          if ((progress?.percentage || 0) >= 50) {
+            void persistOnboardingState({ tour_skipped: true }, memberId);
+          }
         }}
       />}
 

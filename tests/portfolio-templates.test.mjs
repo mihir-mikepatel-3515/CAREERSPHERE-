@@ -20,44 +20,28 @@ const EXPECTED_PORTFOLIO_IDS = [
   "executive",
   "bento",
   "dark-studio",
-  "creative-studio",
-  "product-designer",
   "swiss-grid",
-  "personal-brand",
   "timeline",
-  "academic",
 ];
 
 const EXPECTED_RESUME_IDS = [
-  "classic-professional",
-  "ats-essential",
-  "modern-professional",
-  "executive",
-  "harvard-classic",
-  "minimal",
-  "technical",
-  "corporate",
-  "creative",
-  "graduate",
-  "contemporary",
+  "single-column",
+  "double-column",
+  "ivy-league",
   "elegant",
+  "crest",
+  "timeline",
+  "modern",
+  "polished",
+  "compact",
 ];
 
-const EXPECTED_CV_IDS = [
-  "academic-research-cv",
-  "university-graduate-cv",
-  "research-scientist-cv",
-  "medical-healthcare-cv",
-  "international-professional-cv",
-  "teaching-education-cv",
-];
-
-test("portfolio template registry contains exactly 12 distinct templates", () => {
-  assert.equal(PORTFOLIO_TEMPLATES.length, 12);
+test("portfolio template registry contains exactly 8 distinct templates", () => {
+  assert.equal(PORTFOLIO_TEMPLATES.length, 8);
   assert.deepEqual(PORTFOLIO_TEMPLATE_IDS, EXPECTED_PORTFOLIO_IDS);
 
   const architectures = new Set(PORTFOLIO_TEMPLATES.map((t) => t.architecture));
-  assert.equal(architectures.size, 12);
+  assert.equal(architectures.size, 8);
 
   for (const tpl of PORTFOLIO_TEMPLATES) {
     assert.ok(tpl.name.length > 0);
@@ -67,21 +51,15 @@ test("portfolio template registry contains exactly 12 distinct templates", () =>
   }
 });
 
-test("resume & CV template registry contains expanded Resume and 6 CV templates", () => {
+test("resume template registry contains exactly 9 distinct Resume templates and maps legacy IDs", () => {
   const resumes = RESUME_TEMPLATES.filter((t) => t.type === "resume");
-  const cvs = RESUME_TEMPLATES.filter((t) => t.type === "cv");
-  const resumeIds = new Set(resumes.map((t) => t.id));
-  for (const legacyId of EXPECTED_RESUME_IDS) {
-    assert.ok(resumeIds.has(legacyId), `Missing expected resume template ${legacyId}`);
-  }
-  assert.equal(resumes.length, 37);
-  assert.deepEqual(cvs.map((t) => t.id), EXPECTED_CV_IDS);
-  assert.equal(RESUME_TEMPLATES.length, 43);
+  assert.deepEqual(resumes.map((t) => t.id), EXPECTED_RESUME_IDS);
+  assert.equal(RESUME_TEMPLATES.length, 9);
 
-  assert.equal(resolveEnhancvTemplateId("enhancv-classic-slate"), "classic-professional");
-  assert.equal(resolveEnhancvTemplateId("enhancv-double-rule-serif"), "harvard-classic");
-  assert.equal(getResumeTemplateMeta("harvard-classic").id, "harvard-classic");
-  assert.equal(getResumeTemplateMeta("academic-research-cv").type, "cv");
+  assert.equal(resolveEnhancvTemplateId("enhancv-classic-slate"), "single-column");
+  assert.equal(resolveEnhancvTemplateId("enhancv-double-rule-serif"), "ivy-league");
+  assert.equal(resolveEnhancvTemplateId("rirekisho"), "single-column");
+  assert.equal(getResumeTemplateMeta("ivy-league").id, "ivy-league");
 });
 
 test("resolvePortfolioTemplateId preserves new IDs and maps legacy IDs cleanly", () => {
@@ -91,7 +69,7 @@ test("resolvePortfolioTemplateId preserves new IDs and maps legacy IDs cleanly",
   }
 
   assert.equal(resolvePortfolioTemplateId("wix-web-dev"), "developer");
-  assert.equal(resolvePortfolioTemplateId("wix-ux-product"), "product-designer");
+  assert.equal(resolvePortfolioTemplateId("wix-ux-product"), "swiss-grid");
   assert.equal(resolvePortfolioTemplateId("folio-bento"), "bento");
   assert.equal(resolvePortfolioTemplateId("r2p-classic-pro"), "executive");
   assert.equal(resolvePortfolioTemplateId("editorial-author"), "editorial");

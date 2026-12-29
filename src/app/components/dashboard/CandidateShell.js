@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
+import { computeProfileCompletion } from "@/lib/profileProgress.mjs";
 import Footer from "../layout/Footer";
 import { getCurrentMember, logoutMember } from "@/lib/memberAuth";
 import { NotificationsContext, useWorkspaceNotifications } from "./useWorkspaceNotifications";
@@ -431,26 +432,38 @@ function CandidateShellContent({ children }) {
     pathname === "/candidate/portfolio" ||
     pathname.startsWith("/candidate/portfolio/");
 
-  const resumeUnlocked =
-    profileLoaded && canAccessResume(profile);
+  const isCoverLetterPage =
+    pathname === "/candidate/cover-letters" ||
+    pathname.startsWith("/candidate/cover-letters/");
+
+  const progressDetails = computeProfileCompletion(profile || {});
+  const canonicalCompletion = profileLoaded ? progressDetails.percentage : completion;
+  const buildersUnlocked = profileLoaded && canonicalCompletion >= 50;
 
   const isLocked =
-    (isResumePage || isCvPage) && (!profileLoaded || !resumeUnlocked);
-
-
+    (isResumePage || isCvPage || isCoverLetterPage || isPortfolioPage) &&
+    (!profileLoaded || !buildersUnlocked);
 
 const { resume: resumeThreshold } = getUnlockThresholds();
 const requiredCompletion = resumeThreshold;
 
-  const lockedTitle = isCvPage
-      ? "Unlock Your CV Builder"
-    : "Unlock Your AI Resume Builder";
+  const lockedTitle = isPortfolioPage
+    ? "Unlock Your Online Portfolio"
+    : isCoverLetterPage
+      ? "Unlock Your Cover Letters"
+      : isCvPage
+        ? "Unlock Your CV Builder"
+        : "Unlock Your AI Resume Builder";
 
- const lockedDescription = isCvPage
-    ? `Complete and approve at least ${resumeThreshold}% of your Master Profile to unlock your CV Builder.`
-  : `Complete and approve at least ${resumeThreshold}% of your Master Profile to start building your professional resume.`;
+  const lockedDescription = isPortfolioPage
+    ? `Complete and approve at least ${resumeThreshold}% of your Master Profile to unlock your Online Portfolio.`
+    : isCoverLetterPage
+      ? `Complete and approve at least ${resumeThreshold}% of your Master Profile to unlock Cover Letters.`
+      : isCvPage
+        ? `Complete and approve at least ${resumeThreshold}% of your Master Profile to unlock your CV Builder.`
+        : `Complete and approve at least ${resumeThreshold}% of your Master Profile to start building your professional resume.`;
 
-  const remaining = Math.max(0, requiredCompletion - completion);
+  const remaining = Math.max(0, requiredCompletion - canonicalCompletion);
 
   return (
     <div className={`cs-dashboard ${sidebarCollapsed ? "is-sidebar-collapsed" : ""}`}>
@@ -609,7 +622,7 @@ const requiredCompletion = resumeThreshold;
                         Workspace
                       </Link>
 
-                      {resumeUnlocked ? (
+                      {buildersUnlocked ? (
                         <Link
                           href="/candidate/resume"
                           onClick={() => setProfileMenuOpen(false)}
@@ -622,52 +635,78 @@ const requiredCompletion = resumeThreshold;
                           type="button"
                           className="cs-dropdown-locked"
                           disabled
-                          title={`Complete ${resumeThreshold}% of your profile to unlock. Current: ${completion}%.`}
+                          title={`Complete ${resumeThreshold}% of your profile to unlock. Current: ${canonicalCompletion}%.`}
                         >
                           <LockKeyhole size={17} />
                           <span className="cs-dropdown-lock-copy">
                             <strong>Resume Builder</strong>
                             <small>
                               Complete {resumeThreshold}% of profile to unlock
-                              {profileLoaded ? ` · ${completion}% complete` : " · Checking progress"}
+                              {profileLoaded ? ` · ${canonicalCompletion}% complete` : " · Checking progress"}
                             </small>
                           </span>
                         </button>
                       )}
 
-                      {resumeUnlocked ? (
+                      {buildersUnlocked ? (
                         <Link
-                          href="/candidate/cv"
+                          href="/candidate/cover-letters"
                           onClick={() => setProfileMenuOpen(false)}
                         >
                           <FileText size={17} />
-                          CV Builder
+                          Cover Letters
                         </Link>
                       ) : (
                         <button
                           type="button"
                           className="cs-dropdown-locked"
                           disabled
-                          title={`Complete ${resumeThreshold}% of your profile to unlock. Current: ${completion}%.`}
+                          title={`Complete ${resumeThreshold}% of your profile to unlock. Current: ${canonicalCompletion}%.`}
                         >
                           <LockKeyhole size={17} />
                           <span className="cs-dropdown-lock-copy">
-                            <strong>CV Builder</strong>
+                            <strong>Cover Letters</strong>
                             <small>
                               Complete {resumeThreshold}% of profile to unlock
-                              {profileLoaded ? ` · ${completion}% complete` : " · Checking progress"}
+                              {profileLoaded ? ` · ${canonicalCompletion}% complete` : " · Checking progress"}
                             </small>
                           </span>
                         </button>
                       )}
 
                       <Link
-                        href="/candidate/portfolio"
+                        href="/candidate/dashboard?replayTour=1"
                         onClick={() => setProfileMenuOpen(false)}
                       >
-                        <Globe size={17} />
-                        Online Portfolio
+                        <Orbit size={17} />
+                        Replay Guided Tour
                       </Link>
+
+                      {buildersUnlocked ? (
+                        <Link
+                          href="/candidate/portfolio"
+                          onClick={() => setProfileMenuOpen(false)}
+                        >
+                          <Globe size={17} />
+                          Online Portfolio
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cs-dropdown-locked"
+                          disabled
+                          title={`Complete ${resumeThreshold}% of your profile to unlock. Current: ${canonicalCompletion}%.`}
+                        >
+                          <LockKeyhole size={17} />
+                          <span className="cs-dropdown-lock-copy">
+                            <strong>Online Portfolio</strong>
+                            <small>
+                              Complete {resumeThreshold}% of profile to unlock
+                              {profileLoaded ? ` · ${canonicalCompletion}% complete` : " · Checking progress"}
+                            </small>
+                          </span>
+                        </button>
+                      )}
 
                       <Link
                         href="/candidate/profile"
@@ -716,7 +755,7 @@ const requiredCompletion = resumeThreshold;
           >
             <ArrowLeft size={17} aria-hidden="true" />
           </button>
-          {!profileLoaded && (isResumePage || isCvPage || isPortfolioPage) && (
+          {!profileLoaded && (isResumePage || isCvPage || isCoverLetterPage || isPortfolioPage) && (
             <section className="cs-access-gate">
               <div className="cs-access-icon">
                 <LockKeyhole size={34} />
@@ -746,31 +785,59 @@ const requiredCompletion = resumeThreshold;
               <div className="cs-access-progress-card">
                 <div className="cs-access-progress-heading">
                   <span>Your profile completion</span>
-                  <strong>{completion}%</strong>
+                  <strong>{canonicalCompletion}% complete · Target: {requiredCompletion}%</strong>
                 </div>
 
                 <div
                   className="cs-access-progress-track"
                   role="progressbar"
-                  aria-valuenow={completion}
+                  aria-valuenow={canonicalCompletion}
                   aria-valuemin={0}
                   aria-valuemax={100}
                 >
                   <div
                     className="cs-access-progress-fill"
-                    style={{ width: `${completion}%` }}
+                    style={{ width: `${canonicalCompletion}%` }}
                   />
                 </div>
 
                 <div className="cs-access-progress-footer">
                   <span>
-                    Required: {requiredCompletion}%
+                    Target: {requiredCompletion}%
                   </span>
                   <span>
                     {remaining}% remaining
                   </span>
                 </div>
               </div>
+
+              {progressDetails.incompleteSections?.length > 0 && (
+                <div style={{ width: "100%", maxWidth: 460, margin: "0 auto 14px", textAlign: "left" }}>
+                  <p style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--text-secondary)", margin: "0 0 8px" }}>
+                    Missing sections (click to complete):
+                  </p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    {progressDetails.incompleteSections.map((sec) => (
+                      <Link
+                        key={sec.key}
+                        href={`/candidate/profile?section=${encodeURIComponent(sec.key)}&missing=true`}
+                        style={{
+                          padding: "5px 11px",
+                          borderRadius: "999px",
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          background: "var(--bg-surface)",
+                          border: "1px solid var(--border-subtle)",
+                          color: "var(--accent-primary)",
+                          textDecoration: "none",
+                        }}
+                      >
+                        + {sec.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="cs-access-requirement">
                 <CheckCircle2 size={19} />
@@ -779,13 +846,29 @@ const requiredCompletion = resumeThreshold;
                 </span>
               </div>
 
-              <Link
-                href="/candidate/profile"
-                className="cs-access-button"
-              >
-                Complete My Profile
-                <ArrowRight size={18} />
-              </Link>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center", alignItems: "center" }}>
+                <Link
+                  href="/candidate/profile"
+                  className="cs-access-button"
+                >
+                  Complete Profile
+                  <ArrowRight size={18} />
+                </Link>
+                <Link
+                  href="/candidate/dashboard?replayTour=1"
+                  className="cs-secondary-button"
+                  style={{ padding: "10px 16px", borderRadius: "10px", textDecoration: "none", fontWeight: 600 }}
+                >
+                  Take Quick Tour
+                </Link>
+                <Link
+                  href="/candidate/dashboard"
+                  className="cs-secondary-button"
+                  style={{ padding: "10px 16px", borderRadius: "10px", textDecoration: "none", fontWeight: 600 }}
+                >
+                  Dashboard
+                </Link>
+              </div>
 
               <span className="cs-access-note">
                 Your progress is saved as you complete and approve profile sections.

@@ -285,11 +285,29 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
   const [refresh, setRefresh] = useState(0);
   const [seconds, setSeconds] = useState(null);
   const [savingKey, setSavingKey] = useState("");
+  const [progressMsg, setProgressMsg] = useState("");
   const busy = saving || !!savingKey;
   const groups = groupSession(items, issueFor);
   const ready = groups.Ready;
+  const failedRetryable = items.filter(
+    item => !item.saved && !item.rejected && item.selected && item.saveError && !issueFor(item)
+  );
+  const allResolved =
+    ready.length === 0 &&
+    failedRetryable.length === 0 &&
+    groups["Needs information"].length === 0;
   const saved = groups.Approved.length;
-  const pending = items.length - saved;
+  const rejectedCount = groups.Rejected.length;
+  const pending = items.length - saved - rejectedCount;
+  const nameConflictItem = items.find(
+    item =>
+      !item.saved &&
+      !item.rejected &&
+      item.path === "personalInfo.fullName" &&
+      item.oldValue &&
+      item.proposedValue &&
+      String(item.oldValue).trim().toLowerCase() !== String(item.proposedValue).trim().toLowerCase()
+  );
   const counts = Object.entries(groups).map(([label, rows]) => rows.length + " " + label.toLowerCase()).join(" · ");
   const sections = SEVEN_SECTIONS.map(section => ({
     ...section, entries: items.filter(item => mapToSevenSection(item.path || item.section) === section.key),
@@ -308,7 +326,7 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
   }, []);
 
   useEffect(() => {
-    if (!summary) return;
+    if (!summary && !allResolved) return;
     let active = true;
     loadApproved().then(profile => {
       if (active) setDetails(getProfileCompletionDetails(profile));
@@ -316,7 +334,7 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
       if (active) setReadError(true);
     });
     return () => { active = false; };
-  }, [summary, refresh, loadApproved]);
+  }, [summary, allResolved, refresh, loadApproved]);
 
   useEffect(() => {
     if (seconds === null) return;
@@ -363,8 +381,11 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
     if (lock.current || busy || !batch.length) return;
     lock.current = true;
     setSavingKey(batch.length === 1 ? batch[0]._uiKey : "batch");
+    setProgressMsg(batch.length > 1 ? `Saving 0 of ${batch.length} items…` : "Saving…");
     try {
-      const ok = await onApprove(batch);
+      const ok = await onApprove(batch, (done, total) => {
+        setProgressMsg(`Saving ${done} of ${total} items…`);
+      });
       if (ok && (batch.length === pending || summary)) {
         setDetails(null);
         setReadError(false);
@@ -374,6 +395,7 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
     } finally {
       lock.current = false;
       setSavingKey("");
+      setProgressMsg("");
     }
   }
 
@@ -384,20 +406,58 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
     const status = approvalStatus(item, issueFor);
     const issue = !item.saved && (item.saveError || issueFor(item));
     const skipped = status === "Skipped";
-    const readOnly = item.saved || summary;
+    const isRejected = status === "Rejected";
+    const isConflict =
+      !item.saved &&
+      !isRejected &&
+      ((item.saveError && /conflict/i.test(item.saveError)) ||
+        (item.path === "personalInfo.fullName" &&
+          item.oldValue &&
+          item.proposedValue &&
+          String(item.oldValue).trim().toLowerCase() !== String(item.proposedValue).trim().toLowerCase()));
+    const readOnly = item.saved || isRejected || summary;
     const fixed = ["DELETE","REORDER"].includes(item.action);
     return (
       <article key={item._uiKey} id={item._uiKey} className={s.modalCard}
         data-selected={item.selected || undefined} data-saved={item.saved || undefined}>
         <div className={s.modalCardTop}>
           <label className={s.modalCardCheck}>
-            {!summary && !item.saved && <input type="checkbox" checked={item.selected}
+            {!summary && !item.saved && !isRejected && <input type="checkbox" checked={item.selected}
               disabled={busy} onChange={() => update(item,{selected: !item.selected})} />}
             <span>{label}</span>
           </label>
           <div className={s.modalCardActions}>
-            {!summary && <span className={s.modalBadge} data-kind={item.saved ? "saved" : issue ? "needs" : "ready"}>{status}</span>}
-            {item.saved ? <span className={s.modalSavedPill}><CheckCircle2 size={14}/> Saved</span> : <>
+            {!summary && <span className={s.modalBadge} data-kind={item.saved ? "saved" : isRejected ? "needs" : issue ? "needs" : "ready"}>{status}</span>}
+            {item.saved ? (
+              <span className={s.modalSavedPill}><CheckCircle2 size={14}/> Saved</span>
+            ) : isRejected ? (
+              <>
+                <span className={s.modalBadge} data-kind="needs">Rejected (Kept Existing)</span>
+                <button type="button" className={s.modalCancelBtn} disabled={busy}
+                  onClick={() => update(item, { rejected: false, selected: true, saveError: "" })}>Undo</button>
+              </>
+            ) : isConflict ? (
+              <>
+                <button type="button" className={s.modalCancelBtn} disabled={busy}
+                  onClick={() => update(item, { rejected: true, selected: false, saveError: "" })}>
+                  Keep Existing / Reject New
+                </button>
+                <button type="button" className={s.modalItemApproveBtn} disabled={busy || !!issueFor(item)}
+                  onClick={() => approve([item])}>
+                  Accept New
+                </button>
+                <button type="button" className={s.modalCancelBtn} disabled={busy}
+                  onClick={() => {
+                    if (summary) switchView(false, item._uiKey);
+                    else {
+                      update(item, { selected: true });
+                      document.getElementById(item._uiKey)?.querySelector("input:not([type=checkbox]),textarea")?.focus();
+                    }
+                  }}>
+                  Edit Manually
+                </button>
+              </>
+            ) : <>
               {!summary && <button className={s.modalCancelBtn} disabled={busy}
                 onClick={() => update(item,{selected: !item.selected})}>{skipped ? "Restore" : "Skip"}</button>}
               {summary && skipped ? <button className={s.modalCancelBtn} disabled={busy}
@@ -448,6 +508,46 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
           <span className={s.modalStats} role="status">{items.length} extracted · {counts}</span>
         </div>
         <div className={s.modalBody} ref={body}>
+          {nameConflictItem && (
+            <div
+              role="alert"
+              style={{
+                padding: "12px 14px",
+                borderRadius: 12,
+                background: "rgba(180, 83, 9, 0.1)",
+                border: "1px solid rgba(180, 83, 9, 0.35)",
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                marginBottom: 12,
+                fontSize: 13,
+              }}
+            >
+              <span>
+                <strong>Identity conflict detected:</strong> Existing{" "}
+                <em>{String(nameConflictItem.oldValue)}</em> vs incoming{" "}
+                <em>{String(nameConflictItem.proposedValue)}</em>. Review all incoming items before saving.
+              </span>
+              <button
+                type="button"
+                className={s.modalCancelBtn}
+                disabled={busy}
+                onClick={() => {
+                  setItems(previous =>
+                    previous.map(row =>
+                      row.saved ? row : { ...row, rejected: true, selected: false, saveError: "" }
+                    )
+                  );
+                  setSummary(true);
+                  setRefresh(n => n + 1);
+                }}
+              >
+                Reject Entire Conflicting Batch
+              </button>
+            </div>
+          )}
           {error && <p role="alert">{error}</p>}
           {saved > 0 && <div className={s.approvalNotice} role="status">
             Your Master Profile has been updated successfully. {saved} saved · {pending} remaining
@@ -479,7 +579,22 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
           })}
         </div>
         <footer className={s.modalFooter}>
+          {progressMsg && busy && (
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--accent-primary)", marginBottom: 6 }} role="status">
+              {progressMsg}
+            </div>
+          )}
           {summary ? <div className={s.approvalActions}>
+            {failedRetryable.length > 1 && (
+              <button
+                type="button"
+                className={s.modalApproveBtn}
+                disabled={busy}
+                onClick={() => approve(failedRetryable)}
+              >
+                {busy ? <LoaderCircle size={16} className={s.spin}/> : <Check size={16}/>} Retry All Failed ({failedRetryable.length})
+              </button>
+            )}
             {seconds !== null && <RoyalLoader label="Opening Resume Builder with your saved profile…" progress={(3-seconds)*100/3}/>}
             <button className={s.modalCancelBtn} disabled={busy} onClick={() => switchView(false)}>Go Back to Review</button>
             <button className={s.modalCancelBtn} disabled={busy} onClick={onCancel}>{eligible ? "Stay on Dashboard" : "Back to Dashboard"}</button>
@@ -494,9 +609,42 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
             <span className={s.modalFooterHint}>{saved} saved · {pending} remaining</span>
             <div className={s.modalFooterBtns}>
               <button className={s.modalCancelBtn} disabled={busy} onClick={close}>Cancel</button>
-              <button className={s.modalApproveBtn} disabled={busy || !ready.length} onClick={() => approve(ready)}>
-                {busy ? <LoaderCircle size={16} className={s.spin}/> : <Check size={16}/>} Approve All ({ready.length})
-              </button>
+              {failedRetryable.length > 1 && (
+                <button className={s.modalApproveBtn} disabled={busy} onClick={() => approve(failedRetryable)}>
+                  {busy ? <LoaderCircle size={16} className={s.spin}/> : <Check size={16}/>} Retry All Failed ({failedRetryable.length})
+                </button>
+              )}
+              {allResolved ? (
+                eligible ? (
+                  seconds === null ? (
+                    <button type="button" className={s.modalApproveBtn} disabled={busy} onClick={() => setSeconds(3)}>
+                      Continue to Resume Builder →
+                    </button>
+                  ) : (
+                    <>
+                      <button type="button" className={s.modalCancelBtn} onClick={() => setSeconds(null)}>
+                        Cancel ({seconds}s)
+                      </button>
+                      <button type="button" className={s.modalApproveBtn} onClick={() => setSeconds(0)}>
+                        Continue now →
+                      </button>
+                    </>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className={s.modalApproveBtn}
+                    disabled={busy}
+                    onClick={() => router.push("/candidate/profile?mode=manual")}
+                  >
+                    Complete Master Profile →
+                  </button>
+                )
+              ) : (
+                <button className={s.modalApproveBtn} disabled={busy || !ready.length} onClick={() => approve(ready)}>
+                  {busy ? <LoaderCircle size={16} className={s.spin}/> : <Check size={16}/>} Approve All ({ready.length})
+                </button>
+              )}
             </div>
           </div>}
         </footer>

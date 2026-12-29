@@ -1633,7 +1633,7 @@ function ResumeStudioContent() {
                       onClick={() => setPreviewTemplate(template.id)}
                       aria-label={`Preview ${template.name}`}
                     >
-                      <div className="resume-miniature-frame">
+                      <div className="resume-miniature-frame" style={{ position: "relative" }}>
                         <div className="resume-miniature-scaler">
                           <ResumeDocumentView
                             template={template.id}
@@ -1644,29 +1644,28 @@ function ResumeStudioContent() {
                         <span className="resume-preview-overlay">
                           <Eye size={15} /> View A4 Preview
                         </span>
+                        <span
+                          style={{
+                            position: "absolute",
+                            right: "10px",
+                            bottom: "10px",
+                            zIndex: 3,
+                            padding: "4px 10px",
+                            borderRadius: "999px",
+                            background: "rgba(15, 23, 42, 0.78)",
+                            color: "#ffffff",
+                            fontSize: "11.5px",
+                            fontWeight: 600,
+                            lineHeight: 1.2,
+                            pointerEvents: "none",
+                          }}
+                        >
+                          {selectedTemplate === template.id ? "✓ " : ""}{template.name}
+                        </span>
                       </div>
                     </button>
 
                     <div className="resume-template-information">
-                      <div className="resume-template-meta-row">
-                        <span className="resume-template-category">{template.category}</span>
-                        {template.atsFriendly && (
-                          <span className="resume-ats-pill">ATS Ready</span>
-                        )}
-                      </div>
-
-                      <div className="resume-template-title-row">
-                        <div>
-                          <h3>{template.name}</h3>
-                        </div>
-
-                        {selectedTemplate === template.id && (
-                          <span className="resume-selected-check" title="Currently selected">
-                            <Check size={16} />
-                          </span>
-                        )}
-                      </div>
-
                       <div className="resume-template-actions">
                         <button
                           type="button"
@@ -1818,15 +1817,28 @@ function ResumeStudioContent() {
                     {aiSummaryProviderInfo && <p className="resume-ai-provider-info" role="status">{aiSummaryProviderInfo}</p>}
                     {aiSummarySuggestion && (
                       <div className="resume-ai-suggestion" aria-live="polite">
-                        <div className="resume-ai-suggestion-heading"><Sparkles size={14} /> Suggested summary <span>Review before applying</span></div>
-                        <p>{aiSummarySuggestion}</p>
+                        <div className="resume-ai-suggestion-heading"><Sparkles size={14} /> AI Improvement <span>Before &amp; After</span></div>
+                        <div style={{ display: "grid", gap: "8px", marginBottom: "10px" }}>
+                          <div style={{ padding: "8px 10px", borderRadius: "8px", background: "var(--bg-app)", border: "1px solid var(--border-subtle)" }}>
+                            <strong style={{ display: "block", fontSize: "11px", textTransform: "uppercase", color: "var(--text-secondary)", marginBottom: "4px" }}>Before</strong>
+                            <p style={{ margin: 0 }}>{customization.summary || profile?.professionalSummary || "(Empty)"}</p>
+                          </div>
+                          <div style={{ padding: "8px 10px", borderRadius: "8px", background: "var(--bg-surface)", border: "1px solid var(--accent-primary)" }}>
+                            <strong style={{ display: "block", fontSize: "11px", textTransform: "uppercase", color: "var(--accent-primary)", marginBottom: "4px" }}>After</strong>
+                            <p style={{ margin: 0 }}>{aiSummarySuggestion}</p>
+                          </div>
+                        </div>
                         <div className="resume-ai-suggestion-actions">
                           <button type="button" className="resume-ai-apply" onClick={() => {
                             updateCustomization("summary", aiSummarySuggestion);
                             setAiSummarySuggestion("");
                             setMessage("AI summary applied to this resume version.");
-                          }}><Check size={14} /> Apply suggestion</button>
-                          <button type="button" className="resume-ai-dismiss" onClick={() => setAiSummarySuggestion("")}>Dismiss</button>
+                          }}><Check size={14} /> Apply</button>
+                          <button type="button" className="resume-ai-dismiss" onClick={() => setAiSummarySuggestion("")}>Keep Original</button>
+                          <button type="button" className="resume-ai-dismiss" onClick={handleAiSummarySuggestion} disabled={aiSummaryLoading}>Retry</button>
+                          {undoStack.length > 0 && (
+                            <button type="button" className="resume-ai-dismiss" onClick={handleUndo}>Undo</button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -2516,7 +2528,7 @@ function ResumeStudioContent() {
                     }
                   >
                     <Download size={15} />
-                    Word (.doc)
+                    Word (.docx)
                   </button>
 
                   <button
@@ -2593,7 +2605,7 @@ function ResumeStudioContent() {
                   }
                 >
                   <Download size={16} />
-                  Word (.doc)
+                  Word (.docx)
                 </button>
 
                 <button
@@ -2645,7 +2657,7 @@ function ResumeStudioContent() {
                   })
                 }
               >
-                <Download size={14} /> Word (.doc)
+                <Download size={14} /> Word (.docx)
               </button>
               <button
                 type="button"

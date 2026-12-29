@@ -197,7 +197,12 @@ export async function loginUser({ email, password }) {
     }
 
     const synced = upsertSyncedUser(mapped);
-    return { success: true, user: synced, member: synced };
+    return {
+      success: true,
+      user: synced,
+      member: synced,
+      profileCompletion: typeof result.data.profileCompletion === "number" ? result.data.profileCompletion : 0,
+    };
   } catch (err) {
     return {
       success: false,

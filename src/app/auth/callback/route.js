@@ -165,6 +165,18 @@ export async function GET(request) {
       console.error("OAuth profile sync warning:", err?.message || "sync_failed");
     });
 
+    const { data: profileEntry } = await supabase
+      .from("user_data")
+      .select("data")
+      .eq("user_id", data.user.id)
+      .eq("data_key", `careersphere-profile-${data.user.id}`)
+      .maybeSingle();
+    const { computeProfileCompletion } = await import("@/lib/profileProgress.mjs");
+    const completion = computeProfileCompletion(profileEntry?.data).percentage;
+    if (completion < 50) {
+      return redirectWithCookies(`${origin}/candidate/dashboard?welcomeTour=1`);
+    }
+
     return redirectWithCookies(`${origin}${next}`);
   } catch {
     return loginErrorRedirect(origin, "Unable to complete Google sign-in. Please try again.");

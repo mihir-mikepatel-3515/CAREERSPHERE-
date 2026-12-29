@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
 import { resolveEmbeddedPhoto, downloadPortfolioHtml } from "@/lib/portfolioExport";
+import DownloadPdf from "@/app/focus/DownloadPdf";
 import {
   getProfileData,
   canAccessPortfolio,
@@ -1417,6 +1418,13 @@ export default function PortfolioPage() {
             )}
           </div>
 
+          <DownloadPdf
+            doc={activePortfolio}
+            type="portfolio"
+            candidateName={profile?.personalInfo?.fullName || activePortfolio?.title || ""}
+            label="PDF"
+            className={pf.toolbarBtn}
+          />
           <button
             type="button"
             className={pf.toolbarPrimaryBtn}

@@ -163,14 +163,62 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
 }
 export default function StudioPaper({profile,template,customization,onEdit,thumbnail=false}){
  const ref=useRef(null);
- const c=styleFor(template,customization);
+ const baseStyle=styleFor(template,customization);
+ const density=baseStyle.density||customization?.density||"standard";
+ const c=density==="compact"?{
+   ...baseStyle,
+   margin:Math.max(24,Math.round(baseStyle.margin*0.8)),
+   space:Math.max(3,Math.round(baseStyle.space*0.75)),
+   gap:Math.max(10,Math.round(baseStyle.gap*0.8)),
+   line:Math.max(1.22,Number((baseStyle.line-0.12).toFixed(2))),
+   size:Math.max(12,Number((baseStyle.size-0.8).toFixed(1))),
+ }:density==="one-page"?{
+   ...baseStyle,
+   margin:Math.max(22,Math.round(baseStyle.margin*0.72)),
+   space:Math.max(2,Math.round(baseStyle.space*0.6)),
+   gap:Math.max(8,Math.round(baseStyle.gap*0.7)),
+   line:Math.max(1.18,Number((baseStyle.line-0.18).toFixed(2))),
+   size:Math.max(11.5,Number((baseStyle.size-1.3).toFixed(1))),
+ }:baseStyle;
  useLayoutEffect(()=>{
    const root=ref.current;
    let disposed=false,url="";
+   const applyStyle=(styleCfg)=>{
+     root.style.setProperty("--pad",styleCfg.margin+"px");
+     root.style.setProperty("--gap",styleCfg.gap+"px");
+     root.style.setProperty("--space",styleCfg.space+"px");
+     root.style.setProperty("--size",styleCfg.size+"px");
+     root.style.setProperty("--line",String(styleCfg.line));
+   };
    const draw=photo=>{
      if(disposed)return;
      delete root.dataset.overflow;
-     layout(root,profile,template,styleFor(template,customization),photo,!!onEdit,thumbnail);
+     let activeStyle={...c};
+     applyStyle(activeStyle);
+     layout(root,profile,template,activeStyle,photo,!!onEdit,thumbnail);
+     // Balance A4 pagination: if one-page mode or if last page has a tiny orphan section (e.g. Languages), tighten slightly
+     if(!thumbnail&&Number(root.dataset.pages)>1){
+       const sheets=[...root.querySelectorAll(".folio-sheet")];
+       const lastSheet=sheets[sheets.length-1];
+       const lastCols=[...(lastSheet?.querySelectorAll(".folio-main,.folio-rail")||[])];
+       const lastItems=lastCols.reduce((sum,col)=>sum+col.children.length,0);
+       const isTinyOrphan=lastItems>0&&lastItems<=3;
+       if(density==="one-page"||isTinyOrphan){
+         for(let step=1;step<=3&&Number(root.dataset.pages)>1;step++){
+           activeStyle={
+             ...activeStyle,
+             margin:Math.max(20,activeStyle.margin-4),
+             space:Math.max(2,activeStyle.space-1),
+             gap:Math.max(8,activeStyle.gap-2),
+             line:Math.max(1.16,Number((activeStyle.line-0.05).toFixed(2))),
+             size:Math.max(11.2,Number((activeStyle.size-0.4).toFixed(1))),
+           };
+           applyStyle(activeStyle);
+           layout(root,profile,template,activeStyle,photo,!!onEdit,thumbnail);
+           if(density!=="one-page"&&Number(root.dataset.pages)===1)break;
+         }
+       }
+     }
      if(!thumbnail&&root.offsetWidth){
        const overflow=[...root.querySelectorAll(".folio-sheet,.folio-main,.folio-rail")].some(el=>el.scrollWidth>el.clientWidth+2||el.scrollHeight>el.clientHeight+2);
        if(overflow)root.dataset.overflow="true";

@@ -9,12 +9,15 @@ import { designs, sample, url } from "./galleryData";
 import v from "./Welcome.module.css";
 
 const CAROUSEL_KEYS = [
-  "enhancv-classic-slate",
-  "enhancv-modern-cyan-banner",
-  "enhancv-executive-navy-sidebar",
-  "enhancv-google-tech-bar",
-  "enhancv-double-rule-serif",
-  "enhancv-swiss-rules",
+  "single-column",
+  "double-column",
+  "ivy-league",
+  "elegant",
+  "crest",
+  "timeline",
+  "modern",
+  "polished",
+  "compact",
 ];
 
 const INTERVAL_MS = 3800;

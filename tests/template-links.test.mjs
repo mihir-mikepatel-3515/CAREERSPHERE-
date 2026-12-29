@@ -7,7 +7,7 @@ test("template URLs reject unknown IDs without breaking saved documents or legac
   for (const template of RESUME_TEMPLATES) {
     assert.equal(resolveEnhancvTemplateId(template.id, strict), template.id);
   }
-  assert.equal(resolveEnhancvTemplateId("essential-ats", strict), "ats-essential");
+  assert.equal(resolveEnhancvTemplateId("essential-ats", strict), "single-column");
   assert.equal(resolveEnhancvTemplateId("bad-id", strict), null);
   assert.equal(resolveEnhancvTemplateId("constructor", strict), null);
   assert.equal(resolveEnhancvTemplateId("bad-id"), RESUME_TEMPLATES[0].id);

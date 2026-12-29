@@ -50,10 +50,14 @@ import {
 } from "@/services/coverLetterService";
 
 const LETTER_TEMPLATES = [
-  { id: "classic", label: "Classic Formal" },
-  { id: "modern", label: "Modern Clean" },
-  { id: "executive", label: "Executive" },
-  { id: "minimal", label: "Minimalist" },
+  { id: "basic", label: "Basic" },
+  { id: "modern", label: "Modern" },
+  { id: "timeline", label: "Timeline" },
+  { id: "classic", label: "Classic" },
+  { id: "multicolumn", label: "Multicolumn" },
+  { id: "compact", label: "Compact" },
+  { id: "high-performer", label: "High Performer" },
+  { id: "minimal", label: "Minimal" },
 ];
 const LETTER_ACCENTS = [
   { id: "royal", label: "Royal Blue", value: "#2563eb" },
@@ -855,7 +859,7 @@ function CoverLetterStudioContent() {
                       setEditorMenuOpen(false);
                     }}
                   >
-                    <Download size={14} /> Export Word (.doc)
+                    <Download size={14} /> Export Word (.docx)
                   </button>
                   <Link href="/candidate/profile" className={cl.menuItem}>
                     <UserRound size={14} /> Master Profile
@@ -973,6 +977,7 @@ function CoverLetterStudioContent() {
                           className={`resume-segment-btn ${
                             (activeLetter.template || "classic") === tpl.id ? "is-active" : ""
                           }`}
+                          style={{ position: "relative" }}
                           onClick={() => patchActive({ template: tpl.id })}
                         >
                           <span className="letter-mini" aria-hidden="true">
@@ -982,7 +987,24 @@ function CoverLetterStudioContent() {
                               todayStr={todayStr}
                             />
                           </span>
-                          {tpl.label}
+                          <span
+                            style={{
+                              position: "absolute",
+                              right: "8px",
+                              bottom: "8px",
+                              zIndex: 3,
+                              padding: "3px 9px",
+                              borderRadius: "999px",
+                              background: "rgba(15, 23, 42, 0.8)",
+                              color: "#ffffff",
+                              fontSize: "11px",
+                              fontWeight: 600,
+                              lineHeight: 1.2,
+                              pointerEvents: "none",
+                            }}
+                          >
+                            {tpl.label}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -1253,7 +1275,7 @@ function CoverLetterStudioContent() {
                   className="resume-secondary-button"
                   onClick={handleDownloadDoc}
                 >
-                  <Download size={14} /> Word (.doc)
+                  <Download size={14} /> Word (.docx)
                 </button>
                 <DownloadPdf
                   doc={activeLetter}

@@ -66,3 +66,54 @@ export function shouldAutoLaunchOnboarding({ state, progressPercentage = 0, hasD
   if (progressPercentage > 0 || hasDocs) return false;
   return true;
 }
+
+const LOGIN_EVENT_PREFIX = "careersphere:login-event:";
+const TOUR_SHOWN_PREFIX = "careersphere:tour-shown:";
+
+export function getTourShownKey(userId, loginEventId) {
+  return `${TOUR_SHOWN_PREFIX}${userId || "guest"}:${loginEventId || "session"}`;
+}
+
+export function recordLoginEvent(userId, explicitEventId = "") {
+  if (typeof window === "undefined" || !userId) return "";
+  const id = explicitEventId || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    window.localStorage.setItem(`${LOGIN_EVENT_PREFIX}${userId}`, id);
+  } catch {
+    // ignore storage errors
+  }
+  return id;
+}
+
+export function getLoginEventId(userId, fallbackId = "") {
+  if (typeof window === "undefined" || !userId) return fallbackId || "session";
+  try {
+    const stored = window.localStorage.getItem(`${LOGIN_EVENT_PREFIX}${userId}`);
+    if (stored) return stored;
+    if (fallbackId) {
+      window.localStorage.setItem(`${LOGIN_EVENT_PREFIX}${userId}`, String(fallbackId));
+      return String(fallbackId);
+    }
+    return "session";
+  } catch {
+    return fallbackId || "session";
+  }
+}
+
+export function hasTourBeenShownForLogin(userId, loginEventId) {
+  if (typeof window === "undefined" || !userId) return false;
+  try {
+    return window.localStorage.getItem(getTourShownKey(userId, loginEventId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markTourShownForLogin(userId, loginEventId) {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    window.localStorage.setItem(getTourShownKey(userId, loginEventId), "1");
+  } catch {
+    // ignore storage errors
+  }
+}

@@ -38,6 +38,7 @@ import {
 } from "@/lib/jobs/match-score.mjs";
 import { buildExternalPortalLinks, getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
 import { GUJARAT_DISTRICTS } from "@/lib/jobs/gujarat-locations.mjs";
+import { assessJobStaleness } from "@/lib/jobs/staleness.mjs";
 import { useToast } from "@/context/ToastContext";
 import styles from "./AggregatedJobBoard.module.css";
 
@@ -1003,7 +1004,35 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                      {(() => {
+                        const staleness = assessJobStaleness(job);
+                        const riskColor =
+                          staleness.level === "High"
+                            ? "#b91c1c"
+                            : staleness.level === "Moderate"
+                              ? "#b45309"
+                              : staleness.level === "Low"
+                                ? "#15803d"
+                                : "var(--text-muted, #64748b)";
+                        const riskBg =
+                          staleness.level === "High"
+                            ? "rgba(185, 28, 28, 0.1)"
+                            : staleness.level === "Moderate"
+                              ? "rgba(180, 83, 9, 0.1)"
+                              : staleness.level === "Low"
+                                ? "rgba(21, 128, 61, 0.1)"
+                                : "var(--bg-subtle, #f1f5f9)";
+                        return (
+                          <span
+                            className={styles.badge}
+                            title={staleness.reasons.join(" ")}
+                            style={{ background: riskBg, color: riskColor, fontWeight: 600 }}
+                          >
+                            Risk: {staleness.level}
+                          </span>
+                        );
+                      })()}
                       {job.matchDetails?.matchScore !== null && job.matchDetails?.matchScore !== undefined && (
                         <div style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
                           <button

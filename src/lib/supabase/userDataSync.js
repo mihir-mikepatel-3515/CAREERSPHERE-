@@ -26,6 +26,7 @@ let applyingCloudData = false;
 let installed = false;
 const pendingWrites = new Map();
 const inFlightHydrations = new Map();
+const inFlightLatestProfile = new Map();
 let nativeSetItem;
 let nativeRemoveItem;
 
@@ -250,18 +251,74 @@ export async function commitProfile(key, value) {
 }
 
 export async function latestProfileState(userId, onStored) {
-  const key = "careersphere-profile-" + userId;
-  await pendingWrites.get(key);
-  const response = await fetch("/api/user-data", { cache: "no-store" });
-  if (!response.ok || activeUserId !== userId) throw new Error("Please reconnect to load your profile.");
-  const { rows } = await response.json();
-  if (activeUserId !== userId) throw new Error("Your session changed. Please reload.");
-  const profile = rows.find(row => row.data_key === key)?.data;
-  if (profile && !pendingWrites.has(key) && !readOutbox(userId).some(item => item.key === key)) {
-    nativeSetItem.call(window.localStorage, key, JSON.stringify(profile));
+  if (!userId) {
+    const err = new Error("Your session expired. Please sign in again.");
+    err.status = 401;
+    err.code = "AUTH_REQUIRED";
+    throw err;
   }
-  onStored?.(profile ?? {});
-  return Boolean(rows.find(row => row.data_key === "member-login-state")?.data?.returning);
+  const normalizedId = String(userId);
+  const key = "careersphere-profile-" + normalizedId;
+  const existing = inFlightLatestProfile.get(normalizedId);
+  if (existing) {
+    const result = await existing;
+    onStored?.(result.profile ?? {});
+    return result.returning;
+  }
+  const task = (async () => {
+    await pendingWrites.get(key);
+    let response;
+    try {
+      response = await fetch("/api/user-data", { cache: "no-store" });
+    } catch (networkErr) {
+      const err = new Error("Could not load your profile right now.");
+      err.status = 0;
+      err.code = networkErr?.name === "AbortError" ? "ABORTED" : "NETWORK_ERROR";
+      throw err;
+    }
+    if (!response.ok) {
+      const err = new Error(
+        response.status === 401
+          ? "Your session expired. Please sign in again."
+          : "Could not load your profile right now."
+      );
+      err.status = response.status;
+      err.code = response.status === 401 ? "AUTH_REQUIRED" : "FETCH_FAILED";
+      throw err;
+    }
+    if (activeUserId && activeUserId !== normalizedId) {
+      const err = new Error("Your session changed. Please reload.");
+      err.status = 409;
+      err.code = "SESSION_CHANGED";
+      throw err;
+    }
+    if (!activeUserId) {
+      activeUserId = normalizedId;
+    }
+    const { rows = [] } = await response.json();
+    if (activeUserId && activeUserId !== normalizedId) {
+      const err = new Error("Your session changed. Please reload.");
+      err.status = 409;
+      err.code = "SESSION_CHANGED";
+      throw err;
+    }
+    const profile = rows.find(row => row.data_key === key)?.data;
+    if (profile && !pendingWrites.has(key) && !readOutbox(normalizedId).some(item => item.key === key)) {
+      nativeSetItem.call(window.localStorage, key, JSON.stringify(profile));
+    }
+    return {
+      profile,
+      returning: Boolean(rows.find(row => row.data_key === "member-login-state")?.data?.returning),
+    };
+  })().finally(() => {
+    if (inFlightLatestProfile.get(normalizedId) === task) {
+      inFlightLatestProfile.delete(normalizedId);
+    }
+  });
+  inFlightLatestProfile.set(normalizedId, task);
+  const result = await task;
+  onStored?.(result.profile ?? {});
+  return result.returning;
 }
 
 export async function confirmDocumentSave(userId,kind="resumes") {

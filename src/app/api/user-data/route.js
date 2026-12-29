@@ -13,22 +13,32 @@ async function getAuthenticatedClient() {
   return { supabase, user: data.user };
 }
 
+
 export async function GET() {
   try {
     const { supabase, user } = await getAuthenticatedClient();
-    if (!user) return jsonError("Please sign in.", 401);
+
+    if (!user) {
+      return jsonError("Please sign in.", 401);
+    }
 
     const { data, error } = await supabase
       .from("user_data")
       .select("data_key, data, updated_at")
       .eq("user_id", user.id);
-    if (error) return jsonError("Unable to load your Supabase data.", 503);
+
+    if (error) {
+      console.error("[GET /api/user-data]", error.code);
+      return jsonError("Unable to load your Supabase data.", 503);
+    }
 
     return NextResponse.json({ rows: data || [] });
-  } catch {
+  } catch (error) {
+    console.error("[GET /api/user-data]", error.name, error.message);
     return jsonError("Unable to load your Supabase data.", 503);
   }
 }
+
 
 export async function PUT(request) {
   try {
@@ -43,9 +53,15 @@ export async function PUT(request) {
     const { supabase, user } = await getAuthenticatedClient();
     if (!user) return jsonError("Please sign in.", 401);
 
+    const ownedKey = key.match(
+      /^careersphere-(profile|proposals|resumes|portfolios|cover-letters|saved-jobs|saved-searches|applications|history)-(.+)$/
+    );
+    if (ownedKey && ownedKey[2] !== user.id) {
+      return jsonError("Invalid document owner.", 403);
+    }
+
     const collection = key.match(/^careersphere-(resumes|portfolios|cover-letters)-(.+)$/);
     if (collection) {
-      if (collection[2] !== user.id) return jsonError("Invalid document owner.", 403);
       const { data, error } = await supabase.from("user_data").select("data")
         .eq("user_id", user.id).eq("data_key", `careersphere-profile-${user.id}`).maybeSingle();
       if (error) return jsonError("Could not check profile completion.", 503);
@@ -74,6 +90,13 @@ export async function DELETE(request) {
 
     const { supabase, user } = await getAuthenticatedClient();
     if (!user) return jsonError("Please sign in.", 401);
+
+    const ownedKey = key.match(
+      /^careersphere-(profile|proposals|resumes|portfolios|cover-letters|saved-jobs|saved-searches|applications|history)-(.+)$/
+    );
+    if (ownedKey && ownedKey[2] !== user.id) {
+      return jsonError("Invalid document owner.", 403);
+    }
 
     const { error } = await supabase
       .from("user_data")

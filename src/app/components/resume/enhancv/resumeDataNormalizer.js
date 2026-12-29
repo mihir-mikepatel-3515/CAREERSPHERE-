@@ -2,6 +2,12 @@
 
 import { safeExternalHref } from "@/lib/utils";
 import { RESUME_TEMPLATES, resolveEnhancvTemplateId } from "@/data/resumeTemplates";
+import {
+  capitalizeEntity,
+  cleanExtractionArtifacts,
+  formatResumeDate,
+  normalizeBulletLines,
+} from "@/lib/resumeNormalizer.mjs";
 
 export const FONT_PRESETS = [
   { id: "sans", label: "Modern Sans", stack: "Inter, 'Segoe UI', Arial, Helvetica, sans-serif" },
@@ -52,10 +58,7 @@ function getBulletText(value) {
 export function extractLines(rawText) {
   const value = getText(rawText);
   if (!value) return [];
-  return value
-    .split(/\r?\n+/)
-    .map((line) => line.replace(/^\s*[•\-–*]\s*/, "").trim())
-    .filter(Boolean);
+  return normalizeBulletLines(value);
 }
 
 function getRecordDescription(record) {
@@ -108,19 +111,19 @@ function getProfileLinks(profile) {
 }
 
 function formatExperienceDates(item) {
-  const start = getText(item?.startDate, item?.fromDate, item?.startYear, item?.from);
+  const start = formatResumeDate(getText(item?.startDate, item?.fromDate, item?.startYear, item?.from));
   const end =
     item?.currentlyWorking || item?.isCurrent
       ? "Present"
-      : getText(item?.endDate, item?.toDate, item?.endYear, item?.to);
+      : formatResumeDate(getText(item?.endDate, item?.toDate, item?.endYear, item?.to));
   return [start, end].filter(Boolean).join(" – ");
 }
 
 function formatEducationDates(item) {
-  const start = getText(item?.startDate, item?.fromDate, item?.startYear);
+  const start = formatResumeDate(getText(item?.startDate, item?.fromDate, item?.startYear));
   const end = item?.isCurrentlyStudying
     ? "Present"
-    : getText(item?.graduationYear, item?.endDate, item?.year, item?.toDate);
+    : formatResumeDate(getText(item?.graduationYear, item?.endDate, item?.year, item?.toDate));
   if (start && end) return `${start} – ${end}`;
   return end || start;
 }
@@ -151,7 +154,7 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
     profile?.professionalHeadline,
     personal.headline
   );
-  const summary = getText(customization.summary, profile?.professionalSummary);
+  const summary = cleanExtractionArtifacts(getText(customization.summary, profile?.professionalSummary));
 
   const email = getText(customization.contactEmail, personal.email);
   const phone = getText(customization.contactPhone, personal.mobile);
@@ -174,8 +177,8 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
     .filter((item) => !hiddenIds.has(item?.id))
     .map((item, idx) => ({
       id: item?.id || `exp-${idx}`,
-      role: getText(item?.jobTitle, item?.position, item?.title),
-      company: getText(item?.organization, item?.company, item?.companyName, item?.employer),
+      role: capitalizeEntity(getText(item?.jobTitle, item?.position, item?.title)),
+      company: capitalizeEntity(getText(item?.organization, item?.company, item?.companyName, item?.employer)),
       location: getText(item?.location),
       dates: formatExperienceDates(item),
       bullets: extractLines(getRecordDescription(item)),
@@ -188,15 +191,15 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
     .map((item, idx) => ({
       id: item?.id || `edu-${idx}`,
       degree: [
-        getText(item?.degree, item?.qualification, item?.course, item?.title),
-        getText(item?.fieldOfStudy),
+        cleanExtractionArtifacts(getText(item?.degree, item?.qualification, item?.course, item?.title)),
+        cleanExtractionArtifacts(getText(item?.fieldOfStudy)),
       ]
         .filter(Boolean)
         .join(" — "),
-      institution: getText(item?.institution, item?.school, item?.university),
+      institution: capitalizeEntity(getText(item?.institution, item?.school, item?.university)),
       location: getText(item?.location),
       dates: formatEducationDates(item),
-      gpa: getText(item?.gpa, item?.cgpa, item?.grade, item?.percentage),
+      gpa: cleanExtractionArtifacts(getText(item?.gpa, item?.cgpa, item?.grade, item?.percentage)),
       details: extractLines(getRecordDescription(item)),
     }))
     .filter((item) => item.degree || item.institution);
@@ -242,10 +245,10 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
     .filter((item) => !hiddenIds.has(item?.id))
     .map((item, idx) => ({
       id: item?.id || `proj-${idx}`,
-      title: getText(item?.projectName, item?.name, item?.title),
+      title: capitalizeEntity(getText(item?.projectName, item?.name, item?.title)),
       role: getText(item?.role),
       technologies: getText(item?.technologies),
-      dates: getText(item?.duration, item?.endDate),
+      dates: formatResumeDate(getText(item?.duration, item?.endDate)),
       url: getText(item?.url, item?.projectUrl),
       bullets: extractLines(getRecordDescription(item)),
     }))

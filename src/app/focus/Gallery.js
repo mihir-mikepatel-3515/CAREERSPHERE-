@@ -193,40 +193,16 @@ export function Gallery({
                   </button>
                 </div>
 
-                <div className={v.tplBottomBar}>
-                  {d.monochrome ? (
-                    <span className={v.tplMonoLabel}>Monochrome</span>
-                  ) : (
-                    <div className={v.tplSwatches} role="group" aria-label={`${d.name} colors`}>
-                      {swatches.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          className={v.tplSwatch}
-                          data-active={activeAccent === color ? "true" : undefined}
-                          style={{ background: color }}
-                          aria-label={`${d.name} color ${color}`}
-                          onClick={() => setColors((prev) => ({ ...prev, [d.id]: color }))}
-                        />
-                      ))}
-                    </div>
-                  )}
-                  <span className={v.tplFormatBadge}>PDF</span>
-                </div>
+                <span className={v.tplNameOverlay}>{selected === d.id ? "✓ " : ""}{d.name}</span>
               </div>
 
-              <div className={v.tplCardFooter}>
-                <div className={v.tplCardTitleRow}>
-                  <strong>{selected === d.id ? "✓ " : ""}{d.name}</strong>
-                  <div className={v.tplMobileActions}>
-                    <button type="button" onClick={() => setPreviewIdx(idx)}>Preview</button>
-                    {choose ? (
-                      <button type="button" onClick={() => choose(d.id, activeAccent)}>Use</button>
-                    ) : (
-                      <Link href={url(design)}>Use</Link>
-                    )}
-                  </div>
-                </div>
+              <div className={v.tplMobileActions}>
+                <button type="button" onClick={() => setPreviewIdx(idx)}>Preview</button>
+                {choose ? (
+                  <button type="button" onClick={() => choose(d.id, activeAccent)}>Use</button>
+                ) : (
+                  <Link href={url(design)}>Use</Link>
+                )}
               </div>
             </article>
           );
@@ -292,9 +268,9 @@ const LANDING_FAQS = [
 ];
 
 const SHOWCASE_RESUME_IDS = [
-  "ats-essential",
-  "modern-professional",
-  "executive",
+  "single-column",
+  "double-column",
+  "crest",
 ];
 
 const SHOWCASE_PORTFOLIO_IDS = ["minimal", "editorial", "bento"];
@@ -458,15 +434,13 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                     <button
                       type="button"
                       className={v.showcaseThumbBtn}
+                      style={{ position: "relative" }}
                       onClick={() => setHomePreview(d)}
                       aria-label={`Preview ${d.name} template`}
                     >
                       <Sheet design={d} profile={sample} />
+                      <span className={v.tplNameOverlay}>{d.name}</span>
                     </button>
-                    <div className={v.showcaseCardMeta}>
-                      <strong>{d.name}</strong>
-
-                    </div>
                   </article>
                 ))}
               </div>

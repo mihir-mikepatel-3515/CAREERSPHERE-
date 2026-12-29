@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, FileText, Mail, Printer, Send, Sparkles } from "lucide-react";
+import { rememberImportedJob } from "../../focus/JobCv";
 import SmartApplyModal from "./SmartApplyModal";
 import { analyzeJobForProfile } from "@/lib/jobResumeTailor";
 import { getProfileData } from "@/lib/profileManager";
@@ -13,7 +14,7 @@ import { saveApplication, getApplications, updateApplicationDetails, updateAppli
 import { getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
 import { cacheJobForSession } from "@/lib/sanitizeText";
 
-export default function JobTailoringPanel({ job }) {
+export default function JobTailoringPanel({ job, basePath }) {
   const router = useRouter();
   const [applying,setApplying]=useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
@@ -151,6 +152,11 @@ export default function JobTailoringPanel({ job }) {
         router.push(`/candidate/${selectedKind}?id=${encodeURIComponent(selected)}&jobId=${encodeURIComponent(job.id)}&print=1`);
       }}>Preview selected document</button>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {basePath === "/candidate/jobs" && <button type="button" className="primary-btn" onClick={()=>{
+          if(String(job.id).startsWith("EXT-")) rememberImportedJob(job);
+          cacheJobForSession(job);
+          router.push("/candidate/resume/new?kind=cv&jobId="+encodeURIComponent(job.id));
+        }}>Make CV for This Job</button>}
         <button type="button" className="primary-btn" onClick={() => handleCreateTailored("resume")}>
           <FileText size={15} /> Create Resume for This Job
         </button>

@@ -1187,7 +1187,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                         Apply Now
                       </button>
                       {finder && (
-                        <Link href={`/candidate/resume?kind=cv&jobId=${encodeURIComponent(job.id)}`}
+                        <Link href={`/candidate/resume/new?kind=cv&jobId=${encodeURIComponent(job.id)}`}
                           prefetch={false} onClick={() => cacheJobForSession(job)}>
                           Make CV for This Job
                         </Link>

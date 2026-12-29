@@ -45,7 +45,7 @@ function matchesStyleFilter(design, filter) {
   return false;
 }
 
-function LazySheet({ design, profile }) {
+function LazySheet({ design, profile, order }) {
   const hostRef = useRef(null);
   const [visible, setVisible] = useState(false);
 
@@ -71,7 +71,7 @@ function LazySheet({ design, profile }) {
 
   return (
     <div ref={hostRef} className={v.tplPaperSlot}>
-      {visible ? <Sheet design={design} profile={profile} /> : <div className={v.tplPaperSkeleton} aria-hidden="true" />}
+      {visible ? <Sheet design={design} profile={profile} order={order} /> : <div className={v.tplPaperSkeleton} aria-hidden="true" />}
     </div>
   );
 }
@@ -87,6 +87,7 @@ export function Gallery({
   choose,
   small = false,
   profile,
+  order,
   selected,
   libraryMode = false,
 }) {
@@ -140,7 +141,7 @@ export function Gallery({
         {options.map((d, idx) => {
           const activeAccent = colors[d.id] || d.defaultAccent;
           const design = { ...d, accent: activeAccent };
-          const cardProfile = profile?.personalInfo?.fullName
+          const cardProfile = profile?.personalInfo?.fullName || profile?.professionalHeadline
             ? profile
             : getSampleProfile(d.sampleKey);
           const swatches = d.palette || [d.defaultAccent];
@@ -166,7 +167,7 @@ export function Gallery({
                   onClick={() => setPreviewIdx(idx)}
                   aria-label={`Preview ${d.name} template`}
                 >
-                  <LazySheet design={design} profile={cardProfile} />
+                  <LazySheet design={design} profile={cardProfile} order={order} />
                 </button>
 
                 <div className={v.tplHoverActions}>
@@ -229,6 +230,7 @@ export function Gallery({
           designs={options}
           index={previewIdx}
           profile={profile}
+          order={order}
           colors={colors}
           onSelectColor={(id, col) => setColors((prev) => ({ ...prev, [id]: col }))}
           onNavigate={(nextIdx) => setPreviewIdx(nextIdx)}
@@ -490,7 +492,7 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
     </div>
   );
 }
-export function Sheet({ design, profile = sample }) {
+export function Sheet({ design, profile = sample, order }) {
   const ref = useRef(null);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) =>
@@ -505,7 +507,7 @@ export function Sheet({ design, profile = sample }) {
   return (
     <div ref={ref} className={v.paper} inert aria-hidden="true">
       <div>
-        <StudioPaper thumbnail template={design.id} profile={profile} customization={design.accent?{accentColor:design.accent}:{}} />
+        <StudioPaper thumbnail template={design.id} profile={profile} customization={{order,...(design.accent?{accentColor:design.accent}:{})}} />
       </div>
     </div>
   );

@@ -11,6 +11,7 @@ export default function TemplatePreviewModal({
   designs = [],
   index = 0,
   profile,
+  order,
   colors = {},
   onSelectColor,
   onNavigate,
@@ -43,7 +44,7 @@ export default function TemplatePreviewModal({
   if (!design) return null;
   const activeColor = colors[design.id] || design.defaultAccent;
   const sampleSource =
-    profile?.personalInfo?.fullName ? profile : getSampleProfile(design.sampleKey);
+    profile?.personalInfo?.fullName || profile?.professionalHeadline ? profile : getSampleProfile(design.sampleKey);
   const designWithAccent = { ...design, accent: activeColor };
   const paletteColors = design.palette || [design.defaultAccent];
 
@@ -135,7 +136,7 @@ export default function TemplatePreviewModal({
               <StudioPaper
                 template={design.id}
                 profile={sampleSource}
-                customization={{ accentColor: activeColor }}
+                customization={{ accentColor: activeColor, order }}
               />
             </div>
           </div>

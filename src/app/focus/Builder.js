@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useState, useEffect, useEffectEvent, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import JobCvStart, { generateJobCv } from "./JobCv";
 import JobReturn from "../components/jobs/JobReturn";
 import { useSearchParams } from "next/navigation";
 import { softDeleteMasterProfileRecord } from "@/lib/masterProfileSchema";
@@ -377,6 +378,7 @@ function Editor({ kind, params }) {
   );
   const academic = docKind === "cv";
   const label = academic ? "CV" : reusable ? "Profile" : "Resume";
+  const [generating, setGenerating] = useState("");
   const [draftDoc, setDoc] = useState(null);
   const doc = useMemo(() => {
     if (reusable || !draftDoc?.snapshot) return draftDoc;
@@ -435,7 +437,11 @@ function Editor({ kind, params }) {
           t.id === params.get("template") &&
           (reusable || t.type === effectiveKind || t.type === "resume" || t.type === "cv"),
       );
-      const listing = readCachedJobFromSession(params.get("jobId") || saved?.jobTarget?.jobId);
+      if (saved?.generation && params.get("jobId") && saved.jobTarget?.jobId !== params.get("jobId")) {
+        setMode("error");
+        return;
+      }
+      const listing = saved?.generation ? saved.jobTarget : readCachedJobFromSession(params.get("jobId") || saved?.jobTarget?.jobId);
       setJob(listing || saved?.jobTarget || null);
       setTarget(saved?.targetText ?? (listing?.description || saved?.jobTarget?.description || ""));
       if (id && !saved) {
@@ -452,7 +458,7 @@ function Editor({ kind, params }) {
         setSkillText(skills(profile));
         setTemplate(saved?.selectedTemplate || "");
         setDoc({ ...saved, snapshot: profile });
-        setMode(reusable ? "edit" : !saved.snapshot ? "legacy" : params.get("print") === "1" ? "preview" : "edit");
+        setMode(reusable ? "edit" : saved.generation && !saved.selectedTemplate ? "gallery" : !saved.snapshot ? "legacy" : params.get("print") === "1" ? "preview" : "edit");
         last.current = reusable ? profile.updatedAt : saved?.updatedAt;
       } else {
         if(params.get("review")==="ats"){
@@ -584,6 +590,25 @@ function Editor({ kind, params }) {
     window.history.replaceState(null, "", url);
     setMode("edit");
   }
+  async function regenerate() {
+    if (generating || !window.confirm("Replace this CV’s text and section order with a new AI draft from your approved Master Profile? Your manual edits will be replaced.")) return;
+    setGenerating("Loading your approved Master Profile…");
+    try {
+      const result = await generateJobCv(owner.current,doc.jobTarget,setGenerating);
+      if(doc.customization.photoSource==="custom")result.snapshot.personalInfo.profilePhoto=doc.snapshot.personalInfo.profilePhoto;
+      if(save({...doc,snapshot:result.snapshot,generation:result.generation,customization:{...doc.customization,order:result.order}})){
+        setSkillText(skills(result.snapshot));
+        move(0);
+      }
+    } catch(error) { setStatus(error.message); }
+    finally { setGenerating(""); }
+  }
+  const context = doc?.generation && <div className={s.row}>
+    <strong>{doc.jobTarget.title} · {doc.jobTarget.company}</strong>
+    <span>AI-tailored CV · {doc.generation.provider}</span>
+    <Link href="/candidate/jobs">Back to Job Finder</Link>
+    {mode==="edit" && <button type="button" onClick={regenerate}>Regenerate CV</button>}
+  </div>;
   const p = doc?.snapshot;
   const photoEnabled = getResumeTemplateMeta(template).supportsPhoto;
   function setPhoto(profilePhoto, photoSource, showPhoto) {
@@ -639,6 +664,7 @@ function Editor({ kind, params }) {
   });
   const employer =
     getSafeHttpUrl(job?.applyUrl) || getSafeHttpUrl(job?.sourceUrl);
+  if (generating) return <p className={s.wrap} role="status">{generating}</p>;
   if (mode === "loading") return <div className={s.wrap}>Opening editor…</div>;
   if (mode === "error")
     return (
@@ -652,10 +678,10 @@ function Editor({ kind, params }) {
       <div className={`${s.wrap} ${s.builderPage}`}>
         <header className={s.builderHeader}>
           <h1>{reusable ? "Master Profile" : academic ? "CV Builder" : "Resume Builder"}</h1>
-          {job?.id && <JobReturn className={s.line} id={job.id} />}
+          {context || (job?.id && <JobReturn className={s.line} id={job.id} />)}
           <p>Choose a template for your {academic ? "CV" : "resume"}.</p>
         </header>
-        {doc && (
+        {doc?.selectedTemplate && (
           <div className={s.filterStack}>
             <button type="button" className={s.line} onClick={() => setMode("edit")}>
               Back to editing
@@ -664,6 +690,7 @@ function Editor({ kind, params }) {
         )}
         <Gallery
           type="resume"
+          order={doc?.generation ? doc.customization?.order : undefined}
           profile={p && doc.customization?.showPhoto === false ? {...p,personalInfo:{...p.personalInfo,profilePhoto:""}} : p||getProfileData()} selected={template}
           choose={(id,accent) => {
             const chosenDesign = designs.find((d) => d.id === id);
@@ -675,9 +702,9 @@ function Editor({ kind, params }) {
               if(id==="research" && !snapshot.publicationsResearch?.length && !doc.customization?.researchInitialized) {
                 snapshot.publicationsResearch = documentProfile(getProfileData(),true).publicationsResearch;
               }
-              save({ ...doc, snapshot, kind: nextKind, selectedTemplate: id,customization:{...doc.customization,studio:true,
+              if (!save({ ...doc, snapshot, kind: nextKind, selectedTemplate: id,customization:{...doc.customization,studio:true,
                 researchInitialized:doc.customization?.researchInitialized || id==="research" || doc.selectedTemplate==="research",
-                accentColor:accent||chosenDesign.defaultAccent} });
+                accentColor:accent||chosenDesign.defaultAccent} })) return;
               setMode("edit");
             } else {
               const existingProfile = getProfileData();
@@ -867,13 +894,13 @@ function Editor({ kind, params }) {
         <h1>
           {reusable ? "Master Profile" : academic ? "CV Builder" : "Resume Builder"}
         </h1>
-        {job?.id && <JobReturn className={s.line} id={job.id} />}
+        {context || (job?.id && <JobReturn className={s.line} id={job.id} />)}
         <button className={s.desktopPreview} onClick={expand}>Preview</button>
         {reusable && <Link href="/candidate/dashboard#application-history">{completedCount(getApplications())} completed applications · View history</Link>}
         {!reusable && (
           <>
             <button onClick={() => setMode("gallery")}>Change template</button>
-            <button onClick={() => move(1)}>AI Improve</button>
+            <button onClick={() => {setPanel("");move(1)}}>AI Improve</button>
             <DownloadPdf doc={doc}/>
             {photoEnabled && <button aria-pressed={!!p.personalInfo.profilePhoto && doc.customization?.showPhoto!==false} onClick={()=>{
               if(!p.personalInfo.profilePhoto){move(0);requestAnimationFrame(()=>{const file=fields.current?.querySelector('input[type=file]');if(file){file.closest('details').open=true;file.focus()}});return}
@@ -1043,7 +1070,7 @@ function Editor({ kind, params }) {
           </details>
         </section>
       )}
-      {step === 1 && <Summary p={p} change={change} targetRole={job?.title} />}
+      {step === 1 && <Summary p={p} change={change} targetRole={doc?.generation ? [job.title,job.company,job.description].join(" · ") : job?.title} />}
       {step === 2 && (
         <>
           <p>
@@ -1149,6 +1176,8 @@ function Editor({ kind, params }) {
 
 function Route({ kind }) {
   const params = useSearchParams();
+  if(kind==="resume" && params.get("kind")==="cv" && params.get("jobId") && !params.get("id"))
+    return <JobCvStart />;
   const Legacy = archives[kind];
   return params.get("archive") === "1" ? (
     <Legacy />

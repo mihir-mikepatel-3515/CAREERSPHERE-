@@ -580,20 +580,32 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     setApplyJob(job);
   }
 
+  const finder = basePath === "/candidate/jobs";
+  const importButton = (
+    <button type="button" className={styles.secondaryBtn} onClick={() => setImportOpen(true)}>
+      <BriefcaseBusiness size={15} /> Import Job
+    </button>
+  );
+  const filters = [
+    [experienceLevel, setExperienceLevel],
+    [workMode, setWorkMode],
+    [salaryMin && `₹${Number(salaryMin).toLocaleString("en-IN")}+`, setSalaryMin],
+    [days && `Last ${days} days`, setDays],
+    [district, setDistrict], [education, setEducation], [industry, setIndustry],
+    [employment, setEmployment], [sourceFilter, setSourceFilter],
+    [deadlineDays && `Deadline within ${deadlineDays} days`, setDeadlineDays],
+  ];
+
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <h1>Job Finder</h1>
-        <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.secondaryBtn}
-            onClick={() => setImportOpen(true)}
-          >
-            <BriefcaseBusiness size={15} /> Import Job
-          </button>
-        </div>
-      </header>
+    <div className={finder ? `${styles.page} ${styles.finder}` : styles.page}>
+      {finder ? (
+        <p className={styles.subtitle}>Discover opportunities that match your skills, experience, and career goals.</p>
+      ) : (
+        <header className={styles.header}>
+          <h1>Job Finder</h1>
+          <div className={styles.headerActions}>{importButton}</div>
+        </header>
+      )}
 
       {/* Smart Search Bar */}
       <form
@@ -666,6 +678,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           <Search size={16} />
           <span>Find Jobs</span>
         </button>
+        {finder && importButton}
       </form>
 
       {geoMessage && (
@@ -899,10 +912,22 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       {categoryTab==="government" && <nav className={styles.cardActions} aria-label="Official recruitment">
         {Object.entries(portals).map(([name,url])=><a key={name} className={styles.secondaryBtn} href={url} target="_blank" rel="noopener noreferrer">{name} · Open advertisements ↗</a>)}
       </nav>}
+      {finder && !error && (
+        <div className={styles.results}>
+          {!loading && <strong role="status">{enrichedJobs.length} matching {enrichedJobs.length === 1 ? "job" : "jobs"}{nextCursor ? " loaded" : ""}</strong>}
+          {filters.map(([label, clear], index) => label ? (
+            <button type="button" key={index} onClick={() => clear("")} aria-label={`Remove ${label} filter`}>
+              {label} <X size={14} />
+            </button>
+          ) : null)}
+        </div>
+      )}
       <div className={styles.splitView}>
         <div className={styles.listPane}>
           {error ? null : loading ? (
-            <div className={styles.skeleton} role="status">Loading jobs…</div>
+            <div className={finder ? styles.loadingGrid : styles.skeleton} role="status">
+              {finder ? [0, 1, 2].map(i => <div className={styles.skeleton} key={i}>{i === 0 && "Loading jobs…"}</div>) : "Loading jobs…"}
+            </div>
           ) : enrichedJobs.length === 0 ? (
             <div className={styles.matchBox}>
               {region === "near-me" ? (
@@ -1004,7 +1029,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                    {finder && heart(job)}
+                    <div className={styles.signals}>
                       {(() => {
                         const staleness = assessJobStaleness(job);
                         const riskColor =
@@ -1027,14 +1053,14 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                           <span
                             className={styles.badge}
                             title={staleness.reasons.join(" ")}
-                            style={{ background: riskBg, color: riskColor, fontWeight: 600 }}
+                            style={{ background: riskBg, color: finder ? `color-mix(in srgb, ${riskColor} 65%, var(--text-primary))` : riskColor, fontWeight: 600 }}
                           >
                             Risk: {staleness.level}
                           </span>
                         );
                       })()}
                       {job.matchDetails?.matchScore !== null && job.matchDetails?.matchScore !== undefined && (
-                        <div style={{ position: "relative" }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ position: finder ? "static" : "relative" }} onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             className={styles.badge}
@@ -1048,7 +1074,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                                 job.matchDetails.tier === "strong"
                                   ? "rgba(21, 128, 61, 0.14)"
                                   : job.matchDetails.tier === "good"
-                                    ? "rgba(29, 78, 216, 0.12)"
+                                    ? finder ? "rgba(180, 83, 9, 0.12)" : "rgba(29, 78, 216, 0.12)"
                                     : job.matchDetails.tier === "potential"
                                       ? "rgba(180, 83, 9, 0.12)"
                                       : "var(--bg-subtle, #f1f5f9)",
@@ -1056,7 +1082,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                                 job.matchDetails.tier === "strong"
                                   ? "var(--success, #15803d)"
                                   : job.matchDetails.tier === "good"
-                                    ? "var(--accent-primary, #1d4ed8)"
+                                    ? finder ? "var(--warning, #b45309)" : "var(--accent-primary, #1d4ed8)"
                                     : job.matchDetails.tier === "potential"
                                       ? "var(--warning, #b45309)"
                                       : "var(--text-muted, #64748b)",
@@ -1072,7 +1098,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                                 position: "absolute",
                                 right: 0,
                                 top: "calc(100% + 6px)",
-                                width: 260,
+                                width: finder ? "min(100%, 280px)" : 260,
                                 padding: 12,
                                 borderRadius: 12,
                                 background: "var(--bg-surface, #ffffff)",
@@ -1100,7 +1126,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                           )}
                         </div>
                       )}
-                      {heart(job)}
+                      {!finder && heart(job)}
                     </div>
                   </div>
 
@@ -1128,16 +1154,23 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                     {job.sourceName && <span className={styles.badge}>{job.sourceName}</span>}
                   </div>
 
+                  {finder && job.skills?.length > 0 && (
+                    <div className={styles.tags}>
+                      {job.skills.slice(0, 3).map((skill, i) => <span key={i}>{skill}</span>)}
+                      {job.skills.length > 3 && <span title={job.skills.slice(3).join(", ")}>+{job.skills.length - 3}</span>}
+                    </div>
+                  )}
+                  {finder && job.description && <p className={styles.excerpt}>{job.description}</p>}
                   <div className={styles.cardActions}>
                     <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                       <Clock3 size={12} style={{ display: "inline", marginRight: 4 }} />
                       {job.recruitment?.indexedOnly?"Indexed ":""}{formatDate(job.postedAt)}
                     </span>
-                    <div style={{ display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
+                    <div style={finder ? undefined : { display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         className={styles.secondaryBtn}
-                        style={{ height: 32, padding: "0 10px" }}
+                        style={finder ? undefined : { height: 32, padding: "0 10px" }}
                         onClick={()=>{setSelectedJobId(job.id);setDetailsOpen(true);cacheJobForSession(job);}}
                       >
                         View details
@@ -1145,7 +1178,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                       <button
                         type="button"
                         className={styles.findBtn}
-                        style={{ height: 32, padding: "0 12px", fontSize: 12.5 }}
+                        style={finder ? undefined : { height: 32, padding: "0 12px", fontSize: 12.5 }}
                         onClick={() => {
                           cacheJobForSession(job);
                           openApply(job);
@@ -1153,6 +1186,12 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                       >
                         Apply Now
                       </button>
+                      {finder && (
+                        <Link href={`/candidate/resume?kind=cv&jobId=${encodeURIComponent(job.id)}`}
+                          prefetch={false} onClick={() => cacheJobForSession(job)}>
+                          Make CV for This Job
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </div>

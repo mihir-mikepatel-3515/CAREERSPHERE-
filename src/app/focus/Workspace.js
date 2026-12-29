@@ -345,6 +345,20 @@ function MemberWorkspace({ children }) {
       .querySelector('[aria-label="Candidate workspace"] [aria-current]')
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [path]);
+  const jobsNav = group === "jobs" && (
+    <nav aria-label="Jobs" className={s.jobTabs}>
+      {[
+        ["jobs", "Job Finder"],
+        ["saved-jobs", "Saved Jobs"],
+        ["applications", "Applications"],
+      ].map(([section, label]) => (
+        <Link key={section} href={"/candidate/" + section}
+          aria-current={current === section ? "page" : undefined}>
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
   return (
     <div className={s.shell}>
       <Navbar />
@@ -381,20 +395,12 @@ function MemberWorkspace({ children }) {
         <main className={s.scroll} key={path}>
           <div className={s.workspaceContent}>
           <CandidateBreadcrumb />
-          {group === "jobs" && (
-            <nav aria-label="Jobs" className={s.jobTabs}>
-              {[
-                ["jobs", "Job Finder"],
-                ["saved-jobs", "Saved Jobs"],
-                ["applications", "Applications"],
-              ].map(([section, label]) => (
-                <Link key={section} href={"/candidate/" + section}
-                  aria-current={current === section ? "page" : undefined}>
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          )}
+          {path === "/candidate/jobs" ? (
+            <header className={s.finderHeader}>
+              <h1>Job Finder</h1>
+              {jobsNav}
+            </header>
+          ) : jobsNav}
           <ReviewContext.Provider value={[...review, ...conversation]}>
             {path === "/candidate/profile" ? (
               <ProfileReview pending={proposals.some(item => !item._uiKey && !item.saved)}>{children}</ProfileReview>

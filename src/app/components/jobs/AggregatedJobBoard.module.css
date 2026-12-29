@@ -714,3 +714,81 @@
 @container (max-width:1040px){.page .listPane {grid-template-columns:repeat(3,minmax(0,1fr));}}
 @container (max-width:780px){.page .listPane {grid-template-columns:repeat(2,minmax(0,1fr));}}
 @container (max-width:520px){.page .listPane {grid-template-columns:minmax(0,1fr);}}
+
+.signals { display:flex; align-items:center; gap:6px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; }
+
+/* Candidate finder only. The public board retains its own breakpoints. */
+.page.finder { max-width:1600px; padding:4px clamp(14px,2vw,32px) 28px; gap:14px; }
+.subtitle { margin:0; font-size:14px; color:var(--text-secondary); }
+.finder .searchBar :is(button.geoBtn,button.secondaryBtn,button.findBtn,.radiusSelect) { height:46px; }
+.finder :is(.segBtn,.catTab):hover { background:var(--bg-hover); }
+.finder .filterToolbar { gap:8px; }
+.finder .filterToolbar :is(select,button) { height:38px; font-size:13px; }
+.results,.tags { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:14px; }
+.results strong { margin-right:8px; }
+.results button,.tags span {
+  display:inline-flex; align-items:center; gap:6px; color:var(--accent-primary);
+  background:var(--bg-active); border:0; border-radius:8px; padding:4px 8px;
+  font-size:12px; font-weight:600; overflow-wrap:anywhere;
+}
+.results button { cursor:pointer; padding:7px 10px; }
+.finder .listPane { grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.loadingGrid { display:grid; grid-template-columns:subgrid; gap:inherit; }
+.finder .matchBox { padding:22px; border-radius:14px; background:var(--bg-surface); border:1px solid var(--border-subtle); }
+.finder .jobCard {
+  display:flex; flex-direction:column; width:100%; box-sizing:border-box;
+  gap:11px; box-shadow:0 2px 6px rgb(15 23 42 / 4%);
+}
+.finder .jobCard:hover { box-shadow:0 5px 16px rgb(15 23 42 / 8%); }
+.finder .jobCardTop { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; }
+.finder .jobIdent { align-items:flex-start; }
+.finder .jobIdent > div { flex:1; }
+.finder .logoImg { flex:none; }
+.finder .logoFallback { color:var(--accent-primary); background:var(--bg-active); }
+.finder .geoStatus { padding:10px 14px; border-radius:10px; background:var(--bg-surface); }
+.finder .catTab[aria-pressed=true]:hover { background:var(--accent-hover); }
+.finder .jobTitle,.finder .jobCompany { white-space:normal; word-break:normal; overflow-wrap:anywhere; }
+.finder .jobTitle { font-size:17px; line-height:1.35; }
+.finder .jobCompany { font-size:14px; line-height:1.4; }
+.finder .signals { grid-column:1/-1; justify-content:flex-start; position:relative; }
+.finder .signals button { border:0; }
+.finder .jobMetaRow .badge { padding:2px 6px; font-size:12.5px; max-width:100%; }
+.finder .jobMetaRow svg { flex:none; }
+.excerpt {
+  margin:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  overflow:hidden; font-size:13px; line-height:1.5; color:var(--text-secondary);
+}
+.finder .jobCard .cardActions {
+  display:grid; grid-template-columns:minmax(0,1fr); width:100%; margin-top:auto;
+  padding-top:10px; border-top:1px solid var(--border-subtle);
+}
+.finder .jobCard .cardActions > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.finder .jobCard .cardActions button { min-height:38px; height:auto; padding:6px; font-size:13px; justify-content:center; white-space:normal; }
+.finder .cardActions div > a { grid-column:1/-1; text-align:center; color:var(--accent-primary); font-size:13px; font-weight:600; padding:4px; }
+.finder .cardActions div > a:hover { text-decoration:underline; }
+@container (min-width:1420px) {
+  .finder .listPane { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@container (max-width:799px) {
+  .finder .listPane { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .loadingGrid > :nth-child(3) { display:none; }
+}
+@container (min-width:500px) and (max-width:625px) {
+  .finder .jobIdent { display:grid; grid-template-columns:24px minmax(0,1fr); align-items:center; gap:6px; }
+  .finder .jobIdent > div { display:contents; }
+  .finder .jobTitle { grid-area:1/1/2/-1; font-size:16px; }
+  .finder :is(.logoFallback,.logoImg) { height:24px; width:24px; }
+  .finder .jobCard .cardActions button { padding:5px 2px; }
+}
+@container (max-width:499px) {
+  .finder .listPane { grid-template-columns:minmax(0,1fr); }
+  .loadingGrid > :nth-child(2) { display:none; }
+}
+@media(max-width:600px) {
+  .finder .searchBar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .finder :is(.searchFieldWrap,.locationInputWrap,.radiusSelect) { grid-column:1/-1; }
+  .finder .locationInputWrap { display:grid; }
+  .finder .geoBtn span { display:inline; }
+  .finder .searchBar button { justify-content:center; padding-inline:6px; }
+  .finder .jobCard { padding:16px; }
+}

@@ -78,7 +78,8 @@ export async function GET(request) {
 
 async function search(request,params) {
   await connection();
-  const rateLimited = await enforceRateLimit(request, "public-job-search", { limit: 60, windowSeconds: 60 });
+  const sessionUser = await getRequestSessionUser(request).catch(() => null);
+  const rateLimited = await enforceRateLimit(request, "public-job-search", { userId: sessionUser?.id, limit: 60, windowSeconds: 60 });
   if (rateLimited) return rateLimited;
 
   if (!params.has("q") && params.has("keyword")) params.set("q",params.get("keyword"));
@@ -127,9 +128,19 @@ async function search(request,params) {
         distance:nearby ? haversineKm(filters.userLat, filters.userLon, place.lat, place.lon, true) : null,
       }
     ]));
-    const sessionUser = await getRequestSessionUser(request).catch(() => null);
+    // One retry budget for the entire read, including ranking and inventory probes.
+    let retried = false;
+    async function discover(args) {
+      const read = () => supabase.rpc("discover_jobs", args).abortSignal(request.signal);
+      const result = await read();
+      if (retried || request.signal.aborted || result.error?.code !== "57014" ||
+          !/statement timeout/i.test(result.error.message)) return result;
+      retried = true;
+      await new Promise(resolve => setTimeout(resolve, 300));
+      return request.signal.aborted ? result : read();
+    }
     let masterProfile = null;
-    if (sessionUser?.id) {
+    if (sessionUser?.id && (["recommended","relevance","best-match"].includes(filters.sort)||params.has("recommended"))) {
       const { data: profileRows } = await supabase
         .from("user_data")
         .select("data")
@@ -154,22 +165,26 @@ async function search(request,params) {
     let jobs = [];
     let nextCursor = null;
     let partialCoverage = false;
-    let closestAlternatives = false;
+
 
     if (useServerPoolRanking) {
       const poolRows = [];
       const maxPool = 100;
-      for (let start = 0; start < maxPool; start += 20) {
-        const { data: chunk, error: chunkErr } = await supabase.rpc("discover_jobs", {
-          f: rpcFilters,
+      const windowStart = Math.floor(offset / maxPool) * maxPool;
+      const withinWindow = offset - windowStart;
+      // Older local RPC versions return 20 + 1. Keep paging until this window is full.
+      while (poolRows.length < maxPool) {
+        const { data: chunk, error: chunkErr } = await discover({
+          f: { ...rpcFilters, rankingWindow: true },
           cities,
-          start_at: start,
+          start_at: windowStart + poolRows.length,
         });
         if (chunkErr) throw chunkErr;
         if (!Array.isArray(chunk) || chunk.length === 0) break;
-        poolRows.push(...chunk.slice(0, 20));
-        if (chunk.length <= 20) break;
-        if (start + 20 >= maxPool) partialCoverage = true;
+        const capacity = chunk.length > 21 ? maxPool : 20;
+        poolRows.push(...chunk.slice(0, capacity));
+        if (chunk.length <= capacity) break;
+        if (poolRows.length >= maxPool) partialCoverage = true;
       }
 
       const seen = new Set();
@@ -193,18 +208,16 @@ async function search(request,params) {
         const strongPool = candidatePool.filter(
           (j) => (j.match?.matchScore ?? 0) >= RECOMMENDED_THRESHOLD
         );
-        if (strongPool.length > 0) {
-          candidatePool = strongPool;
-        } else if (candidatePool.length > 0) {
-          closestAlternatives = true;
-          candidatePool = candidatePool.filter((j) => (j.match?.matchScore ?? 0) > 0).slice(0, 10);
-        }
+        candidatePool = strongPool;
       }
 
-      jobs = candidatePool.slice(offset, offset + 20);
-      nextCursor = candidatePool.length > offset + 20 ? String(offset + 20) : null;
+      jobs = candidatePool.slice(withinWindow, withinWindow + 20);
+      const next = candidatePool.length > withinWindow + 20
+        ? offset + 20
+        : partialCoverage ? windowStart + maxPool : null;
+      nextCursor = next !== null && next <= 200000 ? String(next) : null;
     } else {
-      const { data, error } = await supabase.rpc("discover_jobs", {
+      const { data, error } = await discover({
         f: rpcFilters,
         cities,
         start_at: offset,
@@ -220,7 +233,7 @@ async function search(request,params) {
     let inventoryStatus = null;
     if (!jobs.length && !offset) {
       const check = async (region) => {
-        const result = await supabase.rpc("discover_jobs", { f: { region }, cities, start_at: 0 });
+        const result = await discover({ f: { region }, cities, start_at: 0 });
         if (result.error) throw result.error;
         return result.data.length > 0;
       };
@@ -235,7 +248,7 @@ async function search(request,params) {
         nextCursor,
         hasMore: Boolean(nextCursor),
         partialCoverage,
-        closestAlternatives,
+
         inventoryStatus,
         mode: "supabase",
       },
@@ -249,7 +262,10 @@ async function search(request,params) {
       }
     );
   } catch (error) {
-    console.error("Job board query failed:", error);
+    if (request.signal.aborted && (!error?.code || error?.name === "AbortError")) {
+      return new Response(null, { status: 499 });
+    }
+    console.error("Job board query failed", /^[A-Z0-9]{5}$/.test(error?.code) ? error.code : "unavailable");
     return Response.json({
       success: false,
       message: "Job search is temporarily unavailable. Please retry.",

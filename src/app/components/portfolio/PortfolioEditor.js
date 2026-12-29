@@ -1,4 +1,5 @@
 "use client";
+import TextPolish from "@/app/components/ai/TextPolish";
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Eye, EyeOff, Globe, Image as ImageIcon, Layers, Moon, Palette, RotateCcw, Sun, Type } from "lucide-react";
@@ -164,6 +165,7 @@ export default function PortfolioEditor({
               onChange={(event) => update("about", event.target.value)}
               placeholder="Leave blank to use your approved professional summary"
             />
+                    <TextPolish context="portfolio biography" value={value.about||""} apply={text=>update("about",text)} disabled={aiLoading}/>
             <button
               type="button"
               className="resume-view-button"

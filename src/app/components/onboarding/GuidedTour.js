@@ -93,7 +93,7 @@ export default function GuidedTour({
       setRect(null);
       return;
     }
-    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+
     const r = el.getBoundingClientRect();
     setRect({
       top: Math.max(8, r.top - 4),
@@ -105,7 +105,10 @@ export default function GuidedTour({
 
   useEffect(() => {
     if (!open) return;
-    const timer = setTimeout(measure, 40);
+    const timer = setTimeout(()=>{
+      document.querySelector(TOUR_STEPS[stepIdx].selector)?.scrollIntoView({block:"nearest",inline:"nearest"});
+      measure();
+    },40);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     const observer = new MutationObserver(() => {
@@ -122,7 +125,7 @@ export default function GuidedTour({
     });
     observer.observe(document.body, { childList: true, subtree: true });
     const onKey = (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !document.querySelector('[role="dialog"][aria-modal="true"]')) {
         onSkip?.();
         onClose?.();
       }
@@ -135,7 +138,7 @@ export default function GuidedTour({
       window.removeEventListener("scroll", measure, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, measure, onClose, onSkip]);
+  }, [open, measure, onClose, onSkip,stepIdx]);
 
   if (!open) return null;
 
@@ -146,7 +149,7 @@ export default function GuidedTour({
     const textarea = document.querySelector('#ai-composer-section textarea[aria-label="Career information"]');
     if (!textarea) return;
     const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set;
-    setter?.call(textarea, SAMPLE_CAREER_TEXT);
+    setter?.call(textarea, [textarea.value.trimEnd(),SAMPLE_CAREER_TEXT].filter(Boolean).join("\n"));
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     textarea.focus();
   }

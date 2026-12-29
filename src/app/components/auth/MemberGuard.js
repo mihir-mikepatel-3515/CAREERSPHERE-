@@ -5,41 +5,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useAuth } from "@/context/AuthContext";
 
-function MemberGuardLoading() {
-  return (
-    <div
-      style={{
-        minHeight: "60vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "column",
-        gap: "12px",
-        color: "var(--text-secondary)",
-      }}
-    >
-      <div
-        style={{
-          width: "34px",
-          height: "34px",
-          border: "3px solid var(--border-subtle)",
-          borderTopColor: "var(--accent-primary)",
-          borderRadius: "50%",
-          animation: "careersphere-spin 0.8s linear infinite",
-        }}
-      />
+import RoyalLoader from "../common/RoyalLoader";
 
-      <p role="status">Checking your CareerSphere session...</p>
-
-      <style jsx>{`
-        @keyframes careersphere-spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-      `}</style>
-    </div>
-  );
+function MemberGuardLoading(){
+  return <RoyalLoader variant="fullscreen" label="Checking your CareerSphere session..."/>;
 }
 
 function MemberSessionWatcher() {

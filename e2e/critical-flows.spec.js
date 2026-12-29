@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 
+test.use({ trace:"off",video:"off",screenshot:"off" });
 test.describe("CareerSphere public and protected flows", () => {
   test("homepage, job board, login and registration render", async ({ page }) => {
     for (const path of ["/", "/jobs", "/login", "/register"]) {
@@ -13,7 +14,7 @@ test.describe("CareerSphere public and protected flows", () => {
       await expect(page.locator("body")).not.toBeEmpty();
     }
     await page.goto("/jobs");
-    await expect(page.getByRole("heading", { name: /find jobs/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /job finder/i })).toBeVisible();
     await page.goto("/register");
     await expect(page.getByLabel(/email/i)).toBeVisible();
     await expect(page.getByLabel(/^password/i)).toBeVisible();
@@ -21,15 +22,16 @@ test.describe("CareerSphere public and protected flows", () => {
 
   test("landing offers both builders, the curated gallery and guest job search",async ({page})=>{
     await page.goto("/");
-    await expect(page.getByRole("heading",{name:"Land more interviews with CareerSphere’s AI Resume Builder",exact:true})).toBeVisible();
-    for(const [name,route] of [["Get Started Free →","/register"],["Browse Resume & CV Templates →","/templates"],["Explore job openings → Search by role, location and remote options.","/jobs"]]){
+    await expect(page.getByRole("heading",{name:"One Profile, Complete Career Kit",exact:true})).toBeVisible();
+    for(const [name,route] of [["Get Started Free →","/register"],["Browse All Resume Templates →","/templates"],["Browse Portfolio Templates →","/templates?type=portfolio"]]){
       await expect(page.getByRole("main").getByRole("link",{name,exact:true}).first()).toHaveAttribute("href",route);
     }
+    await expect(page.locator('a[href="/jobs"]').first()).toBeAttached();
     await page.goto("/templates");
     await expect(page.locator('main a[href*="?template="]').nth(23)).toBeAttached();
     await page.goto("/jobs");
-    await expect(page.locator("#board-q")).toBeVisible();
-    await expect(page.locator("#board-location")).toBeVisible();
+    await expect(page.locator("#job-search-keyword")).toBeVisible();
+    await expect(page.locator("#job-search-location")).toBeVisible();
   });
 
   test("candidate and admin pages redirect anonymous visitors to sign in", async ({ page }) => {

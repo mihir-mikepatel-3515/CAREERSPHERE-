@@ -161,12 +161,12 @@ export default function Workflow({ steps }) {
     setIndex(previous => (previous + offset + steps.length) % steps.length);
   }
 
-  return <section ref={section} aria-labelledby="workflow-title" className={s.workflow}
+  return <section ref={section} aria-labelledby="workflow-eyebrow workflow-title" className={s.workflow}
     style={{ "--cycle": duration + "ms", "--play-state": running ? "running" : "paused" }}>
     <div className={s.showcase}>
       <div className={s.leftCol}>
         <header className={s.introHeader}>
-          <span className={s.eyebrow}>How CareerSphere Works</span>
+          <span id="workflow-eyebrow" className={s.eyebrow}>How CareerSphere Works</span>
           <h1 id="workflow-title">One Profile, Complete Career Kit</h1>
           <p>Enter your career details once and power your Resume, Academic CV, Cover Letter, Live Portfolio, and Job Search.</p>
         </header>
@@ -183,8 +183,8 @@ export default function Workflow({ steps }) {
           })}
         </div>
         <div className={s.ctaRow}>
-          {ready ? <Link className={s.start} href={isAuthenticated ? "/candidate/dashboard" : "/register"}>Get Started →</Link>
-            : <span className={s.start} aria-busy="true">Get Started →</span>}
+          {ready ? <Link className={s.start} href={isAuthenticated ? "/candidate/dashboard" : "/register"}>Get Started Free →</Link>
+            : <span className={s.start} aria-busy="true">Get Started Free →</span>}
         </div>
       </div>
       <div className={s.frame}>

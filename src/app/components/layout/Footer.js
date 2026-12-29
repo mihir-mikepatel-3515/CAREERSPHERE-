@@ -4,7 +4,6 @@ import Link from "next/link";
 
 const PRODUCT_LINKS = [
   { label: "Resume Builder", href: "/candidate/resume" },
-  { label: "Resume Builder", href: "/candidate/resume" },
   { label: "Cover Letter Builder", href: "/candidate/cover-letters" },
   { label: "Portfolio Builder", href: "/candidate/portfolio" },
   { label: "Job Finder", href: "/jobs" },

@@ -1,5 +1,5 @@
 /**
- * Centralized CareerSphere Resume (38) & CV (6) Template Registry.
+ * Centralized CareerSphere Resume (37) & CV (6) Template Registry.
  * Backward-compatible with all legacy 12/6 and enhancv-* template IDs.
  */
 
@@ -917,10 +917,10 @@ const LEGACY_TEMPLATE_MAP = {
   healthcare: "medical-healthcare-cv",
 };
 
-export function resolveEnhancvTemplateId(id) {
+export function resolveEnhancvTemplateId(id, { strict = false } = {}) {
   if (RESUME_TEMPLATES.some((t) => t.id === id)) return id;
-  if (id && LEGACY_TEMPLATE_MAP[id]) return LEGACY_TEMPLATE_MAP[id];
-  return RESUME_TEMPLATES[0].id;
+  if (id && Object.hasOwn(LEGACY_TEMPLATE_MAP, id)) return LEGACY_TEMPLATE_MAP[id];
+  return strict ? null : RESUME_TEMPLATES[0].id;
 }
 
 export function getResumeTemplateMeta(id) {

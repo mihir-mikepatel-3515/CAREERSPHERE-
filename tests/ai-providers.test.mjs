@@ -173,3 +173,29 @@ test("OpenRouter model normalization preserves free vs paid pricing metadata", a
     global.fetch = originalFetch;
   }
 });
+
+import { automaticModel, eligibleModel } from "../src/lib/server/ai/costGuard.mjs";
+import { diagnosticMessage } from "../src/lib/server/ai/aiErrors.js";
+
+test("automatic selection requires a live eligible text model and a verified mixed-tier account", () => {
+  const policy = { freeOnly: true, allowPaid: false };
+  const env = { CAREERSPHERE_VERIFIED_FREE_ACCOUNTS: "gemini,groq" };
+  const list = ids => ids.map(id => ({ id }));
+  const groq = list(["whisper-large-v3", "openai/gpt-oss-safeguard-20b", "openai/gpt-oss-20b"]);
+  assert.equal(automaticModel("groq", groq, policy, env), "openai/gpt-oss-20b");
+  assert.equal(automaticModel("groq", groq, policy, {}), undefined);
+  assert.equal(automaticModel("gemini", list(["gemini-pro-preview","gemini-3.5-flash-lite"]), policy, env), "gemini-3.5-flash-lite");
+  assert.equal(automaticModel("gemini", list(["gemini-pro-preview"]), policy, env), undefined);
+  assert.equal(automaticModel("openrouter", list(["paid/chat","openrouter/free"]), policy), "openrouter/free");
+  assert.equal(automaticModel("openrouter", [{id:"org/chat",free:true} ], policy), undefined);
+  assert.equal(eligibleModel("openrouter", {id:"org/chat:free", compatible:false}, policy), false);
+  for (const p of ["xai","openai","mistral","deepseek","anthropic"])
+    assert.equal(automaticModel(p, list(["text"]), policy), undefined);
+});
+test("admin diagnostics preserve upstream status without exposing a credential or raw payload", () => {
+  for (const status of [400,401,403,404,429]) {
+    const detail = diagnosticMessage(status,{error:{message:"Rejected testValue."},request:"not public"},["testValue"]);
+    assert.ok(detail.includes("HTTP "+status));
+    assert.ok(!detail.includes("testValue") && !detail.includes("not public"));
+  }
+});

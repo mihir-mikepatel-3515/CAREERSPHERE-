@@ -1,3 +1,4 @@
+import { testHistory } from "@/lib/server/ai/usageTracker";
 import {
   localDevelopment,
   policy,
@@ -9,7 +10,6 @@ import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import {
   getConfiguredProviderStatuses,
-  getConfiguredModelId,
 } from "@/lib/server/ai/providerConfig";
 import {
   getAdminSessionUser,
@@ -17,36 +17,30 @@ import {
 } from "@/lib/server/authStore";
 
 export async function GET(request) {
+  const user =
+    (await getAdminSessionUser(request)) ||
+    (await getRequestSessionUser(request));
   const rateLimited = await enforceRateLimit(request, "ai-providers", {
+    userId: user?.id,
     limit: 60,
     windowSeconds: 60,
   });
   if (rateLimited) return rateLimited;
-  const user =
-    (await getAdminSessionUser(request)) ||
-    (await getRequestSessionUser(request));
   if (!user) {
     return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   }
 
-  const lastTests = globalThis.__careerSphereAITests || {};
-  const providers = getConfiguredProviderStatuses(lastTests).map(
-    (provider) => ({
-      ...provider,
-      defaultModel: provider.isDefault ? getConfiguredModelId(provider.id) : "",
-    }),
-  );
-
+  const providers = getConfiguredProviderStatuses(testHistory());
   const admin = user.role === "admin";
   const settings = policy();
-  const installed = localDevelopment ? await localModels().catch(() => []) : [];
+  const installed = localDevelopment && settings.enabled ? await localModels().catch(() => []) : [];
   const available = providers.map((item) =>
     item.id === "ollama"
-      ? { ...item, configured: item.configured && installed.length > 0 }
+      ? { ...item, configured: item.configured && installed.some(m => m.compatible) }
       : item,
   );
   const visible = admin
-    ? providers
+    ? available
     : available
         .filter((p) => p.configured)
         .map(({ id, name, configured, freeTierLabel, defaultModel }) => ({

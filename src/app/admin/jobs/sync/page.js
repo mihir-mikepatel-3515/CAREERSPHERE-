@@ -8,36 +8,32 @@ export default function AdminJobSyncPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal) => {
     try {
-      const response = await fetch("/api/admin/job-sync", { cache: "no-store" });
+      const response = await fetch("/api/admin/job-sync", { cache: "no-store", signal });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.message);
-      setData(payload);
-      setError("");
-    } catch (err) {
-      setError(err.message || "Unable to load sync information.");
+      if (!response.ok || !Array.isArray(payload.providers)) throw new Error();
+      if (!signal?.aborted) {
+        setData(payload);
+        setError("");
+      }
+    } catch {
+      if (!signal?.aborted) setError("Unable to load sync information. Please try again.");
     }
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/admin/job-sync", { cache: "no-store" })
-      .then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message);
-        if (!cancelled) {
-          setData(payload);
-          setError("");
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message || "Unable to load sync information.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void load(controller.signal);
+    });
+    return () => controller.abort();
+  }, [load]);
+
+  async function reload() {
+    setBusy(true);
+    try { await load(); } finally { setBusy(false); }
+  }
 
   async function runAction(action) {
     setBusy(true);
@@ -59,22 +55,25 @@ export default function AdminJobSyncPage() {
   }
 
   async function toggle(provider) {
-    const enabled = !provider.enabled;
-    const response = await fetch("/api/admin/job-sync", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ provider: provider.id, enabled }),
-    });
-    const payload = await response.json();
-    if (!response.ok) {
-      setError(payload.message);
-    } else {
-      setData((current) => ({
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const enabled = !provider.enabled;
+      const response = await fetch("/api/admin/job-sync", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ provider: provider.id, enabled }),
+      });
+      if (!response.ok || !(await response.json()).success) throw new Error();
+      setData(current => ({
         ...current,
-        providers: current.providers.map((item) =>
-          item.id === provider.id ? { ...item, enabled } : item
-        ),
+        providers: current.providers.map(item => item.id === provider.id ? { ...item, enabled } : item),
       }));
+    } catch {
+      setError("Could not confirm the provider change. Reload to check the saved setting.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -99,9 +98,10 @@ export default function AdminJobSyncPage() {
 
 
 
+      {!data && !error && <p role="status">Loading job providers…</p>}
       {error && (
-        <div className="cs-admin-card" role="alert" style={{ borderColor: "#fecaca", color: "#b91c1c" }}>
-          {error}
+        <div className="cs-admin-card" role="alert" style={{ borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}>
+          {error} <button type="button" className="cs-admin-btn-secondary" onClick={reload} disabled={busy}>Retry loading</button>
         </div>
       )}
 
@@ -129,6 +129,7 @@ export default function AdminJobSyncPage() {
                     <td>
                       <input
                         type="checkbox"
+                        disabled={busy}
                         checked={provider.enabled}
                         onChange={() => toggle(provider)}
                         aria-label={`Enable ${provider.name}`}

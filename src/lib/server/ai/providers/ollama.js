@@ -7,12 +7,12 @@ function resolveSafeOllamaBaseUrl() {
   try {
     const parsed = new URL(raw);
     if (
-      parsed.protocol !== "http:" ||
-      !["127.0.0.1", "localhost", "::1"].includes(parsed.hostname)
+      parsed.protocol !== "http:" || parsed.username || parsed.password || parsed.search || parsed.hash ||
+      !["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname)
     ) {
       return "http://127.0.0.1:11434";
     }
-    return parsed.origin;
+    return parsed.origin + parsed.pathname.replace(/\/+$/, "").replace(/\/api$/, "");
   } catch {
     return "http://127.0.0.1:11434";
   }
@@ -49,7 +49,7 @@ async function call(endpoint, body, signal) {
     throw new AIServiceError(
       timeout.aborted
         ? "Local model timed out (first load may still be warming up)."
-        : "Cannot connect to local Ollama at 127.0.0.1:11434.",
+        : "Ollama is offline. Start Ollama or choose another provider.",
       { code: timeout.aborted ? "timeout" : "connection_failed", status: 503 }
     );
   }

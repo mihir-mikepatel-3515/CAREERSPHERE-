@@ -1,3 +1,4 @@
+import { normalizeProposal, personalKey } from "./approvalFields.mjs";
 import { profileProgress } from "./profileProgress.mjs";
 export { getUnlockThresholds } from "./profileProgress.mjs";
 import {
@@ -88,36 +89,9 @@ const RECORD_IDENTITY_FIELDS = {
   supportingDocuments: ["documentTitle"],
 };
 
-const PERSONAL_INFO_FIELD_ALIASES = {
-  "full name": "fullName",
-  name: "fullName",
-  email: "email",
-  "email address": "email",
-  mobile: "mobile",
-  "mobile number": "mobile",
-  phone: "mobile",
-  "phone number": "mobile",
-  location: "location",
-  address: "address",
-  city: "city",
-  country: "country",
-  headline: "headline",
-  "professional headline": "headline",
-  "date of birth": "dateOfBirth",
-  nationality: "nationality",
-};
-
-function resolvePersonalInfoField(proposal = {}) {
-  const pathParts = typeof proposal.path === "string" ? proposal.path.split(".") : [];
-  const pathField = pathParts[0] === "personalInfo" ? pathParts[1] : null;
-  if (pathField && Object.prototype.hasOwnProperty.call(createEmptyProfile().personalInfo, pathField)) {
-    return pathField;
-  }
-
-  const label = String(proposal.fieldLabel || proposal.field || "")
-    .trim()
-    .toLowerCase();
-  return PERSONAL_INFO_FIELD_ALIASES[label] || null;
+function resolvePersonalInfoField(proposal) {
+  const { path, fieldKey } = normalizeProposal(proposal);
+  return path?.includes(".") && personalKey(fieldKey) && path.endsWith("." + fieldKey) ? fieldKey : null;
 }
 
 function normalizeMatchValue(value) {
@@ -844,7 +818,7 @@ function getRecordProposalIssue(section, proposedValue) {
 // CREATE PROFILE PROPOSALS
 // --------------------------------------------------
 
-export function createProfileProposals(items, source = "AI_TEXT", preview = false) {
+export function createProfileProposals(items, source = "AI_TEXT", preview = false, currentProfile = getProfileData()) {
   if (!Array.isArray(items) || items.length === 0) {
     return {
       success: false,
@@ -853,7 +827,6 @@ export function createProfileProposals(items, source = "AI_TEXT", preview = fals
   }
 
   const currentProposals = preview ? [] : getProfileProposals();
-  const currentProfile = getProfileData();
   const createdAt = new Date().toISOString();
   const newProposals = [];
   let skippedExistingCount = 0;
@@ -861,6 +834,7 @@ export function createProfileProposals(items, source = "AI_TEXT", preview = fals
   items.forEach((item, index) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return;
 
+    item = normalizeProposal(item);
     const resolvedSection = resolveProposalSection(item);
     let action = ALLOWED_ACTIONS.includes(item.action)
       ? item.action
@@ -908,7 +882,7 @@ export function createProfileProposals(items, source = "AI_TEXT", preview = fals
         question = question || "Please identify the exact existing record to delete. The system will not delete an entire profile section.";
       }
     } else if (
-      resolvedSection === "personalInfo" &&
+      ["personalInfo", "socialLinks"].includes(resolvedSection) &&
       !proposedValue?.constructor?.name?.includes("Object") &&
       ["ADD", "UPDATE"].includes(action)
     ) {
@@ -918,11 +892,12 @@ export function createProfileProposals(items, source = "AI_TEXT", preview = fals
         question = question || "Please provide a non-empty value for this personal information field.";
       } else if (!personalField) {
         action = "NEEDS_CLARIFICATION";
-        question = question || "Please identify which personal information field this value belongs to.";
+        question = "Choose a valid field for " + (item.fieldLabel || item.field || "this personal detail") + ".";
       } else {
-        const existingValue = currentProfile.personalInfo?.[personalField] ?? "";
+        const existingValue = currentProfile[resolvedSection]?.[personalField] ?? "";
         const incomingValue = String(proposedValue ?? "").trim();
-        item.path = `personalInfo.${personalField}`;
+        item.path = `${resolvedSection}.${personalField}`;
+        proposedValue = incomingValue;
         if (normalizeMatchValue(existingValue) === normalizeMatchValue(incomingValue)) {
           action = "UNCHANGED";
           oldValue = existingValue;
@@ -983,6 +958,7 @@ export function createProfileProposals(items, source = "AI_TEXT", preview = fals
     const proposal = {
       id: `PROP-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
       source,
+      fieldKey: item.fieldKey || item.path?.split(".").at(-1),
       field: item.field || item.section || "",
       fieldLabel: item.fieldLabel || item.field || item.section || "Profile information",
       section: resolvedSection,
@@ -1013,6 +989,7 @@ export function createProfileProposals(items, source = "AI_TEXT", preview = fals
   if (newProposals.length === 0) {
     return {
       success: false,
+      unchanged: skippedExistingCount === items.length,
       message:
         skippedExistingCount > 0
           ? "All extracted details are already saved in your Master Profile. Only new or updated information appears as suggestions."
@@ -1161,7 +1138,7 @@ function applyProposalToProfile(profile, proposal) {
       };
     }
 
-    if (resolvedSection === "personalInfo") {
+    if (["personalInfo", "socialLinks"].includes(resolvedSection)) {
       const targetField = resolvePersonalInfoField(proposal);
 
       if (!targetField) {
@@ -1171,7 +1148,7 @@ function applyProposalToProfile(profile, proposal) {
         };
       }
 
-      profile.personalInfo[targetField] = proposedValue;
+      profile[resolvedSection][targetField] = proposedValue;
 
       return {
         success: true,
@@ -1487,7 +1464,7 @@ function addProposalHistory(profile, proposal) {
 // --------------------------------------------------
 
 export function prepareApprovedProfile(profile, items) {
-  const result = createProfileProposals(items, "AI_TEXT", true);
+  const result = createProfileProposals(items, "AI_TEXT", true, profile);
   if (!result.success) throw new Error(result.message);
   for (const proposal of result.added) {
     if (proposal.action === "NEEDS_CLARIFICATION") throw new Error(proposal.question);

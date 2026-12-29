@@ -1,0 +1,1569 @@
+[
+  {
+    "path": "/",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 129,
+        "fcp": 724
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 129,
+        "fcp": 724
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 129,
+        "fcp": 724
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/about",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 601,
+        "fcp": 724
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 601,
+        "fcp": 724
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 601,
+        "fcp": 724
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1919,
+        "fcp": 2140
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1919,
+        "fcp": 2140
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1919,
+        "fcp": 2140
+      }
+    ],
+    "status": 200,
+    "redirect": true
+  },
+  {
+    "path": "/admin/categories",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 995,
+        "fcp": 1052
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 995,
+        "fcp": 1052
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 995,
+        "fcp": 1052
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/content",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 621,
+        "fcp": 708
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 621,
+        "fcp": 708
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 621,
+        "fcp": 708
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/dashboard",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 123,
+        "fcp": 180
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 123,
+        "fcp": 180
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 123,
+        "fcp": 180
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/jobs",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2416,
+        "fcp": 2508
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 2416,
+        "fcp": 2508
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2416,
+        "fcp": 2508
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/jobs/[jobId]/edit",
+    "views": []
+  },
+  {
+    "path": "/admin/jobs/new",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 785,
+        "fcp": 876
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 785,
+        "fcp": 876
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 785,
+        "fcp": 876
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/jobs/reports",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 687,
+        "fcp": 748
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 687,
+        "fcp": 748
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 687,
+        "fcp": 748
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/jobs/sync",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 665,
+        "fcp": 712
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 665,
+        "fcp": 712
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 665,
+        "fcp": 712
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/login",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 651,
+        "fcp": 1040
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 651,
+        "fcp": 1040
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 651,
+        "fcp": 1040
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/operations",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 880,
+        "fcp": 948
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 880,
+        "fcp": 948
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 880,
+        "fcp": 948
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/settings",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1136,
+        "fcp": 1192
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1136,
+        "fcp": 1192
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1136,
+        "fcp": 1192
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/users",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 627,
+        "fcp": 688
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 627,
+        "fcp": 688
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 627,
+        "fcp": 688
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/admin/users/[userId]",
+    "views": []
+  },
+  {
+    "path": "/candidate/ai-chat",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1357,
+        "fcp": 1696
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1357,
+        "fcp": 1696
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1357,
+        "fcp": 1696
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/applications",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2306,
+        "fcp": 2636
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 2306,
+        "fcp": 2636
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2306,
+        "fcp": 2636
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/applications/[applicationId]",
+    "views": []
+  },
+  {
+    "path": "/candidate/ats",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 819,
+        "fcp": 892
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 819,
+        "fcp": 892
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 819,
+        "fcp": 892
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/career-development",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1016,
+        "fcp": 1084
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1016,
+        "fcp": 1084
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1016,
+        "fcp": 1084
+      }
+    ],
+    "status": 200,
+    "redirect": true
+  },
+  {
+    "path": "/candidate/cover-letters",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2968,
+        "fcp": 3308
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 2968,
+        "fcp": 3308
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2968,
+        "fcp": 3308
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/cv",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 7856,
+        "fcp": 8672
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 7856,
+        "fcp": 8672
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 7856,
+        "fcp": 8672
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/dashboard",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 729,
+        "fcp": 884
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 729,
+        "fcp": 884
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 729,
+        "fcp": 884
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/documents",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 7569,
+        "fcp": 8068
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 7569,
+        "fcp": 8068
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 7569,
+        "fcp": 8068
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/interview",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 933,
+        "fcp": 1032
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 933,
+        "fcp": 1032
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 933,
+        "fcp": 1032
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/jobs",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 3705,
+        "fcp": 4228
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 3705,
+        "fcp": 4228
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 3705,
+        "fcp": 4228
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/jobs/[jobId]",
+    "views": []
+  },
+  {
+    "path": "/candidate/jobs/[jobId]/apply",
+    "views": []
+  },
+  {
+    "path": "/candidate/jobs/preferences",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1181,
+        "fcp": 1272
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1181,
+        "fcp": 1272
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1181,
+        "fcp": 1272
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/notifications",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1004,
+        "fcp": 1064
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1004,
+        "fcp": 1064
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1004,
+        "fcp": 1064
+      }
+    ],
+    "status": 200,
+    "redirect": true
+  },
+  {
+    "path": "/candidate/portfolio",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 4520,
+        "fcp": 5108
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 4520,
+        "fcp": 5108
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 4520,
+        "fcp": 5108
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/profile",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1398,
+        "fcp": 1584
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1398,
+        "fcp": 1584
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1398,
+        "fcp": 1584
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/resume",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 152,
+        "fcp": 232
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 152,
+        "fcp": 232
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 152,
+        "fcp": 232
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/saved-jobs",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 3408,
+        "fcp": 3780
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 3408,
+        "fcp": 3780
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 3408,
+        "fcp": 3780
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/saved-searches",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1115,
+        "fcp": 1224
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1115,
+        "fcp": 1224
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1115,
+        "fcp": 1224
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/candidate/settings",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1612,
+        "fcp": 1692
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1612,
+        "fcp": 1692
+      },
+      {
+        "width": 768,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1612,
+        "fcp": 1692
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/contact",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1862,
+        "fcp": 2144
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1862,
+        "fcp": 2144
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1862,
+        "fcp": 2144
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/cover-letter-examples",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1983,
+        "fcp": 2212
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1983,
+        "fcp": 2212
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1983,
+        "fcp": 2212
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/document-print",
+    "views": []
+  },
+  {
+    "path": "/faq",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 20496,
+        "fcp": 21148
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 20496,
+        "fcp": 21148
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 20496,
+        "fcp": 21148
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/forgot-password",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 6910,
+        "fcp": 7408
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 6910,
+        "fcp": 7408
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 6910,
+        "fcp": 7408
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/help",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 4204,
+        "fcp": 4732
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 4204,
+        "fcp": 4732
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 4204,
+        "fcp": 4732
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/jobs",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2856,
+        "fcp": 4020
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 2856,
+        "fcp": 4020
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2856,
+        "fcp": 4020
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/jobs/[jobId]",
+    "views": []
+  },
+  {
+    "path": "/login",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2262,
+        "fcp": 2972
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 2262,
+        "fcp": 2972
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 2262,
+        "fcp": 2972
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/p/[slug]",
+    "views": []
+  },
+  {
+    "path": "/portfolio/[slug]",
+    "views": []
+  },
+  {
+    "path": "/privacy",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 3796,
+        "fcp": 4188
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 3796,
+        "fcp": 4188
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 3796,
+        "fcp": 4188
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/register",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 875,
+        "fcp": 1472
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 875,
+        "fcp": 1472
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 875,
+        "fcp": 1472
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/reset-password",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1016,
+        "fcp": 1188
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1016,
+        "fcp": 1188
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1016,
+        "fcp": 1188
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/resources",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 3027,
+        "fcp": 3384
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 3027,
+        "fcp": 3384
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 3027,
+        "fcp": 3384
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/resume-examples",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1137,
+        "fcp": 1288
+      },
+      {
+        "width": 390,
+        "overflow": 0,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1137,
+        "fcp": 1288
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1137,
+        "fcp": 1288
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/resume-examples/[slug]",
+    "views": []
+  },
+  {
+    "path": "/resume/[slug]",
+    "views": []
+  },
+  {
+    "path": "/signin",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1587,
+        "fcp": 1900
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1587,
+        "fcp": 1900
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1587,
+        "fcp": 1900
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/signup",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 860,
+        "fcp": 1044
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 860,
+        "fcp": 1044
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 860,
+        "fcp": 1044
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/templates",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 176,
+        "fcp": 420
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 176,
+        "fcp": 420
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 176,
+        "fcp": 420
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/templates/[templateId]",
+    "views": []
+  },
+  {
+    "path": "/terms",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": 0,
+        "theme": "light",
+        "error": false,
+        "ttfb": 8471,
+        "fcp": 9080
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 8471,
+        "fcp": 9080
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 8471,
+        "fcp": 9080
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  },
+  {
+    "path": "/verify-email",
+    "views": [
+      {
+        "width": 1440,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1566,
+        "fcp": 2136
+      },
+      {
+        "width": 390,
+        "overflow": -15,
+        "theme": "dark",
+        "error": false,
+        "ttfb": 1566,
+        "fcp": 2136
+      },
+      {
+        "width": 768,
+        "overflow": -15,
+        "theme": "light",
+        "error": false,
+        "ttfb": 1566,
+        "fcp": 2136
+      }
+    ],
+    "status": 200,
+    "redirect": false
+  }
+]

@@ -1,4 +1,4 @@
-import { AIServiceError, providerHttpError } from "./aiErrors.js";
+import { AIServiceError, providerHttpError, diagnosticMessage } from "./aiErrors.js";
 
 export async function fetchProviderJson(providerName, url, options) {
   let response;
@@ -7,6 +7,7 @@ export async function fetchProviderJson(providerName, url, options) {
     response = await fetch(url, {
       ...options,
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(45_000),
     });
   } catch (error) {
@@ -22,7 +23,13 @@ export async function fetchProviderJson(providerName, url, options) {
   }
 
   const result = await response.json().catch(() => null);
-  if (!response.ok) throw providerHttpError(providerName, response.status);
+  if (!response.ok) {
+    const error = providerHttpError(providerName, response.status);
+    error.providerStatus = response.status;
+    const credentials = Object.values(options.headers || {}).map(v => String(v).replace(/^Bearer /i, ""));
+    error.diagnostic = diagnosticMessage(response.status, result, credentials);
+    throw error;
+  }
   if (!result || typeof result !== "object") {
     throw new AIServiceError(
       `${providerName} returned an unreadable response.`,

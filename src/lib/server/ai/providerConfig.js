@@ -1,3 +1,4 @@
+import { permitsGeneration } from "./costGuard.mjs";
 import { policy, localDevelopment, DEFAULT_FALLBACK_ORDER } from "./localPolicy";
 import {
   AI_PROVIDERS,
@@ -21,8 +22,7 @@ export function isAvailable(id) {
   const provider = getProviderConfig(id);
   if (!provider) return false;
   if (!getProviderApiKey(id)) return false;
-  if (current.freeOnly && !current.allowPaid && !provider.freeTierEligible) return false;
-  return true;
+  return permitsGeneration(id, id==="openrouter"?"openrouter/free":"", current);
 }
 
 export function getDefaultProviderId() {
@@ -30,7 +30,7 @@ export function getDefaultProviderId() {
   if (settings.routingMode === "local") {
     return settings.enabled && localDevelopment ? "ollama" : "rules";
   }
-  if (isAvailable(settings.preferred) && settings.preferred !== "rules") {
+  if (isAvailable(settings.preferred)) {
     return settings.preferred;
   }
   const order = settings.fallbackOrder?.length ? settings.fallbackOrder : DEFAULT_FALLBACK_ORDER;

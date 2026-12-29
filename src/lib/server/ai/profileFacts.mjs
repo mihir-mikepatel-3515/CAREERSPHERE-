@@ -1,3 +1,4 @@
+import { personalKey, personalPath } from "../../approvalFields.mjs";
 import { recordFields } from "./recordFields.mjs";
 import { createEmptyMasterProfile } from "../../masterProfileSchema.js";
 
@@ -66,6 +67,11 @@ export function extractFacts(raw, model = {}) {
   }
   const preferences = {};
   function collect(key, value) {
+    const canonical = personalKey(key);
+    if (canonical && typeof value === "string" && canonical !== "email") {
+      add(personalPath(canonical), value.trim());
+      return;
+    }
     if (!value || key === "profilePhoto" || !fields.includes(key)) return;
     if (Object.hasOwn(recordFields, key)) {
       if (Array.isArray(value)) {
@@ -148,11 +154,11 @@ export function extractFacts(raw, model = {}) {
     }
   }
   for (const segment of text.split(/[\n;]+|\.\s+(?=[A-Z])/)) {
-    const match = segment.trim().match(/^([\w ]{2,45}):\s*(.+)$/);
+    const match = segment.trim().match(/^([\w /-]{2,45})\s*[:=]\s*(.+)$/);
     if (!match) continue;
     const name = match[1].toLowerCase().trim();
     collect(
-      byName.get(name) || aliases[name],
+      personalKey(name) || byName.get(name) || aliases[name],
       match[2].trim().replace(/\.$/, ""),
     );
   }
@@ -227,9 +233,11 @@ export function extractFacts(raw, model = {}) {
   for (const match of text.matchAll(
     /https:\/\/(?:www\.)?(linkedin\.com|github\.com)\/[^\s"<>]+/gi,
   )) {
+    const url = match[0].replace(/[.,;)]+$/, "");
+    if (proposals.some(row => row.proposedValue === url)) continue;
     add("portfolioLinks", {
       platform: match[1].startsWith("github") ? "GitHub" : "LinkedIn",
-      url: match[0].replace(/[.,;)]+$/, ""),
+      url,
     });
   }
   for (const m of text.matchAll(

@@ -249,7 +249,7 @@ export async function commitProfile(key, value) {
   }
 }
 
-export async function latestProfileState(userId) {
+export async function latestProfileState(userId, onStored) {
   const key = "careersphere-profile-" + userId;
   await pendingWrites.get(key);
   const response = await fetch("/api/user-data", { cache: "no-store" });
@@ -260,6 +260,7 @@ export async function latestProfileState(userId) {
   if (profile && !pendingWrites.has(key) && !readOutbox(userId).some(item => item.key === key)) {
     nativeSetItem.call(window.localStorage, key, JSON.stringify(profile));
   }
+  onStored?.(profile ?? {});
   return Boolean(rows.find(row => row.data_key === "member-login-state")?.data?.returning);
 }
 

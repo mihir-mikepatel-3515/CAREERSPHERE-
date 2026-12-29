@@ -1,3 +1,4 @@
+import { eligibleModel } from "./costGuard.mjs";
 import { localModels, localChat } from "./providers/ollama";
 import { AIServiceError } from "./aiErrors";
 import { getProviderApiKey, getProviderConfig, isAvailable } from "./providerConfig";
@@ -46,7 +47,7 @@ export async function listProviderModels(providerId, { includeAll = true } = {})
   else models = await openaiCompatible.listModels(provider, apiKey);
 
   if (provider.id === "openrouter" && !includeAll) {
-    const freeModels = models.filter((m) => m.free === true || m.id.endsWith(":free"));
+    const freeModels = models.filter((m) => m.id.endsWith(":free"));
     return [
       { id: "openrouter/free", name: "Free Model Router (auto-select)", category: "router", compatible: true, textGeneration: true, free: true },
       ...freeModels,
@@ -70,6 +71,12 @@ export async function generateWithProvider(providerId, options) {
       status: 400,
     });
   }
+  const settings = policy();
+  if (!eligibleModel(providerId, { id: options.model }, settings)) {
+    throw new AIServiceError("This provider or model is disabled by the current routing or cost policy.", {
+      code: "policy_blocked", status: 403,
+    });
+  }
   if (providerId === "ollama") return localChat(options);
 
   const apiKey = getProviderApiKey(providerId);
@@ -77,14 +84,6 @@ export async function generateWithProvider(providerId, options) {
     throw new AIServiceError(`${provider.name} is not configured on this server.`, {
       code: "not_configured",
       status: 503,
-    });
-  }
-
-  const settings = policy();
-  if (settings.freeOnly && !settings.allowPaid && !provider.freeTierEligible) {
-    throw new AIServiceError(`${provider.name} is disabled under the active Free-Only policy.`, {
-      code: "policy_blocked",
-      status: 403,
     });
   }
 

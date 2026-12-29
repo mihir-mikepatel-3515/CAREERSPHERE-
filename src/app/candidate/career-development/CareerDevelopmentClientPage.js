@@ -67,7 +67,7 @@ export default function CareerDevelopmentPage() {
           const saved = JSON.parse(
             localStorage.getItem(`careersphere-career-plan-${member.id}`) || "null"
           );
-          if (Array.isArray(saved) && saved.length > 0) {
+          if (Array.isArray(saved)) {
             setPlanItems(saved);
           }
         } catch {}
@@ -114,7 +114,7 @@ export default function CareerDevelopmentPage() {
   }
 
   return (
-    <div className="cs-page">
+    <div className="cs-page cs-practice-tools">
       <div className="cs-page-heading">
         <div>
           <p className="cs-eyebrow">CAREERSPHERE · CAREER DEVELOPMENT</p>
@@ -132,7 +132,7 @@ export default function CareerDevelopmentPage() {
         <div className="cs-panel-heading">
           <div>
             <h2><Compass size={18} style={{ display: "inline", marginRight: 6 }} /> Skills Gap Analysis</h2>
-            <p>Based on curated benchmark roles in CareerSphere (external salary &amp; learning APIs come in Backend Phase 2).</p>
+            <p>Choose a role to compare its core skills with your Master Profile.</p>
           </div>
         </div>
 
@@ -141,6 +141,7 @@ export default function CareerDevelopmentPage() {
             <button
               key={p.id}
               type="button"
+              aria-pressed={selectedPathId === p.id}
               className={`resume-segment-btn ${selectedPathId === p.id ? "is-active" : ""}`}
               onClick={() => setSelectedPathId(p.id)}
             >
@@ -153,7 +154,7 @@ export default function CareerDevelopmentPage() {
           <div className="cs-job-score-head">
             <div>
               <strong>Target Role: {activePath.role}</strong>
-              <p style={{ margin: "4px 0 0", fontSize: 13, color: "#475569" }}>
+              <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--text-secondary)" }}>
                 {activePath.learningFocus}
               </p>
             </div>
@@ -198,7 +199,7 @@ export default function CareerDevelopmentPage() {
           <select
             className="resume-select-input"
             style={{ width: 130 }}
-            value={horizon}
+            aria-label="Goal timeframe" value={horizon}
             onChange={(e) => setHorizon(e.target.value)}
           >
             <option value="30 Days">30 Days</option>
@@ -207,14 +208,14 @@ export default function CareerDevelopmentPage() {
           </select>
           <input
             type="text"
-            value={goalText}
+            aria-label="New career goal" value={goalText}
             onChange={(e) => setGoalText(e.target.value)}
             placeholder="Add a learning milestone or application goal..."
             style={{
               flex: "1 1 260px",
               padding: "9px 12px",
               borderRadius: 9,
-              border: "1px solid #cbd5e1",
+              border: "1px solid var(--border-subtle)",
             }}
           />
           <button type="submit" className="cs-primary-button">
@@ -224,9 +225,9 @@ export default function CareerDevelopmentPage() {
 
         <div style={{ display: "grid", gap: 10 }}>
           {planItems.map((item) => (
-            <div key={item.id} className="cs-notif-item" style={{ padding: 12 }}>
+            <div key={item.id} className="cs-notif-item" style={{ padding: 12, flexWrap: "wrap", overflowWrap: "anywhere" }}>
               <input
-                type="checkbox"
+                type="checkbox" aria-label={item.text}
                 checked={Boolean(item.done)}
                 onChange={() =>
                   savePlan(
@@ -239,7 +240,7 @@ export default function CareerDevelopmentPage() {
                 style={{
                   flex: 1,
                   textDecoration: item.done ? "line-through" : "none",
-                  color: item.done ? "#94a3b8" : "#0f172a",
+                  color: item.done ? "var(--text-secondary)" : "var(--text-primary)",
                   fontSize: 14,
                 }}
               >
@@ -249,7 +250,7 @@ export default function CareerDevelopmentPage() {
                 type="button"
                 className="cs-notif-read-btn"
                 onClick={() => savePlan(planItems.filter((p) => p.id !== item.id))}
-                aria-label="Remove goal"
+                aria-label={`Remove goal ${item.text}`}
               >
                 <Trash2 size={13} />
               </button>

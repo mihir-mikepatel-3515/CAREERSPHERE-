@@ -1,5 +1,6 @@
 import "server-only";
 
+import { rateLimitFailure } from "./rateLimitFailure.mjs";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -11,14 +12,17 @@ function requestIdentity(request, scope, userId) {
   return createHash("sha256").update(`${scope}:${ip}:${userId || ""}`).digest("hex");
 }
 
+function unavailable(scope, error) {
+  const { message, reason, code } = rateLimitFailure(scope, error);
+  console.error("Request protection unavailable", { scope, reason, code });
+  return NextResponse.json({ success: false, message }, {
+    status: 503, headers: { "Cache-Control": "no-store" },
+  });
+}
+
 /** Returns null when allowed, otherwise a 429 or setup 503 response. */
 export async function enforceRateLimit(request, scope, { limit = 60, windowSeconds = 60, userId } = {}) {
-  if (!getSupabaseServerConfig()) {
-    return NextResponse.json(
-      { success: false, message: "Request protection is not configured. Set the Supabase server-only key and apply the rate limit migration." },
-      { status: 503 }
-    );
-  }
+  if (!getSupabaseServerConfig()) return unavailable(scope);
   // Let Next.js defer header-dependent routes to request time before catching RPC failures.
   const keyHash = requestIdentity(request, scope, userId);
   try {
@@ -27,11 +31,11 @@ export async function enforceRateLimit(request, scope, { limit = 60, windowSecon
       p_key_hash: keyHash,
       p_limit: limit,
       p_window_seconds: windowSeconds,
-    });
+    }).abortSignal(AbortSignal.timeout(10000));
     if (error) throw error;
     const result = Array.isArray(data) ? data[0] : data;
-    if (!result || typeof result.allowed !== "boolean") {
-      throw new Error("The rate limit RPC returned an invalid result.");
+    if (!result || typeof result.allowed !== "boolean" || !Number.isFinite(Date.parse(result.reset_at))) {
+      return unavailable(scope, { code: "INVALID_RESULT" });
     }
     if (result.allowed) return null;
 
@@ -48,10 +52,6 @@ export async function enforceRateLimit(request, scope, { limit = 60, windowSecon
       }
     );
   } catch (error) {
-    console.error(`Supabase API rate limiter failed for ${scope}:`, error?.message || "unknown error");
-    return NextResponse.json(
-      { success: false, message: "Request protection is not configured. Apply the Supabase rate limit migration and set the server key." },
-      { status: 503 }
-    );
+    return unavailable(scope, error);
   }
 }

@@ -1,0 +1,85 @@
+[
+  {
+    "id": "ollama",
+    "mode": "connection",
+    "status": 200,
+    "code": "models_loaded",
+    "count": 1,
+    "model": "qwen2.5:0.5b",
+    "usable": true,
+    "ms": 3476
+  },
+  {
+    "id": "ollama",
+    "mode": "inference",
+    "status": 200,
+    "code": "inference_verified",
+    "count": 1,
+    "model": "qwen2.5:0.5b",
+    "usable": true,
+    "ms": 12407
+  },
+  {
+    "id": "openrouter",
+    "mode": "connection",
+    "status": 200,
+    "code": "models_loaded",
+    "count": 456,
+    "model": "openrouter/free",
+    "usable": true,
+    "ms": 11274
+  },
+  {
+    "id": "openrouter",
+    "mode": "inference",
+    "status": 502,
+    "code": "empty_response",
+    "usable": false,
+    "ms": 17064
+  },
+  {
+    "context": "summary",
+    "summary": "i make web applications and fix bugs",
+    "status": 200,
+    "ms": 13717,
+    "provider": "rules",
+    "model": "templates",
+    "suggestion": "Develop and maintain web applications and troubleshoot technical issues."
+  },
+  {
+    "context": "experience",
+    "summary": "i help test software with my team",
+    "status": 200,
+    "ms": 2490,
+    "provider": "rules",
+    "model": "templates",
+    "suggestion": "I help test software with my team."
+  },
+  {
+    "context": "experience",
+    "summary": "- check release notes\n- test web forms",
+    "status": 200,
+    "ms": 2945,
+    "provider": "rules",
+    "model": "templates",
+    "suggestion": "- check release notes\n- test web forms."
+  },
+  {
+    "context": "portfolio biography",
+    "summary": "i build websites and work with React",
+    "status": 200,
+    "ms": 3946,
+    "provider": "rules",
+    "model": "templates",
+    "suggestion": "I build websites using React."
+  },
+  {
+    "context": "cover letter",
+    "summary": "i want to apply for this role because i enjoy writing software",
+    "status": 200,
+    "ms": 9528,
+    "provider": "rules",
+    "model": "templates",
+    "suggestion": "I want to apply for this role because i enjoy writing software."
+  }
+]

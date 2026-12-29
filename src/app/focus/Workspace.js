@@ -19,6 +19,7 @@ import {
   Trash2,
   PlusCircle,
 } from "lucide-react";
+import { mergeApplications } from "@/lib/jobs/application-history.mjs";
 import { completedCount } from "@/lib/jobs/completion.mjs";
 import { Journey, Empty } from "./Guidance";
 import { listCoverLetters } from "@/services/coverLetterService";
@@ -374,6 +375,7 @@ function MemberWorkspace({ children }) {
           ))}
         </nav>
         <main className={s.scroll} key={path}>
+          <div className={s.workspaceContent}>
           <CandidateBreadcrumb />
           {group === "jobs" && (
             <nav aria-label="Jobs" className={s.jobTabs}>
@@ -391,11 +393,20 @@ function MemberWorkspace({ children }) {
           )}
           <ReviewContext.Provider value={[...review, ...conversation]}>
             {path === "/candidate/profile" ? (
-              <ProfileReview pending={proposals.length > 0}>{children}</ProfileReview>
+              <ProfileReview pending={proposals.some(item => !item._uiKey && !item.saved)}>{children}</ProfileReview>
             ) : ["resume", "cover-letters", "portfolio"].includes(path.split("/")[2]) ? (
               <BuilderGate section={path.split("/")[2]}>{children}</BuilderGate>
             ) : children}
           </ReviewContext.Provider>
+          </div>
+          {!["resume","cv","portfolio","cover-letters"].includes(current) &&
+            <footer className={s.memberFooter}>
+              <span><b>CareerSphere</b> © {new Date().getFullYear()} · One profile, one career kit</span>
+              <nav aria-label="Member resources">
+                {[["Help","/help"],["FAQ","/faq"],["Contact","/contact"],["Privacy","/privacy"],["Terms","/terms"],["Settings","/candidate/settings"]].map(([label,href])=>
+                  <Link href={href} key={href} prefetch={false}>{label}</Link>)}
+              </nav>
+            </footer>}
         </main>
       </div>
     </div>
@@ -413,9 +424,30 @@ const APPLICATION_STATUS_OPTIONS = [
 ];
 
 export default function Library() {
+  const [previousLogin,setPreviousLogin]=useState(false);
   const [docs, setDocs] = useState(null);
   const [materials, setMaterials] = useState({});
-  const [apps, setApps] = useState([]);
+  const [localApps, setApps] = useState([]);
+  const [history, setHistory] = useState(null);
+  const apps = mergeApplications(history || [], localApps);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    // The member workspace remounts on account changes.
+    queueMicrotask(async () => {
+      if (signal.aborted) return;
+      try {
+        const response = await fetch("/api/jobs/applications", { cache: "no-store", signal });
+        if (!response.ok) throw new Error();
+        const { applications } = await response.json();
+        if (!Array.isArray(applications)) throw new Error();
+        if (!signal.aborted) setHistory(applications);
+      } catch {
+        if (!signal.aborted) setHistory(false);
+      }
+    });
+    return () => controller.abort();
+  }, []);
   const [displayName, setDisplayName] = useState("");
   const router = useRouter();
   const [profile, setProfile] = useState(null);
@@ -544,7 +576,7 @@ export default function Library() {
   const progress = profile && getProfileCompletionDetails(profile);
   const memberId = getCurrentMember()?.id;
   const firstName = String(displayName || "").trim().split(/\s+/)[0] || "";
-  const isReturning = Boolean(progress?.percentage || profile?.updatedAt || docs?.length);
+  const isReturning = Boolean(previousLogin || progress?.percentage || docs?.length);
   const recentDocs = Array.isArray(docs) ? docs.slice(0, 3) : [];
   const recentApps = Array.isArray(apps) ? apps.slice(0, 3) : [];
 
@@ -595,7 +627,7 @@ export default function Library() {
           }}
         />
       )}
-      <GuidedTour
+      {showTour && <GuidedTour
         open={showTour && !showOnboarding}
         progressPercentage={progress?.percentage || 0}
         onClose={() => setShowTour(false)}
@@ -605,14 +637,14 @@ export default function Library() {
         onSkip={() => {
           void persistOnboardingState({ tour_skipped: true }, memberId);
         }}
-      />
+      />}
 
       {/* 2. Update Your Information — Primary AI Composer */}
       <div className={`${s.dashSection} ${s.dashSection2}`}>
         <DashboardChat
           sectionRef={composerSectionRef}
           onProfileUpdated={refresh}
-          returning={isReturning}
+          onLoginState={setPreviousLogin}
         />
       </div>
 
@@ -620,6 +652,7 @@ export default function Library() {
       {progress && docs && (
         <div className={`${s.dashSection} ${s.dashSection3}`}>
           <Journey
+            previousLogin={previousLogin}
             progress={progress}
             profile={profile}
             docs={docs}
@@ -743,13 +776,16 @@ export default function Library() {
 
         <section id="application-history" className={s.bottomCard} aria-label="Application History">
           <div className={s.bottomCardHead}>
-            <h2>Application History · {completedCount(apps)} completed</h2>
+            <h2>Application History{history && ` · ${completedCount(apps)} completed`}</h2>
             <Link href="/candidate/applications" className={s.line} style={{ padding: "5px 10px", fontSize: 12.5 }}>
               View All Applications
             </Link>
           </div>
 
-          {!recentApps.length ? (
+          {history === false && <p role="status">Couldn’t load saved applications. Open All Applications to retry.</p>}
+          {!recentApps.length && !history ? (
+            history === null && <p role="status">Loading applications…</p>
+          ) : !recentApps.length ? (
             <Empty icon={BriefcaseBusiness} href="/candidate/jobs" action="Find jobs">
               Choose a role to prepare your application and track it here.
             </Empty>
@@ -764,28 +800,32 @@ export default function Library() {
                     </small>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <select
-                      aria-label={`Application status for ${app.jobTitle || "job"}`}
-                      value={app.status || "Saved"}
-                      onChange={(e) => {
-                        updateApplicationStatus(app.id, e.target.value);
-                        refresh();
-                      }}
-                      style={{ width: "auto", padding: "5px 9px", fontSize: 12.5 }}
-                    >
-                      {APPLICATION_STATUS_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>{opt}</option>
-                      ))}
-                    </select>
-                    {app.jobId && !String(app.jobId).startsWith("EXT-") && (
-                      <Link
-                        href={`/candidate/jobs/${encodeURIComponent(app.jobId)}`}
-                        className={s.line}
-                        style={{ padding: "5px 9px", fontSize: 12.5 }}
+                    {history && history.includes(app) ? (
+                      <span style={{ textTransform: "capitalize" }}>
+                        {app.status === "started" ? app.preparationStage || "Preparing application" : app.status}
+                      </span>
+                    ) : (
+                      <select
+                        aria-label={`Application status for ${app.jobTitle || "job"}`}
+                        value={app.status || "Saved"}
+                        onChange={(e) => {
+                          updateApplicationStatus(app.id, e.target.value);
+                          refresh();
+                        }}
+                        style={{ width: "auto", padding: "5px 9px", fontSize: 12.5 }}
                       >
-                        View details
-                      </Link>
+                        {APPLICATION_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
                     )}
+                    <Link
+                      href={`/candidate/applications/${encodeURIComponent(app.id)}`}
+                      className={s.line}
+                      style={{ padding: "5px 9px", fontSize: 12.5 }}
+                    >
+                      View details
+                    </Link>
                   </div>
                 </article>
               ))}

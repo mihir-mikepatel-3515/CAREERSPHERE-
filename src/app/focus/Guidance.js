@@ -32,7 +32,7 @@ function hasMeaningfulProfileData(profile) {
   if (!profile || typeof profile !== "object") return false;
   const info = profile.personalInfo || {};
   const hasRichInfo = Boolean(
-    String(profile.summary || "").trim() ||
+    String(profile.professionalSummary || profile.summary || profile.professionalHeadline || "").trim() ||
     String(info.headline || "").trim() ||
     String(info.linkedin || "").trim() ||
     String(info.github || "").trim() ||
@@ -55,6 +55,7 @@ function hasMeaningfulProfileData(profile) {
 }
 
 export function Journey({
+  previousLogin=false,
   progress,
   profile,
   docs = [],
@@ -65,7 +66,7 @@ export function Journey({
 }) {
   const unlocked = Boolean(progress?.resumeUnlocked);
   const pct = Math.min(100, Math.max(0, Number(progress?.percentage) || 0));
-  const showCheckMissing = hasMeaningfulProfileData(profile) && typeof onCheckMissingInfo === "function";
+  const showCheckMissing = (previousLogin || hasMeaningfulProfileData(profile)) && typeof onCheckMissingInfo === "function";
   const latestDoc = docs[0] || null;
   const savedLetters = coverLetters.filter((item) => item?.body?.trim() || item?.title?.trim());
   const latestLetter = savedLetters[0] || null;
@@ -182,7 +183,7 @@ export function Journey({
                   {latestDoc && <DownloadPdf doc={latestDoc} candidateName={candidateName} className={s.line} />}
                 </>
               ) : (
-                <Link className={s.line} href="/candidate/profile">Unlock at 50%</Link>
+                <Link className={s.line} href="/candidate/profile">Complete Master Profile · Unlock at 50%</Link>
               )}
             </div>
           </article>

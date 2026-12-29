@@ -1,3 +1,5 @@
+import { eligibleModel } from "@/lib/server/ai/costGuard.mjs";
+import { policy } from "@/lib/server/ai/localPolicy";
 import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
@@ -7,9 +9,9 @@ import { getAdminSessionUser, getRequestSessionUser } from "@/lib/server/authSto
 import { enforceAIReadRateLimit } from "@/lib/server/ai/requestValidator";
 
 export async function GET(request) {
-  const rateLimited = await enforceRateLimit(request, "ai-models", { limit: 60, windowSeconds: 60 });
-  if (rateLimited) return rateLimited;
   const user = (await getAdminSessionUser(request)) || (await getRequestSessionUser(request));
+  const rateLimited = await enforceRateLimit(request, "ai-models", { userId: user?.id, limit: 60, windowSeconds: 60 });
+  if (rateLimited) return rateLimited;
   if (!user) {
     return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   }
@@ -27,7 +29,11 @@ export async function GET(request) {
 
   try {
     enforceAIReadRateLimit(user.id, "models");
-    const models = await getProviderModels(provider, { refresh, compatibleOnly });
+    const catalog = await getProviderModels(provider, { refresh, compatibleOnly });
+    const settings = policy();
+    const models = catalog.map(model => ({
+      ...model, eligible: eligibleModel(provider, model, settings),
+    })).filter(model => user.role === "admin" || model.eligible);
     return NextResponse.json({
       provider,
       models,

@@ -38,6 +38,9 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     return (await response.json()).rows.find(row => row.data_key === key)?.data;
   }
   await page.goto("/candidate/dashboard");
+  await page.getByRole("button",{name:/necessary only/i}).click({timeout:4000}).catch(()=>{});
+  await page.getByText("Skip Setup",{exact:true}).click();
+  await page.getByText("Skip Tour",{exact:true}).click();
   const sidebar = page.getByRole("navigation", { name: "Candidate workspace" });
   await expect(sidebar.getByRole("link", { name: "Jobs", exact: true })).toHaveCount(1);
   await expect(sidebar.getByRole("link", { name: /Master Profile|Saved Jobs|Applications/ })).toHaveCount(0);
@@ -48,22 +51,24 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   const missing = page.getByText("Check Missing Info", { exact: true });
   await expect(missing).toHaveCount(0);
   await input.fill("Professional headline: Software Engineer\nSkills: Python, JavaScript, SQL\nI work as a Software Engineer at Example Labs since 2022.");
-  await page.getByRole("button", { name: "Extract Information", exact: true }).click();
-  await expect(page.getByText("Work Experience — Add", { exact: true })).toBeVisible({ timeout: 45000 });
+  await page.getByRole("button", { name: "Extract & Review", exact: true }).click();
+  const approval=page.getByRole("dialog",{name:/Review & Approve/});
+  await expect(approval.getByRole("textbox",{name:/Company Name/})).toHaveValue("Example Labs",{timeout:60000});
   await expect(page.locator("main")).not.toContainText(/jobTitle|skillName|[{}]/);
-  const approve = page.getByRole("button", { name: "Approve All", exact: true });
+  const approve = approval.getByRole("button", { name: /^Approve All \(/ });
   let saves = 0;
   page.on("request", request => {
     if (request.method() === "PUT" && request.url() === baseURL + "/api/user-data" &&
         request.postDataJSON().key === profileKey) saves++;
   });
   await approve.evaluate(button => { button.click(); button.click(); });
-  await expect(page.getByText(/Approved details saved/).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/Your Master Profile has been updated successfully/).first()).toBeVisible({ timeout: 15000 });
   const profile = await read(profileKey);
   expect(saves).toBe(1);
   expect(profile.technicalSkills.map(s => s.skillName).sort()).toEqual(["JavaScript", "Python", "SQL"]);
   expect(profile.workExperience).toHaveLength(1);
   await page.goto("/candidate/dashboard");
+  await expect(sidebar).toBeVisible({ timeout: 30000 });
   await expect(missing).toBeVisible();
   Object.assign(profile, {
     personalInfo: { fullName: "Test Candidate", email, mobile, location: "Delhi" },
@@ -75,9 +80,12 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     })),
   });
   expect((await api.put("/api/user-data", { data: { key: profileKey, value: profile } })).status()).toBe(200);
-  for (const [kind, first, next] of [["resume", "Use Classic", "Use Modern"], ["cv", "Use Academic CV", "Use Professional CV"]]) {
+  for (const kind of ["resume","cv"]) {
     await page.goto("/candidate/" + kind);
-    await page.getByRole("button", { name: first, exact: true }).click();
+    const choices=page.getByRole("button",{name:"Use This Template",exact:true});
+    await choices.first().evaluate(button=>button.closest("article").scrollIntoView());
+    await choices.first().locator("xpath=ancestor::article").hover();
+    await choices.first().click();
     const title = page.getByLabel("Document name");
     const name = page.getByLabel("Full name", { exact: true });
     await expect(name).toHaveValue("Test Candidate");
@@ -92,19 +100,21 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
       await dialog.getByText("Maximize", { exact: true }).click();
       await dialog.getByText("Restore", { exact: true }).click();
       await dialog.getByLabel("Career information").fill("Skills: Python, SQL, TypeScript");
-      await dialog.getByRole("button", { name: "Extract Information", exact: true }).click();
-      await expect(dialog.locator("article")).toHaveCount(1, { timeout: 30000 });
+      await dialog.getByRole("button", { name: "Extract & Review", exact: true }).click();
+      await expect(dialog.locator("article")).toHaveCount(1, { timeout: 60000 });
       await dialog.getByText("Approve All", { exact: true }).click();
-      await expect(dialog.getByText(/Approved details saved/)).toBeVisible({ timeout: 15000 });
-      await dialog.getByText("Close", { exact: true }).click();
+      await expect(dialog.getByText(/Your Master Profile has been updated successfully/)).toBeVisible({ timeout: 15000 });
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
       await expect(name).toHaveValue("Edited Candidate");
     }
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByText("Saved", { exact: true }).waitFor();
     await page.getByText("Change template", { exact: true }).click();
-    await page.getByRole("button", { name: next, exact: true }).click();
+    await choices.nth(1).locator("xpath=ancestor::article").hover();
+    await choices.nth(1).click();
     await page.getByText("Saved", { exact: true }).waitFor();
     await page.reload();
+    await expect(sidebar).toBeVisible({ timeout: 30000 });
     await expect(title).toHaveValue("Synthetic " + kind);
     await expect(name).toHaveValue("Edited Candidate");
     await page.getByRole("button", { name: "Preview", exact: true }).first().click();
@@ -122,6 +132,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     await page.getByRole("button", { name: "Download PDF", exact: true }).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe(kind === "cv" ? "Edited_Candidate_CV.pdf" : "Edited_Candidate_Resume.pdf");
+    if (process.env.E2E_KEEP_LOCAL_EXPORTS === "1") await file.saveAs(test.info().outputPath(kind + ".pdf"));
     const pdf = (await readFile(await file.path())).toString("latin1");
     expect(pdf.startsWith("%PDF-")).toBe(true);
     const pages = pdf.match(/\/Type\s*\/Page\b/g) || [];
@@ -138,7 +149,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   await jobs.getByText("Saved Jobs", { exact: true }).click();
   await expect(page.getByText("Keep your shortlist here")).toBeVisible();
   await jobs.getByText("Applications", { exact: true }).click();
-  await expect(page.getByText("Track your applications", { exact: true })).toBeVisible();
+  await expect(page.getByText("Track your applications", { exact: true })).toBeVisible({ timeout: 30000 });
   const other = await browser.newContext({ baseURL });
   try {
     await register(other.request);

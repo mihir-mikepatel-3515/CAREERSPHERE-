@@ -134,13 +134,14 @@ export function offline(request) {
   switch (request.feature) {
     case "resume-assist":
       if (request.responseFormat !== "json") {
-        const rawSummary = text(candidate.summary) || summary;
-        const cleaned = rawSummary
+        const rawSummary = typeof candidate.summary==="string" && candidate.summary.trim()?candidate.summary.trim():summary;
+        const cleaned = rawSummary.split(/\r?\n/).map(line=>line
           .replace(/^\s*i\s+make\b/i, "Develop and maintain")
+          .replace(/\bi\b/g, "I")
           .replace(/\band\s+work\s+with\b/gi, "using")
           .replace(/\band\s+fix\s+bugs\b/gi, "and troubleshoot technical issues")
           .replace(/\s+/g, " ")
-          .trim();
+          .trim()).join("\n");
         const formatted = cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : summary;
         return formatted.includes(" ") && !/[.!?]$/.test(formatted) ? `${formatted}.` : formatted;
       }

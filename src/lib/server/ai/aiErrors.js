@@ -66,3 +66,23 @@ export function normalizeAIError(error) {
     { code: "network", status: 503, retryable: true }
   );
 }
+
+// Only use the provider's message field. Never forward headers, request data or raw bodies.
+export function diagnosticMessage(status, body, secrets = []) {
+  const reason = {
+    400: "Invalid key or request",
+    401: "Invalid, expired or revoked key",
+    402: "Insufficient credit",
+    403: "Access, team permissions or billing restricted",
+    404: "Endpoint or model unavailable",
+    429: "Rate limit or quota reached",
+  }[status] || "Provider error";
+  const raw = body?.error?.message ?? body?.message ?? body?.error;
+  let message = typeof raw === "string" ? raw : "";
+  for (const secret of secrets) {
+    if (secret) message = message.replaceAll(secret, "[redacted]");
+  }
+  message = message.replace(/Bearer\s+\S+|(?:sk-|xai-|gsk_|AIza)[\w.-]+|[\w.-]+@[\w.-]+|[\w-]{20,}|[?&]\S+/gi, "[redacted]")
+    .replace(/[\r\n\t]+/g, " ").trim().slice(0, 300);
+  return "HTTP " + status + " · " + reason + (message ? " — " + message : "");
+}

@@ -3,13 +3,13 @@ import { createClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 
-const baseURL = "http://localhost:3001";
+const baseURL = "http://localhost:3000";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 if (url !== "http://127.0.0.1:54321" || process.env.DEMO_OTP_ENABLED !== "true" || process.env.VERCEL) {
   throw new Error("Requires disposable local Supabase with demo authentication.");
 }
 const db = createClient(url, process.env.SUPABASE_SECRET_KEY, {auth:{persistSession:false}});
-const browser = await chromium.launch({channel:"chrome"});
+const browser = await chromium.launch({channel:"chrome",headless:false});
 const users = new Set();
 const errors = [];
 async function account(role, signIn = true) {
@@ -184,7 +184,7 @@ async function verifyFlows() {
 function runBrowserSuite({email,password}) {
   const config = process.argv.includes("--engines") ? ["--config=scripts/local-engines.config.mjs"] : [];
   const run = spawnSync("npm",["run","test:e2e","--",...config,"--workers=1","--trace=off","--timeout=120000"],{
-    env:{...process.env,E2E_BASE_URL:baseURL,E2E_CANDIDATE_EMAIL:email,E2E_CANDIDATE_PASSWORD:password},
+    env:{...process.env,PW_HEADED_CHROME:"1",E2E_BASE_URL:baseURL,E2E_CANDIDATE_EMAIL:email,E2E_CANDIDATE_PASSWORD:password},
     stdio:"inherit",
   });
   expect(run.status).toBe(0);

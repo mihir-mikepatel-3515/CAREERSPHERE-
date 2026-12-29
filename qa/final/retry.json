@@ -1,0 +1,2360 @@
+[
+  {
+    "route": "/document-print",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 2436,
+    "status": 200,
+    "destination": "/document-print",
+    "redirect": false,
+    "controls": {
+      "count": 1,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/jobs/[jobId]",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 12751,
+    "status": 200,
+    "destination": "/jobs/[id]",
+    "redirect": false,
+    "controls": {
+      "count": 36,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": false
+    },
+    "variants": [
+      {
+        "status": 200,
+        "message": true
+      },
+      {
+        "status": 200,
+        "message": true
+      }
+    ]
+  },
+  {
+    "route": "/login",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 901,
+    "status": 200,
+    "destination": "/login",
+    "redirect": false,
+    "controls": {
+      "count": 26,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": true,
+      "focus": true
+    }
+  },
+  {
+    "route": "/p/[slug]",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1392,
+    "status": 200,
+    "destination": "/p/sit[id]",
+    "redirect": false,
+    "controls": {
+      "count": 1,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    },
+    "variants": [
+      {
+        "status": 200,
+        "message": true
+      },
+      {
+        "status": 200,
+        "message": true
+      }
+    ]
+  },
+  {
+    "route": "/portfolio/[slug]",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 737,
+    "status": 200,
+    "destination": "/portfolio/sit[id]",
+    "redirect": false,
+    "controls": {
+      "count": 1,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    },
+    "variants": [
+      {
+        "status": 200,
+        "message": true
+      },
+      {
+        "status": 200,
+        "message": true
+      }
+    ]
+  },
+  {
+    "route": "/privacy",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 459,
+    "status": 200,
+    "destination": "/privacy",
+    "redirect": false,
+    "controls": {
+      "count": 25,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/resume-examples/[slug]",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 2710,
+    "status": 200,
+    "destination": "/resume-examples/software-developer",
+    "redirect": false,
+    "controls": {
+      "count": 28,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    },
+    "variants": [
+      {
+        "status": 200,
+        "message": true
+      },
+      {
+        "status": 200,
+        "message": true
+      }
+    ]
+  },
+  {
+    "route": "/resume/[slug]",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 3381,
+    "status": 200,
+    "destination": "/resume/localqa",
+    "redirect": false,
+    "controls": {
+      "count": 19,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    },
+    "variants": [
+      {
+        "status": 200,
+        "message": true
+      },
+      {
+        "status": 200,
+        "message": true
+      }
+    ]
+  },
+  {
+    "route": "/signin",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 406,
+    "status": 200,
+    "destination": "/signin",
+    "redirect": false,
+    "controls": {
+      "count": 26,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": true,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/ai-chat",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 4759,
+    "status": 200,
+    "destination": "/candidate/dashboard",
+    "redirect": true,
+    "controls": {
+      "count": 37,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/applications",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 5099,
+    "status": 200,
+    "destination": "/candidate/applications",
+    "redirect": false,
+    "controls": {
+      "count": 40,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/applications/[applicationId]",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [
+      [
+        "/api/jobs/applications/[id]",
+        404
+      ]
+    ],
+    "errors": [],
+    "actions": [],
+    "ms": 1106,
+    "status": 200,
+    "destination": "/candidate/applications",
+    "redirect": false,
+    "controls": {
+      "count": 33,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    },
+    "variants": [
+      {
+        "status": 200,
+        "message": true
+      },
+      {
+        "status": 200,
+        "message": true
+      }
+    ],
+    "anon": 307
+  },
+  {
+    "route": "/candidate/ats",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1487,
+    "status": 200,
+    "destination": "/candidate/resume",
+    "redirect": true,
+    "controls": {
+      "count": 312,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/career-development",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 3174,
+    "status": 200,
+    "destination": "/candidate/career-development",
+    "redirect": false,
+    "controls": {
+      "count": 34,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/cover-letters",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1667,
+    "status": 200,
+    "destination": "/candidate/cover-letters",
+    "redirect": false,
+    "controls": {
+      "count": 15,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/cv",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1218,
+    "status": 200,
+    "destination": "/candidate/resume",
+    "redirect": true,
+    "controls": {
+      "count": 66,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/dashboard",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1065,
+    "status": 200,
+    "destination": "/candidate/dashboard",
+    "redirect": false,
+    "controls": {
+      "count": 37,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/documents",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1331,
+    "status": 200,
+    "destination": "/candidate/documents",
+    "redirect": false,
+    "controls": {
+      "count": 38,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/interview",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1754,
+    "status": 200,
+    "destination": "/candidate/interview",
+    "redirect": false,
+    "controls": {
+      "count": 31,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/jobs",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [
+      "All Jobs",
+      "View details",
+      "View details"
+    ],
+    "ms": 1266,
+    "status": 200,
+    "destination": "/candidate/jobs",
+    "redirect": false,
+    "controls": {
+      "count": 177,
+      "unnamed": 0,
+      "badLinks": 3,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/jobs/[jobId]",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1400,
+    "status": 200,
+    "destination": "/candidate/jobs",
+    "redirect": false,
+    "controls": {
+      "count": 35,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    },
+    "variants": [
+      {
+        "status": 200,
+        "message": true
+      },
+      {
+        "status": 200,
+        "message": true
+      }
+    ],
+    "anon": 307
+  },
+  {
+    "route": "/candidate/jobs/[jobId]/apply",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1247,
+    "status": 200,
+    "destination": "/candidate/jobs",
+    "redirect": false,
+    "controls": {
+      "count": 36,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    },
+    "variants": [
+      {
+        "status": 200,
+        "message": true
+      },
+      {
+        "status": 200,
+        "message": true
+      }
+    ],
+    "anon": 307
+  },
+  {
+    "route": "/candidate/jobs/preferences",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 7360,
+    "status": 200,
+    "destination": "/candidate/jobs",
+    "redirect": false,
+    "controls": {
+      "count": 28,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/notifications",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1570,
+    "status": 200,
+    "destination": "/candidate/notifications",
+    "redirect": false,
+    "controls": {
+      "count": 24,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/portfolio",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [
+      "Preview",
+      "Preview",
+      "Preview"
+    ],
+    "ms": 2033,
+    "status": 200,
+    "destination": "/candidate/portfolio",
+    "redirect": false,
+    "controls": {
+      "count": 97,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/profile",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [
+      "Preview",
+      "Expand"
+    ],
+    "ms": 1440,
+    "status": 200,
+    "destination": "/candidate/profile",
+    "redirect": false,
+    "controls": {
+      "count": 43,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/resume",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1619,
+    "status": 200,
+    "destination": "/candidate/resume",
+    "redirect": false,
+    "controls": {
+      "count": 312,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/saved-jobs",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 3918,
+    "status": 200,
+    "destination": "/candidate/saved-jobs",
+    "redirect": false,
+    "controls": {
+      "count": 24,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/saved-searches",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1892,
+    "status": 200,
+    "destination": "/candidate/saved-searches",
+    "redirect": false,
+    "controls": {
+      "count": 21,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/candidate/settings",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 461,
+    "status": 200,
+    "destination": "/candidate/settings",
+    "redirect": false,
+    "controls": {
+      "count": 36,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": true,
+      "focus": true
+    }
+  },
+  {
+    "route": "/admin",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1994,
+    "status": 200,
+    "destination": "/admin/dashboard",
+    "redirect": true,
+    "controls": {
+      "count": 26,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/admin/jobs/new",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 7571,
+    "status": 200,
+    "destination": "/admin/jobs",
+    "redirect": false,
+    "controls": {
+      "count": 25,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": true,
+      "focus": true
+    }
+  },
+  {
+    "route": "/admin/jobs/reports",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1688,
+    "status": 200,
+    "destination": "/admin/jobs",
+    "redirect": false,
+    "controls": {
+      "count": 13,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/admin/jobs/sync",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1172,
+    "status": 200,
+    "destination": "/admin/jobs",
+    "redirect": false,
+    "controls": {
+      "count": 36,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/admin/operations",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 1804,
+    "status": 200,
+    "destination": "/admin/operations",
+    "redirect": false,
+    "controls": {
+      "count": 18,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/admin/settings",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [],
+    "ms": 899,
+    "status": 200,
+    "destination": "/admin/settings",
+    "redirect": false,
+    "controls": {
+      "count": 71,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  },
+  {
+    "route": "/admin/users",
+    "views": [
+      {
+        "width": 1440,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 1440,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 768,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "light",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      },
+      {
+        "width": 390,
+        "theme": "dark",
+        "overflow": 0,
+        "error": false,
+        "empty": false
+      }
+    ],
+    "http": [],
+    "errors": [],
+    "actions": [
+      "Next"
+    ],
+    "ms": 1165,
+    "status": 200,
+    "destination": "/admin/users",
+    "redirect": false,
+    "controls": {
+      "count": 64,
+      "unnamed": 0,
+      "badLinks": 0,
+      "invalid": false,
+      "focus": true
+    }
+  }
+]

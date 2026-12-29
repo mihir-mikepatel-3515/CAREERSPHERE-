@@ -1,3 +1,8 @@
-import {redirect} from "next/navigation";
-export const instant=false;
-export default function Page(){redirect("/candidate/dashboard");}
+import Notifications from "./NotificationsClientPage";
+
+export const instant = false;
+export const metadata = { title: "Notifications" };
+
+export default function Page() {
+  return <Notifications />;
+}

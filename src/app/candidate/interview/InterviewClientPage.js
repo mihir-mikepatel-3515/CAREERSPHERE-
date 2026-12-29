@@ -137,7 +137,7 @@ export default function InterviewStudioPage() {
 
   function handleSaveSession() {
     if (!answer.trim()) return;
-    const evaluation = feedback || evaluateAnswer(answer, targetRole);
+    const evaluation = evaluateAnswer(answer, targetRole);
     const entry = {
       id: `INT-${Date.now()}`,
       role: targetRole || "General Practice",
@@ -153,7 +153,7 @@ export default function InterviewStudioPage() {
   }
 
   return (
-    <div className="cs-page">
+    <div className="cs-page cs-practice-tools">
       <div className="cs-page-heading">
         <div>
           <p className="cs-eyebrow">CAREERSPHERE · INTERVIEW STUDIO</p>
@@ -204,6 +204,7 @@ export default function InterviewStudioPage() {
                   <button
                     key={t.id}
                     type="button"
+                    aria-pressed={mode === t.id}
                     className={`resume-segment-btn ${mode === t.id ? "is-active" : ""}`}
                     onClick={() => {
                       setMode(t.id);
@@ -227,6 +228,7 @@ export default function InterviewStudioPage() {
                   <button
                     key={idx}
                     type="button"
+                    aria-pressed={activeIdx === idx}
                     className={`resume-section-toggle ${activeIdx === idx ? "is-visible" : ""}`}
                     onClick={() => {
                       setActiveIdx(idx);
@@ -255,16 +257,16 @@ export default function InterviewStudioPage() {
               id="int-answer"
               rows={7}
               value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
+              onChange={(e) => { setAnswer(e.target.value); setFeedback(null); }}
               placeholder="Type your response here to evaluate clarity, action verbs, and measurable outcomes..."
             />
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button type="button" className="cs-primary-button" onClick={handleCheckAnswer}>
+            <button type="button" className="cs-primary-button" disabled={!answer.trim()} onClick={handleCheckAnswer}>
               <Sparkles size={15} /> Analyze Answer
             </button>
-            <button type="button" className="cs-secondary-button" onClick={handleSaveSession}>
+            <button type="button" className="cs-secondary-button" disabled={!answer.trim()} onClick={handleSaveSession}>
               <Save size={15} /> Save Practice Session
             </button>
           </div>
@@ -275,7 +277,7 @@ export default function InterviewStudioPage() {
                 <strong>Feedback ({feedback.words} words)</strong>
                 <span className="cs-job-score-badge">{feedback.score}% Readiness</span>
               </div>
-              <ul style={{ margin: 0, paddingLeft: 18, color: "#334155", fontSize: 13.5 }}>
+              <ul style={{ margin: 0, paddingLeft: 18, color: "var(--text-secondary)", fontSize: 13.5 }}>
                 {feedback.tips.map((tip, i) => (
                   <li key={i} style={{ marginBottom: 4 }}>{tip}</li>
                 ))}
@@ -284,7 +286,7 @@ export default function InterviewStudioPage() {
           )}
 
           {sessions.length > 0 && (
-            <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: 14 }}>
+            <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 14 }}>
               <strong style={{ display: "block", marginBottom: 10 }}>
                 <MessageSquare size={15} style={{ display: "inline", marginRight: 6 }} />
                 Saved Practice History ({sessions.length})
@@ -292,7 +294,7 @@ export default function InterviewStudioPage() {
               <div style={{ display: "grid", gap: 8 }}>
                 {sessions.slice(0, 5).map((s) => (
                   <div key={s.id} className="cs-notif-item" style={{ padding: 12 }}>
-                    <CheckCircle2 size={16} style={{ color: "#15803d" }} />
+                    <CheckCircle2 size={16} style={{ color: "var(--accent-primary)" }} />
                     <div style={{ flex: 1 }}>
                       <strong>{s.role} · {s.score}%</strong>
                       <p>{s.question}</p>
@@ -300,6 +302,7 @@ export default function InterviewStudioPage() {
                     <button
                       type="button"
                       className="cs-notif-read-btn"
+                      aria-label={`Delete practice session for ${s.role}`}
                       onClick={() => persistSessions(sessions.filter((item) => item.id !== s.id))}
                     >
                       <Trash2 size={13} />

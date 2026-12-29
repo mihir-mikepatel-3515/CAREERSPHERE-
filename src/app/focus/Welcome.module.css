@@ -512,8 +512,8 @@
 }
 
 .home.home {
-  max-width: 1200px;
-  padding-inline: 24px;
+  max-width: 1280px;
+  padding-inline: clamp(16px, 3vw, 32px);
   gap: 0;
 }
 .careerKitSection {
@@ -1060,4 +1060,11 @@
   line-height: 1.3;
   backdrop-filter: blur(6px);
   pointer-events: none;
+}
+
+.showcaseThumbBtn .paper {aspect-ratio:3/4;}
+.showcaseCard:focus-within {border-color:var(--accent-primary);}
+@media(prefers-reduced-motion:no-preference){
+ .faqPanel:not([hidden]) {animation:answerIn .2s var(--ease-royal);}
+ @keyframes answerIn {from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 }

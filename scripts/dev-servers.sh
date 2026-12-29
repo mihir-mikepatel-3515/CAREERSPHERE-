@@ -12,7 +12,7 @@ check_local_supabase() {
   local sb_url
   sb_url="$(grep -E '^NEXT_PUBLIC_SUPABASE_URL=' .env.local | head -n 1 | cut -d= -f2- || true)"
   if [[ "$sb_url" != "http://127.0.0.1:54321" && "$sb_url" != "http://localhost:54321" ]]; then
-    echo "REFUSED: NEXT_PUBLIC_SUPABASE_URL ($sb_url) is not local Supabase (http://127.0.0.1:54321)." >&2
+    echo "REFUSED: NEXT_PUBLIC_SUPABASE_URL is not local Supabase (http://127.0.0.1:54321)." >&2
     exit 1
   fi
 }
@@ -51,10 +51,10 @@ case "${1:-status}" in
     status
     ;;
   start-agent)
-    start_server "Agent Server" 3001 ".next"
+    start_server "Agent Server" 3000 ".next"
     ;;
   start-manual)
-    start_server "Manual Server" 3000 ".next-manual"
+    start_server "Manual Server" 3001 ".next-manual"
     ;;
   *)
     echo "Usage: bash scripts/dev-servers.sh {status|start-agent|start-manual}" >&2

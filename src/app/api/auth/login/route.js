@@ -47,7 +47,7 @@ export async function POST(request) {
     if (role === "admin") {
       const publicConfig = getSupabasePublicConfig();
       if (!publicConfig || !adminClient) {
-        return jsonError("Administrator authentication is not configured.", 503);
+        return jsonError("Administrator sign-in is temporarily unavailable. Please try again shortly.", 503);
       }
       const stateless = createStatelessSupabaseClient(publicConfig.url, publicConfig.key, {
         auth: { persistSession: false, autoRefreshToken: false },
@@ -56,6 +56,11 @@ export async function POST(request) {
         email: address,
         password,
       });
+      if (error?.status === 429) return jsonError("Too many attempts. Please try again shortly.", 429);
+      if (error && (!error.status || error.status >= 500)) {
+        console.error("Administrator authentication unavailable", { status: error.status });
+        return jsonError("Administrator sign-in is temporarily unavailable. Please try again shortly.", 503);
+      }
       if (error || !data?.user) {
         return jsonError("Invalid administrator credentials.", 401);
       }
@@ -115,8 +120,8 @@ export async function POST(request) {
       success: true,
       user: sanitizeServerUser(mapped),
     });
-  } catch (err) {
-    console.error("Auth login error:", err);
+  } catch {
+    console.error("Sign-in failed unexpectedly", { scope });
     return jsonError("Unable to sign in right now.", 500);
   }
 }

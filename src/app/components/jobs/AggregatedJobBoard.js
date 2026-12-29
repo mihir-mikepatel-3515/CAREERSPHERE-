@@ -526,16 +526,14 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       return {
         ...job,
         matchDetails: matchObj,
+        matchScore: matchObj?.matchScore ?? null,
         match: matchObj?.matchScore ?? null,
       };
     });
     if (region === "near-me" && sortBy === "nearest") return list;
     const effectiveSort = categoryTab === "recommended" ? "recommended" : sortBy;
     const sorted = sortJobs(list, effectiveSort, { query: keyword, profile });
-    if (categoryTab === "recommended" && profileReady) {
-      const strong = sorted.filter((j) => (j.match ?? 0) >= RECOMMENDED_THRESHOLD);
-      if (strong.length > 0) return strong;
-    }
+    if (categoryTab === "recommended") return sorted.filter(j => (j.match ?? 0) >= RECOMMENDED_THRESHOLD);
     return sorted;
   }, [jobs, profile, profileReady, categoryTab, sortBy, region, keyword, detectedLoc, locationInput]);
 
@@ -1226,7 +1224,13 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                 const value=selectedJob.recruitment?.[key];
                 return ["string","number"].includes(typeof value)?<p key={key}>{label} · {value}</p>:null;
               })}
-              <p>{selectedJob.description}</p><a href={selectedJob.sourceUrl} target="_blank" rel="noopener noreferrer">Verify age, qualifications, fees and vacancies in the official notice</a></details>}
+              <p>{selectedJob.description}</p>
+              {getSafeHttpUrl(selectedJob.sourceUrl) && (
+                <a href={getSafeHttpUrl(selectedJob.sourceUrl)} target="_blank" rel="noopener noreferrer">
+                  Verify age, qualifications, fees and vacancies in the official notice
+                </a>
+              )}
+            </details>}
             {Number.isFinite(selectedJob.match) && (
               <div className={styles.matchBox}>
                 <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -1345,7 +1349,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
             {portalLinks.map((portal) => (
               <a
                 key={portal.name}
-                href={portal.url}
+                href={portal.href}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.secondaryBtn}

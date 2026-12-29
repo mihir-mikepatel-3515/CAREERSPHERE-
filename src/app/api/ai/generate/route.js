@@ -7,9 +7,9 @@ import { getRequestSessionUser } from "@/lib/server/authStore";
 const MAX_BODY_LENGTH = 32_000;
 
 export async function POST(request) {
-  const rateLimited = await enforceRateLimit(request, "ai-generate", { limit: 20, windowSeconds: 3600 });
-  if (rateLimited) return rateLimited;
   const user = await getRequestSessionUser(request);
+  const rateLimited = await enforceRateLimit(request, "ai-generate", { userId: user?.id, limit: 20, windowSeconds: 3600 });
+  if (rateLimited) return rateLimited;
   if (!user) {
     return NextResponse.json({ error: "Please sign in to use AI features." }, {
       status: 401,

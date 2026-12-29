@@ -1,3 +1,4 @@
+import { freeTextModels } from "../costGuard.mjs";
 import { AIServiceError } from "../aiErrors.js";
 import { fetchProviderJson } from "../providerUtils.js";
 
@@ -36,7 +37,7 @@ export async function listModels(apiKey) {
     seen.add(id);
     const methods = Array.isArray(item.supportedGenerationMethods) ? item.supportedGenerationMethods : [];
     const supportsContent = methods.includes("generateContent");
-    const isSpecialized = /(embedding|imagen|veo|aqa|tts|audio)/i.test(id);
+    const isSpecialized = /(embed|image|veo|aqa|tts|audio|robotics|computer-use|deprecated)/i.test(id);
     const compatible = supportsContent && !isSpecialized;
     normalized.push({
       id,
@@ -45,7 +46,7 @@ export async function listModels(apiKey) {
       compatible,
       textGeneration: compatible,
       reasoning: /thinking|pro/i.test(id),
-      free: null,
+      free: freeTextModels.gemini.includes(id),
       pricing: null,
       contextWindow: Number.isFinite(item.inputTokenLimit) ? item.inputTokenLimit : null,
     });
@@ -83,6 +84,7 @@ export async function generate(apiKey, {
         generationConfig: {
           maxOutputTokens,
           temperature: 0.2,
+          ...(model.startsWith("gemini-3.") && model.endsWith("flash-lite") ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}),
           ...(responseFormat === "json" ? { responseMimeType: "application/json" } : {}),
         },
       }),

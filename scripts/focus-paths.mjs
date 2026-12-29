@@ -1,14 +1,8 @@
 import { randomUUID, createHash } from "node:crypto";
 
 export async function checkPaths({ account, expect, browser, users, baseURL }) {
-  if (baseURL !== "http://localhost:3001") throw Error("Local browser only");
-  // Keep the synthetic QA client in its own rate-limit bucket on local Supabase.
+  if (baseURL !== "http://localhost:3000") throw Error("Local browser only");
   const page = await browser.newPage({ baseURL });
-  await page.route(baseURL + "/api/auth/register", (route) =>
-    route.continue({
-      headers: { ...route.request().headers(), "x-real-ip": "192.0.2.48" },
-    }),
-  );
   page.setDefaultTimeout(60000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.name));
@@ -96,7 +90,6 @@ export async function checkPaths({ account, expect, browser, users, baseURL }) {
   if (signed.data.user) users.add(signed.data.user.id);
   expect(signed.data.user?.app_metadata?.demo_email === email).toBe(true);
   const duplicate = await page.request.post("/api/auth/register", {
-    headers: { "x-real-ip": "192.0.2.48" },
     data: { ...values, country: "IN", action: "start" },
   });
   expect(duplicate.status()).toBe(409);

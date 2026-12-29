@@ -32,10 +32,10 @@ async function ensureBucket(admin) {
 }
 
 export async function POST(request) {
-  const rateLimited = await enforceRateLimit(request, "profile-photo-upload", { limit: 20, windowSeconds: 600 });
+  const user = await getRequestSessionUser(request);
+  const rateLimited = await enforceRateLimit(request, "profile-photo-upload", { userId: user?.id, limit: 20, windowSeconds: 600 });
   if (rateLimited) return rateLimited;
 
-  const user = await getRequestSessionUser(request);
   if (!user) {
     return NextResponse.json({ success: false, message: "Please sign in to upload a profile photo." }, { status: 401 });
   }

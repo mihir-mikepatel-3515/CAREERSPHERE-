@@ -1,4 +1,5 @@
 "use client";
+import TextPolish from "@/app/components/ai/TextPolish";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -565,28 +566,28 @@ function CoverLetterStudioContent() {
 
   if (loadedTarget === undefined || (targetId && loadedTarget !== targetId && !activeLetter)) {
     return (
-      <main className={cl.page}>
+      <div className={cl.page}>
         <p className={cl.statusMessage}>Loading Cover Letters...</p>
-      </main>
+      </div>
     );
   }
 
   if (targetId && loadedTarget === targetId && !activeLetter) {
     return (
-      <main className={cl.page}>
+      <div className={cl.page}>
         <section className={cl.emptyState}>
           <p role="alert">{message || "Job unavailable."}</p>
           <Link href="/candidate/cover-letters" className={cl.primaryBtn}>
             Open my cover letters
           </Link>
         </section>
-      </main>
+      </div>
     );
   }
 
   if (view === "list" || !activeLetter) {
     return (
-      <main className={cl.page}>
+      <div className={cl.page}>
         <header className={cl.header}>
           <div className={cl.headerCopy}>
             <h1>Cover Letters</h1>
@@ -753,7 +754,7 @@ function CoverLetterStudioContent() {
             })}
           </div>
         )}
-      </main>
+      </div>
     );
   }
 
@@ -781,7 +782,7 @@ function CoverLetterStudioContent() {
   }
 
   return (
-    <main className={`${s.letter} resume-builder-page`}>
+    <div className={`${s.letter} resume-builder-page`}>
       <div className="resume-builder-container">
         <header className={cl.editorHeader}>
           <div className={cl.editorHeaderLeft}>
@@ -1133,6 +1134,7 @@ function CoverLetterStudioContent() {
                       disabled={aiGenerating}
                       onChange={(e) => patchActive({ body: e.target.value })}
                     />
+                    <TextPolish key={activeLetter.id} context="cover letter" value={activeLetter.body||""} selection={aiSelection} disabled={aiGenerating} apply={body=>patchActive({body})}/>
                   </div>
 
                   <div className="resume-editor-field">
@@ -1286,7 +1288,7 @@ function CoverLetterStudioContent() {
       <div className="resume-print-sheet" aria-hidden="true">
         <CoverLetterSheet letter={activeLetter} profile={profile} todayStr={todayStr} />
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -1294,9 +1296,9 @@ export default function CoverLettersPage() {
   return (
     <Suspense
       fallback={
-        <main className={cl.page}>
+        <div className={cl.page}>
           <p className={cl.statusMessage}>Loading Cover Letters...</p>
-        </main>
+        </div>
       }
     >
       <CoverLetterStudioContent />

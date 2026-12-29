@@ -1,4 +1,5 @@
 "use client";
+import RoyalLoader from "../components/common/RoyalLoader";
 import {useState} from "react";
 import {extras,inspect,sections,styleFor} from "./studio.mjs";
 import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
@@ -6,11 +7,12 @@ import AIProviderSelector from "../components/ai/AIProviderSelector";
 import s from "./Focus.module.css";
 
 export function Writer({value="",apply,task="Improve wording",profile}){
+ const [original,setOriginal]=useState("");
  const [draft,set]=useState(null),[busy,wait]=useState(false),[error,status]=useState(""),[undo,remember]=useState(null);
  const [provider,select]=useState({}),[action,pick]=useState(task);
  async function generate(){
    if(busy)return;
-   wait(true);status("");
+   wait(true);status("");setOriginal(value);set(null);
    try{
     const response=await fetch("/api/resume/assist",{method:"POST",signal:AbortSignal.timeout(45000),headers:{"Content-Type":"application/json"},body:JSON.stringify({
      ...provider,action,summary:value,headline:profile.professionalHeadline,skills:profile.technicalSkills.map(x=>x.skillName),
@@ -24,10 +26,10 @@ export function Writer({value="",apply,task="Improve wording",profile}){
  return <details className={s.wide}><summary>AI Improve</summary>
  <AIProviderSelector onChange={select} disabled={busy} freeTierOnly/>
  <select aria-label="Writing task" value={action} onChange={e=>pick(e.target.value)}>{[...new Set([task,"Improve wording","Correct spelling and grammar","Make concise","Write bullet points","Use action verbs"])].map(t=><option key={t}>{t}</option>)}</select>
- <button disabled={busy} onClick={generate}>{busy?"Writing…":draft?"Regenerate":"Generate suggestion"}</button>
+ <button disabled={busy} onClick={generate}>{busy?<RoyalLoader variant="inline" label="Polishing your text…"/>:draft||error?"Retry":"Improve with AI"}</button>
  <small role="status">{error}</small>
- {draft!==null&&<><p>Original · {value||"Blank"}</p><label>Suggestion<textarea value={draft} onChange={e=>set(e.target.value)}/></label>
- <button disabled={!draft.trim()} onClick={()=>{remember({value,accepted:draft});apply(draft);set(null)}}>Accept</button><button onClick={()=>set(null)}>Reject</button></>}
+ {draft!==null&&<><p>Original · {original||"Blank"}</p><label>Suggestion<textarea value={draft} onChange={e=>set(e.target.value)}/></label>
+ {original!==value&&<small>Your text changed. Retry with the new version.</small>}<button disabled={!draft.trim()||original!==value} onClick={()=>{remember({value,accepted:draft});apply(draft);set(null)}}>Apply Improved Text</button><button onClick={()=>set(null)}>Keep Original</button></>}
  {undo&&value===undo.accepted&&<button onClick={()=>{apply(undo.value);remember(null)}}>Undo</button>}
  </details>
 }

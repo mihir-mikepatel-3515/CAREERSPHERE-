@@ -1,3 +1,8 @@
-import {redirect} from "next/navigation";
-export const instant=false;
-export default function Page(){redirect("/candidate/dashboard");}
+import Interview from "./InterviewClientPage";
+
+export const instant = false;
+export const metadata = { title: "Interview Practice" };
+
+export default function Page() {
+  return <Interview />;
+}

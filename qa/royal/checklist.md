@@ -1,0 +1,168 @@
+# CareerSphere review checklist
+
+Source inventory includes 427 files. Checkboxes track manual review separately from the automatic route results.
+
+## page.js
+
+- [ ] `src/app/(auth)/forgot-password/page.js` 
+- [ ] `src/app/(auth)/login/page.js` 
+- [ ] `src/app/(auth)/register/page.js` 
+- [ ] `src/app/(auth)/reset-password/page.js` 
+- [ ] `src/app/(auth)/signin/page.js` 
+- [ ] `src/app/(auth)/signup/page.js` 
+- [ ] `src/app/(auth)/verify-email/page.js` 
+- [ ] `src/app/(public)/p/[slug]/page.js` 
+- [ ] `src/app/(public)/portfolio/[slug]/page.js` 
+- [ ] `src/app/(public)/resume/[slug]/page.js` 
+- [ ] `src/app/(public-admin)/admin/login/page.js` 
+- [ ] `src/app/about/page.js` 
+- [ ] `src/app/admin/categories/page.js` 
+- [ ] `src/app/admin/content/page.js` 
+- [ ] `src/app/admin/dashboard/page.js` 
+- [ ] `src/app/admin/jobs/[jobId]/edit/page.js` 
+- [ ] `src/app/admin/jobs/new/page.js` 
+- [ ] `src/app/admin/jobs/page.js` 
+- [ ] `src/app/admin/jobs/reports/page.js` 
+- [ ] `src/app/admin/jobs/sync/page.js` 
+- [ ] `src/app/admin/operations/page.js` 
+- [ ] `src/app/admin/page.js` 
+- [ ] `src/app/admin/settings/page.js` 
+- [ ] `src/app/admin/users/[userId]/page.js` 
+- [ ] `src/app/admin/users/page.js` 
+- [ ] `src/app/candidate/ai-chat/page.js` 
+- [ ] `src/app/candidate/applications/[applicationId]/page.js` 
+- [ ] `src/app/candidate/applications/page.js` 
+- [ ] `src/app/candidate/ats/page.js` 
+- [ ] `src/app/candidate/career-development/page.js` 
+- [ ] `src/app/candidate/cover-letters/page.js` 
+- [ ] `src/app/candidate/cv/page.js` 
+- [ ] `src/app/candidate/dashboard/page.js` 
+- [ ] `src/app/candidate/documents/page.js` 
+- [ ] `src/app/candidate/interview/page.js` 
+- [ ] `src/app/candidate/jobs/[jobId]/apply/page.js` 
+- [ ] `src/app/candidate/jobs/[jobId]/page.js` 
+- [ ] `src/app/candidate/jobs/page.js` 
+- [ ] `src/app/candidate/jobs/preferences/page.js` 
+- [ ] `src/app/candidate/notifications/page.js` 
+- [ ] `src/app/candidate/portfolio/page.js` 
+- [ ] `src/app/candidate/profile/page.js` 
+- [ ] `src/app/candidate/resume/page.js` 
+- [ ] `src/app/candidate/saved-jobs/page.js` 
+- [ ] `src/app/candidate/saved-searches/page.js` 
+- [ ] `src/app/candidate/settings/page.js` 
+- [ ] `src/app/contact/page.js` 
+- [ ] `src/app/cover-letter-examples/page.js` 
+- [ ] `src/app/document-print/page.js` 
+- [ ] `src/app/faq/page.js` 
+- [ ] `src/app/help/page.js` 
+- [ ] `src/app/jobs/[jobId]/page.js` 
+- [ ] `src/app/jobs/page.js` 
+- [ ] `src/app/page.js` 
+- [ ] `src/app/privacy/page.js` 
+- [ ] `src/app/resources/page.js` 
+- [ ] `src/app/resume-examples/[slug]/page.js` 
+- [ ] `src/app/resume-examples/page.js` 
+- [ ] `src/app/templates/[templateId]/page.js` 
+- [ ] `src/app/templates/page.js` 
+- [ ] `src/app/terms/page.js` 
+
+## layout.js
+
+- [ ] `src/app/admin/layout.js` 
+- [ ] `src/app/candidate/layout.js` 
+- [ ] `src/app/layout.js` 
+
+## route.js
+
+- [ ] `src/app/api/admin/categories/route.js` GET, POST, DELETE
+- [ ] `src/app/api/admin/content/route.js` GET, POST
+- [ ] `src/app/api/admin/dashboard/route.js` GET
+- [ ] `src/app/api/admin/job-reports/route.js` GET, PATCH
+- [ ] `src/app/api/admin/job-sync/route.js` GET, PATCH, POST
+- [ ] `src/app/api/admin/jobs/import-local/route.js` POST
+- [ ] `src/app/api/admin/jobs/route.js` GET, POST, PATCH, DELETE
+- [ ] `src/app/api/admin/operations/route.js` GET, POST
+- [ ] `src/app/api/admin/settings/route.js` PUT
+- [ ] `src/app/api/admin/users/[userId]/route.js` PATCH
+- [ ] `src/app/api/admin/users/route.js` GET
+- [ ] `src/app/api/ai/credentials/route.js` PUT, DELETE
+- [ ] `src/app/api/ai/generate/route.js` POST
+- [ ] `src/app/api/ai/models/route.js` GET
+- [ ] `src/app/api/ai/preferences/route.js` GET, PUT
+- [ ] `src/app/api/ai/providers/route.js` GET, PUT
+- [ ] `src/app/api/ai/test/route.js` POST
+- [ ] `src/app/api/ai/usage/route.js` GET
+- [ ] `src/app/api/auth/account/route.js` PATCH, DELETE
+- [ ] `src/app/api/auth/change-password/route.js` POST
+- [ ] `src/app/api/auth/export/route.js` GET
+- [ ] `src/app/api/auth/export-email/route.js` POST
+- [ ] `src/app/api/auth/forgot-password/route.js` POST
+- [ ] `src/app/api/auth/import-data/route.js` POST
+- [ ] `src/app/api/auth/login/route.js` POST
+- [ ] `src/app/api/auth/logout/route.js` POST
+- [ ] `src/app/api/auth/me/route.js` GET
+- [ ] `src/app/api/auth/register/route.js` GET, POST
+- [ ] `src/app/api/auth/resend-verification/route.js` POST
+- [ ] `src/app/api/auth/reset-password/route.js` GET, POST
+- [ ] `src/app/api/auth/sync/route.js` POST
+- [ ] `src/app/api/auth/verify-email/route.js` POST
+- [ ] `src/app/api/contact/route.js` POST
+- [ ] `src/app/api/contact/settings/route.js` GET
+- [ ] `src/app/api/cron/job-alerts/route.js` GET
+- [ ] `src/app/api/cron/sync-jobs/route.js` GET, POST
+- [ ] `src/app/api/documents/pdf/route.js` POST
+- [ ] `src/app/api/job-alerts/[searchId]/route.js` PATCH, DELETE
+- [ ] `src/app/api/job-alerts/route.js` GET, POST
+- [ ] `src/app/api/job-alerts/unsubscribe/route.js` GET, POST
+- [ ] `src/app/api/job-board/route.js` POST, GET
+- [ ] `src/app/api/jobs/[jobId]/report/route.js` POST
+- [ ] `src/app/api/jobs/[jobId]/route.js` GET
+- [ ] `src/app/api/jobs/activity/route.js` GET
+- [ ] `src/app/api/jobs/applications/[applicationId]/resume/route.js` GET
+- [ ] `src/app/api/jobs/applications/[applicationId]/route.js` GET, PATCH, DELETE
+- [ ] `src/app/api/jobs/applications/import-local/route.js` POST
+- [ ] `src/app/api/jobs/applications/route.js` GET, POST
+- [ ] `src/app/api/jobs/applications/upload/route.js` POST
+- [ ] `src/app/api/jobs/location/route.js` POST, GET
+- [ ] `src/app/api/jobs/route.js` GET
+- [ ] `src/app/api/jobs/saved/import-local/route.js` POST
+- [ ] `src/app/api/jobs/saved/route.js` GET, POST, DELETE
+- [ ] `src/app/api/jobs/suggest/route.js` GET
+- [ ] `src/app/api/portfolio/route.js` GET
+- [ ] `src/app/api/profile/extract/route.js` POST
+- [ ] `src/app/api/profile/photo/route.js` POST, DELETE
+- [ ] `src/app/api/resume/assist/route.js` POST
+- [ ] `src/app/api/updates/route.js` GET
+- [ ] `src/app/api/user-data/route.js` GET, PUT, DELETE
+- [ ] `src/app/auth/callback/route.js` GET
+- [ ] `src/app/auth/confirm/route.js` GET
+
+## Workflows
+
+- [ ] PHASE 0 — BACKUP, SAFETY & EXISTING PROJECT AUDIT
+- [ ] PHASE 1 — SINGLE UNIFIED ROYAL DESIGN SYSTEM
+- [ ] PHASE 2 — SHARED LAYOUT ARCHITECTURE
+- [ ] PHASE 3 — SHARED COMPONENT LIBRARY
+- [ ] PHASE 4 — PERFECT THE LANDING PAGE
+- [ ] PHASE 5 — PERFECT THE MEMBER DASHBOARD
+- [ ] PHASE 6 — PROFESSIONAL WEBSITE-WIDE MOTION SYSTEM
+- [ ] PHASE 7 — BRANDED LOADING SYSTEM
+- [ ] PHASE 8 — PERFORMANCE OPTIMIZATION
+- [ ] PHASE 9 — CENTRALIZED LIVE AI PROVIDER VERIFICATION
+- [ ] PHASE 10 — PERFECT AI CAREER INFORMATION EXTRACTION
+- [ ] PHASE 11 — REVIEW & APPROVE MODAL PERFECTION
+- [ ] PHASE 12 — PERFECT AI TEXT IMPROVISE
+- [ ] PHASE 13 — PERFECT ONBOARDING & GUIDED TOUR
+- [ ] PHASE 14 — RESUME BUILDER FINALIZATION
+- [ ] PHASE 15 — COVER LETTER BUILDER FINALIZATION
+- [ ] PHASE 16 — ONLINE PORTFOLIO FINALIZATION
+- [ ] PHASE 17 — JOB FINDER & MASTER PROFILE MATCHING
+- [ ] PHASE 18 — SAVED DOCUMENTS & APPLICATION HISTORY
+- [ ] PHASE 19 — AUTHENTICATION, ACCOUNT & SUPABASE
+- [ ] PHASE 20 — COMPLETE ADMIN PANEL AUDIT
+- [ ] PHASE 21 — INTELLIGENT NEXT STEP EXPERIENCE
+- [ ] PHASE 22 — RESPONSIVE DESIGN & ACCESSIBILITY
+- [ ] PHASE 23 — COMPLETE LIVE END-TO-END TESTING
+- [ ] PHASE 24 — AUTOMATED TESTS & PRODUCTION BUILD
+- [ ] PHASE 25 — FINAL ACCEPTANCE CRITERIA
+- [ ] PHASE 26 — MANDATORY FINAL IMPLEMENTATION REPORT

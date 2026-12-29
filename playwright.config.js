@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.E2E_BASE_URL || "http://localhost:3001";
-const headedChrome = process.env.PW_HEADED_CHROME === "1";
+const baseURL = process.env.E2E_BASE_URL || "http://localhost:3000";
+if (new URL(baseURL).port === "3001") throw new Error("Port 3001 is reserved for manual testing.");
+const headedChrome = baseURL === "http://localhost:3000" || process.env.PW_HEADED_CHROME === "1";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -24,7 +25,7 @@ export default defineConfig({
     ...(headedChrome ? {} : devices["Desktop Chrome"]),
   },
   webServer: process.env.E2E_BASE_URL ? undefined : {
-    command: "npm run dev -- --port 3001 --hostname 127.0.0.1",
+    command: "npm run dev -- --port 3000 --hostname localhost",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

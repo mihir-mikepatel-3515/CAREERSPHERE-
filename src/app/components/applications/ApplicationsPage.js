@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getCurrentMember } from "@/lib/memberAuth";
+import { mergeApplications } from "@/lib/jobs/application-history.mjs";
 import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import {
   ArrowRight,
@@ -54,18 +55,6 @@ function normalizeStage(status) {
   if (value === "rejected") return "Rejected";
   if (value === "withdrawn") return "Withdrawn";
   return "Applied";
-}
-
-function mergeApplications(remote, local) {
-  const seen = new Set();
-  const combined = [];
-  for (const item of [...remote, ...local]) {
-    const key = String(item.jobId || item.id);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    combined.push(item);
-  }
-  return combined;
 }
 
 function formatDate(value) {

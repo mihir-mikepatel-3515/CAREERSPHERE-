@@ -98,3 +98,7 @@
     transition: none;
   }
 }
+.cardLink {display:block;padding:12px 14px;color:var(--text-primary);font-size:15px;font-weight:650;}
+.cardLink::after {content:"";position:absolute;inset:0;}
+.card:focus-within {outline:2px solid var(--accent-primary);outline-offset:3px;}
+@media(prefers-reduced-motion:reduce){.card:hover {transform:none;}}

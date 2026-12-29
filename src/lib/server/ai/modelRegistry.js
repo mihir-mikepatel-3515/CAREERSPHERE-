@@ -1,3 +1,5 @@
+import { automaticModel, eligibleModel } from "./costGuard.mjs";
+import { policy } from "./localPolicy";
 import { AIServiceError } from "./aiErrors";
 import { getConfiguredModelId } from "./providerConfig";
 import { listProviderModels } from "./providerRegistry";
@@ -25,6 +27,7 @@ export async function getProviderModels(providerId, { refresh = false, compatibl
       if (cached?.models?.length) {
         entry = { ...cached, stale: true };
         cache.set(providerId, entry);
+        if (refresh || compatibleOnly || providerId === "ollama") throw err;
       } else {
         throw err;
       }
@@ -57,6 +60,7 @@ export async function resolveProviderModel(providerId, requestedModel, feature) 
     );
   }
 
+  const settings = policy();
   const requested = String(
     requestedModel || getConfiguredModelId(providerId, feature)
   ).trim();
@@ -68,8 +72,13 @@ export async function resolveProviderModel(providerId, requestedModel, feature) 
         { code: "unsupported_model", status: 400 }
       );
     }
+    if (!eligibleModel(providerId, match, settings)) {
+      throw new AIServiceError("This model is blocked by the current policy.", { code: "policy_blocked", status: 403 });
+    }
     return match.id;
   }
 
-  return models[0].id;
+  const model = automaticModel(providerId, models, settings);
+  if (!model) throw new AIServiceError("No compatible model is eligible under this policy.", { code: "policy_blocked", status: 403 });
+  return model;
 }

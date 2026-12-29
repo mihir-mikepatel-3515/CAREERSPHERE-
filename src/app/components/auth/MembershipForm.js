@@ -1,4 +1,5 @@
 "use client";
+import RoyalLoader from "../common/RoyalLoader";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -495,8 +496,8 @@ function MembershipFormContent({ mode = "register" }) {
               <button type="submit" className="auth-submit" disabled={loading || (isRegister && !stage)}>
                 {loading
                   ? isRegister
-                    ? "Creating account..."
-                    : "Signing in..."
+                    ? <RoyalLoader variant="inline" label="Creating account…"/>
+                    : <RoyalLoader variant="inline" label="Signing you in…"/>
                   : isRegister
                     ? "Create Account"
                     : "Sign In"}

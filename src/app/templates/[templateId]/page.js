@@ -72,7 +72,7 @@ const SAMPLE_CUSTOMIZATION = {
 
 export async function generateMetadata({ params }) {
   const { templateId } = await params;
-  const resolvedId = resolveEnhancvTemplateId(templateId);
+  const resolvedId = resolveEnhancvTemplateId(templateId, { strict: true });
   const template = RESUME_TEMPLATES.find((item) => item.id === resolvedId);
   return {
     title: template ? `${template.name} Template` : "Template Not Found",
@@ -81,7 +81,7 @@ export async function generateMetadata({ params }) {
 
 async function TemplateDetailContent({ params }) {
   const { templateId } = await params;
-  const resolvedId = resolveEnhancvTemplateId(templateId);
+  const resolvedId = resolveEnhancvTemplateId(templateId, { strict: true });
   const template = RESUME_TEMPLATES.find((item) => item.id === resolvedId);
   if (!template) notFound();
 
@@ -95,7 +95,7 @@ async function TemplateDetailContent({ params }) {
         <div className="cs-template-detail-grid">
           <div className="cs-public-card">
             <span className="section-eyebrow">{template.category.toUpperCase()}</span>
-            <h1 style={{ fontSize: 30, marginTop: 8, color: "#0f172a" }}>{template.name}</h1>
+            <h1 style={{ fontSize: 30, marginTop: 8, color: "var(--text-primary)" }}>{template.name}</h1>
             <p style={{ marginTop: 10 }}>{template.description}</p>
 
             <ul className="cs-template-highlights">
@@ -109,7 +109,7 @@ async function TemplateDetailContent({ params }) {
               </li>
               <li>
                 <CheckCircle2 size={16} />
-                <span>A4 &amp; US Letter PDF &amp; Word (.doc) export ready</span>
+                <span>A4 PDF export and print preview</span>
               </li>
               <li>
                 <CheckCircle2 size={16} />
@@ -118,7 +118,7 @@ async function TemplateDetailContent({ params }) {
             </ul>
 
             <div className="cs-public-cta-actions" style={{ marginTop: 24 }}>
-              <Link href={`/candidate/resume?template=${template.id}`} className="primary-btn">
+              <Link href={`/candidate/${template.type === "cv" ? "cv" : "resume"}?template=${template.id}`} className="primary-btn">
                 Use This Template <ArrowRight size={16} />
               </Link>
               <PrintResumeButton />

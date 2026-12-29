@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { memberRequest } from "@/app/components/ai/memberRequest";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -130,7 +131,10 @@ export default function DocumentsLibraryClient() {
 
   const fetchSavedJobs = useCallback(async () => {
     try {
-      const [res,tracker]=await Promise.all([fetch("/api/jobs/saved",{cache:"no-store"}),fetch("/api/jobs/applications",{cache:"no-store"})]);
+      const [res,tracker]=await Promise.all([
+        memberRequest("/api/jobs/saved"),
+        memberRequest("/api/jobs/applications"),
+      ]);
       if(tracker.ok){
         const {applications=[]}=await tracker.json();
         setApplications([...applications,...getApplications().filter(item=>!applications.some(a=>a.jobId===item.jobId))]);

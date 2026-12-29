@@ -1,0 +1,56 @@
+{
+  "/admin/users/[userId]": {
+    "status": 200,
+    "redirect": false,
+    "error": false,
+    "overflow": 0
+  },
+  "/candidate/jobs/[jobId]": {
+    "status": 200,
+    "redirect": false,
+    "error": false,
+    "overflow": 0
+  },
+  "/candidate/jobs/[jobId]/apply": {
+    "status": 200,
+    "redirect": false,
+    "error": false,
+    "overflow": 0
+  },
+  "/templates/[templateId]": {
+    "status": 200,
+    "error": false,
+    "redirect": false,
+    "overflow": -15
+  },
+  "/resume-examples/[slug]": {
+    "status": 200,
+    "error": false,
+    "redirect": false,
+    "overflow": -15
+  },
+  "/portfolio/[slug]": {
+    "status": 200,
+    "error": false,
+    "redirect": false,
+    "overflow": -15
+  },
+  "/jobs/[jobId]": {
+    "status": 200,
+    "error": false,
+    "redirect": false,
+    "overflow": -15
+  },
+  "/resume/[slug]": {
+    "status": 200,
+    "redirect": false,
+    "error": false,
+    "overflow": 0
+  },
+  "/candidate/applications/[applicationId]": {
+    "status": 200,
+    "redirect": false,
+    "error": false,
+    "overflow": 0
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import PortfolioPreview from "./PortfolioPreview";
 import { getPortfolioTemplateMeta } from "@/data/portfolioTemplates";
 import { NEUTRAL_PORTFOLIO_PREVIEW_PROFILE } from "@/data/portfolioPreviewSample";
@@ -20,7 +20,7 @@ export default function PortfolioPreviewCard({
   className = "",
   ariaLabel,
 }) {
-  const router = useRouter();
+
   const meta = getPortfolioTemplateMeta(templateId);
   const viewportRef = useRef(null);
   const [scale, setScale] = useState(0.28);
@@ -96,7 +96,7 @@ export default function PortfolioPreviewCard({
           <div className={styles.placeholder} />
         )}
       </div>
-      <span className={styles.pill}>{meta.name}</span>
+      {!href && <span className={styles.pill}>{meta.name}</span>}
     </>
   );
 
@@ -106,20 +106,12 @@ export default function PortfolioPreviewCard({
 
   if (href) {
     return (
-      <article
-        role="link"
-        tabIndex={0}
-        className={cardClasses}
-        aria-label={ariaLabel || `Use ${meta.name} portfolio template`}
-        onClick={() => router.push(href)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            router.push(href);
-          }
-        }}
-      >
+      <article className={cardClasses}>
         {content}
+        <Link href={href} className={styles.cardLink} prefetch={false}
+          aria-label={ariaLabel || `Use ${meta.name} portfolio template`}>
+          {meta.name}
+        </Link>
       </article>
     );
   }

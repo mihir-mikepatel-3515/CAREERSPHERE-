@@ -1,7 +1,7 @@
 import { AIServiceError, normalizeAIError } from "./aiErrors";
 import { getDefaultProviderId, getProviderApiKey, isAvailable } from "./providerConfig";
 import { policy } from "./localPolicy";
-import { getProviderModels } from "./modelRegistry";
+import { getProviderModels, resolveProviderModel } from "./modelRegistry";
 import { generateWithProvider } from "./providerRegistry";
 import { enforceAIRateLimit, validateAIRequest } from "./requestValidator";
 import { recordAIUsage } from "./usageTracker";
@@ -55,17 +55,6 @@ const ALL_CLOUD_PROVIDERS = [
   "deepseek",
   "mistral",
 ];
-const CLOUD_DEFAULT_MODELS = {
-  gemini: "gemini-2.5-flash",
-  groq: "llama-3.3-70b-versatile",
-  openrouter: "openrouter/free",
-  openai: "gpt-4o-mini",
-  anthropic: "claude-3-5-haiku-latest",
-  xai: "grok-3-mini",
-  deepseek: "deepseek-chat",
-  mistral: "mistral-small-latest",
-};
-
 function splitIntoChunks(text, maxChars = 18000) {
   if (!text || text.length <= maxChars) return [text];
   const chunks = [];
@@ -107,18 +96,23 @@ export async function generateAI(input) {
     );
     preference = profile?.ai_preferences;
   }
-  const chosen =
+  let chosen =
     request.provider ||
     (isAvailable(preference?.provider) && preference.provider) ||
     getDefaultProviderId();
+  const requestedProvider = chosen;
+  let localCatalog;
+  if (chosen === "ollama" && settings.fallback && settings.routingMode !== "strict") {
+    localCatalog = isAvailable("ollama") && await getProviderModels("ollama", { compatibleOnly: true }).catch(() => []);
+    if (!localCatalog?.length) chosen = "rules";
+  }
   const profileText =
     request.feature === "profile-extract"
       ? request.messages.at(-1).content
       : "";
   const usage = { userId: request.userId, feature: request.feature };
   const started = Date.now();
-  let reason = chosen === "rules" ? "" : "not_configured";
-  const requestedProvider = chosen;
+  let reason = chosen !== requestedProvider ? "local_unavailable" : chosen === "rules" ? "" : "not_configured";
 
   if (ALL_CLOUD_PROVIDERS.includes(chosen)) {
     const orderedFallback = (settings.fallbackOrder || ALL_CLOUD_PROVIDERS).filter(
@@ -128,24 +122,17 @@ export async function generateAI(input) {
       settings.routingMode === "strict" || !settings.fallback
         ? [chosen]
         : [chosen, ...orderedFallback];
-    const candidates = pool.filter((id) => isAvailable(id) && Boolean(getProviderApiKey(id)));
+    const candidates = [...new Set(pool)].filter(id => isAvailable(id) && Boolean(getProviderApiKey(id)));
 
     for (const candidate of candidates) {
       cancelled(request.signal);
-      let model =
-        (candidate === chosen && request.model) ||
-        settings.modelOverrides?.[candidate] ||
-        CLOUD_DEFAULT_MODELS[candidate];
-      if (!model) {
-        const discovered = await getProviderModels(candidate, { compatibleOnly: true }).catch(() => []);
-        model = discovered[0]?.id || "";
-      }
-      if (!model) continue;
-      const deadline = AbortSignal.timeout(45000);
-      const signal = request.signal
-        ? AbortSignal.any([request.signal, deadline])
-        : deadline;
+      const attemptStart = Date.now();
+      let model = "auto";
       try {
+        const selected = candidate === chosen ? request.model || preference?.model : "";
+        model = await resolveProviderModel(candidate, selected, request.feature);
+        const deadline = AbortSignal.timeout(45000);
+        const signal = request.signal ? AbortSignal.any([request.signal, deadline]) : deadline;
         if (request.feature === "profile-extract") {
           const chunks = splitIntoChunks(profileText, 18000);
           const mergedProposals = [];
@@ -188,7 +175,7 @@ export async function generateAI(input) {
             model,
             status: "success",
             ...totalUsage,
-            durationMs: Date.now() - started,
+            durationMs: Date.now() - attemptStart,
           });
           return {
             text: JSON.stringify({ proposals: mergedProposals }),
@@ -213,7 +200,7 @@ export async function generateAI(input) {
           model,
           status: "success",
           ...response.usage,
-          durationMs: Date.now() - started,
+          durationMs: Date.now() - attemptStart,
         });
         return {
           ...response,
@@ -233,7 +220,8 @@ export async function generateAI(input) {
           model,
           status: "error",
           errorCategory: reason,
-          durationMs: Date.now() - started,
+          httpStatus: error.providerStatus,
+          durationMs: Date.now() - attemptStart,
         });
       }
     }
@@ -242,7 +230,7 @@ export async function generateAI(input) {
   if (isAvailable(chosen) && chosen === "ollama") {
     const requested = request.model || preference?.model || settings.model;
     try {
-      const available = await getProviderModels(chosen);
+      const available = localCatalog || await getProviderModels(chosen, { compatibleOnly: true });
       const models = [
         ...new Set([requested, settings.model, ...available.map((m) => m.id)]),
       ]
@@ -322,6 +310,9 @@ export async function generateAI(input) {
       );
   }
   cancelled(request.signal);
+  if (!isAvailable("rules") || (chosen!=="rules" && (!settings.fallback || settings.routingMode==="strict"))) {
+    throw new AIServiceError("The selected provider could not respond. Check provider settings or retry.", {code:reason||"provider_failed",status:503});
+  }
   const text = profileText
     ? JSON.stringify(extractFacts(profileText))
     : offline(request);

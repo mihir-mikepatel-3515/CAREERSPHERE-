@@ -1,4 +1,5 @@
 "use client";
+import {memberRequest} from "@/app/components/ai/memberRequest";
 
 import { useEffect, useState } from "react";
 import AIProviderPicker from "./AIProviderPicker";
@@ -28,8 +29,8 @@ export default function AIProviderSelector({
     async function loadProviders() {
       try {
         const [response, preferenceResponse] = await Promise.all([
-          fetch("/api/ai/providers", { cache: "no-store" }),
-          fetch("/api/ai/preferences", { cache: "no-store" }),
+          memberRequest("/api/ai/providers"),
+          memberRequest("/api/ai/preferences"),
         ]);
         const result = await response.json().catch(() => ({}));
         const preferenceResult = await preferenceResponse.json().catch(() => ({}));

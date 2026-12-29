@@ -1,3 +1,4 @@
+import { normalizeProposal, personalPaths } from "@/lib/approvalFields.mjs";
 
 import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
@@ -43,21 +44,7 @@ class CareerSphereError extends Error {
 
 
 const ALLOWED_PATHS = new Set([
-  "personalInfo.city", "personalInfo.state", "personalInfo.country", "personalInfo.countryCode",
-  "personalInfo.nationality", "personalInfo.gender",
-  "personalInfo.fullName",
-  "personalInfo.email",
-  "personalInfo.mobile",
-  "personalInfo.location",
-  "personalInfo.address",
-  "personalInfo.dateOfBirth",
-  "personalInfo.headline",
-  "personalInfo.linkedin",
-  "personalInfo.github",
-  "personalInfo.portfolio",
-  "personalInfo.website",
-  "professionalHeadline",
-  "professionalSummary",
+  ...personalPaths,
   "workExperience",
   "education",
   "technicalSkills",
@@ -142,6 +129,7 @@ personalInfo.state
 personalInfo.country
 personalInfo.location
 personalInfo.address
+personalInfo.postalCode
 personalInfo.dateOfBirth
 personalInfo.headline
 personalInfo.linkedin
@@ -175,7 +163,7 @@ supportingDocuments
 
 Use these exact data conventions from CareerSphere's profile forms:
 
-- personal information: one factual field per proposal. Allowed personal fields include fullName, email, mobile, countryCode, city, state, country, location, address, dateOfBirth, headline, linkedin, github, portfolio, and website.
+- personal information: one factual field per proposal. Allowed personal fields include fullName, email, mobile, countryCode, city, state, country, location, address, postalCode, dateOfBirth, headline, linkedin, github, portfolio, and website.
 - professionalHeadline: a concise headline only when supported by the text.
 - professionalSummary: a factual summary based only on supplied information.
 - workExperience: one object per separate job. Use company, jobTitle, employmentType, industry, location, startDate, endDate, isCurrent, responsibilities, achievements, technologies, salary, and salaryCurrency only when explicitly provided. Do not infer salary.
@@ -214,6 +202,7 @@ function cleanProposal(proposal) {
     return null;
   }
 
+  proposal = normalizeProposal(proposal);
   const allowedActions = new Set([
     "ADD",
     "UPDATE",
@@ -344,6 +333,7 @@ function cleanProposal(proposal) {
   }
 
   return {
+    fieldKey: proposal.path.split(".").at(-1),
     field: field.slice(0, 100),
     fieldLabel: fieldLabel.slice(0, 150),
     action,
@@ -628,10 +618,10 @@ function extractDocxText(buffer) {
 }
 
 export async function POST(request) {
-  const rateLimited = await enforceRateLimit(request, "profile-extract", { limit: 10, windowSeconds: 3600 });
+  const user = await getRequestSessionUser(request);
+  const rateLimited = await enforceRateLimit(request, "profile-extract", { userId: user?.id, limit: 10, windowSeconds: 3600 });
   if (rateLimited) return rateLimited;
   try {
-    const user = await getRequestSessionUser(request);
     if (!user) {
       return NextResponse.json(
         { success: false, message: "Please sign in to use profile extraction." },

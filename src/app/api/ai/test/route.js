@@ -4,14 +4,16 @@ import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { getProviderModels, resolveProviderModel } from "@/lib/server/ai/modelRegistry";
 import { getProviderConfig } from "@/lib/server/ai/providerConfig";
 import { generateWithProvider } from "@/lib/server/ai/providerRegistry";
-import { policy } from "@/lib/server/ai/localPolicy";
+import { recordAIUsage, saveTest, testHistory } from "@/lib/server/ai/usageTracker";
+import { isAvailable } from "@/lib/server/ai/providerConfig";
+import { offline } from "@/lib/server/ai/offline.mjs";
 import { getAdminSessionUser, getRequestSessionUser } from "@/lib/server/authStore";
 import { enforceAIReadRateLimit } from "@/lib/server/ai/requestValidator";
 
 export async function POST(request) {
-  const rateLimited = await enforceRateLimit(request, "ai-provider-test", { limit: 20, windowSeconds: 600 });
-  if (rateLimited) return rateLimited;
   const user = (await getAdminSessionUser(request)) || (await getRequestSessionUser(request));
+  const rateLimited = await enforceRateLimit(request, "ai-provider-test", { userId: user?.id, limit: 20, windowSeconds: 600 });
+  if (rateLimited) return rateLimited;
   if (!user || user.role !== "admin") {
     return NextResponse.json(
       { error: "Administrator access is required." },
@@ -33,7 +35,7 @@ export async function POST(request) {
   const providerId = typeof body?.provider === "string" ? body.provider : "";
   const mode = body?.mode === "inference" ? "inference" : "connection";
   const requestedModel = typeof body?.model === "string" ? body.model.trim() : "";
-  const allowPaidConfirm = Boolean(body?.allowPaidConfirm);
+
   const provider = getProviderConfig(providerId);
   if (!provider) {
     return NextResponse.json({ error: "Choose a supported AI provider." }, { status: 400 });
@@ -47,118 +49,64 @@ export async function POST(request) {
 
   const started = Date.now();
   const testedAt = new Date().toISOString();
+  const prev = testHistory()[providerId] || {};
+  let model = "auto";
+  function finish(fields, status = 200) {
+    const result = {
+      ...prev, testedAt, mode, durationMs: Date.now() - started,
+      success: status === 200, error: "", code: "", httpStatus: status,
+      inferenceVerified: false, model: "", replyPreview: "", usage: null, ...fields,
+    };
+    saveTest(providerId, result);
+    recordAIUsage({
+      provider: providerId, feature: "test-" + mode,
+      model: mode === "connection" ? "catalog" : model,
+      status: result.success ? "success" : "error", durationMs: result.durationMs,
+      httpStatus: status, errorCategory: result.code, ...fields.usage,
+    });
+    return NextResponse.json({ ...result, provider: provider.name }, { status });
+  }
 
   try {
     if (mode === "connection") {
       const models = await getProviderModels(providerId, { refresh: true });
-      const compatibleModels = models.filter((m) => m.compatible !== false && m.textGeneration !== false);
-      const prev = globalThis.__careerSphereAITests?.[providerId] || {};
-      const result = {
-        ...prev,
-        testedAt,
-        lastConnectedAt: testedAt,
-        lastSuccessAt: testedAt,
-        durationMs: Date.now() - started,
-        success: true,
-        status: "models_loaded",
+      return finish({
+        status: "models_loaded", lastConnectedAt: testedAt, lastSuccessAt: testedAt,
         availableModels: models.length,
-        compatibleModels: compatibleModels.length,
-        error: "",
-      };
-      globalThis.__careerSphereAITests = { ...(globalThis.__careerSphereAITests || {}), [providerId]: result };
-      return NextResponse.json({ success: true, mode, provider: provider.name, ...result });
-    }
-
-    // Real AI Response test (mode === "inference")
-    if (providerId === "rules") {
-      const prev = globalThis.__careerSphereAITests?.rules || {};
-      const result = {
-        ...prev,
-        testedAt,
-        lastConnectedAt: prev.lastConnectedAt || testedAt,
-        lastInferenceAt: testedAt,
-        lastSuccessAt: testedAt,
-        durationMs: Date.now() - started,
-        success: true,
-        inferenceVerified: true,
-        status: "inference_verified",
-        model: "templates",
-        replyPreview: "Offline deterministic rules ready.",
-        error: "",
-      };
-      globalThis.__careerSphereAITests = { ...(globalThis.__careerSphereAITests || {}), rules: result };
-      return NextResponse.json({
-        success: true,
-        mode,
-        provider: provider.name,
-        ...result,
+        compatibleModels: models.filter(m => m.compatible !== false && m.textGeneration !== false).length,
       });
     }
-
-    const settings = policy();
-    if (!provider.freeTierEligible && !allowPaidConfirm && !settings.allowPaid) {
-      return NextResponse.json(
-        {
-          error: `${provider.name} is a paid API. Confirm billable test or enable paid usage before running an inference test.`,
-          code: "paid_confirmation_required",
-        },
-        { status: 403 }
-      );
+    if (!isAvailable(providerId)) {
+      return NextResponse.json({ error: "Provider unavailable under the current configuration.", code: "policy_blocked" }, {status:403});
     }
-
-    const activeModel = await resolveProviderModel(providerId, requestedModel, "admin-test");
-    const reply = await generateWithProvider(providerId, {
-      model: activeModel,
-      system: "Respond concisely.",
-      messages: [{ role: "user", content: "Reply with the single word READY." }],
-      maxOutputTokens: 16,
-      signal: request.signal,
+    model = await resolveProviderModel(providerId, requestedModel, "admin-test");
+    const rules = providerId === "rules";
+    const reply = rules
+      ? { text: offline({feature:"resume-assist",messages:[{content:JSON.stringify({summary:"i test software"})}]}) }
+      : await generateWithProvider(providerId, {
+          model, system: "Answer with the requested word only.",
+          messages: [{ role: "user", content: "Reply with OK" }],
+          maxOutputTokens: 20, signal: request.signal,
+        });
+    if (!reply.text?.trim()) throw new AIServiceError("No usable text returned.", {code:"empty_response",status:502});
+    if (!rules && !/^["'*\s]*ok[.!'"*\s]*$/i.test(reply.text)) {
+      throw new AIServiceError("The response did not match the requested OK.", {code:"unexpected_response",status:502});
+    }
+    return finish({
+      status: rules ? "rules_ready" : "inference_verified", lastInferenceAt: testedAt,
+      lastSuccessAt: testedAt, inferenceVerified: !rules, model,
+      replyPreview: rules ? "Local formatting verified" : "OK",
+      usage: reply.usage ? { inputTokens: reply.usage.inputTokens, outputTokens: reply.usage.outputTokens } : null,
     });
-
-    const prev = globalThis.__careerSphereAITests?.[providerId] || {};
-    const result = {
-      ...prev,
-      testedAt,
-      lastInferenceAt: testedAt,
-      lastSuccessAt: testedAt,
-      durationMs: Date.now() - started,
-      success: true,
-      inferenceVerified: true,
-      status: "inference_verified",
-      model: activeModel,
-      replyPreview: String(reply.text || "").slice(0, 80),
-      usage: reply.usage || null,
-      error: "",
-    };
-    globalThis.__careerSphereAITests = { ...(globalThis.__careerSphereAITests || {}), [providerId]: result };
-    return NextResponse.json({ success: true, mode, provider: provider.name, ...result });
   } catch (error) {
-    const code = error instanceof AIServiceError ? error.code : "connection_failed";
-    const statusLabel =
-      code === "authentication"
-        ? "auth_failed"
-        : code === "unsupported_model" || code === "no_models"
-          ? "model_unavailable"
-          : code === "rate_limit"
-            ? "rate_limited"
-            : code === "billing"
-              ? "quota_exhausted"
-              : "connection_failed";
-    const message = error instanceof AIServiceError ? error.message : "The provider test failed.";
-    const prev = globalThis.__careerSphereAITests?.[providerId] || {};
-    const result = {
-      ...prev,
-      testedAt,
-      durationMs: Date.now() - started,
-      success: false,
-      status: statusLabel,
-      code,
-      error: message,
-    };
-    globalThis.__careerSphereAITests = { ...(globalThis.__careerSphereAITests || {}), [providerId]: result };
-    return NextResponse.json(
-      { error: message, code, testedAt, mode },
-      { status: error instanceof AIServiceError ? error.status : 503 }
-    );
+    const known = error instanceof AIServiceError;
+    const status = known ? error.providerStatus || error.status : 503;
+    const code = error.providerStatus === 400 && mode === "connection" ? "invalid_request"
+      : known ? error.code : "connection_failed";
+    return finish({
+      code, status: code === "policy_blocked" ? code : mode === "connection" ? "connection_failed" : "inference_failed",
+      error: known ? error.diagnostic || ("HTTP " + status + " · " + error.message) : "Provider unavailable. Retry shortly.",
+      ...(mode === "connection" ? {availableModels:0,compatibleModels:0} : {model,lastInferenceAt:testedAt}),
+    }, status);
   }
 }

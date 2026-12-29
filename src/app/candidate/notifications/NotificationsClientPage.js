@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext } from "react";
+import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import {
   Bell,
@@ -11,10 +11,11 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { NotificationsContext } from "@/app/components/dashboard/useWorkspaceNotifications";
+import { useWorkspaceNotifications } from "@/app/components/dashboard/useWorkspaceNotifications";
 
 export default function NotificationsPage() {
-  const { items, readIds, loaded, unreadCount, markAllRead, markOneRead } = useContext(NotificationsContext);
+  const { currentUser } = useAuth();
+  const { items, readIds, loaded, unreadCount, markAllRead, markOneRead } = useWorkspaceNotifications("/candidate/notifications", currentUser?.id);
 
   if (!loaded) {
     return <div className="cs-page">Loading notifications...</div>;
@@ -40,6 +41,7 @@ export default function NotificationsPage() {
           return (
             <article
               key={item.id}
+              style={{ flexWrap: "wrap", overflowWrap: "anywhere" }}
               className={`cs-notif-item ${isRead ? "is-read" : "is-unread"}`}
             >
               <div className="cs-notif-icon">
@@ -59,7 +61,7 @@ export default function NotificationsPage() {
                 <p>{item.detail}</p>
               </div>
 
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 {!isRead && (
                   <button
                     type="button"

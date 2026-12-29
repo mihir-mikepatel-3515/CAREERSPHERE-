@@ -237,3 +237,7 @@
     transition: none;
   }
 }
+.tourPopover {max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;}
+@media(max-width:640px){
+ .tourPopover {top:auto!important;bottom:12px;max-height:42dvh;transition:none;}
+}

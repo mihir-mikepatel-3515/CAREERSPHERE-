@@ -76,6 +76,12 @@ function LazySheet({ design, profile }) {
   );
 }
 
+const featuredResumes = new Set([
+  "classic-professional", "traditional", "ats-essential", "clean",
+  "two-column-ats", "minimal", "creative", "executive",
+  "modern-professional", "harvard-classic", "graduate", "technical",
+]);
+
 export function Gallery({
   type,
   choose,
@@ -85,15 +91,28 @@ export function Gallery({
   libraryMode = false,
 }) {
   const [previewIdx, setPreviewIdx] = useState(-1);
+  const [showLibrary, setShowLibrary] = useState(false);
   const [filter, setFilter] = useState("All");
   const [colors, setColors] = useState({});
   const { hiddenTemplates = [] } = useWebsite();
 
   const active = designs.filter((d) => !hiddenTemplates.includes(d.id) && (!type || type === d.type));
+  const compactLibrary = libraryMode && type === "resume" && active.length > 12;
+  const featured = compactLibrary && !showLibrary
+    ? active.filter(d => featuredResumes.has(d.id))
+    : active;
+  if (featured !== active) {
+    for (const design of active) {
+      if (featured.length >= 12) break;
+      if (!featured.includes(design)) featured.push(design);
+    }
+    const current = active.find(d => d.id === selected);
+    if (current && !featured.includes(current)) featured[featured.length - 1] = current;
+  }
   const options = small
     ? [...active.filter((d) => d.type === "resume").slice(0, 4), ...active.filter((d) => d.type === "cv").slice(0, 2)]
     : libraryMode
-      ? active
+      ? featured
       : active.filter((d) => matchesStyleFilter(d, filter));
 
   return (
@@ -222,6 +241,12 @@ export function Gallery({
           </button>
         )}
       </div>
+
+      {compactLibrary && !showLibrary && (
+        <button type="button" className={s.line} onClick={() => setShowLibrary(true)}>
+          Show all resume templates
+        </button>
+      )}
 
       {previewIdx >= 0 && options[previewIdx] && (
         <TemplatePreviewModal
@@ -440,13 +465,13 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                     </button>
                     <div className={v.showcaseCardMeta}>
                       <strong>{d.name}</strong>
-                      <span>{d.category} · {d.twoColumn ? "Double column" : "ATS-Friendly"}</span>
+
                     </div>
                   </article>
                 ))}
               </div>
               <Link className={v.sectionCta} href="/templates">
-                Browse All Resume &amp; CV Templates →
+                Browse All Resume Templates →
               </Link>
               {homePreview && (
                 <Preview design={homePreview} profile={sample} close={() => setHomePreview(null)} />
@@ -477,10 +502,7 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                       href={`/candidate/portfolio?template=${encodeURIComponent(tpl.id)}`}
                       ariaLabel={`Use ${tpl.name} portfolio template`}
                     />
-                    <div className={v.showcaseCardMeta}>
-                      <strong>{tpl.name}</strong>
-                      <span>{tpl.category || "Portfolio"}</span>
-                    </div>
+
                   </div>
                 ))}
               </div>

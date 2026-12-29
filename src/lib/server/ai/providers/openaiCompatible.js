@@ -1,3 +1,4 @@
+import { freeTextModels } from "../costGuard.mjs";
 import { AIServiceError } from "../aiErrors.js";
 import {
   fetchProviderJson,
@@ -32,7 +33,8 @@ export async function listModels(provider, apiKey) {
     seen.add(id);
 
     const nonText =
-      NON_CHAT_MODEL.test(id) ||
+      NON_CHAT_MODEL.test(id) || item.active === false || /guard|orpheus|toolcall|rerank/i.test(id) ||
+      (Array.isArray(item.architecture?.output_modalities) && !item.architecture.output_modalities.includes("text")) ||
       item.capabilities?.completion_chat === false ||
       (Array.isArray(item.output_modalities) && !item.output_modalities.includes("text"));
     const compatible = !nonText;
@@ -41,7 +43,7 @@ export async function listModels(provider, apiKey) {
       provider.id === "openrouter"
         ? isOpenRouterFree(item)
         : provider.id === "groq"
-          ? true
+          ? freeTextModels.groq.includes(id)
           : false;
 
     const pricing =
@@ -103,6 +105,8 @@ export async function generate(provider, apiKey, {
         model,
         messages: normalizeChatMessages(system, messages),
         max_tokens: maxOutputTokens,
+        ...(provider.id === "openrouter" && maxOutputTokens <= 20 ? { reasoning: { enabled: false } } : {}),
+        ...(provider.id === "groq" && model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low" } : {}),
         ...(responseFormat === "json" ? { response_format: { type: "json_object" } } : {}),
       }),
     }

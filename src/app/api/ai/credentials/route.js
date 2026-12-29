@@ -1,3 +1,4 @@
+import { saveTest } from "@/lib/server/ai/usageTracker";
 import { NextResponse } from "next/server";
 import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -52,15 +53,16 @@ function upsertEnvLocal(updates) {
 }
 
 async function requireAdmin(request) {
+  const user =
+    (await getAdminSessionUser(request)) ||
+    (await getRequestSessionUser(request));
   const rateLimited = await enforceRateLimit(request, "ai-credentials", {
+    userId: user?.id,
     limit: 20,
     windowSeconds: 600,
   });
   if (rateLimited) return { errorResponse: rateLimited };
 
-  const user =
-    (await getAdminSessionUser(request)) ||
-    (await getRequestSessionUser(request));
   if (!user || user.role !== "admin") {
     return {
       errorResponse: NextResponse.json(
@@ -122,6 +124,13 @@ export async function PUT(request) {
       delete process.env[key];
     }
   }
+  const verification = "CAREERSPHERE_VERIFIED_FREE_ACCOUNTS";
+  const verified = (process.env[verification] || "").split(",").map(value => value.trim());
+  const recheckTier = verified.includes(providerId) && prevEnv[provider.envKey] !== apiKey;
+  if (recheckTier) {
+    prevEnv[verification] = process.env[verification];
+    process.env[verification] = verified.filter(id => id !== providerId).join(",");
+  }
   process.env[provider.envKey] = apiKey;
 
   const started = Date.now();
@@ -137,6 +146,7 @@ export async function PUT(request) {
     for (const key of aliases) {
       if (key !== provider.envKey) envUpdates[key] = null;
     }
+    if (recheckTier) envUpdates[verification] = process.env[verification];
     upsertEnvLocal(envUpdates);
 
     const testResult = {
@@ -151,10 +161,7 @@ export async function PUT(request) {
       compatibleModels: compatibleModels.length,
       error: "",
     };
-    globalThis.__careerSphereAITests = {
-      ...(globalThis.__careerSphereAITests || {}),
-      [providerId]: testResult,
-    };
+    saveTest(providerId, testResult);
 
     return NextResponse.json(
       {
@@ -181,9 +188,9 @@ export async function PUT(request) {
 
     const message =
       error instanceof AIServiceError
-        ? error.message
+        ? error.diagnostic || error.message
         : `Could not verify ${provider.name} credentials.`;
-    const status = error instanceof AIServiceError ? error.status : 502;
+    const status = error instanceof AIServiceError ? error.providerStatus || error.status : 502;
     return NextResponse.json(
       { error: message, code: error?.code || "verification_failed" },
       { status, headers: { "Cache-Control": "private, no-store" } }
@@ -224,6 +231,7 @@ export async function DELETE(request) {
   upsertEnvLocal(envUpdates);
 
   globalThis.__careerSphereAIModelCache?.delete(providerId);
+  saveTest(providerId, null);
   if (globalThis.__careerSphereAITests) {
     delete globalThis.__careerSphereAITests[providerId];
   }

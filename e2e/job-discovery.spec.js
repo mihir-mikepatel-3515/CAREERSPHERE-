@@ -10,6 +10,11 @@ test("Gujarat, manual city, radius and statewide reset", async ({ page, context,
   const button=name=>page.getByRole("button",{name,exact:true}).first();
   const cards=page.locator('main div[role="button"][tabindex="0"]');
   const radius=page.getByLabel("Search radius");
+  for (const [label, host] of [["Naukri", "www.naukri.com"], ["Upwork", "www.upwork.com"], ["Freelancer", "www.freelancer.com"]]) {
+    const link = page.getByRole("link", { name: "Search " + label, exact: true });
+    await expect(link).toHaveAttribute("rel", /noopener/);
+    expect(new URL(await link.getAttribute("href")).origin).toBe("https://" + host);
+  }
   await expect(button("Gujarat")).toHaveAttribute("aria-pressed","true");
   await expect(radius).toHaveCount(0);
   await expect(cards.first()).toContainText("Gujarat",{timeout:15000});

@@ -1,4 +1,6 @@
 "use client";
+import { useCallback } from "react";
+import {memberRequest} from "@/app/components/ai/memberRequest";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -34,7 +36,8 @@ import {
 import { getCurrentMember } from "@/lib/memberAuth";
 import { latestProfileState } from "@/lib/supabase/userDataSync";
 import ProposalCard, { issueFor } from "./ProposalCard";
-import DataApprovalModal from "./DataApprovalModal";
+import DataApprovalModal, { buildInitialItem } from "./DataApprovalModal";
+import { normalizeProposal } from "@/lib/approvalFields.mjs";
 import s from "./Focus.module.css";
 
 const MAX_WORDS = 5000;
@@ -72,14 +75,15 @@ export const ReviewContext = createContext(null);
 
 export default function DashboardChat({
   onProfileUpdated,
-  returning,
+  onLoginState,
   reviewing = false,
   embedded = false,
   sectionRef,
 }) {
   const [proposals, setProposals] = useContext(ReviewContext);
   const saving = useRef(false);
-  const valid = proposals.filter((item) => !issueFor(item));
+  const valid = proposals.filter((item) => !item.saved && !issueFor(item));
+  const pendingReview = !embedded && !reviewing && proposals.some(item => item._uiKey && !item.saved);
 
   const [input, setInput] = useState("");
   const [agent, setAgent] = useState("");
@@ -111,10 +115,16 @@ export default function DashboardChat({
   const overLimit = words > MAX_WORDS;
   const wordTone = words >= MAX_WORDS ? "red" : words >= 4500 ? "amber" : "normal";
 
-  async function loadApproved() {
-    await latestProfileState(getCurrentMember()?.id);
+  const loadStored=useCallback(async()=>{
+    let profile;
+    await latestProfileState(getCurrentMember()?.id, value => { profile = value; });
+    return profile;
+  },[]);
+  const loadApproved=useCallback(async()=>{
+    const returning=await latestProfileState(getCurrentMember()?.id);
+    onLoginState?.(returning);
     return getProfileData();
-  }
+  },[onLoginState]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "upload") {
@@ -125,7 +135,7 @@ export default function DashboardChat({
         loadApproved().catch(() => setError("Could not refresh your profile. Please reconnect."))
       );
     }
-    fetch("/api/ai/providers", { cache: "no-store" })
+    memberRequest("/api/ai/providers")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!Array.isArray(data?.providers)) return;
@@ -153,7 +163,7 @@ export default function DashboardChat({
         }
       })
       .catch(() => {});
-  }, [reviewing]);
+  }, [reviewing,loadApproved]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -188,7 +198,7 @@ export default function DashboardChat({
   }, []);
 
   function applyDiffResult(rawProposals, profile, hadExplicitInput = true) {
-    const candidates = filterAndClassifyProposals(rawProposals, profile);
+    const candidates = filterAndClassifyProposals(rawProposals.map(normalizeProposal), profile);
     const classified = candidates.flatMap((item) => {
       if (item.action === "DELETE" || item.action === "REORDER") return [item];
       const preview = createProfileProposals([item], "AI_TEXT", true).added?.[0];
@@ -197,6 +207,7 @@ export default function DashboardChat({
         {
           ...item,
           path: preview.path,
+          fieldKey: preview.fieldKey,
           section: preview.section,
           recordId: preview.recordId,
           action: preview.action,
@@ -206,7 +217,9 @@ export default function DashboardChat({
       ];
     });
     if (classified.length > 0) {
-      setProposals(classified.map((p, idx) => ({ ...p, _uid: `${Date.now()}-${idx}`, selected: true })));
+      const session = crypto.randomUUID();
+      const batch = classified.map((p, idx) => ({ ...p, _uid: session + "-" + idx, selected: true }));
+      setProposals(embedded || reviewing ? batch : batch.map(buildInitialItem));
       if (!reviewing) {
         setModalError("");
         setModalOpen(true);
@@ -263,6 +276,7 @@ export default function DashboardChat({
 
   async function submitText(event) {
     event?.preventDefault();
+    if (pendingReview) return setModalOpen(true);
     const text = input.trim();
     const files = attachedFiles;
     if ((!text && files.length === 0) || loading || overLimit) return;
@@ -542,7 +556,7 @@ export default function DashboardChat({
     setEditValue("");
   }
 
-  async function saveApprovedList(list) {
+  async function saveApprovedList(list, reportFailure) {
     const validItems = list.filter((item) => !issueFor(item));
     if (!validItems.length) {
       setModalError("Select at least one valid item to save.");
@@ -582,15 +596,24 @@ export default function DashboardChat({
         }
       }
 
-      if (regular.length) currentProfile = prepareApprovedProfile(currentProfile, regular);
+      if (regular.length) {
+        const changes = createProfileProposals(regular, "AI_TEXT", true, currentProfile);
+        // An earlier write may have reached the server even if its response was lost.
+        if (changes.success) currentProfile = prepareApprovedProfile(currentProfile, regular);
+        else if (!changes.unchanged) throw new Error(changes.message);
+        else if (!directChanges) {
+          onProfileUpdated?.(before, currentProfile);
+          return true;
+        }
+      }
       if (!regular.length && !directChanges) throw new Error("Clarify these suggestions before approving.");
       await commitApprovedProfile(currentProfile);
       onProfileUpdated?.(before, currentProfile);
       return true;
     } catch (err) {
       const msg = err?.message || "Unable to save approved profile updates.";
-      setModalError(msg);
-      setError(msg);
+      if (reportFailure) reportFailure(msg);
+      else setError(msg);
       return false;
     } finally {
       saving.current = false;
@@ -598,42 +621,26 @@ export default function DashboardChat({
     }
   }
 
-  async function handleApproveModalOne(item) {
-    if (loading || saving.current) return false;
-    const ok = await saveApprovedList([item]);
+  async function approveSession(batch) {
+    if (saving.current || loading) return false;
+    const keys = new Set(batch.map(item => item._uiKey));
+    const eligible = proposals.filter(item => keys.has(item._uiKey) && !item.saved && item.selected && !issueFor(item));
+    if (!eligible.length) return false;
+    let failure = "";
+    const ok = await saveApprovedList(eligible, message => { failure = message; });
+    const attempted = new Set(eligible.map(item => item._uiKey));
+    setProposals(previous => previous.map(item => {
+      if (item.saved || !attempted.has(item._uiKey)) return item;
+      return ok
+        ? { ...item, saved: true, selected: false, saveError: "" }
+        : { ...item, saveError: failure || "Could not save this change. Please retry." };
+    }));
     if (ok) {
-      setProposals((prev) =>
-        prev.map((p) => (p._uid === item._uid ? { ...p, ...item, saved: true, selected: false } : p))
-      );
-    }
-    return ok;
-  }
-
-  async function handleApproveModalAll(eligibleList, keepOpen = false) {
-    if (loading || saving.current) return [];
-    const ok = await saveApprovedList(eligibleList);
-    if (!ok) return [];
-
-    const savedSet = new Set(eligibleList.map((i) => i._uid));
-    const nextProposals = proposals.map((p) =>
-      savedSet.has(p._uid) ? { ...p, saved: true, selected: false } : p
-    );
-    const hasRemainingIncomplete = nextProposals.some(
-      (p) => !p.saved && Boolean(issueFor(p))
-    );
-
-    if (!keepOpen && !hasRemainingIncomplete) {
-      setProposals([]);
-      setModalOpen(false);
       setInput("");
       setAttachedFiles([]);
-      setError("");
       setSavedNotice("Your Master Profile has been updated successfully.");
-      return eligibleList.map((i) => i._uid);
     }
-
-    setProposals(nextProposals);
-    return eligibleList.map((i) => i._uid);
+    return ok;
   }
 
   async function applyProposals(list) {
@@ -666,16 +673,10 @@ export default function DashboardChat({
     setEditingIdx(-1);
   }
 
-  function handleModalCancel(hadSaved = false) {
-    setProposals([]);
+  function handleModalCancel() {
     setModalOpen(false);
     setModalError("");
-    setInput("");
-    setAttachedFiles([]);
     setError("");
-    if (hadSaved) {
-      setSavedNotice("Saved items were kept in your Master Profile.");
-    }
   }
 
   const isReviewMode = reviewing || (embedded && proposals.length > 0);
@@ -714,7 +715,7 @@ export default function DashboardChat({
         </div>
       )}
 
-      {reviewing && proposals.length > 0 && (
+      {isReviewMode && proposals.length > 0 && (
         <div
           inert={loading}
           aria-label="Review extracted information"
@@ -812,14 +813,19 @@ export default function DashboardChat({
         </div>
       )}
 
-      {savedNotice && (
+      {!modalOpen && !embedded && !reviewing && proposals.some(item => item._uiKey) && (
+        <button type="button" className={s.line} onClick={() => setModalOpen(true)}>
+          {pendingReview ? "Resume review" : "View approval summary"}
+        </button>
+      )}
+      {savedNotice && !modalOpen && (
         <div
           className="auth-message is-success"
           role="status"
           style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}
         >
           <span>{savedNotice}</span>
-          {!embedded && (
+          {!embedded && !proposals.some(item => item._uiKey) && (
             <span style={{ display: "flex", gap: 10 }}>
               <Link href="/candidate/resume">Open Resume Builder →</Link>
             </span>
@@ -951,8 +957,8 @@ export default function DashboardChat({
                   type="submit"
                   data-composer-btn="true"
                   className={s.extractBtn}
-                  title="Extract Information"
-                  aria-label="Extract Information"
+                  title="Extract &amp; Review"
+                  aria-label="Extract &amp; Review"
                   disabled={loading || overLimit || (!input.trim() && attachedFiles.length === 0)}
                 >
                   {loading ? (
@@ -1004,14 +1010,14 @@ export default function DashboardChat({
         </form>
       )}
 
-      {modalOpen && !reviewing && (
+      {modalOpen && !reviewing && !embedded && (
         <DataApprovalModal
-          key={proposals.map((p) => p._uid).join(",")}
           proposals={proposals}
           saving={loading}
           error={modalError}
-          onApproveOne={handleApproveModalOne}
-          onApproveAll={handleApproveModalAll}
+          setItems={setProposals}
+          onApprove={approveSession}
+          loadApproved={loadStored}
           onCancel={handleModalCancel}
         />
       )}

@@ -676,9 +676,9 @@ export default function PortfolioPage() {
 
   if (!ready) {
     return (
-      <main className={pf.page}>
+      <div className={pf.page}>
         <p className={pf.countBadge}>Loading Online Portfolio...</p>
-      </main>
+      </div>
     );
   }
 
@@ -954,7 +954,7 @@ export default function PortfolioPage() {
   // ========================================================================
   if (view === "overview" || !activePortfolioId) {
     return (
-      <main className={pf.page}>
+      <div className={pf.page}>
         <header className={pf.header}>
           <div className={pf.headerCopy}>
             <h1>Online Portfolio</h1>
@@ -1271,7 +1271,7 @@ export default function PortfolioPage() {
         {previewModalEl}
         {publishedModalEl}
         {photoRecoveryModalEl}
-      </main>
+      </div>
     );
   }
 
@@ -1284,7 +1284,7 @@ export default function PortfolioPage() {
   const saving = saveStatus === "saving";
 
   return (
-    <main className={pf.editorShell}>
+    <div className={pf.editorShell}>
       {/* Area 1: Single Back Action (Workspace shell provides the single Dashboard / Online Portfolio breadcrumb) */}
       <div className={pf.breadcrumb}>
         <button
@@ -1624,6 +1624,6 @@ export default function PortfolioPage() {
       {previewModalEl}
       {publishedModalEl}
       {photoRecoveryModalEl}
-    </main>
+    </div>
   );
 }

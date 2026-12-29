@@ -1,0 +1,37 @@
+// A service offering a free tier does not identify the billing tier of a key.
+export function permitsGeneration(provider, model, settings, env=process.env) {
+  if (settings.disabledProviders?.includes(provider)) return false;
+  if (provider==="rules") return true;
+  if (provider==="ollama") return Boolean(settings.enabled);
+  if (settings.routingMode==="local") return false;
+  if (settings.allowPaid && !settings.freeOnly && settings.routingMode!=="free-only") return true;
+  if (provider==="openrouter") return model==="openrouter/free" || /^[\w./-]+:free$/.test(model);
+  if (provider==="groq" || provider==="gemini") {
+    const verified=env.CAREERSPHERE_VERIFIED_FREE_ACCOUNTS?.split(",").map(id=>id.trim()) || [];
+    return verified.includes(provider);
+  }
+  return false;
+}
+
+export const freeTextModels = {
+  gemini: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  groq: ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+};
+
+export function paidEnabled(settings) {
+  return settings.allowPaid && !settings.freeOnly && !["local", "free-only"].includes(settings.routingMode);
+}
+
+export function eligibleModel(provider, model, settings, env = process.env) {
+  if (!model?.id || model.compatible === false || model.textGeneration === false) return false;
+  if (!permitsGeneration(provider, model.id, settings, env)) return false;
+  if (!paidEnabled(settings) && freeTextModels[provider]) return freeTextModels[provider].includes(model.id);
+  return true;
+}
+
+export function automaticModel(provider, models, settings, env = process.env) {
+  const candidates = models.filter(m => eligibleModel(provider, m, settings, env) &&
+    !/(?:preview|experimental|deprecated|prompt-guard|safeguard|:latest|[-.]exp(?:-|$))/i.test(m.id));
+  const preferred = provider === "openrouter" ? ["openrouter/free"] : freeTextModels[provider] || [];
+  return preferred.find(id => candidates.some(m => m.id === id)) || candidates[0]?.id;
+}

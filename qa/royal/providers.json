@@ -1,0 +1,125 @@
+[
+  {
+    "id": "ollama",
+    "connection": {
+      "status": 503,
+      "code": "connection_failed",
+      "usable": false
+    },
+    "inference": {
+      "status": 503,
+      "code": "connection_failed",
+      "usable": false
+    }
+  },
+  {
+    "id": "rules",
+    "connection": {
+      "status": 200,
+      "code": "models_loaded",
+      "models": 1,
+      "compatible": 1,
+      "ms": 1,
+      "usable": false
+    },
+    "inference": {
+      "status": 200,
+      "code": "rules_ready",
+      "models": 1,
+      "compatible": 1,
+      "ms": 0,
+      "model": "templates",
+      "usable": true
+    }
+  },
+  {
+    "id": "openai",
+    "connection": {
+      "status": 200,
+      "code": "models_loaded",
+      "models": 95,
+      "compatible": 51,
+      "ms": 950,
+      "usable": false
+    }
+  },
+  {
+    "id": "anthropic",
+    "connection": {
+      "status": 200,
+      "code": "models_loaded",
+      "models": 15,
+      "compatible": 15,
+      "ms": 421,
+      "usable": false
+    }
+  },
+  {
+    "id": "gemini",
+    "connection": {
+      "status": 200,
+      "code": "models_loaded",
+      "models": 75,
+      "compatible": 49,
+      "ms": 187,
+      "usable": false
+    }
+  },
+  {
+    "id": "openrouter",
+    "connection": {
+      "status": 200,
+      "code": "models_loaded",
+      "models": 456,
+      "compatible": 448,
+      "ms": 917,
+      "usable": false
+    },
+    "inference": {
+      "status": 502,
+      "code": "empty_response",
+      "usable": false
+    }
+  },
+  {
+    "id": "groq",
+    "connection": {
+      "status": 200,
+      "code": "models_loaded",
+      "models": 11,
+      "compatible": 7,
+      "ms": 328,
+      "usable": false
+    }
+  },
+  {
+    "id": "xai",
+    "connection": {
+      "status": 400,
+      "code": "unsupported_model",
+      "usable": false
+    }
+  },
+  {
+    "id": "deepseek",
+    "connection": {
+      "status": 200,
+      "code": "models_loaded",
+      "models": 2,
+      "compatible": 2,
+      "ms": 315,
+      "usable": false
+    }
+  },
+  {
+    "id": "mistral",
+    "connection": {
+      "status": 200,
+      "code": "models_loaded",
+      "models": 55,
+      "compatible": 25,
+      "ms": 395,
+      "usable": false
+    }
+  }
+]

@@ -113,7 +113,7 @@ export default function AIHubPanel() {
     }
   }
 
-  async function runProviderConnection(providerId, refresh = true) {
+  async function runProviderConnection(providerId) {
     setLoadingAction(`conn:${providerId}`);
     setActionMessages((cur) => ({ ...cur, [providerId]: null }));
     try {
@@ -126,7 +126,7 @@ export default function AIHubPanel() {
       if (!res.ok) throw new Error(result.error || "Connection test failed.");
 
       const mRes = await fetch(
-        `/api/ai/models?provider=${encodeURIComponent(providerId)}${refresh ? "&refresh=1" : ""}`,
+        `/api/ai/models?provider=${encodeURIComponent(providerId)}`,
         { cache: "no-store" }
       );
       const mJson = await mRes.json().catch(() => ({}));
@@ -141,29 +141,20 @@ export default function AIHubPanel() {
           testedAt: result.testedAt,
         },
       }));
-      await loadHub();
     } catch (err) {
       setActionMessages((cur) => ({
         ...cur,
         [providerId]: { success: false, text: err.message },
       }));
     } finally {
+      await loadHub();
       setLoadingAction("");
     }
   }
 
   async function runProviderInference(provider) {
     const providerId = provider.id;
-    const isPaid = !provider.freeTierEligible && providerId !== "rules" && providerId !== "ollama";
-    let allowPaidConfirm = false;
-    if (isPaid && !routing?.settings?.allowPaid) {
-      const ok = window.confirm(
-        `${provider.name} is a paid API. Send a minimal synthetic prompt ("Reply with the single word READY.") with max 16 output tokens?`
-      );
-      if (!ok) return;
-      allowPaidConfirm = true;
-    }
-
+    if (!provider.configured) return;
     setLoadingAction(`inf:${providerId}`);
     try {
       const selectedModel =
@@ -177,7 +168,6 @@ export default function AIHubPanel() {
           provider: providerId,
           mode: "inference",
           model: selectedModel,
-          allowPaidConfirm,
         }),
       });
       const result = await res.json().catch(() => ({}));
@@ -191,13 +181,13 @@ export default function AIHubPanel() {
           testedAt: result.testedAt,
         },
       }));
-      await loadHub();
     } catch (err) {
       setActionMessages((cur) => ({
         ...cur,
         [providerId]: { success: false, text: err.message },
       }));
     } finally {
+      await loadHub();
       setLoadingAction("");
     }
   }
@@ -232,7 +222,7 @@ export default function AIHubPanel() {
         const result = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(result.error || "Connection test failed.");
         const mRes = await fetch(
-          `/api/ai/models?provider=${encodeURIComponent(p.id)}&refresh=1`,
+          `/api/ai/models?provider=${encodeURIComponent(p.id)}`,
           { cache: "no-store" }
         );
         const mJson = await mRes.json().catch(() => ({}));
@@ -266,9 +256,8 @@ export default function AIHubPanel() {
   async function verifyAllEligible() {
     setLoadingAction("bulk:inf");
     setBulkSummary("");
-    const allowPaid = Boolean(routing?.settings?.allowPaid);
     const targets = providers.filter(
-      (p) => p.hasCredential && p.enabled && (p.freeTierEligible || allowPaid || p.id === "rules" || p.id === "ollama")
+      (p) => p.configured && p.enabled
     );
     const skipped = providers.length - targets.length;
     let okCount = 0;
@@ -286,7 +275,6 @@ export default function AIHubPanel() {
             provider: p.id,
             mode: "inference",
             model: selectedModel,
-            allowPaidConfirm: allowPaid,
           }),
         });
         const result = await res.json().catch(() => ({}));
@@ -381,7 +369,6 @@ export default function AIHubPanel() {
         ...cur,
         [provider.id]: { success: true, text: `${provider.credentialVariable} removed.` },
       }));
-      await loadHub();
     } catch (err) {
       setActionMessages((cur) => ({
         ...cur,
@@ -422,6 +409,18 @@ export default function AIHubPanel() {
       return { label: "Disabled", bg: "rgba(100,116,139,0.14)", color: "var(--text-muted)" };
     }
     const st = provider.lastTest?.status;
+    const localStatus = {bg:"var(--accent-tint)",color:"var(--text-secondary)"};
+    if(provider.id==="rules")return {...localStatus,label:"Local rules · no AI"};
+    if(provider.lastTest?.code==="timeout")return {...localStatus,label:"Timed out"};
+    if(provider.id==="ollama" && st==="connection_failed")return {...localStatus,label:"Ollama unavailable"};
+    if(provider.id==="ollama" && st==="models_loaded" && !provider.lastTest.availableModels)return {...localStatus,label:"No model installed"};
+    if(st==="inference_failed")return {...localStatus,label:"Inference Failed",color:"var(--danger)"};
+    if(st==="connection_failed")return {...localStatus,label:"Connection Failed",color:"var(--danger)"};
+    if(provider.id==="ollama" && !provider.configured)return {...localStatus,label:"Ollama unavailable"};
+    if(provider.id!=="ollama" && routing?.settings?.routingMode==="local")return {...localStatus,label:"Local only"};
+    if(!provider.configured && !provider.freeTierEligible)return {...localStatus,label:"Blocked by Free-Only Policy"};
+    if(!provider.configured)return {...localStatus,label:"Confirm free account"};
+    if(st==="policy_blocked")return {...localStatus,label:"Model blocked by policy"};
     if (st === "auth_failed") {
       return { label: "Authentication Failed", bg: "rgba(220,38,38,0.12)", color: "var(--danger)" };
     }
@@ -433,9 +432,6 @@ export default function AIHubPanel() {
     }
     if (st === "quota_exhausted" || st === "billing") {
       return { label: "Quota Exhausted", bg: "rgba(220,38,38,0.12)", color: "var(--danger)" };
-    }
-    if (st === "connection_failed") {
-      return { label: "Connection Failed", bg: "rgba(220,38,38,0.12)", color: "var(--danger)" };
     }
     if (provider.lastTest?.inferenceVerified || st === "inference_verified") {
       return { label: "Inference Verified", bg: "rgba(21,128,61,0.14)", color: "var(--success)" };
@@ -611,7 +607,7 @@ export default function AIHubPanel() {
       )}
 
       {/* 10 Provider Cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(330px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 330px), 1fr))", gap: 16 }}>
         {providers.map((provider) => {
           const catalog = modelsByProvider[provider.id] || [];
           const compatibleList = catalog.filter((m) => m.compatible !== false && m.textGeneration !== false);
@@ -631,7 +627,7 @@ export default function AIHubPanel() {
           const msg = actionMessages[provider.id];
           const statusMeta = getStatusMeta(provider);
           const isCloudWithKey = Boolean(provider.credentialVariable && provider.id !== "ollama" && provider.id !== "rules");
-          const totalDiscovered = catalog.length || provider.catalogMeta?.totalCount || provider.lastTest?.availableModels || 0;
+          const totalDiscovered = provider.lastTest?.status === "connection_failed" ? 0 : catalog.length || provider.catalogMeta?.totalCount || provider.lastTest?.availableModels || 0;
           const compatDiscovered = catalog.length ? compatibleList.length : provider.catalogMeta?.compatibleCount || provider.lastTest?.compatibleModels || 0;
 
           return (
@@ -671,6 +667,10 @@ export default function AIHubPanel() {
                 <span style={{ padding: "2px 8px", borderRadius: 9999, background: statusMeta.bg, color: statusMeta.color, fontWeight: 600 }}>
                   {statusMeta.label}
                 </span>
+                {!provider.freeTierEligible && provider.enabled && !provider.configured &&
+                  statusMeta.label === "Connection Failed" && (
+                  <span style={{color:"var(--text-secondary)"}}>Blocked by Free-Only Policy</span>
+                )}
                 {provider.credentialVariable && (
                   <code style={{ fontSize: 11.5, padding: "2px 6px", borderRadius: 6, background: "var(--bg-surface-muted)" }}>
                     {provider.activeEnvKey || provider.credentialVariable}
@@ -707,7 +707,7 @@ export default function AIHubPanel() {
               )}
 
               <div style={{ fontSize: 12.5, color: "var(--text-secondary)", display: "grid", gap: 2 }}>
-                <div><strong>Selected Model:</strong> {provider.defaultModel || "Auto (first compatible)"}</div>
+                <div><strong>Selected Model:</strong> {provider.defaultModel || (provider.lastTest?.model ? "Auto · " + provider.lastTest.model : "Auto (first compatible)")}</div>
                 <div><strong>Discovered Models:</strong> {totalDiscovered ? `${compatDiscovered} compatible / ${totalDiscovered} total` : "Not loaded yet"}</div>
                 {provider.lastTest?.lastConnectedAt && (
                   <div><strong>Last Connection Test:</strong> {new Date(provider.lastTest.lastConnectedAt).toLocaleString()}</div>
@@ -721,7 +721,7 @@ export default function AIHubPanel() {
                 {provider.lastTest?.replyPreview && (
                   <div><strong>Last Response:</strong> &ldquo;{provider.lastTest.replyPreview}&rdquo;</div>
                 )}
-                {provider.lastTest?.error && !msg && (
+                {provider.lastTest?.error && (!msg || msg.text !== provider.lastTest.error) && (
                   <div style={{ color: "var(--danger)" }}><strong>Error:</strong> {provider.lastTest.error}</div>
                 )}
               </div>
@@ -748,7 +748,7 @@ export default function AIHubPanel() {
                   type="button"
                   className="cs-ai-hub-refresh"
                   disabled={Boolean(loadingAction)}
-                  onClick={() => runProviderConnection(provider.id, true)}
+                  onClick={() => runProviderConnection(provider.id)}
                 >
                   {loadingAction === `conn:${provider.id}` ? <LoaderCircle size={13} /> : <RefreshCw size={13} />}
                   Test Connection &amp; Load Models
@@ -756,7 +756,7 @@ export default function AIHubPanel() {
                 <button
                   type="button"
                   className="cs-ai-hub-refresh"
-                  disabled={Boolean(loadingAction)}
+                  disabled={Boolean(loadingAction) || !provider.configured}
                   onClick={() => runProviderInference(provider)}
                 >
                   {loadingAction === `inf:${provider.id}` ? <LoaderCircle size={13} /> : <ShieldCheck size={13} />}
@@ -872,10 +872,10 @@ export default function AIHubPanel() {
                           <button
                             type="button"
                             className="cs-ai-hub-refresh"
-                            disabled={m.compatible === false}
+                            disabled={m.compatible === false || m.eligible === false}
                             onClick={() => selectDefaultModel(provider.id, m.id)}
                           >
-                            {m.compatible === false ? "Incompatible" : "Use"}
+                            {m.compatible === false ? "Incompatible" : m.eligible === false ? "Blocked" : "Use"}
                           </button>
                         </div>
                       </div>
@@ -892,7 +892,8 @@ export default function AIHubPanel() {
       <div className={ui.panel} style={{ padding: 16, display: "grid", gap: 6 }}>
         <strong style={{ fontSize: 14 }}>AI Usage &amp; Diagnostics</strong>
         <span style={{ fontSize: 13, color: "var(--text-muted)" }}>
-          Total requests: {usage.total} · Successful: {usage.successful} · Failed: {usage.failed}
+          Total requests: {usage.total} · Successful: {usage.successful} · Failed: {usage.failed} · Average: {usage.averageMs || 0} ms
+          {usage.lastFailure && <span style={{display:"block"}}>Last failure · {usage.lastFailure.provider} · {usage.lastFailure.feature} · {usage.lastFailure.httpStatus || ""} {usage.lastFailure.errorCategory}</span>}
         </span>
       </div>
 

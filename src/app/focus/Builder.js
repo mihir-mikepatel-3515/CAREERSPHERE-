@@ -267,10 +267,12 @@ function Summary({ p, change, targetRole }) {
   const [provider, setProvider] = useState({});
   const [undo,remember]=useState(null);
   const [suggest, setSuggest] = useState("");
+  const [original,setOriginal]=useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const controller = useRef(null);
   async function help() {
+    setOriginal(p.professionalSummary);
     controller.current = new AbortController();
     setBusy(true);
     setSuggest("");
@@ -333,15 +335,17 @@ function Summary({ p, change, targetRole }) {
               onChange={(e) => setSuggest(e.target.value)}
             />
           </label>
-          <button onClick={() => setSuggest("")}>Discard suggestion</button>
+          {original!==p.professionalSummary&&<small>Your text changed. Retry with the latest version.</small>}
+          <button onClick={() => setSuggest("")}>Keep Original</button>
           <button
+            disabled={original!==p.professionalSummary}
             onClick={() => {
               remember({before:p.professionalSummary,after:suggest});
               change({ professionalSummary: suggest });
               setSuggest("");
             }}
           >
-            Use suggestion
+            Apply Improved Text
           </button>
         </>
       )}
@@ -900,6 +904,9 @@ function Editor({ kind, params }) {
               email: "Email",
               mobile: "Phone",
               city: "City",
+              state: "State / Province",
+              address: "Address",
+              postalCode: "Postal Code",
               country: "Country",
             }).map(([key, title]) => (
               <label key={key}>

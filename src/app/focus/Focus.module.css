@@ -2268,3 +2268,67 @@
     transition: none !important;
   }
 }
+
+.scroll {display:flex;flex-direction:column;}
+.workspaceContent {flex:1 0 auto;min-width:0;}
+.memberFooter,.memberFooter nav {display:flex;align-items:center;flex-wrap:wrap;gap:12px;}
+.memberFooter {flex:none;justify-content:space-between;border-top:1px solid var(--border-default);padding:18px clamp(16px,3vw,32px);font-size:13px;color:var(--text-secondary);}
+.memberFooter b,.memberFooter a:hover {color:var(--accent-primary);}
+.memberFooter a {color:inherit;padding-block:6px;}
+.nav a {min-height:40px;}
+.nav a[aria-current] {background:var(--accent-tint);}
+@media(min-width:1024px){.body {grid-template-columns:248px minmax(0,1fr);}}
+@media print {.memberFooter {display:none!important;}}
+
+.approvalDialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  width: min(880px, calc(100vw - 24px));
+  max-width: none;
+  max-height: 96dvh;
+  border-radius: 18px;
+}
+.approvalDialog::backdrop {
+  background: color-mix(in srgb, var(--text-primary) 20%, transparent);
+  backdrop-filter: blur(5px);
+}
+.approvalDialog .modalDialog {max-height: 92dvh; width: 100%;}
+.approvalDialog .modalHeader {padding: 15px 18px 10px; align-items:center;}
+.approvalDialog .modalHeader h2 {font-size: 18px; line-height:1.25; margin:0;}
+.approvalDialog .modalSubbar, .approvalDialog .modalFooter {padding: 10px 18px; flex-wrap:wrap; gap:8px;}
+.approvalDialog .modalBody {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  padding:14px 18px;
+  gap:14px;
+  overflow-wrap:anywhere;
+  overscroll-behavior:contain;
+}
+.approvalDialog .modalBody > * {flex-shrink:0;}
+.approvalDialog :is(.modalCard,.modalSection,.modalSectionList,.modalObjectGrid,.modalFieldLabel) {min-width:0;gap:8px;}
+.approvalDialog .modalCard {opacity:1;padding:10px 12px;scroll-margin:10px;}
+.approvalDialog :is(.modalCardTop,.modalCardActions,.modalSectionHead,.modalFooterRow,.modalFooterBtns) {flex-wrap:wrap;gap:6px;}
+.approvalDialog :is(h3,h4,p) {margin:0;}
+.approvalDialog .modalBadge {text-transform:none;color:var(--text-primary);}
+.approvalDialog :is(.modalSavedPill,.modalItemIssue,.modalDeleteNote,.modalStats,.modalFooterHint) {color:var(--text-secondary);}
+.approvalDialog .modalCancelBtn {color:var(--text-primary);background:var(--bg-surface);border:1px solid var(--border-subtle);}
+.approvalDialog .modalCardActions button {height:30px;padding:0 11px;font-size:13px;}
+.approvalActions {display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;width:100%;}
+.approvalActions > span {width:100%;min-height:0;padding:6px;}
+.approvalProgress,.approvalNotice {display:grid;gap:6px;padding:10px 12px;border-radius:10px;font-size:14px;background:color-mix(in srgb,var(--accent-primary) 9%,var(--bg-surface));}
+.approvalProgress progress {width:100%;height:10px;accent-color:var(--accent-primary);}
+.approvalDialog button:focus-visible {outline:2px solid var(--accent-primary);outline-offset:2px;}
+@media(max-width:600px){
+  .approvalDialog .modalDialog {max-height:95dvh;}
+  .approvalDialog :is(.modalHeader,.modalSubbar,.modalBody,.modalFooter) {padding:9px 12px;}
+  .approvalDialog .modalHeader h2 {font-size:16px;}
+  .approvalDialog .modalObjectGrid {grid-template-columns:minmax(0,1fr);}
+  .approvalDialog .modalStats {font-size:12px;line-height:1.4;}
+  .approvalDialog .modalFooterBtns,.approvalActions {width:100%;justify-content:stretch;}
+  .approvalDialog .modalFooter button {flex:1 1 auto;font-size:13px;padding:0 10px;}
+  .approvalDialog .modalFooter {max-height:36dvh;overflow:auto;}
+}

@@ -289,7 +289,7 @@ function MembershipFormContent({ mode = "register" }) {
     const target = getPostAuthTarget();
     const uid = res.user?.id;
     if (uid) recordLoginEvent(uid);
-    if ((res.profileCompletion ?? 0) < 50) {
+    if ((res.profileCompletion ?? 0) < 20) {
       try {
         if (uid && target.includes("template=")) {
           const parsedTarget = new URL(target, window.location.origin);

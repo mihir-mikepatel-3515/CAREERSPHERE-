@@ -74,10 +74,14 @@ export async function PUT(request) {
       { user_id: user.id, data_key: key, data: body.value },
       { onConflict: "user_id,data_key" }
     );
-    if (error) return jsonError("Unable to save your data to Supabase.", 503);
+    if (error) {
+      console.error("[PUT /api/user-data]", error.code, error.message);
+      return jsonError("Unable to save your data to Supabase.", 503);
+    }
 
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
+    console.error("[PUT /api/user-data]", error?.name, error?.message);
     return jsonError("Invalid user data request.", 400);
   }
 }

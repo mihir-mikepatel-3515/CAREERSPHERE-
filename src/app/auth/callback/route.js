@@ -173,7 +173,7 @@ export async function GET(request) {
       .maybeSingle();
     const { computeProfileCompletion } = await import("@/lib/profileProgress.mjs");
     const completion = computeProfileCompletion(profileEntry?.data).percentage;
-    if (completion < 50) {
+    if (completion < 20) {
       return redirectWithCookies(`${origin}/candidate/dashboard?welcomeTour=1`);
     }
 

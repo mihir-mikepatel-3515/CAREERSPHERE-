@@ -20,7 +20,7 @@ export async function getProviderModels(providerId, { refresh = false, compatibl
   const cached = cache.get(providerId);
 
   let entry = cached;
-  if (providerId === "ollama" || refresh || !cached || Date.now() - cached.loadedAt >= MODEL_CACHE_MS) {
+  if (refresh || !cached || Date.now() - cached.loadedAt >= MODEL_CACHE_MS) {
     try {
       if (!pending.has(providerId)) {
         pending.set(providerId, listProviderModels(providerId, { includeAll: true })
@@ -33,7 +33,7 @@ export async function getProviderModels(providerId, { refresh = false, compatibl
       if (cached?.models?.length) {
         entry = { ...cached, stale: true };
         cache.set(providerId, entry);
-        if (refresh || compatibleOnly || providerId === "ollama") throw err;
+        if (refresh || compatibleOnly) throw err;
       } else {
         throw err;
       }

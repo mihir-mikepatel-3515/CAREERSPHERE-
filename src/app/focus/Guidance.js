@@ -77,7 +77,7 @@ export function Journey({
   const nextAction = !unlocked
     ? {
         message: hasMeaningfulProfileData(profile)
-          ? `Add ${Math.max(1, 50 - pct)}% more to unlock Resume Builder`
+          ? `Add ${Math.max(1, 20 - pct)}% more to unlock Resume Builder`
           : "Add your career information above to start your Master Profile",
         href: "/candidate/profile",
         action: "Edit Master Profile",
@@ -149,8 +149,8 @@ export function Journey({
           <div className={`${s.gateFill} ${s.gateFillAnimated}`} style={{ width: `${pct}%` }} />
         </div>
         <p style={{ margin: 0, fontSize: 13.5, color: "var(--text-secondary)" }}>
-          {pct < 50
-            ? `Add ${50 - pct}% more to your Master Profile to unlock Resume Builder.`
+          {pct < 20
+            ? `Add ${20 - pct}% more to your Master Profile to unlock Resume Builder.`
             : pct < 100
               ? "Career Kit unlocked — continue adding details to strengthen your profile."
               : "Master Profile complete — all core sections filled."}
@@ -183,7 +183,7 @@ export function Journey({
                   {latestDoc && <DownloadPdf doc={latestDoc} candidateName={candidateName} className={s.line} />}
                 </>
               ) : (
-                <Link className={s.line} href="/candidate/profile">Complete Master Profile · Unlock at 50%</Link>
+                <Link className={s.line} href="/candidate/profile">Complete Master Profile · Unlock at 20%</Link>
               )}
             </div>
           </article>
@@ -215,7 +215,7 @@ export function Journey({
                   )}
                 </>
               ) : (
-                <Link className={s.line} href="/candidate/profile">Unlock at 50%</Link>
+                <Link className={s.line} href="/candidate/profile">Unlock at 20%</Link>
               )}
             </div>
           </article>
@@ -253,7 +253,7 @@ export function Journey({
                   )}
                 </>
               ) : (
-                <Link className={s.line} href="/candidate/profile">Unlock at 50%</Link>
+                <Link className={s.line} href="/candidate/profile">Unlock at 20%</Link>
               )}
             </div>
           </article>

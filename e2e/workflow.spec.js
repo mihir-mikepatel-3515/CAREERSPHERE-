@@ -81,7 +81,8 @@ test("portfolio gallery opens directly and preserves the selected design", async
   await page.getByRole("link", { name: "Browse Portfolio Templates →" }).click();
   await expect(page).toHaveURL(/templates\?type=portfolio/);
   await expect(page.getByRole("heading",{name:"Personal Online Portfolio Templates",exact:true})).toBeVisible();
-  await expect(page.locator('main a[href^="/candidate/portfolio?template="]')).toHaveCount(12);
+  const gallery = page.locator("main > header + div");
+  await expect(gallery.locator('a[href^="/candidate/portfolio?template="]')).toHaveCount(12);
   for (const id of [
     "editorial",
     "developer",
@@ -96,6 +97,6 @@ test("portfolio gallery opens directly and preserves the selected design", async
     "timeline",
     "showcase",
   ]) {
-    await expect(page.getByRole("main").locator(`a[href="/candidate/portfolio?template=${id}"]`)).toBeVisible();
+    await expect(gallery.locator(`a[href="/candidate/portfolio?template=${id}"]`)).toBeVisible();
   }
 });

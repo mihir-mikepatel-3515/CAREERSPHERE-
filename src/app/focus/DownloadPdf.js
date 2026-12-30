@@ -3,6 +3,7 @@
 import {resumePhoto, documentPhoto} from "@/lib/documentPhoto";
 import {resolveEmbeddedPhoto} from "@/lib/portfolioExport";
 import { useState } from "react";
+import { Download, Loader2 } from "lucide-react";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
 import { getCurrentMember } from "@/lib/memberAuth";
 import { getProfileData } from "@/lib/profileManager";
@@ -88,10 +89,27 @@ export default function DownloadPdf({ doc, type = "resume", candidateName = "", 
       setBusy(false);
     }
   }
+  const buttonClass = className || `${s.actionBtn} ${s.actionBtnRoyal}`;
   return (
     <>
-      <button type="button" className={className} disabled={busy} onClick={() => download(false)}>
-        {busy ? "Preparing PDF…" : label}
+      <button
+        type="button"
+        className={buttonClass}
+        disabled={busy}
+        aria-busy={busy || undefined}
+        onClick={() => download(false)}
+      >
+        {busy ? (
+          <>
+            <Loader2 size={14} className={s.spin} aria-hidden="true" />
+            <span>Preparing…</span>
+          </>
+        ) : (
+          <>
+            <Download size={14} aria-hidden="true" />
+            <span>{label}</span>
+          </>
+        )}
       </button>
       {photoRecovery && (
         <small role="status">

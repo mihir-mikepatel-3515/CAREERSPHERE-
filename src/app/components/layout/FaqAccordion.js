@@ -25,11 +25,11 @@ const LANDING_FAQS = [
   },
   {
     q: "Can I publish my own online portfolio?",
-    a: "Yes. After reaching 50% Master Profile completion, you can customize your Online Portfolio, publish a shareable link, or download a self-contained HTML copy.",
+    a: "Yes. After reaching 20% Master Profile completion, you can customize your Online Portfolio, publish a shareable link, or download a self-contained HTML copy.",
   },
   {
     q: "How much of my Master Profile must I complete before using the Career Kit?",
-    a: "You need at least 50% Master Profile completion to unlock the Resume Builder, Cover Letter Builder, and Online Portfolio. Job search is always open.",
+    a: "You need at least 20% Master Profile completion to unlock the Resume Builder, Cover Letter Builder, Online Portfolio, and Job tools.",
   },
 ];
 

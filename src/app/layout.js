@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { WebsiteProvider } from "@/context/Website";
+import { SpeechSettingsProvider } from "@/context/SpeechSettingsContext";
 import { publishedWebsite } from "@/lib/server/website";
 import SiteChrome from "./components/layout/SiteChrome";
 import { AuthProvider } from "@/context/AuthContext";
@@ -38,7 +39,7 @@ export default async function RootLayout({ children }) {
           <MotionProvider>
             <ToastProvider>
               <AuthProvider>
-                <WebsiteProvider content={content}><SiteChrome>{children}</SiteChrome></WebsiteProvider>
+                <WebsiteProvider content={content}><SpeechSettingsProvider><SiteChrome>{children}</SiteChrome></SpeechSettingsProvider></WebsiteProvider>
               </AuthProvider>
             </ToastProvider>
           </MotionProvider>

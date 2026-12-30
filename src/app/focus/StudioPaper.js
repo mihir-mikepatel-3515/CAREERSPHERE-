@@ -107,8 +107,27 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
      if(photo&&c.showPhoto){
        const image=document.createElement("img");
        image.src=photo;image.alt="";
-       image.style.order=c.photo==="Left"||resolvedId==="timeline"?-1:1;
-       (resolvedId==="crest" && rail ? rail : head).append(image);
+       if(!thumbnail && interactive){
+         const wrap=document.createElement("div");
+         wrap.className="cs-preview-photo-wrap";
+         wrap.style.order=c.photo==="Left"||resolvedId==="timeline"?-1:1;
+         const btn=document.createElement("button");
+         btn.type="button";
+         btn.className="cs-preview-photo-overlay";
+         btn.setAttribute("aria-label","Change profile photo");
+         btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><span>Change Photo</span>';
+         const openPhoto=(e)=>{
+           e.stopPropagation();
+           window.dispatchEvent(new CustomEvent("careersphere:focus-resume-photo"));
+         };
+         btn.addEventListener("click",openPhoto);
+         image.addEventListener("click",openPhoto);
+         wrap.append(image,btn);
+         (resolvedId==="crest" && rail ? rail : head).append(wrap);
+       }else{
+         image.style.order=c.photo==="Left"||resolvedId==="timeline"?-1:1;
+         (resolvedId==="crest" && rail ? rail : head).append(image);
+       }
      }
      const info=node(head,"info");
      const a=p.personalInfo;
@@ -117,7 +136,10 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
      node(info,"name",a.fullName);
      if(resolvedId!=="polished")node(info,"role",p.professionalHeadline);
      const contacts=inside && resolvedId!=="polished"?rail:info;
-     if(contacts===rail && head.querySelector("img"))rail.append(head.querySelector("img"));
+     if(contacts===rail){
+       const photoNode=head.querySelector(".cs-preview-photo-wrap") || head.querySelector("img");
+       if(photoNode)rail.append(photoNode);
+     }
      node(contacts,"contact",[a.email,a.mobile,[a.city,a.country].filter(Boolean).join(", ")||a.location,...Object.values(p.socialLinks||{}).filter(x=>typeof x==="string")].filter(Boolean).join(contacts===rail||c.contact==="Stacked"?"\n":"   ·   "));
    }
    if(c.numbers)node(el,"number",String(index+1));

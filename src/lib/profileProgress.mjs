@@ -204,6 +204,14 @@ export function computeProfileCompletion(profile) {
   return profileProgress(profile);
 }
 
+export const PROFILE_UNLOCK_THRESHOLD = 20;
+
 export function getUnlockThresholds() {
-  return { resume: 50, portfolio: 50 };
+  return {
+    resume: PROFILE_UNLOCK_THRESHOLD,
+    coverLetter: PROFILE_UNLOCK_THRESHOLD,
+    portfolio: PROFILE_UNLOCK_THRESHOLD,
+    jobs: PROFILE_UNLOCK_THRESHOLD,
+    applications: PROFILE_UNLOCK_THRESHOLD,
+  };
 }

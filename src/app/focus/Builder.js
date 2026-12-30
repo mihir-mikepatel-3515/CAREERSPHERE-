@@ -45,6 +45,7 @@ import DownloadPdf from "./DownloadPdf";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
 import StudioPaper from "./StudioPaper";
 import StudioTools, { Writer } from "./StudioTools";
+import ResumePhotoManager from "./ResumePhotoManager";
 import Paper from "../components/resume/ResumeDocumentView";
 
 const archives = {
@@ -760,7 +761,7 @@ function Editor({ kind, params }) {
     );
   }
   if (mode === "preview" || mode === "legacy") {
-    const paper = mode!=="legacy"&&doc.customization?.studio?<StudioPaper template={template} profile={p} customization={doc.customization}/>:(
+    const paper = mode!=="legacy"&&doc.customization?.studio?<StudioPaper template={template} profile={p} customization={doc.customization} onEdit={() => {}}/>:(
       <Paper
         template={template}
         profile={mode === "legacy" ? p : forPrint(p, template)}
@@ -1019,8 +1020,30 @@ function Editor({ kind, params }) {
               />
             </label>
           </div>
+          {!reusable && (
+            <ResumePhotoManager
+              photoUrl={p.personalInfo?.profilePhoto || ""}
+              accountPhotoUrl={accountPhoto(getProfileData()) || ""}
+              showPhoto={doc.customization?.showPhoto !== false}
+              photoEnabled={photoEnabled}
+              uploading={uploading}
+              setUploading={setUploading}
+              onUpload={(durableUrl) => setPhoto(durableUrl, "custom", true)}
+              onDelete={() => setPhoto("", "account", false)}
+              onResetAccount={() => setPhoto(accountPhoto(getProfileData()) || "", "account", true)}
+              onToggleShow={(checked) =>
+                save({
+                  ...doc,
+                  customization: {
+                    ...doc.customization,
+                    showPhoto: checked,
+                  },
+                })
+              }
+            />
+          )}
           <details>
-            <summary>Professional links and optional photo</summary>
+            <summary>Professional links</summary>
             {["linkedin", "github", "website"].map((key) => (
               <label key={key}>
                 {key === "linkedin"
@@ -1039,59 +1062,6 @@ function Editor({ kind, params }) {
                 />
               </label>
             ))}
-            <label>
-              {reusable ? "Account profile photo" : "Change Photo"}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  e.target.value = "";
-                  setUploading(true);
-                  try {
-                    const profilePhoto = await saveProfilePhoto(file);
-                    if (reusable) change({ personalInfo: { ...p.personalInfo, profilePhoto } });
-                    else setPhoto(profilePhoto, "custom", true);
-                  } catch (error) {
-                    setStatus(error.message);
-                  } finally {
-                    setUploading(false);
-                  }
-                }}
-              />
-            </label>
-            {!reusable && !photoEnabled && <p>This design is photo-free. Your photo preference is kept for compatible designs.</p>}
-            {!reusable && <button type="button" onClick={() => setPhoto(accountPhoto(getProfileData()) || "", "account", true)}>
-              Reset to Account Profile Photo
-            </button>}
-            {p.personalInfo.profilePhoto && (
-              <>
-                {!reusable && photoEnabled && <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-                  <input
-                    type="checkbox"
-                    checked={doc.customization?.showPhoto !== false}
-                    onChange={(e) =>
-                      save({
-                        ...doc,
-                        customization: {
-                          ...doc.customization,
-                          showPhoto: e.target.checked,
-                        },
-                      })
-                    }
-                  />
-                  Show Profile Photo
-                </label>}
-                <button
-                  onClick={() =>
-                    reusable ? change({ personalInfo: { ...p.personalInfo, profilePhoto: "" } }) : setPhoto("", "account", false)
-                  }
-                >
-                  {reusable ? "Remove photo from draft" : "Remove Photo from Resume"}
-                </button>
-              </>
-            )}
           </details>
         </section>
       )}

@@ -1,11 +1,8 @@
 import { eligibleModel } from "./costGuard.mjs";
-import { localModels, localChat } from "./providers/ollama";
 import { AIServiceError } from "./aiErrors";
 import { getProviderApiKey, getProviderConfig, isAvailable } from "./providerConfig";
 import { policy } from "./localPolicy";
-import * as anthropic from "./providers/anthropic";
 import * as gemini from "./providers/gemini";
-import * as openai from "./providers/openai";
 import * as openaiCompatible from "./providers/openaiCompatible";
 
 export async function listProviderModels(providerId, { includeAll = true } = {}) {
@@ -28,10 +25,6 @@ export async function listProviderModels(providerId, { includeAll = true } = {})
       },
     ];
   }
-  if (providerId === "ollama") {
-    return localModels();
-  }
-
   const apiKey = getProviderApiKey(providerId);
   if (!apiKey) {
     throw new AIServiceError(`${provider.name} is not configured. Set ${provider.envKey} in .env.local or the server environment.`, {
@@ -41,9 +34,7 @@ export async function listProviderModels(providerId, { includeAll = true } = {})
   }
 
   let models = [];
-  if (provider.adapter === "openai") models = await openai.listModels(apiKey);
-  else if (provider.adapter === "anthropic") models = await anthropic.listModels(apiKey);
-  else if (provider.adapter === "gemini") models = await gemini.listModels(apiKey);
+  if (provider.adapter === "gemini") models = await gemini.listModels(apiKey);
   else models = await openaiCompatible.listModels(provider, apiKey);
 
   if (provider.id === "openrouter" && !includeAll) {
@@ -77,8 +68,6 @@ export async function generateWithProvider(providerId, options) {
       code: "policy_blocked", status: 403,
     });
   }
-  if (providerId === "ollama") return localChat(options);
-
   const apiKey = getProviderApiKey(providerId);
   if (!apiKey) {
     throw new AIServiceError(`${provider.name} is not configured on this server.`, {
@@ -87,8 +76,6 @@ export async function generateWithProvider(providerId, options) {
     });
   }
 
-  if (provider.adapter === "openai") return openai.generate(apiKey, options);
-  if (provider.adapter === "anthropic") return anthropic.generate(apiKey, options);
   if (provider.adapter === "gemini") return gemini.generate(apiKey, options);
   return openaiCompatible.generate(provider, apiKey, options);
 }

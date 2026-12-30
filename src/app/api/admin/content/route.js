@@ -4,6 +4,7 @@ import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { documentSchema } from "@/lib/server/website";
 import { defaults } from "@/lib/siteDefaults";
+import { normalizeSpeechToText } from "@/lib/speech/registry.mjs";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 
 const privateResponse = {headers:{"Cache-Control":"private, no-store"}};
@@ -20,12 +21,18 @@ export async function GET(request) {
     (revision ? table().select("id,content").eq("id",revision) : table().select("id,content"))
       .order("id",{ascending:false}).limit(1).maybeSingle(),
     table().select("id,created_at,published").order("id",{ascending:false}).limit(40),
-    table().select("id").eq("published",true).order("id",{ascending:false}).limit(1).maybeSingle(),
+    table().select("id,content").eq("published",true).order("id",{ascending:false}).limit(1).maybeSingle(),
   ]);
   if (selected.error || history.error || live.error) return jsonError("Cannot load website versions.",503);
   if (revision && !selected.data) return jsonError("Version unavailable.",404);
-  return Response.json({content:selected.data?.content || defaults, history:history.data,
-    latest:history.data[0]?.id || 0, live:live.data?.id || 0},privateResponse);
+  const rawContent = selected.data?.content || defaults;
+  const normalizedContent = {
+    ...rawContent,
+    speechToText: normalizeSpeechToText(rawContent.speechToText),
+  };
+  const liveSpeechToText = normalizeSpeechToText(live.data?.content?.speechToText);
+  return Response.json({content:normalizedContent, history:history.data,
+    latest:history.data[0]?.id || 0, live:live.data?.id || 0, liveSpeechToText},privateResponse);
 }
 
 export async function POST(request) {

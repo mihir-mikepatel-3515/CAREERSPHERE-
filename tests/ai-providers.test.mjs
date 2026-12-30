@@ -6,19 +6,30 @@ import {
   getProviderConfig,
   getProviderCredentialInfo,
 } from "../src/lib/server/ai/providerCatalog.mjs";
-import * as openai from "../src/lib/server/ai/providers/openai.js";
 import * as gemini from "../src/lib/server/ai/providers/gemini.js";
-import * as anthropic from "../src/lib/server/ai/providers/anthropic.js";
 import * as openaiCompatible from "../src/lib/server/ai/providers/openaiCompatible.js";
 
-test("AI provider registry includes all 10 providers and separates Groq from xAI Grok", () => {
-  assert.equal(AI_PROVIDERS.length, 10);
+test("AI provider registry keeps strictly the 4 allowed providers and routes legacy IDs safely", () => {
+  assert.deepEqual(
+    AI_PROVIDERS.map((p) => p.id),
+    ["gemini", "groq", "openrouter", "rules"]
+  );
   const groq = getProviderConfig("groq");
-  const xai = getProviderConfig("xai");
   assert.equal(groq.envKey, "GROQ_API_KEY");
   assert.equal(groq.baseUrl, "https://api.groq.com/openai/v1");
-  assert.equal(xai.envKey, "XAI_API_KEY");
-  assert.equal(xai.baseUrl, "https://api.x.ai/v1");
+
+  // Removed legacy IDs must gracefully fall back to primary route without throwing
+  for (const legacy of ["ollama", "openai", "anthropic", "xai", "deepseek", "mistral"]) {
+    assert.equal(getProviderConfig(legacy), null);
+    assert.deepEqual(
+      providerRoute("profile-extract", legacy, { fallback: true, routingMode: "auto" }),
+      ["gemini", "openrouter"]
+    );
+    assert.deepEqual(
+      providerRoute("resume-assist", legacy, { fallback: true, routingMode: "auto" }),
+      ["groq", "openrouter"]
+    );
+  }
 });
 
 test("Gemini resolves GEMINI_API_KEY with GOOGLE_GENERATIVE_AI_API_KEY alias fallback and never leaks keys", () => {
@@ -74,80 +85,6 @@ test("Gemini model discovery paginates all pages and classifies compatible vs em
     assert.equal(models.find((m) => m.id === "gemini-2.5-flash")?.compatible, true);
     assert.equal(models.find((m) => m.id === "text-embedding-004")?.compatible, false);
     assert.equal(models.find((m) => m.id === "gemini-2.5-pro")?.compatible, true);
-  } finally {
-    global.fetch = originalFetch;
-  }
-});
-
-test("Anthropic model discovery paginates via has_more and last_id", async () => {
-  const originalFetch = global.fetch;
-  let calls = 0;
-  global.fetch = async () => {
-    calls += 1;
-    if (calls === 1) {
-      return new Response(
-        JSON.stringify({
-          data: [{ id: "claude-3-5-haiku-latest", display_name: "Claude 3.5 Haiku" }],
-          has_more: true,
-          last_id: "claude-3-5-haiku-latest",
-        }),
-        { status: 200 }
-      );
-    }
-    return new Response(
-      JSON.stringify({
-        data: [{ id: "claude-sonnet-4-20250514", display_name: "Claude Sonnet 4" }],
-        has_more: false,
-      }),
-      { status: 200 }
-    );
-  };
-  try {
-    const models = await anthropic.listModels("fake-key");
-    assert.equal(calls, 2);
-    assert.equal(models.length, 2);
-  } finally {
-    global.fetch = originalFetch;
-  }
-});
-
-test("OpenAI marks embedding/audio models incompatible and omits response_format for reasoning models", async () => {
-  const originalFetch = global.fetch;
-  let lastBody = null;
-  global.fetch = async (url, init) => {
-    if (String(url).endsWith("/models")) {
-      return new Response(
-        JSON.stringify({
-          data: [
-            { id: "gpt-4o-mini" },
-            { id: "o3-mini" },
-            { id: "text-embedding-3-small" },
-          ],
-        }),
-        { status: 200 }
-      );
-    }
-    lastBody = JSON.parse(init.body);
-    return new Response(
-      JSON.stringify({ choices: [{ message: { content: "READY" } }], usage: { prompt_tokens: 5, completion_tokens: 1 } }),
-      { status: 200 }
-    );
-  };
-  try {
-    const models = await openai.listModels("fake-key");
-    assert.equal(models.find((m) => m.id === "gpt-4o-mini")?.compatible, true);
-    assert.equal(models.find((m) => m.id === "o3-mini")?.reasoning, true);
-    assert.equal(models.find((m) => m.id === "text-embedding-3-small")?.compatible, false);
-
-    await openai.generate("fake-key", {
-      model: "o3-mini",
-      system: "Test",
-      messages: [{ role: "user", content: "READY" }],
-      maxOutputTokens: 16,
-      responseFormat: "json",
-    });
-    assert.equal(lastBody.response_format, undefined);
-    assert.equal(lastBody.max_completion_tokens, 16);
   } finally {
     global.fetch = originalFetch;
   }
@@ -209,7 +146,7 @@ test("automatic requests route by task and reserve OpenRouter for fallback", () 
   assert.equal(settings.allowPaid, false);
   assert.equal(settings.freeOnly, true);
   for (const id of ["ollama","openai","anthropic","mistral","deepseek","xai"])
-    assert.ok(settings.disabledProviders.includes(id));
+    assert.equal(getProviderConfig(id), null);
   for (const feature of ["profile-extract","job-match","ats"])
     assert.deepEqual(providerRoute(feature,"auto",settings), ["gemini","openrouter"]);
   for (const feature of ["portfolio","cover-letter","resume-assist","improve"])

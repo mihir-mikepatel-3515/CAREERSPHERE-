@@ -32,9 +32,9 @@ test("partial approval keeps every row and counts each once",()=>{
   assert.deepEqual(Object.values(groupSession(rows,row=>!row.valid)).map(list=>list.length),[35,1,8,1,1,1]);
 });
 
-test("builder requires verified progress of at least 50 percent",()=>{
-  for(const percentage of [undefined,NaN,0,49,50,51,100])
-    assert.equal(canContinue({percentage}),percentage>=50);
+test("builder requires verified progress of at least 20 percent",()=>{
+  for(const percentage of [undefined,NaN,0,19,20,21,100])
+    assert.equal(canContinue({percentage}),percentage>=20);
 });
 
 test("both document types retain approved contact fields",async()=>{

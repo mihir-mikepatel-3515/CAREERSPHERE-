@@ -2315,6 +2315,152 @@
   font-weight: 700;
   color: var(--text-primary);
 }
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.itemActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.typeBadge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent-primary, #1D4ED8) 12%, var(--bg-surface, #FFFFFF));
+  color: var(--accent-primary, #1D4ED8);
+  white-space: nowrap;
+}
+.actionBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color 180ms var(--ease-royal, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--ease-royal, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-royal, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 180ms var(--ease-royal, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--ease-royal, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.actionBtn:focus-visible {
+  outline: 2px solid var(--accent-primary, #2563EB);
+  outline-offset: 2px;
+}
+.actionBtn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  box-shadow: none;
+}
+.actionBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.actionBtn[aria-busy="true"] {
+  cursor: wait;
+  opacity: 0.78;
+}
+.actionBtnNeutral {
+  background: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-default, #E2E8F0);
+  color: var(--text-primary, #0F172A);
+}
+.actionBtnNeutral:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent-primary, #1D4ED8) 38%, var(--border-default, #CBD5E1));
+  background: color-mix(in srgb, var(--accent-primary, #1D4ED8) 4%, var(--bg-surface, #FFFFFF));
+  transform: translateY(-1px);
+}
+.actionBtnPrimary {
+  background: linear-gradient(135deg, #2563EB, #1D4ED8);
+  border: 1px solid transparent;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px -4px rgba(29, 78, 216, 0.45);
+}
+.actionBtnPrimary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -6px rgba(29, 78, 216, 0.55);
+  filter: brightness(1.04);
+}
+.actionBtnRoyal {
+  background: rgba(29, 78, 216, 0.08);
+  border: 1px solid rgba(29, 78, 216, 0.25);
+  color: #1D4ED8;
+}
+.actionBtnRoyal:hover:not(:disabled) {
+  background: rgba(29, 78, 216, 0.14);
+  border-color: rgba(29, 78, 216, 0.42);
+  color: #1E40AF;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -8px rgba(29, 78, 216, 0.35);
+}
+:global([data-theme="dark"]) .actionBtnRoyal {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: rgba(96, 165, 250, 0.35);
+  color: #60A5FA;
+}
+:global([data-theme="dark"]) .actionBtnRoyal:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.24);
+  border-color: rgba(96, 165, 250, 0.52);
+  color: #93C5FD;
+  box-shadow: 0 6px 16px -8px rgba(59, 130, 246, 0.4);
+}
+.actionBtnIconDanger {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9999px;
+  background: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-default, #E2E8F0);
+  color: var(--text-secondary, #64748B);
+}
+.actionBtnIconDanger:hover:not(:disabled),
+.actionBtnIconDanger:focus-visible {
+  background: rgba(220, 38, 38, 0.09);
+  border-color: rgba(220, 38, 38, 0.34);
+  color: #DC2626;
+}
+:global([data-theme="dark"]) .actionBtnIconDanger:hover:not(:disabled),
+:global([data-theme="dark"]) .actionBtnIconDanger:focus-visible {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #F87171;
+}
+.actionBtnConfirmDanger {
+  background: #DC2626;
+  border: 1px solid #DC2626;
+  color: #FFFFFF;
+}
+.actionBtnConfirmDanger:hover:not(:disabled) {
+  background: #B91C1C;
+  border-color: #B91C1C;
+}
+@media (prefers-reduced-motion: reduce) {
+  .actionBtn,
+  .actionBtnNeutral,
+  .actionBtnPrimary,
+  .actionBtnRoyal,
+  .actionBtnIconDanger {
+    transition: none;
+    transform: none !important;
+  }
+}
 .itemRow {
   display: flex;
   align-items: center;

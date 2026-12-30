@@ -281,6 +281,8 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
   const body = useRef(null);
   const target = useRef("");
   const lock = useRef(false);
+  const autoRedirectRef = useRef(false);
+  const redirectedRef = useRef(false);
 
   const [summary, setSummary] = useState(() => items.every(item => item.saved));
   const [details, setDetails] = useState(null);
@@ -307,16 +309,25 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
     return ()=>timers.forEach(clearTimeout);
   },[items,removed]);
   async function proceed(stay=false) {
-    if (busy || lock.current) return;
+    if (busy || lock.current || (!stay && redirectedRef.current)) return;
     lock.current=true;
     setSavingKey("navigation");
     setNotice("");
     try {
       await flush();
-      if (stay) return onCancel();
+      if (stay) {
+        setSeconds(null);
+        return onCancel();
+      }
       const latest=getProfileCompletionDetails(await loadApproved());
-      if (latest.resumeUnlocked) router.push(builderUrl());
-      else setNotice(`Master Profile ${latest.percentage}% complete. 50% required. Add ${50-latest.percentage} percentage points. Missing: ${latest.incompleteSections.map(x=>x.label).join(", ")}.`);
+      if (latest.resumeUnlocked) {
+        redirectedRef.current = true;
+        setSeconds(null);
+        router.push(builderUrl());
+      } else {
+        setSeconds(null);
+        setNotice(`Master Profile ${latest.percentage}% complete. 20% required. Add ${20-latest.percentage} percentage points. Missing: ${latest.incompleteSections.map(x=>x.label).join(", ")}.`);
+      }
     } catch (e) { setNotice(e.message || "Unable to verify your saved profile."); }
     finally { lock.current=false; setSavingKey(""); }
   }
@@ -327,6 +338,7 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
   const saved = groups.Approved.length;
   const rejectedCount = groups.Rejected.length;
   const pending = items.length - saved - rejectedCount;
+  const allApprovedClean = items.length > 0 && saved === items.length && pending === 0 && rejectedCount === 0 && failedRetryable.length === 0 && !nameConflictItem && !error;
   const counts = Object.entries(groups).map(([label, rows]) => rows.length + " " + label.toLowerCase()).join(" · ");
   const sections = SEVEN_SECTIONS.map(section => ({
     ...section, entries: items.filter(item => !removed.includes(item._uiKey) && mapToSevenSection(item.path || item.section) === section.key),
@@ -354,6 +366,17 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
     });
     return () => { active = false; };
   }, [summary, allResolved, refresh, loadApproved]);
+
+  // Automatically start a 10-second countdown once every proposal is approved & saved cleanly.
+  useEffect(() => {
+    if (!allApprovedClean) {
+      autoRedirectRef.current = false;
+      return;
+    }
+    if (autoRedirectRef.current || redirectedRef.current) return;
+    autoRedirectRef.current = true;
+    queueMicrotask(() => setSeconds(10));
+  }, [allApprovedClean]);
 
   const finishCountdown = useEffectEvent(()=>proceed());
   useEffect(() => {
@@ -568,8 +591,18 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
           )}
           {error && <p role="alert">{error}</p>}
           {saved > 0 && <div className={s.approvalNotice} role="status">
-            Your Master Profile has been updated successfully. {saved} saved · {pending} remaining
+            {allApprovedClean
+              ? "Your Master Profile has been updated successfully!"
+              : `Your Master Profile has been updated successfully. ${saved} saved · ${pending} remaining`}
           </div>}
+          {allApprovedClean && seconds !== null && (
+            <div className={s.approvalProgress} role="status" aria-live="polite">
+              <RoyalLoader
+                label={`Preparing your Resume Builder… Redirecting in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`}
+                progress={((10 - seconds) * 100) / 10}
+              />
+            </div>
+          )}
           {summary || allResolved ? <>
             {readError ? <div role="alert">Could not verify your saved profile. <button className={s.modalCancelBtn}
               onClick={() => {setReadError(false);setRefresh(n => n+1);}}>Retry loading</button></div>
@@ -577,7 +610,7 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
               <section className={s.approvalProgress}>
                 <strong>Master Profile · {details.percentage}% complete</strong>
                 <progress aria-label="Master Profile completion" max="100" value={details.percentage}/>
-                {!eligible && <p>50% required for Resume Builder. Missing information includes {details.incompleteSections.map(row => row.label).join(", ")}.</p>}
+                {!eligible && <p>20% required for Resume Builder. Missing information includes {details.incompleteSections.map(row => row.label).join(", ")}.</p>}
               </section>}
           </> : null}
           {summary ? <>
@@ -618,11 +651,11 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
                 {busy ? <LoaderCircle size={16} className={s.spin}/> : <Check size={16}/>} Retry All Failed ({failedRetryable.length})
               </button>
             )}
-            {seconds !== null && <RoyalLoader label="Opening Resume Builder with your saved profile…" progress={(3-seconds)*100/3}/>}
+            {seconds !== null && <RoyalLoader label={`Preparing your Resume Builder… Redirecting in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`} progress={((10 - seconds) * 100) / 10}/>}
             <button className={s.modalCancelBtn} disabled={busy} onClick={() => switchView(false)}>Go Back to Review</button>
             <button className={s.modalCancelBtn} disabled={busy} onClick={()=>proceed(true)}>{eligible ? "Stay on Dashboard" : "Back to Dashboard"}</button>
             {eligible ? seconds === null ?
-              <button className={s.modalApproveBtn} disabled={busy} onClick={() => setSeconds(3)}>Continue to Resume Builder →</button>
+              <button className={s.modalApproveBtn} disabled={busy} onClick={() => setSeconds(10)}>Continue to Resume Builder →</button>
               : <>
                 <button className={s.modalCancelBtn} onClick={() => setSeconds(null)}>Cancel countdown ({seconds}s)</button>
                 <button className={s.modalApproveBtn} onClick={() => setSeconds(0)}>Continue now</button>
@@ -640,7 +673,7 @@ export default function DataApprovalModal({ proposals: items, setItems, saving, 
               {allResolved ? (
                 eligible ? (
                   seconds === null ? (
-                    <button type="button" className={s.modalApproveBtn} disabled={busy} onClick={() => setSeconds(3)}>
+                    <button type="button" className={s.modalApproveBtn} disabled={busy} onClick={() => setSeconds(10)}>
                       Continue to Resume Builder →
                     </button>
                   ) : (

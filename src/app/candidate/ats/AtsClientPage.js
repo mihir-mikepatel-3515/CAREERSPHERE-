@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -338,18 +339,20 @@ export default function AtsAnalyzerPage() {
                   });
                 }}
               />
-              <textarea
-                id="ats-resume-text"
-                rows={8}
-                value={resumeText}
-                disabled={aiLoading}
-                onChange={(e) => {
-                  setResumeText(e.target.value);
-                  setAIInsights(null);
-                  setAIError("");
-                }}
-                placeholder="Paste your resume text here to inspect structure and keyword match..."
-              />
+              <VoiceInput multiline disabled={aiLoading} ariaLabel="Voice Input for resume text">
+                <textarea
+                  id="ats-resume-text"
+                  rows={8}
+                  value={resumeText}
+                  disabled={aiLoading}
+                  onChange={(e) => {
+                    setResumeText(e.target.value);
+                    setAIInsights(null);
+                    setAIError("");
+                  }}
+                  placeholder="Paste your resume text here to inspect structure and keyword match..."
+                />
+              </VoiceInput>
             </div>
 
             <div className="resume-editor-field">
@@ -372,33 +375,37 @@ export default function AtsAnalyzerPage() {
 
             <div className="resume-editor-field">
               <label htmlFor="ats-target-title">Target Job Title (optional)</label>
-              <input
-                id="ats-target-title"
-                value={targetTitle}
-                disabled={aiLoading}
-                onChange={(e) => {
-                  setTargetTitle(e.target.value);
-                  setAIInsights(null);
-                  setAIError("");
-                }}
-                placeholder="e.g. Product Designer"
-              />
+              <VoiceInput disabled={aiLoading} ariaLabel="Voice Input for target job title">
+                <input
+                  id="ats-target-title"
+                  value={targetTitle}
+                  disabled={aiLoading}
+                  onChange={(e) => {
+                    setTargetTitle(e.target.value);
+                    setAIInsights(null);
+                    setAIError("");
+                  }}
+                  placeholder="e.g. Product Designer"
+                />
+              </VoiceInput>
             </div>
 
             <div className="resume-editor-field">
               <label htmlFor="ats-target-desc">Target Job Description (optional)</label>
-              <textarea
-                id="ats-target-desc"
-                rows={4}
-                value={targetDesc}
-                disabled={aiLoading}
-                onChange={(e) => {
-                  setTargetDesc(e.target.value);
-                  setAIInsights(null);
-                  setAIError("");
-                }}
-                placeholder="Paste requirements to check missing keywords..."
-              />
+              <VoiceInput multiline disabled={aiLoading} ariaLabel="Voice Input for target job description">
+                <textarea
+                  id="ats-target-desc"
+                  rows={4}
+                  value={targetDesc}
+                  disabled={aiLoading}
+                  onChange={(e) => {
+                    setTargetDesc(e.target.value);
+                    setAIInsights(null);
+                    setAIError("");
+                  }}
+                  placeholder="Paste requirements to check missing keywords..."
+                />
+              </VoiceInput>
             </div>
           </div>
         </div>

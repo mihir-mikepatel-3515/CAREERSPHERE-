@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -1211,7 +1212,7 @@ function ResumeStudioContent() {
               <span className="resume-eyebrow">CAREERSPHERE · RESUME STUDIO</span>
               <h1>Complete your profile to unlock Resume Builder</h1>
               <p>
-                Your approved Master Profile must reach 50% completion before you
+                Your approved Master Profile must reach 20% completion before you
                 can create a resume.
               </p>
               <p>
@@ -1446,36 +1447,42 @@ function ResumeStudioContent() {
                 <div className="cs-job-tailor-row">
                   <div className="resume-editor-field">
                     <label htmlFor="job-target-title">Target Job Title *</label>
-                    <input
-                      id="job-target-title"
-                      type="text"
-                      value={jobTarget.title}
-                      onChange={(e) => setJobTarget((prev) => ({ ...prev, title: e.target.value }))}
-                      placeholder="e.g. Frontend Developer, Data Analyst, Operations Lead"
-                    />
+                    <VoiceInput ariaLabel="Voice Input for target job title">
+                      <input
+                        id="job-target-title"
+                        type="text"
+                        value={jobTarget.title}
+                        onChange={(e) => setJobTarget((prev) => ({ ...prev, title: e.target.value }))}
+                        placeholder="e.g. Frontend Developer, Data Analyst, Operations Lead"
+                      />
+                    </VoiceInput>
                   </div>
 
                   <div className="resume-editor-field">
                     <label htmlFor="job-target-company">Company Name (optional)</label>
-                    <input
-                      id="job-target-company"
-                      type="text"
-                      value={jobTarget.company}
-                      onChange={(e) => setJobTarget((prev) => ({ ...prev, company: e.target.value }))}
-                      placeholder="e.g. TechNova Solutions"
-                    />
+                    <VoiceInput ariaLabel="Voice Input for company name">
+                      <input
+                        id="job-target-company"
+                        type="text"
+                        value={jobTarget.company}
+                        onChange={(e) => setJobTarget((prev) => ({ ...prev, company: e.target.value }))}
+                        placeholder="e.g. TechNova Solutions"
+                      />
+                    </VoiceInput>
                   </div>
                 </div>
 
                 <div className="resume-editor-field">
                   <label htmlFor="job-target-desc">Job Description / Required Skills</label>
-                  <textarea
-                    id="job-target-desc"
-                    rows={5}
-                    value={jobTarget.description}
-                    onChange={(e) => setJobTarget((prev) => ({ ...prev, description: e.target.value }))}
-                    placeholder="Paste the job responsibilities, tools, and requirements here..."
-                  />
+                  <VoiceInput multiline ariaLabel="Voice Input for job description">
+                    <textarea
+                      id="job-target-desc"
+                      rows={5}
+                      value={jobTarget.description}
+                      onChange={(e) => setJobTarget((prev) => ({ ...prev, description: e.target.value }))}
+                      placeholder="Paste the job responsibilities, tools, and requirements here..."
+                    />
+                  </VoiceInput>
                 </div>
 
                 <label className="resume-record-check">

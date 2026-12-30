@@ -72,7 +72,7 @@ const FAQS = [
   },
   {
     q: "How do Resume Builder and Portfolio Studio unlock?",
-    a: "Once your approved Master Profile reaches 50% completion, Resume Studio, CV Studio, Cover Letters, and Portfolio Studio unlock.",
+    a: "Once your approved Master Profile reaches 20% completion, Resume Studio, Cover Letters, Portfolio Studio, and Jobs unlock.",
   },
   {
     q: "Which export formats are supported right now?",

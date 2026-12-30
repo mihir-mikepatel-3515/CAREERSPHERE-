@@ -1,6 +1,7 @@
 
 "use client";
 
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import { BriefcaseBusiness, Lightbulb, Sparkles } from "lucide-react";
 
 const SUGGESTIONS = [
@@ -44,14 +45,16 @@ export default function ProfessionalHeadlineForm({
           Your Professional Headline
         </label>
 
-        <input
-          id="professional-headline"
-          type="text"
-          value={headline}
-          onChange={(event) => updateHeadline(event.target.value)}
-          placeholder="Example: Full Stack Developer | React.js | Node.js"
-          maxLength={120}
-        />
+        <VoiceInput value={headline} onChange={updateHeadline} ariaLabel="Voice Input for professional headline">
+          <input
+            id="professional-headline"
+            type="text"
+            value={headline}
+            onChange={(event) => updateHeadline(event.target.value)}
+            placeholder="Example: Full Stack Developer | React.js | Node.js"
+            maxLength={120}
+          />
+        </VoiceInput>
 
         <div className="cs-headline-counter">
           <span>

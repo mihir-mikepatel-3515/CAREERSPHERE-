@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useEffect, useState } from "react";
 import {
@@ -253,13 +254,15 @@ export default function InterviewStudioPage() {
 
           <div className="resume-editor-field">
             <label htmlFor="int-answer">Your Answer (STAR: Situation, Task, Action, Result)</label>
-            <textarea
-              id="int-answer"
-              rows={7}
-              value={answer}
-              onChange={(e) => { setAnswer(e.target.value); setFeedback(null); }}
-              placeholder="Type your response here to evaluate clarity, action verbs, and measurable outcomes..."
-            />
+            <VoiceInput value={answer} onChange={(next) => { setAnswer(next); setFeedback(null); }} multiline ariaLabel="Voice Input for interview answer">
+              <textarea
+                id="int-answer"
+                rows={7}
+                value={answer}
+                onChange={(e) => { setAnswer(e.target.value); setFeedback(null); }}
+                placeholder="Type your response here to evaluate clarity, action verbs, and measurable outcomes..."
+              />
+            </VoiceInput>
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>

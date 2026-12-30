@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useState } from "react";
 
@@ -49,7 +50,13 @@ export default function PortfolioProjects({value, update}) {
       <summary>{item.projectName||"New project"}</summary>
       {Object.entries({projectName:"Title",description:"Description",technologies:"Technologies",role:"Your role",projectUrl:"Demo URL",sourceUrl:"Source URL",highlights:"Highlights",caseStudy:"Case study"}).map(([key,label])=>
         <label key={key} className="cs-studio-field">{label}
-          <textarea rows={["caseStudy","description","highlights"].includes(key)?3:1} value={item[key]||""} onChange={e=>edit(item.id,{[key]:e.target.value})}/>
+          {["projectUrl","sourceUrl"].includes(key) ? (
+            <textarea rows={1} value={item[key]||""} onChange={e=>edit(item.id,{[key]:e.target.value})}/>
+          ) : (
+            <VoiceInput multiline={["caseStudy","description","highlights"].includes(key)} ariaLabel={`Voice Input for ${label}`}>
+              <textarea rows={["caseStudy","description","highlights"].includes(key)?3:1} value={item[key]||""} onChange={e=>edit(item.id,{[key]:e.target.value})}/>
+            </VoiceInput>
+          )}
         </label>)}
       <button type="button" onClick={()=>update("selectedProjects",items.filter(row=>row.id!==item.id))}>Remove from portfolio</button>
     </details>)}

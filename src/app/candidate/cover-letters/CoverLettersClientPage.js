@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import TextPolish from "@/app/components/ai/TextPolish";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -1138,46 +1139,54 @@ function CoverLetterStudioContent() {
 
                   <div className="resume-editor-field">
                     <label htmlFor="cl-opening">Opening paragraph</label>
-                    <textarea
-                      id="cl-opening"
-                      rows={3}
-                      value={activeLetter.opening}
-                      disabled={aiGenerating}
-                      onChange={(e) => patchActive({ opening: e.target.value })}
-                    />
+                    <VoiceInput multiline disabled={aiGenerating} ariaLabel="Voice Input for opening paragraph">
+                      <textarea
+                        id="cl-opening"
+                        rows={3}
+                        value={activeLetter.opening}
+                        disabled={aiGenerating}
+                        onChange={(e) => patchActive({ opening: e.target.value })}
+                      />
+                    </VoiceInput>
                   </div>
 
                   <div className="resume-editor-field">
                     <label htmlFor="cl-body">Main body</label>
-                    <textarea
-                      id="cl-body"
-                      rows={5}
-                      value={activeLetter.body}
-                      disabled={aiGenerating}
-                      onChange={(e) => patchActive({ body: e.target.value })}
-                    />
+                    <VoiceInput multiline disabled={aiGenerating} ariaLabel="Voice Input for cover letter body">
+                      <textarea
+                        id="cl-body"
+                        rows={5}
+                        value={activeLetter.body}
+                        disabled={aiGenerating}
+                        onChange={(e) => patchActive({ body: e.target.value })}
+                      />
+                    </VoiceInput>
                     <TextPolish key={activeLetter.id} context="cover letter" value={activeLetter.body||""} selection={aiSelection} disabled={aiGenerating} apply={body=>patchActive({body})}/>
                   </div>
 
                   <div className="resume-editor-field">
                     <label htmlFor="cl-closing">Closing paragraph</label>
-                    <textarea
-                      id="cl-closing"
-                      rows={3}
-                      value={activeLetter.closing}
-                      disabled={aiGenerating}
-                      onChange={(e) => patchActive({ closing: e.target.value })}
-                    />
+                    <VoiceInput multiline disabled={aiGenerating} ariaLabel="Voice Input for closing paragraph">
+                      <textarea
+                        id="cl-closing"
+                        rows={3}
+                        value={activeLetter.closing}
+                        disabled={aiGenerating}
+                        onChange={(e) => patchActive({ closing: e.target.value })}
+                      />
+                    </VoiceInput>
                   </div>
 
                   <div className="resume-editor-field">
                     <label htmlFor="cl-signoff">Sign-off</label>
-                    <input
-                      id="cl-signoff"
-                      value={activeLetter.signOff || ""}
-                      onChange={(e) => patchActive({ signOff: e.target.value })}
-                      placeholder="Sincerely,"
-                    />
+                    <VoiceInput ariaLabel="Voice Input for sign-off">
+                      <input
+                        id="cl-signoff"
+                        value={activeLetter.signOff || ""}
+                        onChange={(e) => patchActive({ signOff: e.target.value })}
+                        placeholder="Sincerely,"
+                      />
+                    </VoiceInput>
                   </div>
                 </>
               )}

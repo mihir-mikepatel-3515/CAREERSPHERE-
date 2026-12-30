@@ -438,7 +438,7 @@ function CandidateShellContent({ children }) {
 
   const progressDetails = computeProfileCompletion(profile || {});
   const canonicalCompletion = profileLoaded ? progressDetails.percentage : completion;
-  const buildersUnlocked = profileLoaded && canonicalCompletion >= 50;
+  const buildersUnlocked = profileLoaded && canonicalCompletion >= 20;
 
   const isLocked =
     (isResumePage || isCvPage || isCoverLetterPage || isPortfolioPage) &&

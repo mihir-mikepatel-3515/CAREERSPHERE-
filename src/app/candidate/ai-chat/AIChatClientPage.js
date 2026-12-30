@@ -12,6 +12,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import AIProviderSelector from "@/app/components/ai/AIProviderSelector";
 import { getCurrentMember } from "@/lib/memberAuth";
 import { generateCareerSphereAI } from "@/lib/aiClient";
@@ -349,15 +350,17 @@ export default function AIChatClientPage() {
               sendMessage();
             }}
           >
-            <textarea
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder={`Message ${activeAgent.label}…`}
-              aria-label={`Message ${activeAgent.label}`}
-              rows={2}
-              maxLength={6000}
-              disabled={loading}
-            />
+            <VoiceInput value={draft} onChange={setDraft} multiline disabled={loading} ariaLabel={`Voice Input for ${activeAgent.label}`}>
+              <textarea
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder={`Message ${activeAgent.label}…`}
+                aria-label={`Message ${activeAgent.label}`}
+                rows={2}
+                maxLength={6000}
+                disabled={loading}
+              />
+            </VoiceInput>
             <div className="cs-agent-composer-footer">
               <span>Review AI suggestions before using them.</span>
               <button type="submit" disabled={loading || !draft.trim()}>

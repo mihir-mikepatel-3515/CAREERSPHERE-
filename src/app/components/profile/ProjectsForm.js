@@ -1,6 +1,7 @@
 
 "use client";
 
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import { useState } from "react";
 import {
   Plus,
@@ -70,17 +71,26 @@ function ProjectField({
   placeholder = "",
   disabled = false,
 }) {
+  const inputEl = (
+    <input
+      type={type}
+      name={name}
+      value={value ?? ""}
+      onChange={onChange}
+      placeholder={placeholder}
+      disabled={disabled}
+    />
+  );
   return (
     <label className="cs-project-field">
       <span>{label}</span>
-      <input
-        type={type}
-        name={name}
-        value={value ?? ""}
-        onChange={onChange}
-        placeholder={placeholder}
-        disabled={disabled}
-      />
+      {type === "text" ? (
+        <VoiceInput disabled={disabled} ariaLabel={`Voice Input for ${label}`}>
+          {inputEl}
+        </VoiceInput>
+      ) : (
+        inputEl
+      )}
     </label>
   );
 }
@@ -89,13 +99,15 @@ function ProjectTextarea({ label, name, value, onChange, placeholder }) {
   return (
     <label className="cs-project-field cs-project-full">
       <span>{label}</span>
-      <textarea
-        name={name}
-        value={value ?? ""}
-        onChange={onChange}
-        placeholder={placeholder}
-        rows={4}
-      />
+      <VoiceInput multiline ariaLabel={`Voice Input for ${label}`}>
+        <textarea
+          name={name}
+          value={value ?? ""}
+          onChange={onChange}
+          placeholder={placeholder}
+          rows={4}
+        />
+      </VoiceInput>
     </label>
   );
 }

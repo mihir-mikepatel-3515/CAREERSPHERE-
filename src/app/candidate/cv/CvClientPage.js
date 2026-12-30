@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getManagedJobById } from "@/services/jobService";
@@ -103,7 +104,11 @@ export default function CvClientPage() {
         <section className="package-review cv-controls">
           <h2>{job.title} · {job.company}</h2>
           <p>{job.description}</p>
-          <label>Tailored CV summary<textarea rows={4} value={summary} onChange={e=>{setSummary(e.target.value);setSaved(false);}}/></label>
+          <label>Tailored CV summary
+            <VoiceInput multiline ariaLabel="Voice Input for tailored CV summary">
+              <textarea rows={4} value={summary} onChange={e=>{setSummary(e.target.value);setSaved(false);}}/>
+            </VoiceInput>
+          </label>
           <button type="button" disabled={saved} className="cs-primary-button" onClick={()=>{
             const {resume} = createResumeVersion({title:job.title+" — "+job.company+" — CV",resumeFormat:"academic-cv",
               jobTarget:{jobId:job.id,title:job.title,company:job.company}, customization:{summary,sections}});

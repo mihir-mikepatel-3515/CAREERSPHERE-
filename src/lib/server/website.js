@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerConfig } from "@/lib/supabase/server-config.mjs";
 import { defaults } from "@/lib/siteDefaults";
+import { normalizeSpeechToText } from "@/lib/speech/registry.mjs";
 
 const plain = (max, min=1) => z.string().trim().min(min).max(max).refine(value => !/[<>]/.test(value));
 const destination = plain(350).refine(value => {
@@ -15,7 +16,14 @@ const destination = plain(350).refine(value => {
   } catch { return false; }
 });
 const description = z.object({title:plain(110),text:plain(450)}).strict();
+const speechToTextSchema = z.object({
+  globalEnabled: z.boolean(),
+  autoEnableLongText: z.boolean(),
+  fields: z.record(z.string().min(1).max(80), z.object({ enabled: z.boolean() }).strict()),
+}).strict().optional();
+
 export const documentSchema = z.object({
+  speechToText: speechToTextSchema,
   hiddenTemplates:z.array(z.string().regex(/^enhancv-[a-z-]+$/)).max(10).optional(),
   eyebrow:plain(80),title:plain(75),accent:plain(110),description:plain(450),
   notice:plain(220,0),support:plain(220,0),footer:plain(350),
@@ -26,7 +34,7 @@ export const documentSchema = z.object({
   })).length(2),
   faqs:z.array(z.object({q:plain(180),a:plain(1200)}).strict()).min(1).max(20),
   links:z.array(z.object({group:plain(35),label:plain(60),href:destination}).strict()).min(1).max(32),
-}).strict().refine(value => JSON.stringify(value).length <= 20000);
+}).strict().refine(value => JSON.stringify(value).length <= 32000);
 
 export async function publishedWebsite() {
   "use cache";
@@ -42,7 +50,11 @@ export async function publishedWebsite() {
       return defaults;
     }
     const parsed = documentSchema.safeParse(data?.content);
-    return parsed.success ? parsed.data : defaults;
+    if (!parsed.success) return defaults;
+    return {
+      ...parsed.data,
+      speechToText: normalizeSpeechToText(parsed.data.speechToText),
+    };
   } catch {
     console.warn("Website content unavailable. Using built-in copy.");
     return defaults;

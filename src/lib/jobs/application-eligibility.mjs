@@ -1,4 +1,4 @@
-export const APPLICATION_PROFILE_THRESHOLD = 60;
+export const APPLICATION_PROFILE_THRESHOLD = 20;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

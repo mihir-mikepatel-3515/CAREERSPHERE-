@@ -1,5 +1,6 @@
 
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useEffect, useState } from "react";
 import {
@@ -509,14 +510,16 @@ export default function EducationForm({ formData = {}, onChange }) {
                 Description / Relevant Coursework
               </label>
 
-              <textarea
-                id="education-description"
-                name="description"
-                rows={3}
-                value={form.description}
-                onChange={handleFieldChange}
-                placeholder="Add relevant subjects, coursework or details..."
-              />
+              <VoiceInput multiline ariaLabel="Voice Input for education description">
+                <textarea
+                  id="education-description"
+                  name="description"
+                  rows={3}
+                  value={form.description}
+                  onChange={handleFieldChange}
+                  placeholder="Add relevant subjects, coursework or details..."
+                />
+              </VoiceInput>
             </div>
 
             <div className="cs-field cs-full-field">
@@ -524,14 +527,16 @@ export default function EducationForm({ formData = {}, onChange }) {
                 Academic Achievements
               </label>
 
-              <textarea
-                id="education-achievements"
-                name="achievements"
-                rows={3}
-                value={form.achievements}
-                onChange={handleFieldChange}
-                placeholder="Scholarships, awards, academic achievements..."
-              />
+              <VoiceInput multiline ariaLabel="Voice Input for academic achievements">
+                <textarea
+                  id="education-achievements"
+                  name="achievements"
+                  rows={3}
+                  value={form.achievements}
+                  onChange={handleFieldChange}
+                  placeholder="Scholarships, awards, academic achievements..."
+                />
+              </VoiceInput>
             </div>
           </div>
 

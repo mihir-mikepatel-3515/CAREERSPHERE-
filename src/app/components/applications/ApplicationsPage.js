@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -649,12 +650,14 @@ export default function ApplicationsPage() {
 
               <label>
                 Notes
-                <textarea
-                  rows={3}
-                  value={newForm.notes}
-                  onChange={(e) => setNewForm((f) => ({ ...f, notes: e.target.value }))}
-                  placeholder="Key requirements, referral contact, next follow-up..."
-                />
+                <VoiceInput multiline ariaLabel="Voice Input for application notes">
+                  <textarea
+                    rows={3}
+                    value={newForm.notes}
+                    onChange={(e) => setNewForm((f) => ({ ...f, notes: e.target.value }))}
+                    placeholder="Key requirements, referral contact, next follow-up..."
+                  />
+                </VoiceInput>
               </label>
 
               <button type="submit" className={styles.primaryButton}>

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import styles from "./Support.module.css";
 
-export default function SectionReveal({ as: Tag = "section", className = "", ...props }) {
+export default function SectionReveal({ as: Tag = "section", className = "", delay = 0, style, ...props }) {
   const ref = useRef(null);
   useEffect(() => {
     const node = ref.current;
@@ -19,5 +19,6 @@ export default function SectionReveal({ as: Tag = "section", className = "", ...
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  return <Tag {...props} ref={ref} className={className} />;
+  const mergedStyle = delay ? { ...style, animationDelay: `${delay}ms` } : style;
+  return <Tag {...props} ref={ref} style={mergedStyle} className={className} />;
 }

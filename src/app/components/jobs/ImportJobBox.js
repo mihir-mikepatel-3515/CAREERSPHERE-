@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { publicListingUrl } from "@/lib/jobs/external-links.mjs";
 import { useState } from "react";
@@ -97,15 +98,17 @@ export default function ImportJobBox() {
                 style={{ padding: "9px 11px", borderRadius: 8, border: "1px solid var(--border-subtle)", background: "var(--input-bg)", color: "var(--text-primary)" }}
               />
             </div>
-            <textarea
-              aria-label="Imported job description"
-              rows={4}
-              placeholder="Paste the job description or requirements here…"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              required
-              style={{ padding: "9px 11px", borderRadius: 8, border: "1px solid var(--border-subtle)", background: "var(--input-bg)", color: "var(--text-primary)", font: "inherit" }}
-            />
+            <VoiceInput multiline ariaLabel="Voice Input for imported job description">
+              <textarea
+                aria-label="Imported job description"
+                rows={4}
+                placeholder="Paste the job description or requirements here…"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                required
+                style={{ padding: "9px 11px", borderRadius: 8, border: "1px solid var(--border-subtle)", background: "var(--input-bg)", color: "var(--text-primary)", font: "inherit" }}
+              />
+            </VoiceInput>
             <div style={{ display: "flex", gap: 8 }}>
               <button type="submit" className="primary-btn">
                 Analyze Match &amp; Prepare Documents

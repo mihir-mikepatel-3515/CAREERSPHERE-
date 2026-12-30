@@ -85,7 +85,7 @@ export async function POST(request) {
   if (error) return jsonError("Unable to load the saved document.", 503);
   const profile = data.find(row => row.data_key === profileKey)?.data;
   if (type !== "portfolio" && !profileProgress(profile).resumeUnlocked) {
-    return jsonError("Please complete at least 50% of your profile to continue.", 403);
+    return jsonError("Please complete at least 20% of your profile to continue.", 403);
   }
 
   const rawData = data.find(row => row.data_key === docsKey)?.data;

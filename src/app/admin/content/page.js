@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin/apiClient";
 import { defaults } from "@/lib/siteDefaults";
+import { normalizeSpeechToText } from "@/lib/speech/registry.mjs";
+import SpeechToTextTab, { SpeechToTextPreview } from "./SpeechToTextTab";
 import styles from "./editor.module.css";
 
 const endpoint = "/api/admin/content";
 const sections = {
-  home:"Hero & notices",templates:"Templates",links:"Footer & social links",footer:"Support",
+  home:"Hero & notices",templates:"Templates",links:"Footer & social links",footer:"Support",speechToText:"Speech-to-Text",
 };
 const fields = {
   home:["title","accent","description","notice"],
@@ -83,6 +85,7 @@ export default function ContentEditor() {
     try {
       const {id} = await adminApi(endpoint,{method:"POST",body:JSON.stringify({expected:record.latest,publish,content:copy})});
       setRecord({...record,latest:id,live:publish?id:record.live,
+        liveSpeechToText:publish?normalizeSpeechToText(copy.speechToText):record.liveSpeechToText,
         history:[{id,published:publish,created_at:new Date().toISOString()},...record.history].slice(0,40)});
       setDirty(false);
       setStatus(publish ? "Published version "+id+"." : "Draft "+id+" saved. The live website is unchanged.");
@@ -121,7 +124,13 @@ export default function ContentEditor() {
       <fieldset disabled={busy}>
         <legend>{sections[section]}</legend>
         {section==="links" && <p>Use a website path or an HTTPS address. Matching group names appear together.</p>}
-        {section==="templates"?designs.map(d=>{
+        {section==="speechToText" ? (
+          <SpeechToTextTab
+            value={copy.speechToText}
+            disabled={busy}
+            onChange={(nextSpeech) => edit({ ...copy, speechToText: nextSpeech })}
+          />
+        ) : section==="templates"?designs.map(d=>{
           const hidden=copy.hiddenTemplates||[];
           const active=!hidden.includes(d.id);
           const last=active&&!designs.some(t=>t.type===d.type&&t.id!==d.id&&!hidden.includes(t.id));
@@ -152,7 +161,7 @@ export default function ContentEditor() {
       <aside>
         <article className={styles.preview} aria-label="Content preview">
           <small>Preview · {sections[section]}</small>
-          {section==="templates"?<p>Visible in new documents · {designs.filter(d=>!copy.hiddenTemplates?.includes(d.id)).length}. Existing documents keep their original design.</p>:section==="home" ? <>
+          {section==="speechToText"?<SpeechToTextPreview draftConfig={copy.speechToText} liveConfig={record.liveSpeechToText} />:section==="templates"?<p>Visible in new documents · {designs.filter(d=>!copy.hiddenTemplates?.includes(d.id)).length}. Existing documents keep their original design.</p>:section==="home" ? <>
             {copy.notice && <p className="site-notice">{copy.notice}</p>}
             <h2>{copy.title} <span>{copy.accent}</span></h2><p>{copy.description}</p>
           </> : section==="footer" ? <><p>{copy.footer}</p><p>{copy.support}</p></> :

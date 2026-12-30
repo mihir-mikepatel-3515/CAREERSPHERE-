@@ -10,8 +10,6 @@ import {
   BriefcaseBusiness,
   FileText,
   LoaderCircle,
-  Mic,
-  MicOff,
   PenLine,
   Plus,
   Sparkles,
@@ -19,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import AIProviderPicker from "@/app/components/ai/AIProviderPicker";
+import ChatInputBox from "@/app/components/speech/ChatInputBox";
 import DataMismatchModal from "@/app/components/common/DataMismatchModal";
 import { detectDataMismatches } from "@/lib/dataMismatch";
 import {
@@ -123,16 +122,11 @@ export default function DashboardChat({
   const [editingIdx, setEditingIdx] = useState(-1);
   const [editValue, setEditValue] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
-  const [speechSupported, setSpeechSupported] = useState(false);
   const [listening, setListening] = useState(false);
 
   const textareaRef = useRef(null);
   const attachInputRef = useRef(null);
   const pdfInputRef = useRef(null);
-  const recognitionRef = useRef(null);
-  const intentionalStopRef = useRef(false);
-  const speechBaseRef = useRef("");
-  const speechFinalRef = useRef("");
   const lastProfileLoadRef = useRef(0);
 
   const words = wordCount(input);
@@ -296,36 +290,11 @@ export default function DashboardChat({
   }, [reviewing, loadApproved, handleProfileLoadFailure]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      queueMicrotask(() =>
-        setSpeechSupported(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition))
-      );
-    }
-  }, []);
-
-  useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(Math.max(el.scrollHeight, 72), 220)}px`;
   }, [input]);
-
-  useEffect(() => {
-    return () => {
-      intentionalStopRef.current = true;
-      if (recognitionRef.current) {
-        recognitionRef.current.onresult = null;
-        recognitionRef.current.onerror = null;
-        recognitionRef.current.onend = null;
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // Ignore cleanup errors
-        }
-        recognitionRef.current = null;
-      }
-    };
-  }, []);
 
   async function applyDiffResult(rawProposals, profile, hadExplicitInput = true) {
     const candidates = filterAndClassifyProposals(rawProposals.map(normalizeProposal).map(normalizeEducation), profile);
@@ -417,12 +386,6 @@ export default function DashboardChat({
     const text = input.trim();
     const files = attachedFiles;
     if ((!text && files.length === 0) || loading || overLimit) return;
-
-    if (listening && recognitionRef.current) {
-      intentionalStopRef.current = true;
-      recognitionRef.current.stop();
-      setListening(false);
-    }
 
     setError("");
     setSavedNotice("");
@@ -539,144 +502,6 @@ export default function DashboardChat({
       }
       return next;
     });
-  }
-
-  function handleToggleSpeech() {
-    if (loading) return;
-
-    if (listening) {
-      intentionalStopRef.current = true;
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // Ignore stop errors
-        }
-        recognitionRef.current = null;
-      }
-      setListening(false);
-      return;
-    }
-
-    if (typeof window === "undefined" || !window.isSecureContext) {
-      setMicAlert({
-        title: "Live speech recognition requires a secure context (HTTPS or localhost).",
-        detail: "Open CareerSphere over localhost or HTTPS to use voice dictation.",
-      });
-      return;
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!speechSupported || !SpeechRecognition) {
-      setMicAlert({
-        title: "Live speech recognition is not supported in this browser.",
-        detail: "Please use Google Chrome, Microsoft Edge, or Safari, or type/paste your information.",
-      });
-      return;
-    }
-
-    setError("");
-    setMicAlert(null);
-
-    if (recognitionRef.current) {
-      intentionalStopRef.current = true;
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // Ignore
-      }
-      recognitionRef.current = null;
-    }
-
-    intentionalStopRef.current = false;
-    const recognition = new SpeechRecognition();
-    recognition.lang = "en-US";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    speechBaseRef.current = input.trim();
-    speechFinalRef.current = "";
-
-    recognition.onresult = (event) => {
-      let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const res = event.results[i];
-        const chunk = res?.[0]?.transcript || "";
-        if (!chunk) continue;
-        if (res.isFinal) {
-          speechFinalRef.current = [speechFinalRef.current, chunk.trim()].filter(Boolean).join(" ");
-        } else {
-          interim = [interim, chunk.trim()].filter(Boolean).join(" ");
-        }
-      }
-
-      const combined = [speechBaseRef.current, speechFinalRef.current, interim]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
-      setInput(combined);
-    };
-
-    recognition.onerror = (event) => {
-      const code = event?.error || "unknown";
-      if (code === "aborted" && intentionalStopRef.current) {
-        return;
-      }
-      if (process.env.NODE_ENV !== "production") {
-        console.warn("SpeechRecognition error:", code);
-      }
-      if (code === "not-allowed") {
-        setMicAlert({
-          title: `Microphone or speech recognition access was denied (${code}).`,
-          detail: "Check browser site permissions and macOS → System Settings → Privacy & Security → Microphone → Google Chrome.",
-        });
-      } else if (code === "service-not-allowed") {
-        setMicAlert({
-          title: `The browser's speech recognition service is unavailable or restricted (${code}).`,
-          detail: "Verify Chrome speech recognition is allowed and not blocked by system or browser policy.",
-        });
-      } else if (code === "audio-capture") {
-        setMicAlert({
-          title: `No accessible microphone was detected (${code}).`,
-          detail: "Check that the correct microphone is connected and selected in Chrome and macOS Sound settings.",
-        });
-      } else if (code === "network") {
-        setMicAlert({
-          title: `Speech recognition encountered a network or service connection problem (${code}).`,
-          detail: "Check your internet connection and click Retry.",
-        });
-      } else if (code === "no-speech") {
-        setMicAlert({
-          title: `No speech was detected (${code}). Please try again.`,
-          detail: "Speak clearly into your microphone and click Retry.",
-        });
-      } else if (code !== "aborted") {
-        setMicAlert({
-          title: `Speech recognition stopped (${code}).`,
-          detail: "Please click Retry to start dictation again.",
-        });
-      }
-      recognitionRef.current = null;
-      setListening(false);
-    };
-
-    recognition.onend = () => {
-      recognitionRef.current = null;
-      setListening(false);
-    };
-
-    recognitionRef.current = recognition;
-    setListening(true);
-    try {
-      recognition.start();
-    } catch (err) {
-      recognitionRef.current = null;
-      setListening(false);
-      setMicAlert({
-        title: `Could not start live speech recognition (${err?.name || "error"}).`,
-        detail: "Please click Retry or refresh the page.",
-      });
-    }
   }
 
   function handleStartEdit(idx, proposal) {
@@ -965,9 +790,6 @@ export default function DashboardChat({
             {micAlert.detail && <small>{micAlert.detail}</small>}
           </div>
           <div className={s.micAlertActions}>
-            <button type="button" data-composer-btn="true" className={s.entryPill} onClick={handleToggleSpeech}>
-              Retry
-            </button>
             <button type="button" data-composer-btn="true" className={s.entryPill} onClick={() => setMicAlert(null)}>
               Dismiss
             </button>
@@ -1091,10 +913,6 @@ export default function DashboardChat({
                 setImproveReview(null);
                 setImproveError("");
                 setInput(next);
-                if (listening) {
-                  speechBaseRef.current = next.trim();
-                  speechFinalRef.current = "";
-                }
               }}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -1145,18 +963,16 @@ export default function DashboardChat({
                     Listening...
                   </span>
                 )}
-                <button
-                  type="button"
-                  data-composer-btn="true"
-                  className={`${s.iconBtn} ${listening ? s.micBtnListening : ""}`}
-                  data-active={listening ? "true" : undefined}
-                  title={listening ? "Stop recording" : "Voice Input"}
-                  aria-label={listening ? "Stop recording" : "Voice Input"}
-                  onClick={handleToggleSpeech}
-                  disabled={loading}
-                >
-                  {listening ? <MicOff size={18} strokeWidth={2} /> : <Mic size={18} strokeWidth={2} />}
-                </button>
+                <ChatInputBox
+                  fieldKey="dashboard.profileComposer"
+                  value={input}
+                  onChange={setInput}
+                  onSubmit={() => submitText()}
+                  disabled={loading || improving}
+                  onAlert={setMicAlert}
+                  onRecordingChange={setListening}
+                  ariaLabel="Voice Input"
+                />
 
                 <button
                   type="submit"

@@ -18,7 +18,6 @@ export function isAvailable(id) {
   const current = policy();
   if (current.disabledProviders?.includes(id)) return false;
   if (id === "rules") return true;
-  if (id === "ollama") return localDevelopment && current.enabled;
   const provider = getProviderConfig(id);
   if (!provider) return false;
   if (!getProviderApiKey(id)) return false;
@@ -28,7 +27,7 @@ export function isAvailable(id) {
 export function getDefaultProviderId() {
   const settings = policy();
   if (settings.routingMode === "local") {
-    return settings.enabled && localDevelopment ? "ollama" : "rules";
+    return "rules";
   }
   if (isAvailable(settings.preferred)) {
     return settings.preferred;
@@ -43,7 +42,6 @@ export function getDefaultProviderId() {
 export function getConfiguredModelId(id) {
   const settings = policy();
   if (settings.modelOverrides?.[id]) return settings.modelOverrides[id];
-  if (id === "ollama") return settings.model;
   if (id === "rules") return "templates";
   return "";
 }
@@ -53,7 +51,7 @@ export function getConfiguredProviderStatuses(lastTests = {}) {
   const settings = policy();
   return AI_PROVIDERS.map(({ id, name, description, envKey, envAliases, freeTierLabel, freeTierEligible, setupUrl }) => {
     const cred = getProviderCredentialInfo(id);
-    const enabled = !settings.disabledProviders?.includes(id) && (id !== "ollama" || settings.enabled);
+    const enabled = !settings.disabledProviders?.includes(id);
     return {
       id,
       name,

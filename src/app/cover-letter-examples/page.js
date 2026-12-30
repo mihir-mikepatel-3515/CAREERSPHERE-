@@ -39,7 +39,7 @@ export default function CoverLetterExamplesPage() {
                 <p style={{ marginBottom: 10 }}>{item.body}</p>
                 <p>{item.closing}</p>
 
-                <div className="cs-public-cta-actions" style={{ marginTop: 20 }}>
+                <div className="cs-public-cta-actions" style={{ marginTop: "auto", paddingTop: 20 }}>
                   <Link
                     href={`/candidate/cover-letters?example=${item.id}`}
                     className="primary-btn"

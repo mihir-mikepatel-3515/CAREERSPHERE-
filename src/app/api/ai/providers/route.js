@@ -5,7 +5,6 @@ import {
   policySchema,
   savePolicy,
 } from "@/lib/server/ai/localPolicy";
-import { localModels } from "@/lib/server/ai/providers/ollama";
 import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import {
@@ -33,12 +32,7 @@ export async function GET(request) {
   const providers = getConfiguredProviderStatuses(testHistory());
   const admin = user.role === "admin";
   const settings = policy();
-  const installed = localDevelopment && settings.enabled ? await localModels().catch(() => []) : [];
-  const available = providers.map((item) =>
-    item.id === "ollama"
-      ? { ...item, configured: item.configured && installed.some(m => m.compatible) }
-      : item,
-  );
+  const available = providers;
   const visible = admin
     ? available
     : available
@@ -54,12 +48,12 @@ export async function GET(request) {
     {
       providers: visible,
       defaultProvider:
-        available.find((p) => p.configured && p.isDefault)?.id || "rules",
+        available.find((p) => p.configured && p.isDefault)?.id || "gemini",
       fallbackEnabled: settings.fallback,
       ...(admin
         ? {
             settings,
-            installed,
+            installed: [],
             localDevelopment,
             limit: Number(process.env.AI_REQUESTS_PER_MINUTE) || 8,
           }

@@ -1,9 +1,8 @@
 // A service offering a free tier does not identify the billing tier of a key.
 export function permitsGeneration(provider, model, settings, env=process.env) {
   if (settings.disabledProviders?.includes(provider)) return false;
-  if (provider==="rules") return true;
-  if (provider==="ollama") return false;
-  if (settings.routingMode==="local") return false;
+  if (provider === "rules") return true;
+  if (settings.routingMode === "local") return false;
   if (provider==="openrouter") return model==="openrouter/free" || /^[\w./-]+:free$/.test(model);
   if (provider==="groq" || provider==="gemini") {
     const verified=env.CAREERSPHERE_VERIFIED_FREE_ACCOUNTS?.split(",").map(id=>id.trim()) || [];
@@ -36,11 +35,15 @@ export function automaticModel(provider, models, settings, env = process.env) {
   return preferred.find(id => candidates.some(m => m.id === id)) || candidates[0]?.id;
 }
 
-const inactive = ["ollama","openai","anthropic","xai","deepseek","mistral"];
 export function freePolicy(settings) {
   return {
-    ...settings, freeOnly:true, allowPaid:false, enabled:false,
-    disabledProviders:[...new Set([...(settings.disabledProviders || []), ...inactive])],
+    ...settings,
+    freeOnly: true,
+    allowPaid: false,
+    enabled: false,
+    disabledProviders: (settings.disabledProviders || []).filter((id) =>
+      ["gemini", "groq", "openrouter", "rules"].includes(id)
+    ),
   };
 }
 

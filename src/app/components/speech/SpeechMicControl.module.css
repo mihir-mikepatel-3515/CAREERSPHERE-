@@ -1,0 +1,112 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.micBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-default, #E2E8F0);
+  color: var(--text-primary, #0F172A);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.micBtn:hover:not(:disabled) {
+  border-color: var(--accent-primary, #2563EB);
+  color: var(--accent-primary, #1D4ED8);
+}
+
+.micBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.micBtnRecording {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.45);
+  color: #DC2626;
+}
+
+.langSelect {
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-default, #E2E8F0);
+  color: var(--text-secondary, #475569);
+  cursor: pointer;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary, #475569);
+}
+
+.errorText {
+  font-size: 11.5px;
+  color: var(--danger, #DC2626);
+}
+
+.pulseDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #DC2626;
+  animation: micPulse 1.1s ease-in-out infinite;
+}
+
+.spin {
+  animation: micSpin 0.9s linear infinite;
+}
+
+:global([data-theme="dark"]) .micBtn,
+:global([data-theme="dark"]) .langSelect {
+  background: var(--bg-surface, #111827);
+  border-color: var(--border-default, #1E293B);
+  color: var(--text-primary, #F8FAFC);
+}
+
+:global([data-theme="dark"]) .micBtnRecording {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #F87171;
+}
+
+@keyframes micPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+@keyframes micSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .micBtn,
+  .pulseDot,
+  .spin {
+    animation: none;
+    transition: none;
+  }
+}

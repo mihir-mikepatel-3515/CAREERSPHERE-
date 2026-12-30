@@ -1,11 +1,13 @@
 
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 
 import {
   Camera,
+  Loader2,
   UserRound,
   Upload,
   Trash2,
@@ -231,8 +233,7 @@ export default function PersonalInformationForm({
           <h3>Profile Photo</h3>
 
           <p>
-            Upload a professional photo. JPG, JPEG, PNG or WebP,
-            maximum 2 MB. This field is optional.
+            JPG, PNG, or WebP · Max 5 MB · Used in photo-enabled resumes and your portfolio.
           </p>
 
           <div className="cs-profile-photo-buttons">
@@ -242,18 +243,30 @@ export default function PersonalInformationForm({
               onClick={() => fileInputRef.current?.click()}
               disabled={photoLoading}
             >
-              <Upload size={16} />
+              {photoLoading ? (
+                <Loader2 size={16} className="cs-spin" />
+              ) : photoPreview ? (
+                <Camera size={16} />
+              ) : (
+                <Upload size={16} />
+              )}
 
               {photoLoading
                 ? "Saving Photo..."
-                : "Upload Photo"}
+                : photoPreview
+                  ? "Replace Photo"
+                  : "Upload Photo"}
             </button>
 
             {photoPreview && (
               <button
                 type="button"
                 className="cs-danger-text-button"
-                onClick={handleRemovePhoto}
+                onClick={() => {
+                  if (window.confirm("Remove your profile photo? Photo-enabled resumes and portfolios inheriting it will switch to initials or no photo.")) {
+                    handleRemovePhoto();
+                  }
+                }}
                 disabled={photoLoading}
               >
                 <Trash2 size={16} />
@@ -299,15 +312,17 @@ export default function PersonalInformationForm({
               Full Name <span>*</span>
             </label>
 
-            <input
-              id="profile-full-name"
-              type="text"
-              placeholder="Enter your full name"
-              value={value.fullName || ""}
-              onChange={(event) =>
-                updateField("fullName", event.target.value)
-              }
-            />
+            <VoiceInput ariaLabel="Voice Input for full name">
+              <input
+                id="profile-full-name"
+                type="text"
+                placeholder="Enter your full name"
+                value={value.fullName || ""}
+                onChange={(event) =>
+                  updateField("fullName", event.target.value)
+                }
+              />
+            </VoiceInput>
           </div>
         )}
 
@@ -353,15 +368,17 @@ export default function PersonalInformationForm({
               Current Location
             </label>
 
-            <input
-              id="profile-location"
-              type="text"
-              placeholder="City, State, Country"
-              value={value.location || ""}
-              onChange={(event) =>
-                updateField("location", event.target.value)
-              }
-            />
+            <VoiceInput ariaLabel="Voice Input for current location">
+              <input
+                id="profile-location"
+                type="text"
+                placeholder="City, State, Country"
+                value={value.location || ""}
+                onChange={(event) =>
+                  updateField("location", event.target.value)
+                }
+              />
+            </VoiceInput>
           </div>
         )}
 

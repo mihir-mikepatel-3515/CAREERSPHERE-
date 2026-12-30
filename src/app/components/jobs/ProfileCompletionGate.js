@@ -288,14 +288,14 @@ export default function ProfileCompletionGate() {
             <div className="cs-profile-required-progress">
               <span>
                 Profile completion
-                <strong>{eligibility?.percentage || 0}% / {eligibility?.threshold || 60}%</strong>
+                <strong>{eligibility?.percentage || 0}% / {eligibility?.threshold || 20}%</strong>
               </span>
               <div
                 role="progressbar"
                 aria-label="Master Profile completion"
                 aria-valuemin={0}
-                aria-valuemax={eligibility?.threshold || 60}
-                aria-valuenow={Math.min(eligibility?.percentage || 0, eligibility?.threshold || 60)}
+                aria-valuemax={eligibility?.threshold || 20}
+                aria-valuenow={Math.min(eligibility?.percentage || 0, eligibility?.threshold || 20)}
               >
                 <span style={{ width: `${Math.min(100, eligibility?.percentage || 0)}%` }} />
               </div>

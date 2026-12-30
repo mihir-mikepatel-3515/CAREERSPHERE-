@@ -306,9 +306,72 @@ export function buildCoverLetterDocxBytes({ letter = {}, profile = {} }) {
     blocks.push(pXml([letter.recipientName || "Hiring Manager", letter.companyName].filter(Boolean).join("\n"), { bold: true, size: 20, spaceAfter: 120 }));
   }
 
+  const opening = String(letter?.opening || "").trim();
   const body = String(letter?.body || "").trim();
-  for (const para of body.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
+  const closing = String(letter?.closing || "").trim();
+  const combined = [opening, body, closing].filter(Boolean).join("\n\n");
+  for (const para of combined.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
     blocks.push(pXml(para, { size: 21, color: "1E293B", spaceAfter: 110 }));
+  }
+
+  if (letter?.signOff) {
+    blocks.push(pXml(letter.signOff, { size: 21, color: "1E293B", spaceBefore: 80, spaceAfter: 40 }));
+    blocks.push(pXml(fullName, { bold: true, size: 21, color: "0F172A", spaceAfter: 40 }));
+  }
+
+  return wrapDocxPackage(blocks.join("\n    "));
+}
+
+export function buildApplicationPacketDocxBytes({ application = {}, profile = {}, attachedResume = null, attachedLetter = null }) {
+  const personal = profile?.personalInfo || {};
+  const blocks = [];
+  const title = application.jobTitle || application.title || "Job Application";
+  const company = application.company || "";
+
+  blocks.push(pXml(title, { bold: true, size: 32, color: "0F172A", spaceAfter: 30 }));
+  blocks.push(pXml([company, application.location, application.employmentType].filter(Boolean).join("  |  ") || "Application Summary", { size: 21, color: "1E3A8A", spaceAfter: 120 }));
+
+  blocks.push(pXml("APPLICATION DETAILS", { bold: true, size: 22, color: "1E3A8A", spaceBefore: 80, spaceAfter: 60, borderBottom: true }));
+  const details = [
+    ["Candidate", personal.fullName],
+    ["Application ID", application.id],
+    ["Status", application.status],
+    ["Saved Date", application.createdAt || application.savedAt],
+    ["Applied Date", application.appliedAt],
+    ["Last Updated", application.updatedAt],
+    ["Job URL", application.jobUrl || application.applyUrl],
+  ].filter(([, v]) => Boolean(v));
+  for (const [k, v] of details) {
+    blocks.push(pXml(`${k}: ${String(v)}`, { size: 20, spaceAfter: 35 }));
+  }
+
+  if (application.description) {
+    blocks.push(pXml("JOB DESCRIPTION", { bold: true, size: 22, color: "1E3A8A", spaceBefore: 120, spaceAfter: 60, borderBottom: true }));
+    for (const para of String(application.description).split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
+      blocks.push(pXml(para, { size: 20, spaceAfter: 60 }));
+    }
+  }
+
+  if (application.notes) {
+    blocks.push(pXml("APPLICATION NOTES", { bold: true, size: 22, color: "1E3A8A", spaceBefore: 120, spaceAfter: 60, borderBottom: true }));
+    blocks.push(pXml(String(application.notes), { size: 20, spaceAfter: 60 }));
+  }
+
+  if (attachedResume) {
+    blocks.push(pXml("APPENDIX A — ATTACHED RESUME", { bold: true, size: 22, color: "1E3A8A", spaceBefore: 160, spaceAfter: 60, borderBottom: true }));
+    blocks.push(pXml(attachedResume.title || "Resume", { bold: true, size: 21, spaceAfter: 40 }));
+    const resSummary = attachedResume.snapshot?.professionalSummary || attachedResume.customization?.summary || "";
+    if (resSummary) blocks.push(pXml(resSummary, { size: 20, spaceAfter: 60 }));
+  }
+
+  if (attachedLetter) {
+    blocks.push(pXml("APPENDIX B — ATTACHED COVER LETTER", { bold: true, size: 22, color: "1E3A8A", spaceBefore: 160, spaceAfter: 60, borderBottom: true }));
+    const letterText = [attachedLetter.opening, attachedLetter.body, attachedLetter.closing].filter(Boolean).join("\n\n");
+    if (letterText) {
+      for (const para of letterText.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
+        blocks.push(pXml(para, { size: 20, spaceAfter: 60 }));
+      }
+    }
   }
 
   return wrapDocxPackage(blocks.join("\n    "));

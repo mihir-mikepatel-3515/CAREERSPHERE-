@@ -12,14 +12,14 @@ const TOUR_STEPS = [
     selector: '[data-tour="master-profile"]',
     title: "Master Profile",
     description:
-      "Complete core details (Personal Information, Professional Headline, Professional Summary, Work Experience, Education) to hit 50%.",
+      "Complete core details (Personal Information, Professional Headline, Professional Summary, Work Experience, Education) to hit 20%.",
   },
   {
     id: "ai-entry",
     selector: '[data-tour="ai-composer"]',
     title: "AI Quick Entry / Upload Resume",
     description:
-      "Paste your background or upload an existing resume to reach 50% quickly. Review and approve extracted data before saving.",
+      "Paste your background or upload an existing resume to reach 20% quickly. Review and approve extracted data before saving.",
   },
   {
     id: "resume",
@@ -151,8 +151,8 @@ export default function GuidedTour({
     ? Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - 382))
     : Math.max(12, (window.innerWidth - 360) / 2);
   const roundedPct = Math.round(Number(progressPercentage) || 0);
-  const remainingPct = Math.max(0, 50 - roundedPct);
-  const isUnlocked = roundedPct >= 50;
+  const remainingPct = Math.max(0, 20 - roundedPct);
+  const isUnlocked = roundedPct >= 20;
 
   return (
     <>
@@ -202,7 +202,7 @@ export default function GuidedTour({
             }}
           >
             <strong style={{ color: "var(--accent-primary)" }}>
-              Profile: {roundedPct}% / 50% required
+              Profile: {roundedPct}% / 20% required
             </strong>
             <span style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>
               Add {remainingPct}% more to unlock Resume Builder, Cover Letters &amp; Online Portfolio.
@@ -223,7 +223,7 @@ export default function GuidedTour({
                 color: isUnlocked ? "var(--success, #15803d)" : "var(--warning, #b45309)",
               }}
             >
-              {isUnlocked ? "Unlocked" : "Locked until 50%"}
+              {isUnlocked ? "Unlocked" : "Locked until 20%"}
             </span>
           )}
         </div>

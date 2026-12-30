@@ -345,7 +345,7 @@ export default function PortfolioPage() {
 
   function handlePublish(targetId = activePortfolioId) {
     if (!canAccessPortfolio(profile)) {
-      const msg = "Complete 50% of your Master Profile before publishing.";
+      const msg = "Complete 20% of your Master Profile before publishing.";
       setSaveError(msg);
       toast?.error?.(msg);
       return;

@@ -15,8 +15,10 @@ export function groupSession(items, issueFor) {
   return result;
 }
 
+import { PROFILE_UNLOCK_THRESHOLD } from "./profileProgress.mjs";
+
 export function canContinue(details) {
-  return Number.isFinite(details?.percentage) && details.percentage >= 50;
+  return Number.isFinite(details?.percentage) && details.percentage >= PROFILE_UNLOCK_THRESHOLD;
 }
 
 export function identityChange(item) {

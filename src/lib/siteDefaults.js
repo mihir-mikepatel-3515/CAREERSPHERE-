@@ -1,4 +1,7 @@
+import { DEFAULT_SPEECH_TO_TEXT } from "@/lib/speech/registry.mjs";
+
 export const defaults = {
+  speechToText: DEFAULT_SPEECH_TO_TEXT,
   eyebrow:"CAREERSPHERE ALL-IN-ONE CAREER STUDIO",
   title:"Build Your Professional",
   accent:"Resume & CV",
@@ -64,7 +67,7 @@ export const defaults = {
   },
   {
     q: "When do Resume Studio and Portfolio Studio unlock?",
-    a: "Resume Studio, CV Studio, Cover Letters, and Portfolio Studio all unlock at 50% approved Master Profile completion.",
+    a: "Resume Studio, Cover Letters, Portfolio Studio, and Job tools all unlock at 20% approved Master Profile completion.",
   },
   {
     q: "Which export formats are supported right now?",

@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 export default function Input({
   label,
@@ -18,7 +19,17 @@ export default function Input({
   return (
     <div className={wrapperClassName}>
       {label ? <label htmlFor={id} className="block text-sm font-semibold text-slate-700">{label}{props.required ? <span className="ml-1 text-red-500">*</span> : null}</label> : null}
-      {as === "textarea" ? <textarea {...common} rows={4} /> : as === "select" ? <select {...common}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <input {...common} />}
+      {as === "textarea" ? (
+        <VoiceInput multiline disabled={props.disabled} ariaLabel={label ? `Voice Input for ${label}` : "Voice Input"}>
+          <textarea {...common} rows={4} />
+        </VoiceInput>
+      ) : as === "select" ? (
+        <select {...common}>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+      ) : (
+        <VoiceInput disabled={props.disabled} ariaLabel={label ? `Voice Input for ${label}` : "Voice Input"}>
+          <input {...common} />
+        </VoiceInput>
+      )}
       {error ? <p id={`${id}-error`} className="mt-1.5 text-xs text-red-600">{error}</p> : hint ? <p id={`${id}-hint`} className="mt-1.5 text-xs text-slate-500">{hint}</p> : null}
     </div>
   );

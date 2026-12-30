@@ -1,5 +1,6 @@
 
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -409,13 +410,15 @@ export default function ApplicationDetailsPage({
             {isApplicationUuid(application.id) && <label>Follow up on
               <input type="date" value={application.followUp || ""} onChange={event=>setApplication({...application,followUp:event.target.value})}/>
             </label>}
-            <textarea
-              rows={3}
-              className={styles.notesTextarea}
-              value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="Add recruiter contacts, interview topics, or follow-up reminders..."
-            />
+            <VoiceInput multiline ariaLabel="Voice Input for application notes">
+              <textarea
+                rows={3}
+                className={styles.notesTextarea}
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                placeholder="Add recruiter contacts, interview topics, or follow-up reminders..."
+              />
+            </VoiceInput>
             <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 12 }}>
               <button
                 type="button"

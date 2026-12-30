@@ -35,7 +35,7 @@ async function change(request){
  const {data,error}=await db.from("user_data").select("data_key,data").eq("user_id",user.id).in("data_key",keys);
  if(error)return respond("Unable to retrieve saved data.",503);
  const [profile,collection]=keys.map(k=>data.find(row=>row.data_key===k)?.data);
- if(!profileProgress(profile).portfolioUnlocked)return respond("Complete 50% of your Master Profile first.",403);
+ if(!profileProgress(profile).portfolioUnlocked)return respond("Complete 20% of your Master Profile first.",403);
  const item=collection?.portfolios?.find(x=>x.id===id);
  if(!item)return respond("Save this portfolio before publishing.",409);
  const snapshot=publication(profile,item.customizations||{},input.photo);

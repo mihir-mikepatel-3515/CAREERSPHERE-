@@ -17,9 +17,11 @@ import {
   Eye,
   Pencil,
   Play,
+  Plus,
   Trash2,
   PlusCircle,
 } from "lucide-react";
+import RoyalSelect from "@/app/components/common/RoyalSelect";
 import { mergeApplications } from "@/lib/jobs/application-history.mjs";
 import { completedCount } from "@/lib/jobs/completion.mjs";
 import { Journey, Empty } from "./Guidance";
@@ -565,10 +567,10 @@ export default function Library() {
       router.replace("/candidate/dashboard", { scroll: false });
     }
 
-    // One-time unlock celebration banner when crossing 50%
+    // One-time unlock celebration banner when crossing 20%
     const prev = prevPctRef.current;
     prevPctRef.current = pct;
-    if (pct >= 50 && prev !== null && prev < 50 && typeof window !== "undefined") {
+    if (pct >= 20 && prev !== null && prev < 20 && typeof window !== "undefined") {
       const notifiedKey = `careersphere-unlocked-notified-${uid}`;
       if (!window.localStorage.getItem(notifiedKey)) {
         window.localStorage.setItem(notifiedKey, "1");
@@ -589,7 +591,7 @@ export default function Library() {
         setShowOnboarding(true);
         return;
       }
-      if (pct < 50) {
+      if (pct < 20) {
         const alreadyShownThisLogin = hasTourBeenShownForLogin(uid, loginEventId);
         if (!alreadyShownThisLogin && (welcomeTour || !dismissedVisitForUserRef.current)) {
           const modalOpen = Boolean(
@@ -658,7 +660,7 @@ export default function Library() {
             setOnboardingState(next || readOnboardingState(memberId));
             setShowOnboarding(false);
             const loginEventId = getLoginEventId(memberId, getCurrentMember()?.lastSignInAt || "");
-            if ((progress?.percentage || 0) < 50 && !hasTourBeenShownForLogin(memberId, loginEventId)) {
+            if ((progress?.percentage || 0) < 20 && !hasTourBeenShownForLogin(memberId, loginEventId)) {
               markTourShownForLogin(memberId, loginEventId);
               setShowTour(true);
             }
@@ -667,7 +669,7 @@ export default function Library() {
             setOnboardingState(next || readOnboardingState(memberId));
             setShowOnboarding(false);
             const loginEventId = getLoginEventId(memberId, getCurrentMember()?.lastSignInAt || "");
-            if ((progress?.percentage || 0) < 50 && !hasTourBeenShownForLogin(memberId, loginEventId)) {
+            if ((progress?.percentage || 0) < 20 && !hasTourBeenShownForLogin(memberId, loginEventId)) {
               markTourShownForLogin(memberId, loginEventId);
               setShowTour(true);
             }
@@ -718,7 +720,7 @@ export default function Library() {
           const loginEventId = getLoginEventId(uid, getCurrentMember()?.lastSignInAt || "");
           markTourShownForLogin(uid, loginEventId);
           dismissedVisitForUserRef.current = uid;
-          if ((progress?.percentage || 0) >= 50) {
+          if ((progress?.percentage || 0) >= 20) {
             void persistOnboardingState({ tour_completed: true }, memberId);
           }
         }}
@@ -727,7 +729,7 @@ export default function Library() {
           const loginEventId = getLoginEventId(uid, getCurrentMember()?.lastSignInAt || "");
           markTourShownForLogin(uid, loginEventId);
           dismissedVisitForUserRef.current = uid;
-          if ((progress?.percentage || 0) >= 50) {
+          if ((progress?.percentage || 0) >= 20) {
             void persistOnboardingState({ tour_skipped: true }, memberId);
           }
         }}
@@ -763,13 +765,13 @@ export default function Library() {
         <section id="my-documents" className={s.bottomCard} aria-label="My Documents">
           <div className={s.bottomCardHead}>
             <h2>My Documents</h2>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className={s.headActions}>
               {docs?.length > 0 && (
-                <Link href="/candidate/resume" className={s.line} style={{ padding: "5px 10px", fontSize: 12.5 }}>
-                  + New Resume
+                <Link href="/candidate/resume" className={`${s.actionBtn} ${s.actionBtnPrimary}`}>
+                  <Plus size={14} aria-hidden="true" /> New Resume
                 </Link>
               )}
-              <Link href="/candidate/documents" className={s.line} style={{ padding: "5px 10px", fontSize: 12.5 }}>
+              <Link href="/candidate/documents" className={`${s.actionBtn} ${s.actionBtnNeutral}`}>
                 View All Documents
               </Link>
             </div>
@@ -785,7 +787,7 @@ export default function Library() {
             >
               {progress?.resumeUnlocked
                 ? "Turn your approved profile into an ATS-ready resume."
-                : "Reach 50% profile completion to create your first resume."}
+                : "Reach 20% profile completion to create your first resume."}
             </Empty>
           ) : (
             <div style={{ display: "grid", gap: 10 }}>
@@ -796,16 +798,7 @@ export default function Library() {
                     <div style={{ display: "grid", gap: 2 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <strong>{doc.title || "Untitled Resume"}</strong>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            padding: "2px 8px",
-                            borderRadius: 999,
-                            background: "color-mix(in srgb, var(--accent-primary) 12%, var(--bg-surface))",
-                            color: "var(--accent-primary)",
-                          }}
-                        >
+                        <span className={s.typeBadge}>
                           {isCv ? "CV" : "Resume"}
                         </span>
                       </div>
@@ -814,36 +807,33 @@ export default function Library() {
                       </small>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <div className={s.itemActions}>
                       <button
                         type="button"
-                        className={s.line}
-                        style={{ padding: "5px 10px", fontSize: 12.5 }}
+                        className={`${s.actionBtn} ${s.actionBtnNeutral}`}
                         onClick={() => setPreviewDoc(doc)}
                       >
-                        <Eye size={13} /> Preview
+                        <Eye size={14} aria-hidden="true" /> Preview
                       </button>
                       <Link
                         href={docHref(doc)}
-                        className={s.line}
-                        style={{ padding: "5px 10px", fontSize: 12.5 }}
+                        className={`${s.actionBtn} ${s.actionBtnNeutral}`}
                       >
-                        <Pencil size={13} /> Edit
+                        <Pencil size={14} aria-hidden="true" /> Edit
                       </Link>
                       <DownloadPdf doc={doc} />
                       {confirmDeleteId === doc.id ? (
-                        <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                        <span className={s.itemActions}>
                           <button
                             type="button"
-                            className={s.primary}
-                            style={{ padding: "5px 9px", fontSize: 12, background: "#dc2626", borderColor: "#dc2626" }}
+                            className={`${s.actionBtn} ${s.actionBtnConfirmDanger}`}
                             onClick={() => handleDelete(doc.id)}
                           >
                             Confirm
                           </button>
                           <button
                             type="button"
-                            style={{ padding: "5px 8px", fontSize: 12 }}
+                            className={`${s.actionBtn} ${s.actionBtnNeutral}`}
                             onClick={() => setConfirmDeleteId("")}
                           >
                             Cancel
@@ -852,12 +842,11 @@ export default function Library() {
                       ) : (
                         <button
                           type="button"
-                          className={s.line}
+                          className={`${s.actionBtn} ${s.actionBtnIconDanger}`}
                           aria-label={`Delete ${doc.title || "document"}`}
-                          style={{ padding: "5px 9px", fontSize: 12.5 }}
                           onClick={() => setConfirmDeleteId(doc.id)}
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={14} aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -871,7 +860,7 @@ export default function Library() {
         <section id="application-history" className={s.bottomCard} aria-label="Application History">
           <div className={s.bottomCardHead}>
             <h2>Application History{history && ` · ${completedCount(apps)} completed`}</h2>
-            <Link href="/candidate/applications" className={s.line} style={{ padding: "5px 10px", fontSize: 12.5 }}>
+            <Link href="/candidate/applications" className={`${s.actionBtn} ${s.actionBtnNeutral}`}>
               View All Applications
             </Link>
           </div>
@@ -893,30 +882,38 @@ export default function Library() {
                       {app.company || "Employer"}{app.location ? ` · ${app.location}` : ""} · {formatDate(app.updatedAt)}
                     </small>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <div className={s.itemActions}>
                     {history && history.includes(app) ? (
                       <span style={{ textTransform: "capitalize" }}>
                         {app.status === "started" ? app.preparationStage || "Preparing application" : app.status}
                       </span>
                     ) : (
-                      <select
-                        aria-label={`Application status for ${app.jobTitle || "job"}`}
+                      <RoyalSelect
+                        variant="pill"
+                        ariaLabel={`Application status for ${app.jobTitle || "job"}`}
                         value={app.status || "Saved"}
-                        onChange={(e) => {
-                          updateApplicationStatus(app.id, e.target.value);
+                        onChange={(nextStatus) => {
+                          updateApplicationStatus(app.id, nextStatus);
                           refresh();
                         }}
-                        style={{ width: "auto", padding: "5px 9px", fontSize: 12.5 }}
-                      >
-                        {APPLICATION_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>{opt}</option>
-                        ))}
-                      </select>
+                        options={APPLICATION_STATUS_OPTIONS.map((opt) => ({
+                          value: opt,
+                          label: opt,
+                          dotColor: /offer/i.test(opt)
+                            ? "#10B981"
+                            : /rejected/i.test(opt)
+                              ? "#EF4444"
+                              : /interview/i.test(opt)
+                                ? "#F59E0B"
+                                : /saved/i.test(opt)
+                                  ? "#94A3B8"
+                                  : "#2563EB",
+                        }))}
+                      />
                     )}
                     <Link
                       href={`/candidate/applications/${encodeURIComponent(app.id)}`}
-                      className={s.line}
-                      style={{ padding: "5px 9px", fontSize: 12.5 }}
+                      className={`${s.actionBtn} ${s.actionBtnNeutral}`}
                     >
                       View details
                     </Link>

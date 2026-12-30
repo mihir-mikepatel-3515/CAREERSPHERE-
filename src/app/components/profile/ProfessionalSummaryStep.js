@@ -1,6 +1,7 @@
 
 "use client";
 
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import {
   FileText,
   Lightbulb,
@@ -37,14 +38,16 @@ export default function ProfessionalSummaryStep({
           About Your Professional Career
         </label>
 
-        <textarea
-          id="professional-summary"
-          value={summary}
-          onChange={(event) => updateSummary(event.target.value)}
-          placeholder="Write about your professional experience, skills, achievements, industry knowledge and career goals..."
-          rows={9}
-          maxLength={2000}
-        />
+        <VoiceInput value={summary} onChange={updateSummary} multiline ariaLabel="Voice Input for professional summary">
+          <textarea
+            id="professional-summary"
+            value={summary}
+            onChange={(event) => updateSummary(event.target.value)}
+            placeholder="Write about your professional experience, skills, achievements, industry knowledge and career goals..."
+            rows={9}
+            maxLength={2000}
+          />
+        </VoiceInput>
 
         <div className="cs-headline-counter">
           <span>

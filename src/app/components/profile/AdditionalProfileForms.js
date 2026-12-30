@@ -1,6 +1,7 @@
 
 "use client";
 
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import { useEffect, useState } from "react";
 import {
   Plus,
@@ -66,10 +67,12 @@ function ProfileField({ field, value, onChange }) {
       </label>
 
       {field.type === "textarea" ? (
-        <textarea
-          {...commonProps}
-          rows={field.rows || 3}
-        />
+        <VoiceInput multiline ariaLabel={`Voice Input for ${field.label}`}>
+          <textarea
+            {...commonProps}
+            rows={field.rows || 3}
+          />
+        </VoiceInput>
       ) : field.type === "select" ? (
         <select
           {...commonProps}
@@ -93,6 +96,15 @@ function ProfileField({ field, value, onChange }) {
           />
           <span>{field.checkboxLabel || field.label}</span>
         </label>
+      ) : !field.type || field.type === "text" ? (
+        <VoiceInput ariaLabel={`Voice Input for ${field.label}`}>
+          <input
+            {...commonProps}
+            type={field.type || "text"}
+            min={field.min}
+            max={field.max}
+          />
+        </VoiceInput>
       ) : (
         <input
           {...commonProps}

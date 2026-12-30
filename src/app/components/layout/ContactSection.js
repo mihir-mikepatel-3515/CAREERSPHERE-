@@ -3,18 +3,36 @@
 import { useRef, useState } from "react";
 import { Send, CircleCheck } from "lucide-react";
 import SectionReveal from "./SectionReveal";
+import RoyalSelect from "@/app/components/common/RoyalSelect";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import s from "./Support.module.css";
+
+const CONTACT_TOPICS = [
+  "Account & Profile",
+  "AI Extraction",
+  "Resume & Portfolio Builder",
+  "Cover Letters",
+  "Job Discovery",
+  "Other",
+];
 
 export default function ContactSection() {
   const lock = useRef(false);
+  const messageRef = useRef(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [topic, setTopic] = useState("");
+  const [message, setMessage] = useState("");
   const busy = status === "sending";
   async function submit(event) {
     event.preventDefault();
     if (lock.current) return;
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
+    if (!topic) {
+      setError("Please choose a topic.");
+      return;
+    }
     if (values.name.trim().length < 2 || values.message.trim().length < 10) {
       setError("Enter at least two characters for your name and ten for your message.");
       return;
@@ -35,6 +53,8 @@ export default function ContactSection() {
         return;
       }
       form.reset();
+      setTopic("");
+      setMessage("");
       setStatus("saved");
     } catch {
       setStatus("failed");
@@ -51,13 +71,44 @@ export default function ContactSection() {
     </header>
     <form className={s.form} onSubmit={submit} aria-busy={busy} onChange={() => {setStatus("");setError("");}}>
       <fieldset disabled={busy}>
-        <label>Full Name<input name="name" required autoComplete="name" minLength={2} maxLength={100} /></label>
+        <label>Full Name
+          <VoiceInput fieldKey="contact.fullName">
+            <input name="name" required autoComplete="name" minLength={2} maxLength={100} />
+          </VoiceInput>
+        </label>
         <label>Email<input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
-        <label>Topic<select name="topic" required defaultValue="">
-          <option value="" disabled>Choose a topic</option>
-          {["Account & Profile","AI Extraction","Resume & Portfolio Builder","Cover Letters","Job Discovery","Other"].map(topic=><option key={topic}>{topic}</option>)}
-        </select></label>
-        <label>Message<textarea name="message" required minLength={10} maxLength={4000} rows={5} placeholder="How can we help?" /></label>
+        <label>Topic
+          <RoyalSelect
+            name="topic"
+            variant="field"
+            required
+            disabled={busy}
+            value={topic}
+            placeholder="Choose a topic"
+            ariaLabel="Topic"
+            options={CONTACT_TOPICS}
+            onChange={(nextTopic) => {
+              setTopic(nextTopic);
+              setStatus("");
+              setError("");
+            }}
+          />
+        </label>
+        <label>Message
+          <VoiceInput fieldKey="contact.message" value={message} onChange={setMessage} inputRef={messageRef} multiline disabled={busy} ariaLabel="Voice Input for message">
+            <textarea
+              ref={messageRef}
+              name="message"
+              required
+              minLength={10}
+              maxLength={4000}
+              rows={5}
+              placeholder="How can we help?"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+            />
+          </VoiceInput>
+        </label>
       </fieldset>
       <div className={s.actions}>
         <button disabled={busy} type="submit"><Send size={16} aria-hidden="true" />{busy ? "Sending…" : status === "failed" ? "Retry" : "Send Message"}</button>

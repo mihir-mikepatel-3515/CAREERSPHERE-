@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import PortfolioProjects from "./PortfolioProjects";
 import TextPolish from "@/app/components/ai/TextPolish";
 
@@ -170,13 +171,15 @@ export default function PortfolioEditor({
 
           <div className="cs-studio-field">
             <label htmlFor="portfolio-about">About me override</label>
-            <textarea
-              id="portfolio-about"
-              rows={4}
-              value={value.about || ""}
-              onChange={(event) => update("about", event.target.value)}
-              placeholder="Leave blank to use your approved professional summary"
-            />
+            <VoiceInput multiline ariaLabel="Voice Input for portfolio biography">
+              <textarea
+                id="portfolio-about"
+                rows={4}
+                value={value.about || ""}
+                onChange={(event) => update("about", event.target.value)}
+                placeholder="Leave blank to use your approved professional summary"
+              />
+            </VoiceInput>
                     <TextPolish context="portfolio biography" value={value.about||""} apply={text=>update("about",text)} disabled={aiLoading}/>
             <button
               type="button"
@@ -341,7 +344,11 @@ export default function PortfolioEditor({
             <input type="url" placeholder="Use profile link" value={value.social?.[key]||""} onChange={e=>update("social",{...value.social,[key]:e.target.value})}/>
           </label>)}
           <label>Custom heading<input value={value.extraTitle||""} onChange={e=>update("extraTitle",e.target.value)}/></label>
-          <label>Custom content<textarea value={value.extraBody||""} onChange={e=>update("extraBody",e.target.value)}/></label>
+          <label>Custom content
+            <VoiceInput multiline ariaLabel="Voice Input for custom portfolio content">
+              <textarea value={value.extraBody||""} onChange={e=>update("extraBody",e.target.value)}/>
+            </VoiceInput>
+          </label>
           {sectionOrder.map((key, idx) => {
             const visible = visibleSections.includes(key);
             const label = SECTION_LABELS[key] || key;

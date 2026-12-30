@@ -25,8 +25,23 @@ function parseDateSafe(val) {
   const str = String(val).trim();
   const yearOnly = str.match(/^(\d{4})$/);
   if (yearOnly) return Date.UTC(Number(yearOnly[1]), 0, 1);
+  const ym = str.match(/^(\d{4})-(\d{1,2})$/);
+  if (ym) return Date.UTC(Number(ym[1]), Number(ym[2]) - 1, 1);
   const ts = Date.parse(str);
   return Number.isFinite(ts) ? ts : null;
+}
+
+function formatRange(start, end) {
+  return [start || "?", end || "Present"].join(" – ");
+}
+
+function isOverlapping(startA, endA, startB, endB) {
+  const sA = parseDateSafe(startA);
+  const sB = parseDateSafe(startB);
+  if (sA === null || sB === null) return false;
+  const eA = parseDateSafe(endA) ?? Date.now();
+  const eB = parseDateSafe(endB) ?? Date.now();
+  return sA <= eB && sB <= eA;
 }
 
 /**
@@ -42,9 +57,18 @@ export function detectDataMismatches(incoming, approvedProfile = {}) {
 
   const savedInfo = approvedProfile.personalInfo || {};
   const savedName = String(savedInfo.fullName || "").trim();
+  const savedEmail = String(savedInfo.email || "").trim();
+  const savedPhone = String(savedInfo.mobile || savedInfo.phone || "").trim();
   const savedSummary = String(approvedProfile.professionalSummary || "").trim();
   const savedExp = Array.isArray(approvedProfile.workExperience) ? approvedProfile.workExperience : [];
   const savedEdu = Array.isArray(approvedProfile.education) ? approvedProfile.education : [];
+  const savedTraining = Array.isArray(approvedProfile.internshipsTraining) ? approvedProfile.internshipsTraining : [];
+
+  const timelineRecords = [
+    ...savedExp.map((r) => ({ ...r, _kind: "Work Experience", _label: `${r.jobTitle || "Role"} at ${r.company || "Company"}` })),
+    ...savedEdu.map((r) => ({ ...r, _kind: "Education", _label: `${r.degree || "Degree"} · ${r.institution || "Institution"}` })),
+    ...savedTraining.map((r) => ({ ...r, _kind: "Internship / Training", _label: `${r.role || r.title || "Training"} at ${r.organization || r.company || "Organization"}` })),
+  ];
 
   const list = Array.isArray(incoming) ? incoming : null;
 
@@ -64,8 +88,44 @@ export function detectDataMismatches(incoming, approvedProfile = {}) {
           currentValue: savedName,
           newValue: val.trim(),
           reason: "Incoming full name differs from your approved Master Profile identity.",
+          recommendation: "Keep Existing unless you intentionally changed your legal name.",
           severity: "critical",
+          canAcceptBoth: false,
         });
+      }
+
+      if (path === "personalInfo.email" && savedEmail && typeof val === "string" && val.trim() && !sameText(savedEmail, val)) {
+        conflicts.push({
+          id: `mismatch-email-${uid}`,
+          uid,
+          path,
+          fieldLabel: "Email Address",
+          currentValue: savedEmail,
+          newValue: val.trim(),
+          reason: "Incoming email differs from your approved Master Profile email.",
+          recommendation: "Review which email should appear on your resumes.",
+          severity: "critical",
+          canAcceptBoth: false,
+        });
+      }
+
+      if ((path === "personalInfo.mobile" || path === "personalInfo.phone") && savedPhone && typeof val === "string" && val.trim()) {
+        const digitsA = savedPhone.replace(/\D/g, "");
+        const digitsB = val.replace(/\D/g, "");
+        if (digitsA && digitsB && digitsA !== digitsB) {
+          conflicts.push({
+            id: `mismatch-phone-${uid}`,
+            uid,
+            path,
+            fieldLabel: "Phone Number",
+            currentValue: savedPhone,
+            newValue: val.trim(),
+            reason: "Incoming phone number differs from your approved Master Profile number.",
+            recommendation: "Keep Existing or replace if this is your updated number.",
+            severity: "warning",
+            canAcceptBoth: false,
+          });
+        }
       }
 
       if (path === "professionalSummary" && typeof val === "string" && val.trim()) {
@@ -128,26 +188,80 @@ export function detectDataMismatches(incoming, approvedProfile = {}) {
             severity: "critical",
           });
         }
-        // Overlap warning with existing workExperience
-        if (sTs !== null) {
-          const endBound = eTs ?? Date.now();
-          for (const prev of savedExp) {
-            if (sameText(prev.company, val.company) && sameText(prev.jobTitle, val.jobTitle)) continue;
-            const ps = parseDateSafe(prev.startDate);
-            const pe = parseDateSafe(prev.endDate) ?? Date.now();
-            if (ps !== null && sTs <= pe && ps <= endBound) {
-              conflicts.push({
-                id: `mismatch-overlap-exp-${uid}`,
-                uid,
-                path,
-                fieldLabel: "Overlapping Experience",
-                currentValue: `${prev.jobTitle || "Role"} at ${prev.company || "Company"}`,
-                newValue: `${val.jobTitle || "Role"} at ${val.company || "Company"}`,
-                reason: "Employment dates overlap with an existing experience entry.",
-                severity: "warning",
-              });
-              break;
-            }
+        // Duplicate & cross-type overlap detection across experience, education, and training
+        const newLabel = `${val.jobTitle || val.role || val.title || "Role"} at ${val.company || val.organization || "Company"}`;
+        for (const prev of timelineRecords) {
+          const isExactDup =
+            prev._kind === "Work Experience" &&
+            sameText(prev.company, val.company) &&
+            sameText(prev.jobTitle, val.jobTitle) &&
+            sameText(prev.startDate, val.startDate) &&
+            sameText(prev.endDate, val.endDate);
+          if (isExactDup) {
+            conflicts.push({
+              id: `mismatch-dup-exp-${uid}`,
+              uid,
+              path,
+              fieldLabel: "Duplicate Work Experience",
+              currentValue: `${prev._label} (${formatRange(prev.startDate, prev.endDate)})`,
+              newValue: `${newLabel} (${formatRange(val.startDate, val.endDate)})`,
+              reason: "Matches an already approved work experience record.",
+              recommendation: "Keep Existing to avoid duplicate entries.",
+              severity: "warning",
+              canAcceptBoth: false,
+            });
+            break;
+          }
+          if (isOverlapping(prev.startDate, prev.endDate, val.startDate, val.endDate)) {
+            conflicts.push({
+              id: `mismatch-overlap-exp-${uid}`,
+              uid,
+              path,
+              fieldLabel: `Overlapping ${prev._kind}`,
+              currentValue: `${prev._label} (${formatRange(prev.startDate, prev.endDate)})`,
+              newValue: `${newLabel} (${formatRange(val.startDate, val.endDate)})`,
+              reason: `Dates (${formatRange(val.startDate, val.endDate)}) overlap with your existing ${prev._kind.toLowerCase()} record (${formatRange(prev.startDate, prev.endDate)}).`,
+              recommendation: "Select Accept Both if these activities were concurrent.",
+              severity: "warning",
+              canAcceptBoth: true,
+            });
+            break;
+          }
+        }
+      }
+
+      if (path === "internshipsTraining" && val && typeof val === "object") {
+        const sTs = parseDateSafe(val.startDate);
+        const eTs = parseDateSafe(val.endDate);
+        if (sTs !== null && eTs !== null && sTs > eTs) {
+          conflicts.push({
+            id: `mismatch-date-trn-${uid}`,
+            uid,
+            path,
+            fieldLabel: "Training Dates",
+            currentValue: formatRange(val.startDate, val.endDate),
+            newValue: formatRange(val.startDate, val.endDate),
+            reason: "Start date is later than end date.",
+            severity: "critical",
+            canAcceptBoth: false,
+          });
+        }
+        const newLabel = `${val.role || val.title || "Training"} at ${val.organization || val.company || "Organization"}`;
+        for (const prev of timelineRecords) {
+          if (isOverlapping(prev.startDate, prev.endDate, val.startDate, val.endDate)) {
+            conflicts.push({
+              id: `mismatch-overlap-trn-${uid}`,
+              uid,
+              path,
+              fieldLabel: `Overlapping ${prev._kind}`,
+              currentValue: `${prev._label} (${formatRange(prev.startDate, prev.endDate)})`,
+              newValue: `${newLabel} (${formatRange(val.startDate, val.endDate)})`,
+              reason: `Training dates (${formatRange(val.startDate, val.endDate)}) overlap with your existing ${prev._kind.toLowerCase()} record (${formatRange(prev.startDate, prev.endDate)}).`,
+              recommendation: "Concurrent training and employment may be legitimate. Choose Accept Both to keep both.",
+              severity: "warning",
+              canAcceptBoth: true,
+            });
+            break;
           }
         }
       }

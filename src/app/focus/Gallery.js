@@ -14,6 +14,7 @@ import Link from "next/link";
 import FaqAccordion from "@/app/components/layout/FaqAccordion";
 import ContactSection from "@/app/components/layout/ContactSection";
 import Footer from "@/app/components/layout/Footer";
+import SectionReveal from "@/app/components/layout/SectionReveal";
 import { getSampleProfile } from "@/data/templateSamples";
 import StudioPaper from "./StudioPaper";
 import TemplatePreviewModal from "./TemplatePreviewModal";
@@ -272,9 +273,7 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
       : currentUser
         ? "/candidate/portfolio"
         : "/register?next=%2Fcandidate%2Fportfolio";
-  const [templateFilter, setTemplateFilter] = useState(
-    initialFilter === "portfolio" ? "portfolio" : "resume"
-  );
+  const templateFilter = initialFilter === "portfolio" ? "portfolio" : "resume";
   const [homePreview, setHomePreview] = useState(null);
   const showcaseResumes = SHOWCASE_RESUME_IDS.map((id) => designs.find((d) => d.id === id)).filter(Boolean);
   const showcasePortfolios = SHOWCASE_PORTFOLIO_IDS.map((id) => PORTFOLIO_TEMPLATES.find((t) => t.id === id)).filter(Boolean);
@@ -296,25 +295,6 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
               </p>
             </header>
 
-            <div className={s.filterStack}>
-              <div className={s.segmentedControl} role="group" aria-label="Filter templates by type">
-                {[
-                  ["resume", "Resume"],
-                  ["portfolio", "Portfolio"],
-                ].map(([key, text]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    data-composer-btn="true"
-                    className={s.segmentedBtn}
-                    aria-pressed={templateFilter === key}
-                    onClick={() => setTemplateFilter(key)}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
-            </div>
             {templateFilter === "portfolio" ? (
               <div className={s.gallery + " " + v.samples}>
                 {PORTFOLIO_TEMPLATES.map((tpl) => (
@@ -335,7 +315,7 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
           <>
             <Workflow steps={demos} />
 
-            <section className={v.careerKitSection} aria-labelledby="career-kit-title">
+            <SectionReveal className={v.careerKitSection} aria-labelledby="career-kit-title" delay={60}>
               <div className={v.careerKitLeft}>
                 <h2 id="career-kit-title">Build a Standout Career Kit in Minutes</h2>
                 <p>
@@ -354,9 +334,9 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
               <div className={v.careerKitRight}>
                 <HeroDemo />
               </div>
-            </section>
+            </SectionReveal>
 
-            <section className={v.collection} aria-labelledby="resume-showcase-title">
+            <SectionReveal className={v.collection} aria-labelledby="resume-showcase-title" delay={100}>
               <div className={v.sectionHead}>
                 <h2 id="resume-showcase-title">Pick a Template and Build Your Resume in Minutes</h2>
                 <p>Choose an ATS-friendly, modern, or executive layout backed by your Master Profile.</p>
@@ -383,9 +363,9 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
               {homePreview && (
                 <Preview design={homePreview} profile={sample} close={() => setHomePreview(null)} />
               )}
-            </section>
+            </SectionReveal>
 
-            <section className={v.portfolioSection} aria-labelledby="portfolio-showcase-title">
+            <SectionReveal className={v.portfolioSection} aria-labelledby="portfolio-showcase-title" delay={120}>
               <div className={v.sectionHead}>
                 <h2 id="portfolio-showcase-title">Your Resume Deserves Its Own Website</h2>
                 <p>
@@ -413,7 +393,7 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                   </div>
                 ))}
               </div>
-            </section>
+            </SectionReveal>
 
             <FaqAccordion />
             <ContactSection />

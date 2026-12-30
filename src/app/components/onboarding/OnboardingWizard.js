@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useEffect, useState } from "react";
 import { Check, FileText, LoaderCircle, RefreshCw, Sparkles, Upload } from "lucide-react";
@@ -190,14 +191,16 @@ export default function OnboardingWizard({
                 <label htmlFor="onb-target-role" style={{ fontSize: 13, fontWeight: 600 }}>
                   Target job role (optional)
                 </label>
-                <input
-                  id="onb-target-role"
-                  type="text"
-                  className={styles.input}
-                  placeholder="e.g., Full Stack Developer"
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value)}
-                />
+                <VoiceInput fieldKey="onboarding.targetRole" ariaLabel="Voice Input for target job role">
+                  <input
+                    id="onb-target-role"
+                    type="text"
+                    className={styles.input}
+                    placeholder="e.g., Full Stack Developer"
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                  />
+                </VoiceInput>
               </div>
             )}
           </>
@@ -236,7 +239,7 @@ export default function OnboardingWizard({
           <>
             <div className={styles.titleBlock}>
               <h2>Find a style that feels like you.</h2>
-              <p>Pick a preferred template. Resume Builder unlocks once your Master Profile reaches 50%.</p>
+              <p>Pick a preferred template. Resume Builder unlocks once your Master Profile reaches 20%.</p>
             </div>
 
             <div className={styles.tplGrid}>
@@ -264,16 +267,18 @@ export default function OnboardingWizard({
               <h2>Tell us a little about yourself.</h2>
               <p>Optional: paste a short career intro, skills, or experience. Review AI improvements before accepting.</p>
             </div>
-            <textarea
-              rows={4}
-              className={styles.textarea}
-              placeholder="Example: I make websites and work with React and fix bugs."
-              value={introText}
-              onChange={(e) => {
-                setIntroText(e.target.value);
-                setImproveError("");
-              }}
-            />
+            <VoiceInput fieldKey="onboarding.aboutYourself" multiline ariaLabel="Voice Input for career intro">
+              <textarea
+                rows={4}
+                className={styles.textarea}
+                placeholder="Example: I make websites and work with React and fix bugs."
+                value={introText}
+                onChange={(e) => {
+                  setIntroText(e.target.value);
+                  setImproveError("");
+                }}
+              />
+            </VoiceInput>
 
             {improveError && (
               <p role="alert" style={{ margin: 0, fontSize: 13, color: "var(--danger)" }}>

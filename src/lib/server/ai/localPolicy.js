@@ -17,20 +17,14 @@ export const DEFAULT_FALLBACK_ORDER = [
   "gemini",
   "groq",
   "openrouter",
-  "mistral",
-  "ollama",
-  "openai",
-  "anthropic",
-  "xai",
-  "deepseek",
   "rules",
 ];
 
 export const policySchema = z
   .object({
     enabled: z.boolean().default(false),
-    model: z.string().trim().min(1).max(120).default("qwen2.5:0.5b"),
-    preferred: z.string().trim().min(1).max(40).default("rules"),
+    model: z.string().trim().min(1).max(120).default("gemini-3.5-flash-lite"),
+    preferred: z.string().trim().min(1).max(40).default("gemini"),
     fallback: z.boolean().default(true),
     routingMode: z.enum(["auto", "preferred", "strict", "local", "free-only"]).default("auto"),
     freeOnly: z.boolean().default(true),
@@ -44,8 +38,8 @@ export const policySchema = z
 export function getDefaultPolicy() {
   return {
     enabled: false,
-    model: "qwen2.5:0.5b",
-    preferred: "rules",
+    model: "gemini-3.5-flash-lite",
+    preferred: "gemini",
     fallback: true,
     routingMode: "auto",
     freeOnly: true,

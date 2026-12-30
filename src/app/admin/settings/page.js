@@ -10,6 +10,7 @@ import {
 } from "@/lib/adminAuth";
 import { useToast } from "@/context/ToastContext";
 import AIHubPanel from "@/app/components/admin/AIHubPanel";
+import SpeechSettingsPanel from "@/app/components/admin/SpeechSettingsPanel";
 
 export default function AdminSettingsPage() {
   const toast = useToast();
@@ -103,6 +104,8 @@ export default function AdminSettingsPage() {
           </div>
         </form>
       </div>
+
+      <SpeechSettingsPanel />
 
       <AIHubPanel />
     </div>

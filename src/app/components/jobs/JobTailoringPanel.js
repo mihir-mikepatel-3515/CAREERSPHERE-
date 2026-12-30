@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -191,24 +192,26 @@ export default function JobTailoringPanel({ job, basePath }) {
         <div style={{ display: "grid", gap: 8, paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
           <label style={{ fontSize: 13, fontWeight: 600 }}>
             Job-Specific Cover Letter (grounded in your Master Profile)
-            <textarea
-              rows={8}
-              value={coverDraft}
-              onChange={(e) => {
-                setCoverDraft(e.target.value);
-                setCoverSaved(false);
-              }}
-              style={{
-                width: "100%",
-                marginTop: 6,
-                padding: 10,
-                borderRadius: 8,
-                border: "1px solid var(--border-subtle)",
-                background: "var(--input-bg)",
-                color: "var(--text-primary)",
-                font: "inherit",
-              }}
-            />
+            <VoiceInput multiline ariaLabel="Voice Input for tailored cover letter">
+              <textarea
+                rows={8}
+                value={coverDraft}
+                onChange={(e) => {
+                  setCoverDraft(e.target.value);
+                  setCoverSaved(false);
+                }}
+                style={{
+                  width: "100%",
+                  marginTop: 6,
+                  padding: 10,
+                  borderRadius: 8,
+                  border: "1px solid var(--border-subtle)",
+                  background: "var(--input-bg)",
+                  color: "var(--text-primary)",
+                  font: "inherit",
+                }}
+              />
+            </VoiceInput>
           </label>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="primary-btn" onClick={handleSaveCoverLetter}>

@@ -37,6 +37,7 @@ const AuthContext = createContext(null);
 async function apiJson(url, options = {}) {
   const res = await fetch(url, {
     ...options,
+    signal: options.signal || (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined),
     headers: {
       "Content-Type": "application/json",
       ...(options.headers || {}),
@@ -44,6 +45,16 @@ async function apiJson(url, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, data };
+}
+
+function withTimeout(promise, ms, fallback) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]);
 }
 
 export function AuthProvider({ children }) {
@@ -93,10 +104,19 @@ export function AuthProvider({ children }) {
       };
     }
 
+    // Hard safety net: never leave candidate pages stuck on the session loader indefinitely.
+    const safetyTimer = setTimeout(() => {
+      if (!cancelled) syncFromStorage();
+    }, 10000);
+
     async function hydrateAuth() {
       try {
         // Read local session first so guests without cookies do not trigger unnecessary network fetches.
-        const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+        const { data: sessionData } = await withTimeout(
+          supabase.auth.getSession().catch(() => ({ data: { session: null } })),
+          5000,
+          { data: { session: null } }
+        );
         if (!sessionData?.session) {
           if (cancelled) return;
           deactivateSupabaseUserData();
@@ -105,7 +125,11 @@ export function AuthProvider({ children }) {
           setServerAuthenticated(false);
           return;
         }
-        const { data: supaData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+        const { data: supaData } = await withTimeout(
+          supabase.auth.getUser().catch(() => ({ data: { user: null } })),
+          8000,
+          { data: { user: null } }
+        );
         // The admin layout handles its own cookie. Member state only follows Supabase.
         const me = supaData?.user
           ? await apiJson("/api/auth/me", { method: "GET" }).catch(() => null)
@@ -115,7 +139,11 @@ export function AuthProvider({ children }) {
 
         if (me?.ok && me.data?.user) {
           const userId = supaData?.user?.id || me.data.user.id;
-          const dataStore = await hydrateSupabaseUserData(userId);
+          const dataStore = await withTimeout(
+            hydrateSupabaseUserData(userId),
+            8000,
+            { success: false }
+          );
           if (cancelled) return;
           setDataStoreReady(dataStore.success);
           if (me.data.user.role !== "admin" || supaData?.user) {
@@ -123,7 +151,11 @@ export function AuthProvider({ children }) {
           }
           setServerAuthenticated(true);
         } else if (supaData?.user) {
-          const dataStore = await hydrateSupabaseUserData(supaData.user.id);
+          const dataStore = await withTimeout(
+            hydrateSupabaseUserData(supaData.user.id),
+            8000,
+            { success: false }
+          );
           if (cancelled) return;
           setDataStoreReady(dataStore.success);
           const mapped = mapSupabaseUser(supaData.user);
@@ -141,6 +173,7 @@ export function AuthProvider({ children }) {
         clearSession();
         setServerAuthenticated(false);
       } finally {
+        clearTimeout(safetyTimer);
         if (!cancelled) {
           syncFromStorage();
         }
@@ -182,6 +215,7 @@ export function AuthProvider({ children }) {
 
     return () => {
       cancelled = true;
+      clearTimeout(safetyTimer);
       authListener?.subscription?.unsubscribe();
       window.removeEventListener("storage", handleSync);
       window.removeEventListener("focus", handleSync);

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { extractProfileFromText } from "@/lib/profileExtraction";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import styles from "./AIProfileAssistant.module.css";
 
 export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToolbar, providerStatus, placeholder }) {
@@ -107,12 +108,9 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToo
         </label>
 
         <div className={styles.composer}>
-          <textarea
-            id="ai-career-description"
-            className={styles.textarea}
+          <VoiceInput
             value={description}
-            onChange={(event) => {
-              const nextVal = event.target.value;
+            onChange={(nextVal) => {
               setDescription(nextVal);
               setError("");
               setSuccess("");
@@ -122,11 +120,31 @@ export default function AIProfileAssistant({ onAnalyze, aiSelection, composerToo
                 // Ignore
               }
             }}
-            placeholder={placeholder || "Example: I completed my Bachelor's degree in Computer Science in 2014. Later, I completed my Master's degree in Poland. I have experience working as a supervisor from 2021 to 2024. My technical skills include HTML, CSS, JavaScript and React..."}
-            rows={7}
-            maxLength={15000}
+            multiline
             disabled={loading}
-          />
+            ariaLabel="Voice Input for career information"
+          >
+            <textarea
+              id="ai-career-description"
+              className={styles.textarea}
+              value={description}
+              onChange={(event) => {
+                const nextVal = event.target.value;
+                setDescription(nextVal);
+                setError("");
+                setSuccess("");
+                try {
+                  sessionStorage.setItem(draftKey, nextVal);
+                } catch {
+                  // Ignore
+                }
+              }}
+              placeholder={placeholder || "Example: I completed my Bachelor's degree in Computer Science in 2014. Later, I completed my Master's degree in Poland. I have experience working as a supervisor from 2021 to 2024. My technical skills include HTML, CSS, JavaScript and React..."}
+              rows={7}
+              maxLength={15000}
+              disabled={loading}
+            />
+          </VoiceInput>
           {loading && <button type="button" className="cs-ai-hub-refresh" onClick={() => controller.current?.abort()}>Cancel analysis</button>}
 
           <div className={styles.toolbar}>

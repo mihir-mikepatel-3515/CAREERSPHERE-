@@ -1,5 +1,6 @@
 
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 
 import { useEffect, useState } from "react";
 import {
@@ -489,45 +490,51 @@ export default function WorkExperienceForm({
             <label htmlFor="work-responsibilities">
               Responsibilities
             </label>
-            <textarea
-              id="work-responsibilities"
-              rows={4}
-              value={formData.responsibilities}
-              onChange={(event) =>
-                updateField("responsibilities", event.target.value)
-              }
-              placeholder="Describe your actual day-to-day responsibilities..."
-            />
+            <VoiceInput multiline ariaLabel="Voice Input for responsibilities">
+              <textarea
+                id="work-responsibilities"
+                rows={4}
+                value={formData.responsibilities}
+                onChange={(event) =>
+                  updateField("responsibilities", event.target.value)
+                }
+                placeholder="Describe your actual day-to-day responsibilities..."
+              />
+            </VoiceInput>
           </div>
 
           <div className="cs-field cs-work-full-field">
             <label htmlFor="work-achievements">
               Achievements
             </label>
-            <textarea
-              id="work-achievements"
-              rows={4}
-              value={formData.achievements}
-              onChange={(event) =>
-                updateField("achievements", event.target.value)
-              }
-              placeholder="Mention measurable or other verified achievements..."
-            />
+            <VoiceInput multiline ariaLabel="Voice Input for achievements">
+              <textarea
+                id="work-achievements"
+                rows={4}
+                value={formData.achievements}
+                onChange={(event) =>
+                  updateField("achievements", event.target.value)
+                }
+                placeholder="Mention measurable or other verified achievements..."
+              />
+            </VoiceInput>
           </div>
 
           <div className="cs-field cs-work-full-field">
             <label htmlFor="work-technologies">
               Technologies / Tools / Systems
             </label>
-            <textarea
-              id="work-technologies"
-              rows={3}
-              value={formData.technologies}
-              onChange={(event) =>
-                updateField("technologies", event.target.value)
-              }
-              placeholder="Example: React, JavaScript, POS, CRM..."
-            />
+            <VoiceInput multiline ariaLabel="Voice Input for technologies and tools">
+              <textarea
+                id="work-technologies"
+                rows={3}
+                value={formData.technologies}
+                onChange={(event) =>
+                  updateField("technologies", event.target.value)
+                }
+                placeholder="Example: React, JavaScript, POS, CRM..."
+              />
+            </VoiceInput>
           </div>
 
           <div className="cs-work-private-section">

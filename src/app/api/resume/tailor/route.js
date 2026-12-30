@@ -25,7 +25,7 @@ async function generate(userId, job, report) {
     .eq("data_key","careersphere-profile-"+userId).maybeSingle();
   if(error) return {error:"Could not load your saved profile. Retry after syncing."};
   if(!data?.data || !profileProgress(data.data).resumeUnlocked)
-    return {error:"Complete at least 50% of your Master Profile before creating a CV."};
+    return {error:"Complete at least 20% of your Master Profile before creating a CV."};
   report("Identifying relevant and transferable capabilities…");
   const evidence = cvEvidence(data.data);
   const {facts} = evidence;

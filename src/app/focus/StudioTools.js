@@ -1,4 +1,5 @@
 "use client";
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import RoyalLoader from "../components/common/RoyalLoader";
 import {useState} from "react";
 import {extras,inspect,sections,styleFor} from "./studio.mjs";
@@ -86,7 +87,11 @@ export default function StudioTools({panel,doc,save,edit,target,onTarget}){
  <strong>{Math.round(100*passed/relevant.length)}% · {passed} of {relevant.length} checks passed</strong>
  <small>Equal-weight local checks estimate readability. Hiring outcomes vary.</small>
  {relevant.filter(x=>!x.ok).map((x,i)=><button key={i} onClick={()=>edit(x.key)}>{x.message} →</button>)}
- <label>Target job description<textarea value={target} onChange={e=>onTarget(e.target.value)}/></label>
+ <label>Target job description
+   <VoiceInput multiline ariaLabel="Voice Input for target job description">
+     <textarea value={target} onChange={e=>onTarget(e.target.value)}/>
+   </VoiceInput>
+ </label>
  {!!missing.length&&<p>Review these terms against your experience · {missing.slice(0,20).join(", ")}</p>}
  <button onClick={()=>edit("professionalSummary")}>AI Improve summary</button>
  </div>

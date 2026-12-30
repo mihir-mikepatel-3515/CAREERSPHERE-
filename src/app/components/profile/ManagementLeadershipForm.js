@@ -1,6 +1,7 @@
 
 "use client";
 
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import { useState } from "react";
 import {
   Plus,
@@ -55,16 +56,25 @@ function createId() {
 }
 
 function Field({ label, name, value, onChange, type = "text", placeholder }) {
+  const inputEl = (
+    <input
+      type={type}
+      name={name}
+      value={value ?? ""}
+      placeholder={placeholder || ""}
+      onChange={onChange}
+    />
+  );
   return (
     <label className="cs-leadership-field">
       <span>{label}</span>
-      <input
-        type={type}
-        name={name}
-        value={value ?? ""}
-        placeholder={placeholder || ""}
-        onChange={onChange}
-      />
+      {type === "text" ? (
+        <VoiceInput ariaLabel={`Voice Input for ${label}`}>
+          {inputEl}
+        </VoiceInput>
+      ) : (
+        inputEl
+      )}
     </label>
   );
 }
@@ -73,13 +83,15 @@ function TextAreaField({ label, name, value, onChange, placeholder }) {
   return (
     <label className="cs-leadership-field cs-leadership-full">
       <span>{label}</span>
-      <textarea
-        name={name}
-        value={value ?? ""}
-        placeholder={placeholder || ""}
-        rows={4}
-        onChange={onChange}
-      />
+      <VoiceInput multiline ariaLabel={`Voice Input for ${label}`}>
+        <textarea
+          name={name}
+          value={value ?? ""}
+          placeholder={placeholder || ""}
+          rows={4}
+          onChange={onChange}
+        />
+      </VoiceInput>
     </label>
   );
 }

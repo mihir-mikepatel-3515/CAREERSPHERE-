@@ -1,6 +1,7 @@
 
 "use client";
 
+import VoiceInput from "@/app/components/speech/VoiceInput";
 import { FileText } from "lucide-react";
 
 export default function ProfessionalSummaryForm({
@@ -24,13 +25,15 @@ export default function ProfessionalSummaryForm({
           About You
         </label>
 
-        <textarea
-          id="professionalSummary"
-          rows={5}
-          value={value || ""}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder="Describe your experience, strengths, career goals and professional achievements..."
-        />
+        <VoiceInput value={value || ""} onChange={onChange} multiline ariaLabel="Voice Input for professional summary">
+          <textarea
+            id="professionalSummary"
+            rows={5}
+            value={value || ""}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="Describe your experience, strengths, career goals and professional achievements..."
+          />
+        </VoiceInput>
 
         <span className="cs-field-hint">
           This summary can later be used by the AI Resume Builder.

@@ -91,7 +91,7 @@ export async function PUT(request) {
 
   const providerId = typeof body?.provider === "string" ? body.provider.trim() : "";
   const provider = getProviderConfig(providerId);
-  if (!provider || !provider.envKey || provider.id === "ollama" || provider.id === "rules") {
+  if (!provider || !provider.envKey || provider.id === "rules") {
     return NextResponse.json(
       { error: "Choose a supported cloud AI provider." },
       { status: 400 }
@@ -205,7 +205,7 @@ export async function DELETE(request) {
   const { searchParams } = new URL(request.url);
   const providerId = String(searchParams.get("provider") || "").trim();
   const provider = getProviderConfig(providerId);
-  if (!provider || !provider.envKey || provider.id === "ollama" || provider.id === "rules") {
+  if (!provider || !provider.envKey || provider.id === "rules") {
     return NextResponse.json(
       { error: "Choose a supported cloud AI provider." },
       { status: 400 }

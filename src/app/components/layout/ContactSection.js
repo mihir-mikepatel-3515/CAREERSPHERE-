@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Send, CircleCheck } from "lucide-react";
 import SectionReveal from "./SectionReveal";
 import RoyalSelect from "@/app/components/common/RoyalSelect";
@@ -17,6 +17,8 @@ const CONTACT_TOPICS = [
 ];
 
 export default function ContactSection() {
+  const nameLabel = useId();
+  const messageLabel = useId();
   const lock = useRef(false);
   const messageRef = useRef(null);
   const [status, setStatus] = useState("");
@@ -71,9 +73,9 @@ export default function ContactSection() {
     </header>
     <form className={s.form} onSubmit={submit} aria-busy={busy} onChange={() => {setStatus("");setError("");}}>
       <fieldset disabled={busy}>
-        <label>Full Name
+        <label><span id={nameLabel}>Full Name</span>
           <VoiceInput fieldKey="contact.fullName">
-            <input name="name" required autoComplete="name" minLength={2} maxLength={100} />
+            <input name="name" aria-labelledby={nameLabel} required autoComplete="name" minLength={2} maxLength={100} />
           </VoiceInput>
         </label>
         <label>Email<input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
@@ -94,11 +96,12 @@ export default function ContactSection() {
             }}
           />
         </label>
-        <label>Message
+        <label><span id={messageLabel}>Message</span>
           <VoiceInput fieldKey="contact.message" value={message} onChange={setMessage} inputRef={messageRef} multiline disabled={busy} ariaLabel="Voice Input for message">
             <textarea
               ref={messageRef}
               name="message"
+              aria-labelledby={messageLabel}
               required
               minLength={10}
               maxLength={4000}
@@ -111,7 +114,7 @@ export default function ContactSection() {
         </label>
       </fieldset>
       <div className={s.actions}>
-        <button disabled={busy} type="submit"><Send size={16} aria-hidden="true" />{busy ? "Sending…" : status === "failed" ? "Retry" : "Send Message"}</button>
+        <button className={s.primaryAction} disabled={busy} type="submit"><Send size={16} aria-hidden="true" />{busy ? "Sending…" : status === "failed" ? "Retry" : "Send Message"}</button>
         {error && <span role="alert">{error}</span>}
         {status === "saved" && <span className={s.success} role="status"><CircleCheck size={18} aria-hidden="true" />Thanks! We received your message.</span>}
       </div>

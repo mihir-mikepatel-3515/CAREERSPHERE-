@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   BriefcaseBusiness,
   Check,
@@ -43,11 +43,10 @@ const TEMPLATES = [
 export default function HeroDemo() {
   const { currentUser } = useAuth();
   const rootRef = useRef(null);
-  const [sceneIdx, setSceneIdx] = useState(0);
-  const [sceneTick, setSceneTick] = useState(0);
+  const tabId = useId();
+  const [{ sceneIdx, sceneTick }, setScene] = useState({ sceneIdx: 0, sceneTick: 0 });
   const [playing, setPlaying] = useState(false);
   const [inView, setInView] = useState(true);
-  const [reducedMotion, setReducedMotion] = useState(false);
   const [identity, setIdentity] = useState({ name: "Your Name", role: "Product Designer", initials: "YN" });
 
   useEffect(() => {
@@ -63,16 +62,15 @@ export default function HeroDemo() {
   }, [currentUser?.id, currentUser?.name]);
 
   const activeScene = SCENES[sceneIdx];
-  const isRunning = playing && inView && !reducedMotion;
+  const isRunning = playing && inView;
 
-  // Pause when outside viewport, tab hidden, or prefers-reduced-motion
+  // Pause outside the viewport or while the tab is hidden.
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const syncMotion = () => {
-      setReducedMotion(motion.matches);
       if (motion.matches) {
         setPlaying(false);
-        setSceneIdx(3);
+        setScene({ sceneIdx: 3, sceneTick: 0 });
       }
     };
     syncMotion();
@@ -94,15 +92,11 @@ export default function HeroDemo() {
       }
     }
     window.addEventListener("cs-demo-play", onOtherDemoPlay);
-    return () => {
-      observer.disconnect();
-      motion.removeEventListener("change", syncMotion);
-      window.removeEventListener("cs-demo-play", onOtherDemoPlay);
-    };
     document.addEventListener("visibilitychange", syncVis);
     return () => {
       observer.disconnect();
       motion.removeEventListener("change", syncMotion);
+      window.removeEventListener("cs-demo-play", onOtherDemoPlay);
       document.removeEventListener("visibilitychange", syncVis);
     };
   }, []);
@@ -111,17 +105,36 @@ export default function HeroDemo() {
   useEffect(() => {
     if (!isRunning) return;
     const id = setInterval(() => {
-      setSceneTick((prev) => {
-        const nextMs = (prev + 1) * 250;
-        if (nextMs >= activeScene.duration) {
-          setSceneIdx((sIdx) => (sIdx + 1) % SCENES.length);
-          return 0;
+      setScene(({ sceneIdx, sceneTick }) => {
+        const nextTick = sceneTick + 1;
+        if (nextTick * 250 >= SCENES[sceneIdx].duration) {
+          return { sceneIdx: (sceneIdx + 1) % SCENES.length, sceneTick: 0 };
         }
-        return prev + 1;
+        return { sceneIdx, sceneTick: nextTick };
       });
     }, 250);
     return () => clearInterval(id);
-  }, [isRunning, activeScene.duration]);
+  }, [isRunning]);
+
+  function selectScene(index) {
+    setPlaying(false);
+    setScene({ sceneIdx: index, sceneTick: 0 });
+  }
+
+  function handleSceneKey(event) {
+    const last = SCENES.length - 1;
+    const targets = {
+      ArrowLeft: (sceneIdx + last) % SCENES.length,
+      ArrowRight: (sceneIdx + 1) % SCENES.length,
+      Home: 0,
+      End: last,
+    };
+    if (!Object.hasOwn(targets, event.key)) return;
+    event.preventDefault();
+    const index = targets[event.key];
+    selectScene(index);
+    event.currentTarget.querySelectorAll('[role="tab"]')[index].focus();
+  }
 
   const elapsedMs = sceneTick * 250;
   const typedLen = !isRunning
@@ -161,7 +174,26 @@ export default function HeroDemo() {
         </button>
       </div>
 
-      <div className={s.stage}>
+      <div className={s.timeline} role="tablist" aria-label="Demonstration scenes" onKeyDown={handleSceneKey}>
+        {SCENES.map((sc, i) => (
+          <button
+            key={sc.id}
+            type="button"
+            role="tab"
+            id={`${tabId}-tab-${i}`}
+            aria-controls={`${tabId}-panel`}
+            tabIndex={i === sceneIdx ? 0 : -1}
+            aria-selected={i === sceneIdx}
+            className={`${s.stepBtn} ${i === sceneIdx ? s.stepBtnActive : ""}`}
+            onClick={() => selectScene(i)}
+          >
+            {sc.label}
+          </button>
+        ))}
+      </div>
+
+      <div className={s.stage} role="tabpanel" id={`${tabId}-panel`}
+        aria-labelledby={`${tabId}-tab-${sceneIdx}`} tabIndex={0}>
         {/* Scene 1: Enter Career Information */}
         {sceneIdx === 0 && (
           <div className={s.scene} key="input">
@@ -174,7 +206,7 @@ export default function HeroDemo() {
             </div>
             <div className={s.typeBox}>
               <span>{TYPED_TEXT.slice(0, typedLen)}</span>
-              <span className={s.caret} aria-hidden="true" />
+              {isRunning && <span className={s.caret} aria-hidden="true" />}
             </div>
             <div className={s.cardFooter}>
               <span className={s.mutedNote}>Natural language or existing PDF/DOCX</span>
@@ -402,23 +434,6 @@ export default function HeroDemo() {
         )}
       </div>
 
-      <div className={s.timeline} role="tablist" aria-label="Demonstration scenes">
-        {SCENES.map((sc, i) => (
-          <button
-            key={sc.id}
-            type="button"
-            role="tab"
-            aria-selected={i === sceneIdx}
-            className={`${s.stepBtn} ${i === sceneIdx ? s.stepBtnActive : ""}`}
-            onClick={() => {
-              setPlaying(false);
-              setSceneIdx(i);
-            }}
-          >
-            {sc.label}
-          </button>
-        ))}
-      </div>
     </section>
   );
 }

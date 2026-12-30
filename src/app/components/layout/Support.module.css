@@ -22,7 +22,7 @@
 .card:has([aria-expanded=true]),.form:focus-within {border-color:var(--accent-primary)}
 @media(hover:hover){
   .card:hover,.form:hover {box-shadow:0 6px 20px color-mix(in srgb,var(--accent-primary) 10%,transparent)}
-  .actions button:enabled:hover {transform:translateY(-2px)}
+  .actions .primaryAction:enabled:hover {transform:translateY(-2px)}
 }
 .form {padding:clamp(16px,3vw,30px)}
 .form fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:0;margin:0;padding:0;min-width:0;gap:18px}
@@ -36,19 +36,19 @@
 .section :focus-visible {outline:2px solid var(--accent-primary);outline-offset:2px}
 .card button:focus-visible {outline-offset:-4px}
 .actions {display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px;font-size:14px}
-.actions button {display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;background:var(--accent-primary);color:var(--text-on-accent,white);border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;transition:transform .18s}
-.actions button:disabled {opacity:.7;cursor:wait}
+.actions .primaryAction {display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;background:var(--accent-primary);color:var(--text-inverse);border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;transition:transform .18s}
+.actions .primaryAction:disabled {opacity:.7;cursor:wait}
 .actions [role=alert] {color:var(--danger,var(--text-primary))}
 .success {display:flex;align-items:center;gap:6px;color:var(--text-primary)}
 .footer {flex:none; min-width:0; overflow-wrap:anywhere}
 .footer a,.footer button {transition:color .18s,opacity .18s}
-@media(max-width:640px){.form fieldset {grid-template-columns:minmax(0,1fr)}.actions button {width:100%}}
+@media(max-width:640px){.form fieldset {grid-template-columns:minmax(0,1fr)}.actions .primaryAction {width:100%}}
 @media(prefers-reduced-motion:no-preference){
   .reveal,.success {animation:enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both}
   @keyframes enter {from {opacity:0;transform:translateY(14px)} to {opacity:1;transform:translateY(0)}}
 }
 @media(prefers-reduced-motion:reduce){
   .section *,.footer * {transition:none;animation:none}
-  .actions button:enabled:hover {transform:none}
+  .actions .primaryAction:enabled:hover {transform:none}
 }
 @media print {.footer {display:none}}

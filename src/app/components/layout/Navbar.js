@@ -34,6 +34,7 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [personal, setPersonal] = useState(null);
   const accountRef = useRef(null);
+  const mobileToggleRef = useRef(null);
   const [accountOpen, setAccountOpen] = useState(false);
 
   useEffect(() => {
@@ -60,7 +61,10 @@ export default function Navbar() {
     function closeOnEscape(event) {
       if (event.key === "Escape") {
         setAccountOpen(false);
-        setMobileOpen(false);
+        if (mobileOpen) {
+          setMobileOpen(false);
+          if (event.target.closest?.("#public-navigation")) mobileToggleRef.current?.focus();
+        }
       }
     }
     document.addEventListener("pointerdown", closeOnOutsideClick);
@@ -69,7 +73,7 @@ export default function Navbar() {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, []);
+  }, [mobileOpen]);
 
   const links = getNavLinks(member);
 
@@ -84,7 +88,9 @@ export default function Navbar() {
 
       <button
         type="button"
+        ref={mobileToggleRef}
         className="navbar-mobile-toggle"
+        aria-controls="public-navigation"
         onClick={() => setMobileOpen((prev) => !prev)}
         aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
         aria-expanded={mobileOpen}
@@ -92,7 +98,7 @@ export default function Navbar() {
         {mobileOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
 
-      <div className={`navbar-right ${mobileOpen ? "is-mobile-open" : ""}`}>
+      <div id="public-navigation" className={`navbar-right ${mobileOpen ? "is-mobile-open" : ""}`}>
         <nav className="navbar-links navbar-centered" aria-label="Main navigation">
           {member?.role === "admin" ? (
             <Link

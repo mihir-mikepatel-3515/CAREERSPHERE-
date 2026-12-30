@@ -60,6 +60,7 @@
 }
 
 .stage {
+  grid-row: 2;
   grid-template-columns: minmax(0, 1fr);
   position: relative;
   padding: 16px;
@@ -524,6 +525,7 @@
 }
 
 .timeline {
+  grid-row: 3;
   display: flex;
   gap: 4px;
   padding: 8px 10px;

@@ -322,10 +322,10 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                   Create a polished resume, tailored cover letter, and live personal portfolio—all synced effortlessly from one profile.
                 </p>
                 <div className={s.row}>
-                  <Link className={s.primary} href={buildHref}>
+                  <Link className={`${s.primary} ${v.homePrimary}`} href={buildHref}>
                     Build My Resume →
                   </Link>
-                  <Link className={s.line} href={importHref}>
+                  <Link className={`${s.line} ${v.homeSecondary}`} href={importHref}>
                     Import Existing Resume
                   </Link>
                 </div>
@@ -372,10 +372,10 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                   Transform your approved career information into a clean, shareable online portfolio without writing code.
                 </p>
                 <div className={s.row} style={{ justifyContent: "center" }}>
-                  <Link className={s.primary} href={portfolioHref}>
+                  <Link className={`${s.primary} ${v.homePrimary}`} href={portfolioHref}>
                     Create Portfolio →
                   </Link>
-                  <Link className={s.line} href="/templates?type=portfolio">
+                  <Link className={`${s.line} ${v.homeSecondary}`} href="/templates?type=portfolio">
                     Browse Portfolio Templates →
                   </Link>
                 </div>

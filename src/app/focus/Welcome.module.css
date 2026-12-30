@@ -690,6 +690,22 @@
 .sectionCta:focus-visible {
   transform: translateX(3px);
 }
+/* Keep landing links readable against their dark surfaces. */
+:global(html[data-theme="dark"]) .home .homePrimary,
+:global(html[data-theme="dark"] body):has(.home) :global(.navbar .register-btn) {
+  background: var(--accent-primary) !important;
+  color: var(--text-inverse) !important;
+}
+:global(html[data-theme="dark"]) .home :is(.homeSecondary, .portfolioSection article > a),
+:global(html[data-theme="dark"] body):has(.home) :global(.navbar :is(.navbar-direct-link, .login-link)),
+:global(html[data-theme="dark"] body):has(.home) :global(.cs-compact-footer a) {
+  color: var(--text-primary) !important;
+}
+:global(html[data-theme="dark"]) .home :is(.sectionCta, .dialog a),
+:global(html[data-theme="dark"] body):has(.home) :global(.navbar .navbar-direct-link:is(:hover, :focus-visible)),
+:global(html[data-theme="dark"] body):has(.home) :global(.cs-compact-footer a:is(:hover, :focus-visible)) {
+  color: var(--accent-primary) !important;
+}
 @media (prefers-reduced-motion: reduce) {
   .showcaseCard,
   .sectionCta,

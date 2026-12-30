@@ -91,6 +91,12 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     await expect(name).toHaveValue("Test Candidate");
     await expect(page.getByRole("progressbar")).toBeVisible();
     await expect(page.getByRole("button", { name: "AI Improve", exact: true })).toBeVisible();
+    const originalTitle = await title.inputValue();
+    await title.fill("Recovery check");
+    await page.getByText("Version history", {exact:true}).click();
+    page.once("dialog",dialog=>dialog.accept());
+    await page.getByRole("button",{name:/^Restore 1 ·/}).click();
+    await expect(title).toHaveValue(originalTitle);
     await title.fill("Synthetic " + kind);
     await name.fill("Edited Candidate");
     await expect(page.getByLabel("Live preview", { exact: true })).toContainText(/Edited\s*Candidate/i);
@@ -128,6 +134,14 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     await page.getByRole("button", { name: "Full screen", exact: true }).click();
     await preview.click({ position: { x: 5, y: 5 } });
     await expect(preview).not.toBeVisible();
+    const word = page.waitForEvent("download");
+    await page.getByRole("button", {name:"Download Word",exact:true}).click();
+    const docx = await word;
+    expect(docx.suggestedFilename()).toMatch(/\.docx$/);
+    const bytes = await readFile(await docx.path());
+    expect(bytes.subarray(0,2).toString()).toBe("PK");
+    expect(bytes.toString()).toContain("Edited Candidate");
+    if(process.env.E2E_KEEP_LOCAL_EXPORTS==="1") await docx.saveAs(test.info().outputPath(kind+".docx"));
     await page.getByRole("button", { name: "Download PDF", exact: true }).click();
     const review = page.getByRole("dialog", { name: /Data Mismatch Found/ });
     const confirm = review.getByRole("button", { name: "Confirm Selected & Continue" });

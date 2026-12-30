@@ -8,7 +8,7 @@ export async function fetchProviderJson(providerName, url, options) {
       ...options,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(45_000),
+      signal: options.signal || AbortSignal.timeout(options.method === "POST" ? 20000 : 6500),
     });
   } catch (error) {
     if (error?.name === "TimeoutError" || error?.name === "AbortError") {

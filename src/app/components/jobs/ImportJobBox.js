@@ -1,5 +1,6 @@
 "use client";
 
+import { publicListingUrl } from "@/lib/jobs/external-links.mjs";
 import { useState } from "react";
 import { BriefcaseBusiness, ChevronDown, ChevronUp } from "lucide-react";
 import JobTailoringPanel from "./JobTailoringPanel";
@@ -21,7 +22,7 @@ export default function ImportJobBox() {
       company: company.trim() || "External Employer",
       location: "External Listing",
       sourceName: "Imported Job",
-      applyUrl: applyUrl.trim(),
+      applyUrl: publicListingUrl(applyUrl.trim()),
       description: description.trim(),
       skills: [],
     });
@@ -92,7 +93,7 @@ export default function ImportJobBox() {
                 type="url"
                 placeholder="Original Job Posting URL (optional)"
                 value={applyUrl}
-                onChange={(e) => setApplyUrl(e.target.value)}
+                onChange={e=>{setApplyUrl(e.target.value);e.target.setCustomValidity(e.target.value && !publicListingUrl(e.target.value) ? "Enter a public job posting URL." : "");}}
                 style={{ padding: "9px 11px", borderRadius: 8, border: "1px solid var(--border-subtle)", background: "var(--input-bg)", color: "var(--text-primary)" }}
               />
             </div>

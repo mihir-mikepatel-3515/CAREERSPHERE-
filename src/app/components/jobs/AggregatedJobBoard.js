@@ -36,7 +36,7 @@ import {
   RECOMMENDED_THRESHOLD,
   sortJobs,
 } from "@/lib/jobs/match-score.mjs";
-import { buildExternalPortalLinks, getSafeHttpUrl } from "@/lib/jobs/external-links.mjs";
+import { buildExternalPortalLinks, getSafeHttpUrl, publicListingUrl } from "@/lib/jobs/external-links.mjs";
 import { GUJARAT_DISTRICTS } from "@/lib/jobs/gujarat-locations.mjs";
 import { assessJobStaleness } from "@/lib/jobs/staleness.mjs";
 import { useToast } from "@/context/ToastContext";
@@ -1459,7 +1459,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                 e.preventDefault();
                 setImportError("");
                 setImportedJob(null);
-                if(importUrl.trim()&&!getSafeHttpUrl(importUrl.trim()))return setImportError("Enter a valid public HTTP or HTTPS listing URL.");
+                if(importUrl.trim()&&!publicListingUrl(importUrl.trim()))return setImportError("Enter a valid public HTTP or HTTPS listing URL.");
                 if(importUrl.trim() && !importDesc.trim()){
                   try{
                     const res=await fetch("/api/job-board",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({listingUrl:importUrl.trim()})});
@@ -1478,7 +1478,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                   company: importCompany.trim() || "External Employer",
                   location: "External Listing",
                   sourceName: "Imported Job",
-                  applyUrl: getSafeHttpUrl(importUrl.trim()) || "",
+                  applyUrl: publicListingUrl(importUrl.trim()) || "",
                   description: importDesc.trim(),
                   skills: [],
                 });

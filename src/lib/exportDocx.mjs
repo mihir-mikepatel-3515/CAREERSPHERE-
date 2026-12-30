@@ -1,3 +1,4 @@
+import { sections, content, styleFor } from "../app/focus/studio.mjs";
 import {
   capitalizeEntity,
   cleanExtractionArtifacts,
@@ -195,7 +196,7 @@ export function buildDocxFilename(name, kind = "resume") {
   return `${prefix}_Resume.docx`;
 }
 
-export function buildResumeDocxBytes({ profile = {}, customization = {}, title = "" }) {
+export function buildResumeDocxBytes({ profile = {}, customization = {}, title = "", selectedTemplate }) {
   const personal = profile?.personalInfo || {};
   const fullName = String(customization?.contactName || personal.fullName || title || "Candidate").trim();
   const headline = String(customization?.targetRole || customization?.headline || profile?.professionalHeadline || "").trim();
@@ -206,6 +207,20 @@ export function buildResumeDocxBytes({ profile = {}, customization = {}, title =
   blocks.push(pXml(fullName, { bold: true, size: 36, color: "0F172A", spaceAfter: 40 }));
   if (headline) blocks.push(pXml(headline, { bold: true, size: 22, color: "2563EB", spaceAfter: 40 }));
   if (contact) blocks.push(pXml(contact, { size: 19, color: "475569", spaceAfter: 140 }));
+
+  if (selectedTemplate && customization.studio) {
+    const design = {...styleFor(selectedTemplate, customization),...customization};
+    const links = Object.values(profile.socialLinks || {}).filter(v=>typeof v==="string" && v.trim());
+    if (links.length) blocks.push(pXml(links.join("  ·  "), {size:19}));
+    for (const section of sections(selectedTemplate,profile,design)) {
+      if (section.hidden) continue;
+      const rows = content(profile,section.key,design);
+      if (!rows.length) continue;
+      blocks.push(pXml(section.title,{bold:true,size:22,borderBottom:true,spaceBefore:120}));
+      for (const row of rows) blocks.push(pXml(row.text,{bold:row.kind==="record",size:row.kind==="record"?21:20,spaceAfter:40}));
+    }
+    return wrapDocxPackage(blocks.join("\n"));
+  }
 
   const summary = cleanExtractionArtifacts(customization?.summary || profile?.professionalSummary || "");
   if (summary) {

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { policy } from "@/lib/server/ai/localPolicy";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getRequestSessionUser } from "@/lib/server/authStore";
@@ -13,6 +15,8 @@ const inputSchema = z.object({
   skills:z.array(z.string().max(200)).max(200),
 });
 const inFlight = new Map();
+// Cache numeric evidence indexes only. A change to the user, vacancy, facts or policy invalidates the result.
+const rankings = new Map();
 const problem = (error,status) => Response.json({error},{status});
 
 async function generate(userId, job, report) {
@@ -27,7 +31,12 @@ async function generate(userId, job, report) {
   const {facts} = evidence;
   if(!Object.keys(facts.rows).length) return {error:"Add skills, projects or experience to your Master Profile first."};
   async function ask(system, payload) {
-    const response = await generateAI({userId,feature:"resume-assist",system,
+    const outputSchema = system === rankPrompt
+      ? z.object({priority:z.array(z.number().int().nonnegative().lt(payload.items.length)).min(1)})
+      : system === checkPrompt
+        ? z.object({supported:z.boolean()})
+        : z.object({summary:z.string().trim().min(2), texts:z.array(z.string().trim().min(2)).length(payload.passages.length)});
+    const response = await generateAI({userId,outputSchema,responseFormat:"json",feature:system === rankPrompt ? "job-match" : "resume-assist",requireCloud:true,system,
       signal:AbortSignal.timeout(85000),maxOutputTokens:2048,
       messages:[{role:"user",content:JSON.stringify(payload)}]});
     if(response.provider==="rules") throw Error("offline");
@@ -36,12 +45,23 @@ async function generate(userId, job, report) {
   }
   const {title,description,skills} = job;
   const items=inventory(evidence).map((item,index)=>({index,...item}));
-  const ranking=await ask(rankPrompt,{target:{title,description,skills},items});
+  const key = createHash("sha256").update(JSON.stringify([userId,job,items,policy()])).digest("hex");
+  let ranking=rankings.get(key);
+  if (!ranking || Date.now() >= ranking.expires) {
+    const {parsed}=await ask(rankPrompt,{target:{title,description,skills},items});
+    ranking={parsed,expires:Date.now()+120000};
+    if (rankings.size >= 128) rankings.delete(rankings.keys().next().value);
+    rankings.set(key,ranking);
+  }
+  let feedback = "";
   const {priority,sections,passages,focus}=selectEvidence(evidence,ranking.parsed.priority,job);
   for(let attempt=0;attempt<2;attempt++) {
     report(attempt ? "Revising unverified wording…" : "Rewriting your CV for "+title+"…");
-    const result=await ask(writePrompt+(attempt ? " Use only words and claims present in the supplied evidence. Reorder clauses and simplify." : ""),
-      {focus,headline:facts.headline,passages:passages.map(p=>p.source.slice(0,attempt ? 2 : 4))});
+    const prompt = [writePrompt,
+      "Return exactly " + passages.length + " strings in texts. Each input array is ONE record.",
+      "For every passage change the opening verb to a precise equivalent and restructure the sentence, even for short projects. Never repeat an input sentence verbatim. Keep each tool with its original action.",
+      feedback].join(" ");
+    const result=await ask(prompt,{focus,headline:facts.headline,passages:passages.map(p=>p.source.slice(0,4))});
     report("Checking rewritten claims against your approved experience…");
     const {summary,texts}=result.parsed;
     if(!Array.isArray(texts)||texts.length!==passages.length) continue;
@@ -50,11 +70,16 @@ async function generate(userId, job, report) {
     try { content=applyCvPlan(evidence,job,{priority,sections,summary,edits}); }
     catch (error) {
       if (!(error instanceof z.ZodError) && !["summary","unsupported edit","missing rewrite","unknown evidence"].includes(error.message)) throw error;
+      feedback = error.message === "missing rewrite"
+        ? "The last response copied a record. Paraphrase EVERY project and work record individually, changing word order."
+        : "The last response changed facts. Use only the original nouns, tools and quantities in each record. Restructure the wording.";
       continue;
     }
     const check=await ask(checkPrompt,{facts,summary,edits});
+    feedback = "The factual audit rejected a claim. Do not combine records or infer outcomes. Use simple independent clauses.";
     if(check.parsed?.supported===true)
-      return {...content,provider:result.provider,model:result.model};
+      return {...content,provider:result.provider,model:result.model,
+        evidence: {summary:focus, edits:edits.map(({key,text})=>({key,original:facts.passages[key],rewrite:text}))}};
   }
   return {error:"The rewrite contained claims we couldn’t verify. Retry or clarify your Master Profile."};
 }

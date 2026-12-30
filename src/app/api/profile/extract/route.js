@@ -1,3 +1,4 @@
+import { checkSources } from "@/lib/server/ai/validatedOutput.mjs";
 import { normalizeProposal, personalPaths } from "@/lib/approvalFields.mjs";
 
 import { NextResponse } from "next/server";
@@ -394,10 +395,7 @@ async function analyzeCareerParts(userParts, options) {
   }
 
   return {
-    proposals: parsed.proposals
-      .map(cleanProposal)
-      .filter(Boolean)
-      .slice(0, MAX_PROPOSALS),
+    proposals: checkSources(parsed.proposals.map(cleanProposal).filter(Boolean), text).slice(0, MAX_PROPOSALS),
     provider: response.provider,
     model: response.model,
     fallbackUsed: response.fallbackUsed,

@@ -7,6 +7,7 @@ import JobCvStart, { generateJobCv } from "./JobCv";
 import JobReturn from "../components/jobs/JobReturn";
 import { useSearchParams } from "next/navigation";
 import { softDeleteMasterProfileRecord } from "@/lib/masterProfileSchema";
+import { checkpoint, restoreVersion } from "@/lib/resumeHistory.mjs";
 import { getProfileData, saveProfileData } from "@/lib/profileManager";
 import { saveApplication, getApplications } from "@/lib/storage";
 import { completedCount } from "@/lib/jobs/completion.mjs";
@@ -512,7 +513,7 @@ function Editor({ kind, params }) {
     return () => {cancelled=true;unsubscribe?.();window.removeEventListener("resize", resize)};
   }, [params, reusable, kind]);
 
-  function save(next) {
+  function save(next, forceCheckpoint = false) {
     if (!owner.current || owner.current !== getCurrentMember()?.id) {
       setStatus("Session changed. Sign in again.");
       return;
@@ -538,18 +539,23 @@ function Editor({ kind, params }) {
       setStatus("This draft changed elsewhere. Reopen it before editing.");
       return;
     }
-    const now = new Date().toISOString();
-    const data = { ...next, updatedAt: now };
+    const now = new Date(Math.max(Date.now(),(Date.parse(previous?.updatedAt)||0)+1)).toISOString();
+    const data = checkpoint(previous, next, now, forceCheckpoint);
     const resumes = previous
       ? collection.resumes.map((x) => (x.id === next.id ? data : x))
       : [data, ...collection.resumes];
+    // Keep below the user-data endpoint limit without ever truncating current content.
+    const payload = { ...collection, activeResumeId: next.id, resumes };
+    while (data.history.length && JSON.stringify(payload).length > 1024*1024-512) {
+      data.history = data.history.slice(0,-1);
+    }
     if (
-      !saveResumeCollection({ ...collection, activeResumeId: next.id, resumes })
+      !saveResumeCollection(payload)
     ) {
       setStatus("Unable to save. Check browser storage.");
       return;
     }
-    setDoc(next);
+    setDoc(data);
     if (!previous && job?.id) {
       saveApplication({
         jobId: job.id, jobTitle: job.title, company: job.company,
@@ -606,6 +612,12 @@ function Editor({ kind, params }) {
   const context = doc?.generation && <div className={s.row}>
     <strong>{doc.jobTarget.title} · {doc.jobTarget.company}</strong>
     <span>AI-tailored CV · {doc.generation.provider}</span>
+    {doc.generation.evidence && <details><summary>Review original sources</summary>
+      <p>Summary sources · {doc.generation.evidence.summary.join(" · ")}</p>
+      {doc.generation.evidence.edits.map(item=><div key={item.key}>
+        <p><strong>Approved</strong> {item.original}</p><p><strong>Generated</strong> {item.rewrite}</p>
+      </div>)}
+    </details>}
     <Link href="/candidate/jobs">Back to Job Finder</Link>
     {mode==="edit" && <button type="button" onClick={regenerate}>Regenerate CV</button>}
   </div>;
@@ -912,6 +924,19 @@ function Editor({ kind, params }) {
               save({ ...doc, snapshot });
             }} />
             <button onClick={() => save(doc)}>Save</button>
+            {!!doc.history?.length && <details><summary>Version history</summary>
+              {doc.history.map((version,i)=><button key={version.savedAt} type="button" onClick={()=>{
+                if(!window.confirm("Restore this version? Your current draft will be kept in history if space permits.")) return;
+                const restored=restoreVersion(doc,version);
+                if(save(restored,true)){
+                  setTemplate(restored.selectedTemplate || "");
+                  setSkillText(skills(restored.snapshot));
+                  setPanel("");
+                  move(0);
+                  if(!restored.selectedTemplate) setMode("gallery");
+                }
+              }}>Restore {i+1} · {new Date(version.updatedAt || version.savedAt).toLocaleString()}</button>)}
+            </details>}
 
           </>
         )}

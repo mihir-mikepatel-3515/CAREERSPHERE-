@@ -150,6 +150,7 @@ export function duplicateResumeVersion(resumeId) {
   const now = new Date().toISOString();
   const copy = {
     ...source,
+    history: [],
     id: createResumeId(),
     title: `${source.title || "Resume"} (Copy)`,
     createdAt: now,

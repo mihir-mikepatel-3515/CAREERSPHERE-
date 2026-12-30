@@ -535,7 +535,7 @@ export function downloadResumeDoc({ title, profile, customization, selectedTempl
 </body>
 </html>`;
 
-  const bytes = buildResumeDocxBytes({ profile, customization, title });
+  const bytes = buildResumeDocxBytes({ profile, customization, title, selectedTemplate:tplId });
   const candidateName = safeText(customization?.contactName) || safeText(info.fullName) || title || "CareerSphere";
   triggerDownload(
     buildDocxFilename(candidateName, "resume"),

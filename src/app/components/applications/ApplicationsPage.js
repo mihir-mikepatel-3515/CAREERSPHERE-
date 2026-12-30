@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getCurrentMember } from "@/lib/memberAuth";
-import { mergeApplications } from "@/lib/jobs/application-history.mjs";
+import { mergeApplications, linkedResume, nextAction } from "@/lib/jobs/application-history.mjs";
 import { migrateLegacyCandidateData } from "@/lib/jobs/migrateLegacyCandidateData";
 import {
   ArrowRight,
@@ -31,6 +31,18 @@ import { listResumes } from "@/services/resumeService";
 import { listCoverLetters } from "@/services/coverLetterService";
 import { useToast } from "@/context/ToastContext";
 import styles from "../jobs/JobFinder.module.css";
+
+function ApplicationActions({item,resumes}) {
+  const doc = linkedResume(item,resumes);
+  const reminder = nextAction(item);
+  if (!doc && !reminder) return null;
+  const params = doc && new URLSearchParams({id:doc.id,kind:doc.kind==="cv"?"cv":"resume",
+    ...(doc.jobTarget?.jobId ? {jobId:doc.jobTarget.jobId} : {})});
+  return <div className={styles.applicationMeta}>
+    {reminder && <Link href={`/candidate/applications/${item.id}`}>{reminder}</Link>}
+    {doc && <Link href={`/candidate/resume?${params}`}>Open {doc.title || "linked resume"}</Link>}
+  </div>;
+}
 
 const PREPARATION=["Saved","Preparing Application","Ready to Apply","Application Opened"];
 function displayStage(item){
@@ -351,6 +363,7 @@ export default function ApplicationsPage() {
                         <article className={styles.kanbanCard} key={app.id}>
                           <h4>{app.jobTitle}</h4>
                           <p>{app.company}</p>
+                          <ApplicationActions item={app} resumes={resumes}/>
                           {app.resume && (
                             <small className={styles.kanbanTag}>
                               CV: {app.resume.title || app.resume.fileName}
@@ -423,6 +436,7 @@ export default function ApplicationsPage() {
                 <div className={styles.applicationInfo}>
                   <h3>{application.jobTitle}</h3>
                   <p>{application.company}</p>
+                  <ApplicationActions item={application} resumes={resumes}/>
 
                   <div className={styles.applicationMeta}>
                     <span>

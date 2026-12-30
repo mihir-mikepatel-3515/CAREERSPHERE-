@@ -10,6 +10,7 @@ const NON_CHAT_MODEL = /(embed|moderation|whisper|audio|transcri|tts|realtime|oc
 
 function isOpenRouterFree(item) {
   const id = String(item?.id || "");
+  if (Object.values(item.pricing || {}).some(price => Number(price) > 0)) return false;
   if (id.endsWith(":free") || id === "openrouter/free") return true;
   if (item?.pricing && item.pricing.prompt !== undefined && item.pricing.completion !== undefined) {
     return String(item.pricing.prompt) === "0" && String(item.pricing.completion) === "0";
@@ -84,12 +85,14 @@ export async function generate(provider, apiKey, {
   messages,
   maxOutputTokens,
   responseFormat,
+  signal,
 }) {
   const result = await fetchProviderJson(
     provider.name,
     `${provider.baseUrl}/chat/completions`,
     {
       method: "POST",
+      signal,
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",

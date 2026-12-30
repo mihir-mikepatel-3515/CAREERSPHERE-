@@ -92,14 +92,9 @@ export async function PUT(request) {
       { status: 400 },
     );
   const settings = parsed.data;
-  if (
-    settings.enabled &&
-    !(await localModels().catch(() => [])).some((m) => m.id === settings.model)
-  )
-    return NextResponse.json(
-      { error: "Start Ollama and install the selected model first." },
-      { status: 400 },
-    );
+  if (settings.allowPaid || !settings.freeOnly || settings.enabled) {
+    return NextResponse.json({error:"Only verified free cloud models and offline rules are enabled."}, {status:400});
+  }
   savePolicy(settings);
-  return NextResponse.json({ success: true, settings });
+  return NextResponse.json({ success: true, settings: policy() });
 }

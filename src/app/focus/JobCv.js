@@ -62,7 +62,7 @@ export async function generateJobCv(owner,job,report) {
   if(!result?.snapshot || owner!==getCurrentMember()?.id) throw Error("Generation was interrupted. Sign in and retry.");
   report("Preparing your job-specific CV…");
   return {snapshot:result.snapshot,order:result.order,
-    generation:{status:"generated",provider:result.provider,model:result.model,generatedAt:new Date().toISOString()}};
+    generation:{status:"generated",evidence:result.evidence,provider:result.provider,model:result.model,generatedAt:new Date().toISOString()}};
 }
 
 const active = new Map();

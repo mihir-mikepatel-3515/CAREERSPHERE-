@@ -539,7 +539,7 @@ export default function AIHubPanel() {
                 style={{ height: 38, borderRadius: 8, padding: "0 10px", border: "1px solid var(--border-subtle)" }}
               >
                 {providers.map((p) => (
-                  <option key={p.id} value={p.id}>
+                  <option key={p.id} value={p.id} disabled={!(["rules","gemini","groq"].includes(p.id))}>
                     {p.name} {p.hasCredential ? "" : "(Missing Config)"}
                   </option>
                 ))}
@@ -566,7 +566,7 @@ export default function AIHubPanel() {
             <label>
               <input
                 type="checkbox"
-                checked={Boolean(settings.enabled)}
+                disabled title="Locked by the free-only policy" checked={Boolean(settings.enabled)}
                 onChange={(e) => patchSettings({ enabled: e.target.checked })}
               />{" "}
               Enable Local Ollama
@@ -574,7 +574,7 @@ export default function AIHubPanel() {
             <label>
               <input
                 type="checkbox"
-                checked={settings.freeOnly !== false}
+                disabled title="Locked by the free-only policy" checked={settings.freeOnly !== false}
                 onChange={(e) => patchSettings({ freeOnly: e.target.checked })}
               />{" "}
               Free-Only Policy ($0 protection)
@@ -582,7 +582,7 @@ export default function AIHubPanel() {
             <label>
               <input
                 type="checkbox"
-                checked={Boolean(settings.allowPaid)}
+                disabled title="Locked by the free-only policy" checked={Boolean(settings.allowPaid)}
                 onChange={(e) => patchSettings({ allowPaid: e.target.checked })}
               />{" "}
               Allow Paid API Usage
@@ -653,6 +653,7 @@ export default function AIHubPanel() {
                 <label style={{ fontSize: 12, whiteSpace: "nowrap" }}>
                   <input
                     type="checkbox"
+                    disabled={!["gemini","groq","openrouter","rules"].includes(provider.id)}
                     checked={provider.enabled}
                     onChange={() => toggleProviderEnabled(provider.id)}
                   />{" "}

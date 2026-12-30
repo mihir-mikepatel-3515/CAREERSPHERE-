@@ -1,3 +1,4 @@
+import { publicListingUrl } from "@/lib/jobs/external-links.mjs";
 import { stripHtml } from "@/lib/sanitizeText";
 import { getRequestSessionUser } from "@/lib/server/authStore";
 import {
@@ -109,10 +110,10 @@ async function search(request,params) {
   try {
     const supabase = await createClient();
     if(params.has("listingUrl")){
-      const listing=new URL(params.get("listingUrl"));
-      if(!["http:","https:"].includes(listing.protocol)||listing.username||listing.password)return Response.json({success:false},{status:400});
+      const listing=publicListingUrl(params.get("listingUrl"));
+      if(!listing)return Response.json({success:false},{status:400});
       // Exact database lookup only. Never send a request to a user-supplied host.
-      const {data,error}=await supabase.from("jobs").select("*").eq("source_url",listing.href).eq("status","active").limit(1);
+      const {data,error}=await supabase.from("jobs").select("*").eq("source_url",listing).eq("status","active").limit(1);
       if(error)throw error;
       return Response.json({success:true,jobs:data.map(mapJob).filter(isValidActiveJob)});
     }

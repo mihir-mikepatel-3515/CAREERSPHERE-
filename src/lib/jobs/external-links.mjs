@@ -64,3 +64,13 @@ export function buildExternalPortalLinks({ query = "", location = "", jobType = 
     },
   ].filter((portal) => !isFreelance || portal.id !== "naukri");
 }
+
+// Imported links are for browser navigation and index lookups only.
+export function publicListingUrl(value) {
+  const href = getSafeHttpUrl(value);
+  if (!href) return "";
+  const host = new URL(href).hostname.replace(/\.$/,"");
+  if (!host.includes(".") || /(?:^|\.)(localhost|local|internal|lan|home|test|invalid)$/.test(host)) return "";
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return "";
+  return href;
+}

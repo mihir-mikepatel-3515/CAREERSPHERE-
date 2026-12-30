@@ -217,7 +217,7 @@ export default function DashboardChat({
     const uid = getCurrentMember()?.id || "guest";
     try {
       const savedAgent = window.localStorage.getItem(`careersphere-ai-provider-${uid}`);
-      if (savedAgent !== null) queueMicrotask(() => setAgent(savedAgent));
+      if (["gemini","groq","rules","openrouter"].includes(savedAgent)) queueMicrotask(() => setAgent(savedAgent));
       const draftKey = `careersphere-composer-draft-${uid}`;
       const savedDraft = window.sessionStorage.getItem(draftKey);
       if (savedDraft) {
@@ -249,7 +249,7 @@ export default function DashboardChat({
       .then((data) => {
         if (!Array.isArray(data?.providers)) return;
         const eligible = data.providers
-          .filter((p) => p?.configured)
+          .filter((p) => p?.configured && p.id !== "openrouter")
           .map((p) => ({
             id: p.id,
             label: p.id === data.defaultProvider ? `${p.name} (Default)` : p.name,
@@ -268,7 +268,6 @@ export default function DashboardChat({
           setAvailableAgents([
             { id: "", label: "Auto AI (Recommended)", status: "connected", badge: "Auto", disabled: false },
             ...eligible,
-            { id: "apyhub", label: "ApyHub Paraphrase", status: "connected", badge: "Optional", disabled: false },
           ]);
         }
       })

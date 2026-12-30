@@ -182,7 +182,9 @@ test("automatic selection requires a live eligible text model and a verified mix
   const env = { CAREERSPHERE_VERIFIED_FREE_ACCOUNTS: "gemini,groq" };
   const list = ids => ids.map(id => ({ id }));
   const groq = list(["whisper-large-v3", "openai/gpt-oss-safeguard-20b", "openai/gpt-oss-20b"]);
-  assert.equal(automaticModel("groq", groq, policy, env), "openai/gpt-oss-20b");
+  assert.equal(automaticModel("groq", groq, policy, env), undefined);
+  groq.push({id:"openai/gpt-oss-120b"});
+  assert.equal(automaticModel("groq", groq, policy, env), "openai/gpt-oss-120b");
   assert.equal(automaticModel("groq", groq, policy, {}), undefined);
   assert.equal(automaticModel("gemini", list(["gemini-pro-preview","gemini-3.5-flash-lite"]), policy, env), "gemini-3.5-flash-lite");
   assert.equal(automaticModel("gemini", list(["gemini-pro-preview"]), policy, env), undefined);
@@ -198,4 +200,21 @@ test("admin diagnostics preserve upstream status without exposing a credential o
     assert.ok(detail.includes("HTTP "+status));
     assert.ok(!detail.includes("testValue") && !detail.includes("not public"));
   }
+});
+
+import { freePolicy, providerRoute } from "../src/lib/server/ai/costGuard.mjs";
+
+test("automatic requests route by task and reserve OpenRouter for fallback", () => {
+  const settings = freePolicy({disabledProviders: [], fallback:true, allowPaid:true});
+  assert.equal(settings.allowPaid, false);
+  assert.equal(settings.freeOnly, true);
+  for (const id of ["ollama","openai","anthropic","mistral","deepseek","xai"])
+    assert.ok(settings.disabledProviders.includes(id));
+  for (const feature of ["profile-extract","job-match","ats"])
+    assert.deepEqual(providerRoute(feature,"auto",settings), ["gemini","openrouter"]);
+  for (const feature of ["portfolio","cover-letter","resume-assist","improve"])
+    assert.deepEqual(providerRoute(feature,"auto",settings), ["groq","openrouter"]);
+  assert.deepEqual(providerRoute("portfolio","rules",settings), ["rules"]);
+  assert.deepEqual(providerRoute("portfolio","auto",{...settings,fallback:false}), ["groq"]);
+  assert.deepEqual(providerRoute("portfolio","auto",{...settings,routingMode:"local"}), ["rules"]);
 });

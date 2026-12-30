@@ -1,4 +1,5 @@
 import "server-only";
+import { freePolicy } from "./costGuard.mjs";
 import { readFileSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -56,6 +57,10 @@ export function getDefaultPolicy() {
 }
 
 export function policy() {
+  return freePolicy(readPolicy());
+}
+
+function readPolicy() {
   const defaults = getDefaultPolicy();
   if (!localDevelopment && !process.env.ALLOW_AI_POLICY_FILE) return defaults;
   try {

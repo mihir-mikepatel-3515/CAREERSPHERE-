@@ -6,7 +6,6 @@ import { NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { AIServiceError } from "@/lib/server/ai/aiErrors";
 import { generateAI } from "@/lib/server/ai/aiRouter";
-import { isApyHubConfigured, paraphraseWithApyHub } from "@/lib/server/ai/providers/apyhub";
 import { getRequestSessionUser } from "@/lib/server/authStore";
 
 const MAX_BODY_LENGTH = 120_000;
@@ -176,19 +175,12 @@ export async function POST(request) {
     if (action === "Improve Text") {
       if (!summary) return NextResponse.json({error:"Enter text to improve."},{status:400});
       const provider = typeof input.provider === "string" ? input.provider.trim().toLowerCase() : "";
-      if (provider === "apyhub" && !isApyHubConfigured()) {
-        return NextResponse.json({error:"ApyHub is unavailable. Select Auto AI."},{status:503});
-      }
       const chunks = splitTextIntoChunks(summary);
       const parts = [];
       let last, fallbackUsed = false;
       for (const chunk of chunks) {
         const result = await improvePassage(chunk.text, async retry => {
           request.signal.throwIfAborted();
-          if (provider === "apyhub") {
-            const paraphrase = await paraphraseWithApyHub({content:chunk.text,signal:request.signal});
-            return {text:paraphrase.text, provider, model:"sharpapi-paraphrase"};
-          }
           return generateAI({
             signal:request.signal,userId:user.id,feature:"resume-assist",provider,
             model:typeof input.model === "string" ? input.model : "",

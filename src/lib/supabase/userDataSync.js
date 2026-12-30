@@ -25,6 +25,7 @@ let hydratedUserId = "";
 let applyingCloudData = false;
 let installed = false;
 const pendingWrites = new Map();
+const latestResumeWrite = new Map();
 const inFlightHydrations = new Map();
 const inFlightLatestProfile = new Map();
 let nativeSetItem;
@@ -103,6 +104,18 @@ function serializeWrite(entry, write) {
 
 function enqueueEntry(userId, entry) {
   updateOutbox(userId, entry);
+  if (!entry.deleted && pendingWrites.has(entry.key) && entry.key === "careersphere-resumes-" + userId) {
+    // Persist to the local outbox immediately and coalesce typing bursts before network writes.
+    const token = Symbol();
+    latestResumeWrite.set(entry.key,token);
+    const delay = new Promise(resolve=>setTimeout(resolve,450));
+    return serializeWrite(entry,async()=>{
+      await delay;
+      if(latestResumeWrite.get(entry.key)!==token) return true;
+      latestResumeWrite.delete(entry.key);
+      return sendEntry(userId,entry);
+    });
+  }
   return serializeWrite(entry, () => sendEntry(userId, entry));
 }
 

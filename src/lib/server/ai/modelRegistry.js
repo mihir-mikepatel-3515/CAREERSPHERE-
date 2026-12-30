@@ -13,6 +13,8 @@ function getModelCache() {
   return globalThis.__careerSphereAIModelCache;
 }
 
+const pending = new Map();
+
 export async function getProviderModels(providerId, { refresh = false, compatibleOnly = false } = {}) {
   const cache = getModelCache();
   const cached = cache.get(providerId);
@@ -20,7 +22,11 @@ export async function getProviderModels(providerId, { refresh = false, compatibl
   let entry = cached;
   if (providerId === "ollama" || refresh || !cached || Date.now() - cached.loadedAt >= MODEL_CACHE_MS) {
     try {
-      const models = await listProviderModels(providerId, { includeAll: true });
+      if (!pending.has(providerId)) {
+        pending.set(providerId, listProviderModels(providerId, { includeAll: true })
+          .finally(() => pending.delete(providerId)));
+      }
+      const models = await pending.get(providerId);
       entry = { models, loadedAt: Date.now(), stale: false };
       cache.set(providerId, entry);
     } catch (err) {
@@ -64,7 +70,7 @@ export async function resolveProviderModel(providerId, requestedModel, feature) 
   const requested = String(
     requestedModel || getConfiguredModelId(providerId, feature)
   ).trim();
-  if (requested) {
+  if (requested && requested !== "auto" && (requestedModel || models.some(m => m.id === requested && eligibleModel(providerId,m,settings)))) {
     const match = models.find((item) => item.id === requested);
     if (!match) {
       throw new AIServiceError(

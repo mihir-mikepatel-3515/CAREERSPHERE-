@@ -14,6 +14,7 @@ function headers(apiKey) {
 
 export async function listModels(apiKey) {
   const all = [];
+  const signal = AbortSignal.timeout(8000);
   let pageToken = "";
 
   for (let page = 0; page < 20; page += 1) {
@@ -21,6 +22,7 @@ export async function listModels(apiKey) {
     url.searchParams.set("pageSize", "100");
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const result = await fetchProviderJson(NAME, url.toString(), {
+      signal,
       headers: headers(apiKey),
     });
 
@@ -61,6 +63,7 @@ export async function generate(apiKey, {
   parts,
   maxOutputTokens,
   responseFormat,
+  signal,
 }) {
   const contents =
     Array.isArray(parts) && parts.length
@@ -75,6 +78,7 @@ export async function generate(apiKey, {
     `${BASE_URL}/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: "POST",
+      signal,
       headers: headers(apiKey),
       body: JSON.stringify({
         ...(system

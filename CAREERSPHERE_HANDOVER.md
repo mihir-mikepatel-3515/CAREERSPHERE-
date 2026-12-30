@@ -137,4 +137,10 @@ Work stays on `codex/testing` in `careersphere-codex`. Use localhost:3001 with t
   - `GET /signin`, `/login`, `/forgot-password`, `/register` all returned HTTP **`200 OK`** with CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
   - `POST /api/auth/login` correctly returned **`403`** (`demoMisconfigured()`) in production mode while `DEMO_OTP_ENABLED` / `AUTH_DEMO_MODE` are enabled in `.env.local` (confirming production demo-auth protection).
   - `npx eslint` (4 Page 02 files) **0 errors, 0 warnings** · `npm test` **129/129 PASS** · `npx tsc --noEmit` **0 errors**.
+- **Final browser verification on `http://localhost:3001` (`DEMO_OTP_ENABLED=false AUTH_DEMO_MODE=false`, `.env.local` untouched, `CI=true npm run build` PASS 129/129):**
+  - `e2e/signin.spec.js` — **3/3 PASSED** (`6.2s`):
+    - Render, password show/hide (`aria-pressed`), inline email/password validation, links (`/forgot-password`, `/register`, `/`), Light/Dark modes, 0 page/unexpected console errors.
+    - All 7 responsive viewports (`320`, `375`, `390`, `768`, `1024`, `1366`, `1920px`): zero horizontal overflow.
+    - `POST /api/auth/login`: `400` bad email, `400` empty password, `401` non-enumerating wrong credentials (`216ms`).
+  - Live credential sign-in with an existing Supabase account, suspended account, and Safari/Firefox/Edge cross-browser runs were **NOT TESTED** in this automated pass.
 - Stop at Page 02 until approval. No merge, push, hosted database change or deployment.

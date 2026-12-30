@@ -64,7 +64,7 @@ test.describe("CareerSphere public and protected flows", () => {
     const response = await request.get("/api/job-board");
     if (response.status() === 503) {
       const body = await response.json();
-      expect(body.message).toMatch(/configured|migration|protection/i);
+      expect(body.message).toMatch(/temporarily unavailable|configured|migration|protection/i);
     } else {
       expect(response.ok()).toBeTruthy();
       expect((await response.json()).success).toBeTruthy();

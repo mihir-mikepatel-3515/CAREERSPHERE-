@@ -694,7 +694,7 @@ function Editor({ kind, params }) {
           profile={p && doc.customization?.showPhoto === false ? {...p,personalInfo:{...p.personalInfo,profilePhoto:""}} : p||getProfileData()} selected={template}
           choose={(id,accent) => {
             const chosenDesign = designs.find((d) => d.id === id);
-            const nextKind = doc?.kind || (chosenDesign?.type === "cv" ? "cv" : "resume");
+            const nextKind = doc?.kind || (chosenDesign?.type === "cv" ? "cv" : docKind);
             setDocKind(nextKind);
             setTemplate(id);
             if (doc) {

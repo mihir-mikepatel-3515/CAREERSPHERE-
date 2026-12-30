@@ -6,6 +6,7 @@ const headedChrome = !process.env.CI || process.env.PW_HEADED_CHROME === "1";
 
 export default defineConfig({
   testDir: "./e2e",
+  timeout: 120000,
   fullyParallel: !headedChrome,
   workers: headedChrome || process.env.CI ? 1 : undefined,
   forbidOnly: Boolean(process.env.CI),
@@ -25,7 +26,7 @@ export default defineConfig({
     ...(headedChrome ? {} : devices["Desktop Chrome"]),
   },
   webServer: process.env.E2E_BASE_URL ? undefined : {
-    command: "npm run dev -- --port 3001 --hostname localhost",
+    command: "npm run dev -- --port 3001 --hostname localhost --webpack",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

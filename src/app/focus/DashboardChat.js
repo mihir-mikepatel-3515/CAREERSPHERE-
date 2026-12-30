@@ -333,7 +333,7 @@ export default function DashboardChat({
       const session = crypto.randomUUID();
       const batch = classified.map((p, idx) => ({ ...p, _uid: session + "-" + idx, selected: true }));
       setProposals(embedded || reviewing ? batch : batch.map(buildInitialItem));
-      if (!reviewing) {
+      if (!reviewing && !embedded) {
         setModalError("");
         setModalOpen(true);
       }

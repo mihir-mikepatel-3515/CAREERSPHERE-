@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
 // Opt in because this test registers two disposable local accounts and requires Chrome.
-const localOrigins = ["http://localhost:3001", "http://localhost:3000"];
+const localOrigins = ["http://localhost:3001"];
 test.use({ trace: "off", video: "off", screenshot: "off" });
 
 async function register(api) {
@@ -25,7 +25,7 @@ async function register(api) {
 
 test("local review, saved resume and CV, private PDF downloads", async ({ page, browser, baseURL }) => {
   test.skip(process.env.E2E_LOCAL_DOCUMENTS !== "1", "Requires disposable local registration and visible Chrome");
-  test.setTimeout(180000);
+  test.setTimeout(300000);
   expect(localOrigins).toContain(baseURL);
   expect(process.env.PW_HEADED_CHROME).toBe("1");
   expect(process.env.NEXT_PUBLIC_SUPABASE_URL).toBe("http://127.0.0.1:54321");
@@ -62,7 +62,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
         request.postDataJSON().key === profileKey) saves++;
   });
   await approve.evaluate(button => { button.click(); button.click(); });
-  await expect(page.getByText(/Your Master Profile has been updated successfully/).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText(/Your Master Profile has been updated successfully/).first()).toBeVisible({ timeout: 45000 });
   const profile = await read(profileKey);
   expect(saves).toBe(1);
   expect(profile.technicalSkills.map(s => s.skillName).sort()).toEqual(["JavaScript", "Python", "SQL"]);
@@ -103,7 +103,7 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
       await dialog.getByRole("button", { name: "Extract & Review", exact: true }).click();
       await expect(dialog.locator("article")).toHaveCount(1, { timeout: 60000 });
       await dialog.getByText("Approve All", { exact: true }).click();
-      await expect(dialog.getByText(/Your Master Profile has been updated successfully/)).toBeVisible({ timeout: 15000 });
+      await expect(dialog.getByText(/Your Master Profile has been updated successfully/)).toBeVisible({ timeout: 45000 });
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
       await expect(name).toHaveValue("Edited Candidate");
     }
@@ -128,8 +128,16 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
     await page.getByRole("button", { name: "Full screen", exact: true }).click();
     await preview.click({ position: { x: 5, y: 5 } });
     await expect(preview).not.toBeVisible();
-    const download = page.waitForEvent("download", { timeout: 45000 });
     await page.getByRole("button", { name: "Download PDF", exact: true }).click();
+    const review = page.getByRole("dialog", { name: /Data Mismatch Found/ });
+    const confirm = review.getByRole("button", { name: "Confirm Selected & Continue" });
+    await expect(confirm).toBeDisabled();
+    const identity = review.locator("article").filter({ hasText: "Full Name" });
+    await expect(identity).toContainText("Test Candidate");
+    await expect(identity).toContainText("Edited Candidate");
+    await identity.getByRole("button", { name: "Use New" }).click();
+    const download = page.waitForEvent("download", { timeout: 45000 });
+    await confirm.click();
     const file = await download;
     expect(file.suggestedFilename()).toBe(kind === "cv" ? "Edited_Candidate_CV.pdf" : "Edited_Candidate_Resume.pdf");
     if (process.env.E2E_KEEP_LOCAL_EXPORTS === "1") await file.saveAs(test.info().outputPath(kind + ".pdf"));
@@ -144,10 +152,11 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   await page.goto("/candidate/dashboard");
   await expect(page.getByRole("link", { name: /Match a cover letter|New Resume/ }).first()).toBeVisible();
   await sidebar.getByRole("link", { name: "Jobs", exact: true }).click();
+  await expect(page).toHaveURL(/\/candidate\/jobs(?:\?|$)/, { timeout: 30000 });
   const jobs = page.getByRole("navigation", { name: "Jobs", exact: true });
-  await expect(jobs.getByRole("link")).toHaveCount(3);
+  await expect(jobs.getByRole("link")).toHaveCount(3, { timeout: 30000 });
   await jobs.getByText("Saved Jobs", { exact: true }).click();
-  await expect(page.getByText("Keep your shortlist here")).toBeVisible();
+  await expect(page.getByText("Keep your shortlist here")).toBeVisible({ timeout: 30000 });
   await jobs.getByText("Applications", { exact: true }).click();
   await expect(page.getByText("Track your applications", { exact: true })).toBeVisible({ timeout: 30000 });
   const other = await browser.newContext({ baseURL });

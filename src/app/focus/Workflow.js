@@ -7,6 +7,7 @@ import {
   Download, FileText, Globe, Mail, MapPin, Pause, Play, Search, Sparkles, UserRound,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useWebsite } from "@/context/Website";
 import s from "./Workflow.module.css";
 
 const duration = 5000;
@@ -107,7 +108,9 @@ function Stage({ id, videoSrc, running }) {
 }
 
 export default function Workflow({ steps }) {
-  const { ready, isAuthenticated } = useAuth();
+  const { ready, isAuthenticated, currentUser } = useAuth();
+  const { eyebrow, title, accent, description } = useWebsite();
+  const startHref = currentUser?.role === "admin" ? "/admin/dashboard" : isAuthenticated ? "/candidate/dashboard" : "/register";
   const section = useRef(null);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -166,10 +169,14 @@ export default function Workflow({ steps }) {
     <div className={s.showcase}>
       <div className={s.leftCol}>
         <header className={s.introHeader}>
-          <span id="workflow-eyebrow" className={s.eyebrow}>How CareerSphere Works</span>
-          <h1 id="workflow-title">One Profile, Complete Career Kit</h1>
-          <p>Enter your career details once and power your Resume, Academic CV, Cover Letter, Live Portfolio, and Job Search.</p>
+          <span id="workflow-eyebrow" className={s.eyebrow}>{eyebrow}</span>
+          <h1 id="workflow-title">{title} <span>{accent}</span></h1>
+          <p>{description}</p>
         </header>
+        <div className={s.ctaRow}>
+          {ready ? <Link className={s.start} href={startHref} prefetch={false}>{isAuthenticated ? "Open Dashboard →" : "Get Started Free →"}</Link>
+            : <span className={s.start} aria-busy="true">Get Started Free →</span>}
+        </div>
         <div className={s.steps} role="group" aria-label="Walkthrough steps">
           {steps.map(({ id, title, description }, i) => {
             const Icon = icons[id];
@@ -181,10 +188,6 @@ export default function Workflow({ steps }) {
               {selected && <span className={s.timer} aria-hidden="true" onAnimationEnd={() => move(1)} />}
             </button>;
           })}
-        </div>
-        <div className={s.ctaRow}>
-          {ready ? <Link className={s.start} href={isAuthenticated ? "/candidate/dashboard" : "/register"} prefetch={false}>Get Started Free →</Link>
-            : <span className={s.start} aria-busy="true">Get Started Free →</span>}
         </div>
       </div>
       <div className={s.frame}>

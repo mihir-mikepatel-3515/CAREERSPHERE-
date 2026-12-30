@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { documentSchema } from "@/lib/server/website";
+import { landingCopy } from "@/lib/server/legacyWebsite";
 import { defaults } from "@/lib/siteDefaults";
 import { normalizeSpeechToText } from "@/lib/speech/registry.mjs";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
@@ -27,7 +28,7 @@ export async function GET(request) {
   if (revision && !selected.data) return jsonError("Version unavailable.",404);
   const rawContent = selected.data?.content || defaults;
   const normalizedContent = {
-    ...rawContent,
+    ...landingCopy(rawContent),
     speechToText: normalizeSpeechToText(rawContent.speechToText),
   };
   const liveSpeechToText = normalizeSpeechToText(live.data?.content?.speechToText);
@@ -48,7 +49,7 @@ export async function POST(request) {
   }
   const {expected,publish,content} = parsed.data;
   const {data,error} = await createSupabaseAdminClient().rpc("save_site_revision",{
-    expected,editor:user.id,release_now:publish,document:content,
+    expected,editor:user.id,release_now:publish,document:{ ...content, landingVersion: 1 },
   });
   if (error) return jsonError("Unable to save website content.",503);
   if (!data) return jsonError("Another editor saved a version. Copy your edits before reloading.",409);

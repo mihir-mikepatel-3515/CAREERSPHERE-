@@ -6,38 +6,13 @@ import SectionReveal from "./SectionReveal";
 import support from "./Support.module.css";
 import v from "@/app/focus/Welcome.module.css";
 
-const LANDING_FAQS = [
-  {
-    q: "Is CareerSphere free to use?",
-    a: "Yes. You can build your Master Profile, create ATS-ready resumes and cover letters, publish an online portfolio, and search jobs on CareerSphere without paid plans.",
-  },
-  {
-    q: "How does the Master Profile work?",
-    a: "You enter or extract your career details once into your Master Profile and approve every change before saving. Your approved profile then populates your resumes, cover letters, and portfolio automatically.",
-  },
-  {
-    q: "Are CareerSphere resumes ATS-friendly?",
-    a: "CareerSphere formats resumes with clean semantic headings, selectable text, and structured sections designed for standard Applicant Tracking Systems.",
-  },
-  {
-    q: "Can I download my resume as a PDF or Word file?",
-    a: "Yes. In Resume Builder, choose Download PDF for a formatted copy or Download Word for an editable DOCX file.",
-  },
-  {
-    q: "Can I publish my own online portfolio?",
-    a: "Yes. After reaching 20% Master Profile completion, you can customize your Online Portfolio, publish a shareable link, or download a self-contained HTML copy.",
-  },
-  {
-    q: "How much of my Master Profile must I complete before using the Career Kit?",
-    a: "You need at least 20% Master Profile completion to unlock the Resume Builder, Cover Letter Builder, Online Portfolio, and Job tools.",
-  },
-];
+import { defaults } from "@/lib/siteDefaults";
 
-export default function FaqAccordion({items = LANDING_FAQS, standalone = false}) {
+export default function FaqAccordion({items = defaults.faqs, standalone = false}) {
   const Heading = standalone ? "h1" : "h2";
   const [openIndex, setOpenIndex] = useState(0);
   return (
-    <SectionReveal id="faq" clientAnchor={!standalone} className={support.section} aria-labelledby="landing-faq-title">
+    <SectionReveal id="faq" className={support.section} aria-labelledby="landing-faq-title">
       <header className={support.heading}>
         <span>FAQ</span>
         <Heading id="landing-faq-title">Frequently Asked Questions</Heading>
@@ -49,7 +24,7 @@ export default function FaqAccordion({items = LANDING_FAQS, standalone = false})
           const panelId = `landing-faq-panel-${index}`;
           const btnId = `landing-faq-btn-${index}`;
           return (
-            <div key={item.q} className={support.card}>
+            <div key={btnId} className={support.card}>
               <button
                 id={btnId}
                 type="button"

@@ -7,16 +7,13 @@ import RoyalSelect from "@/app/components/common/RoyalSelect";
 import VoiceInput from "@/app/components/speech/VoiceInput";
 import s from "./Support.module.css";
 
-const CONTACT_TOPICS = [
-  "Account & Profile",
-  "AI Extraction",
-  "Resume & Portfolio Builder",
-  "Cover Letters",
-  "Job Discovery",
-  "Other",
-];
+import { useSpeechSettings } from "@/context/SpeechSettingsContext";
+import { isVoiceInputEnabled } from "@/lib/speech/speechSettings.mjs";
+import { CONTACT_TOPICS } from "@/lib/contactTopics";
 
 export default function ContactSection() {
+  const { settings } = useSpeechSettings();
+  const voiceEnabled = fieldId => isVoiceInputEnabled(settings, { moduleId: "contact", fieldId });
   const nameLabel = useId();
   const messageLabel = useId();
   const lock = useRef(false);
@@ -65,7 +62,7 @@ export default function ContactSection() {
       lock.current = false;
     }
   }
-  return <SectionReveal id="contact" clientAnchor aria-labelledby="contact-title" className={s.section}>
+  return <SectionReveal id="contact" aria-labelledby="contact-title" className={s.section}>
     <header className={s.heading}>
       <span>Contact us</span>
       <h2 id="contact-title">Have a question? Get in touch.</h2>
@@ -74,7 +71,7 @@ export default function ContactSection() {
     <form className={s.form} onSubmit={submit} aria-busy={busy} onChange={() => {setStatus("");setError("");}}>
       <fieldset disabled={busy}>
         <label><span id={nameLabel}>Full Name</span>
-          <VoiceInput fieldKey="contact.fullName">
+          <VoiceInput fieldKey="contact.fullName" enabled={voiceEnabled("fullName")} disabled={busy}>
             <input name="name" aria-labelledby={nameLabel} required autoComplete="name" minLength={2} maxLength={100} />
           </VoiceInput>
         </label>
@@ -97,7 +94,20 @@ export default function ContactSection() {
           />
         </label>
         <label><span id={messageLabel}>Message</span>
-          <VoiceInput fieldKey="contact.message" value={message} onChange={setMessage} inputRef={messageRef} multiline disabled={busy} ariaLabel="Voice Input for message">
+          <VoiceInput
+            fieldKey="contact.message"
+            enabled={voiceEnabled("message")}
+            value={message}
+            onChange={value => {
+              setMessage(value);
+              setStatus("");
+              setError("");
+            }}
+            inputRef={messageRef}
+            multiline
+            disabled={busy}
+            ariaLabel="Voice Input for message"
+          >
             <textarea
               ref={messageRef}
               name="message"

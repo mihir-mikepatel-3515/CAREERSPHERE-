@@ -155,13 +155,14 @@ export default function VoiceInput({
   onListeningChange,
   defaultLanguage,
   fieldKey,
+  enabled = true,
 }) {
   const pathname = usePathname() || "";
   const speechConfig = useSpeechToTextConfig();
   const childInfoEarly = standalone ? { excluded: false, multiline: false } : inspectChildProps(children);
   const resolvedIsLongText = multiline !== undefined ? Boolean(multiline) : childInfoEarly.multiline || Boolean(standalone);
   const resolvedFieldKey = fieldKey || inferSpeechFieldKey(pathname, ariaLabel, resolvedIsLongText);
-  const policyEnabled =
+  const policyEnabled = enabled &&
     !isExcludedSpeechRoute(pathname) &&
     isSpeechToTextEnabled(speechConfig, resolvedFieldKey, { isLongText: resolvedIsLongText });
 

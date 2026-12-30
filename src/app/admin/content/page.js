@@ -11,10 +11,10 @@ import styles from "./editor.module.css";
 
 const endpoint = "/api/admin/content";
 const sections = {
-  home:"Hero & notices",templates:"Templates",links:"Footer & social links",footer:"Support",speechToText:"Speech-to-Text",
+  home:"Hero & notices",faqs:"FAQ",templates:"Templates",links:"Footer & social links",footer:"Support",speechToText:"Speech-to-Text",
 };
 const fields = {
-  home:["title","accent","description","notice"],
+  home:["eyebrow","title","accent","description","notice"],
   footer:["footer","support"], pillars:["title","text"],features:["title","text"],
   products:["kicker","title","text","cta","href"],faqs:["q","a"],links:["group","label","href"],
 };
@@ -163,7 +163,7 @@ export default function ContentEditor() {
           <small>Preview · {sections[section]}</small>
           {section==="speechToText"?<SpeechToTextPreview draftConfig={copy.speechToText} liveConfig={record.liveSpeechToText} />:section==="templates"?<p>Visible in new documents · {designs.filter(d=>!copy.hiddenTemplates?.includes(d.id)).length}. Existing documents keep their original design.</p>:section==="home" ? <>
             {copy.notice && <p className="site-notice">{copy.notice}</p>}
-            <h2>{copy.title} <span>{copy.accent}</span></h2><p>{copy.description}</p>
+            <small>{copy.eyebrow}</small><h2>{copy.title} <span>{copy.accent}</span></h2><p>{copy.description}</p>
           </> : section==="footer" ? <><p>{copy.footer}</p><p>{copy.support}</p></> :
           items.map((item,index)=><section key={index}>
             <small>{item.kicker || item.group}</small>

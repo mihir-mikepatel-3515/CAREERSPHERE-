@@ -565,7 +565,7 @@
 
 .home.home {
   max-width: 1280px;
-  padding-inline: clamp(16px, 3vw, 32px);
+  padding: 8px clamp(16px, 3vw, 32px) 0;
   gap: 0;
 }
 .careerKitSection {
@@ -726,9 +726,11 @@
   .careerKitSection {
     grid-template-columns: minmax(0, 1fr);
   }
-  .threeColGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .threeColGrid { gap: 12px; }
+  .showcaseCard { padding: 7px; }
+  .careerKitSection, .collection, .portfolioSection { padding: 36px 0; }
+  .careerKitLeft { text-align: center; justify-items: center; }
+  .careerKitLeft > div { justify-content: center; }
 }
 @media (max-width: 768px) {
   .home.home {

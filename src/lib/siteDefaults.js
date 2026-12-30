@@ -1,14 +1,63 @@
 import { DEFAULT_SPEECH_TO_TEXT } from "@/lib/speech/registry.mjs";
 
+const LANDING_FAQS = [
+  {
+    q: "Is CareerSphere free to use?",
+    a: "Yes. You can build your Master Profile, create ATS-ready resumes and cover letters, publish an online portfolio, and search jobs on CareerSphere without paid plans.",
+  },
+  {
+    q: "How does the Master Profile work?",
+    a: "You enter or extract your career details once into your Master Profile and approve every change before saving. Your approved profile then populates your resumes, cover letters, and portfolio automatically.",
+  },
+  {
+    q: "Are CareerSphere resumes ATS-friendly?",
+    a: "CareerSphere formats resumes with clean semantic headings, selectable text, and structured sections designed for standard Applicant Tracking Systems.",
+  },
+  {
+    q: "Can I download my resume as a PDF or Word file?",
+    a: "Yes. In Resume Builder, choose Download PDF for a formatted copy or Download Word for an editable DOCX file.",
+  },
+  {
+    q: "Can I publish my own online portfolio?",
+    a: "Yes. After reaching 20% Master Profile completion, you can customize your Online Portfolio, publish a shareable link, or download a self-contained HTML copy.",
+  },
+  {
+    q: "How much of my Master Profile must I complete before using the Career Kit?",
+    a: "You need at least 20% Master Profile completion to unlock the Resume Builder, Cover Letter Builder, Online Portfolio, and Job tools.",
+  },
+];
+
+const PRODUCT_LINKS = [
+  { label: "Resume Builder", href: "/candidate/resume" },
+  { label: "Cover Letter Builder", href: "/candidate/cover-letters" },
+  { label: "Portfolio Builder", href: "/candidate/portfolio" },
+  { label: "Job Finder", href: "/jobs" },
+];
+
+const RESOURCE_LINKS = [
+  { label: "Resume Templates", href: "/templates" },
+  { label: "Portfolio Templates", href: "/templates?type=portfolio" },
+  { label: "Frequently Asked Questions", href: "/#faq" },
+  { label: "Career Resources", href: "/resources" },
+];
+
+const COMPANY_LEGAL_LINKS = [
+  { label: "About Us", href: "/about" },
+  { label: "Contact Us", href: "/#contact" },
+  { label: "Privacy Policy", href: "/privacy" },
+  { label: "Terms and Conditions", href: "/terms" },
+];
+
 export const defaults = {
+  landingVersion: 1,
   speechToText: DEFAULT_SPEECH_TO_TEXT,
-  eyebrow:"CAREERSPHERE ALL-IN-ONE CAREER STUDIO",
-  title:"Build Your Professional",
-  accent:"Resume & CV",
-  description:"Create a resume or CV in minutes, choose a template and discover your next job opportunity.",
-  notice:"",
-  footer:"Create your resume or CV and find jobs.",
-  support:"",
+  eyebrow:"How CareerSphere Works",
+  title: "One Profile,",
+  accent: "Complete Career Kit",
+  description: "Enter your career details once. Use your Master Profile to build a resume, write cover letters, publish a portfolio and find jobs.",
+  notice: "",
+  support: "",
+  footer: "One Master Profile for ATS-ready resumes, tailored cover letters, a live online portfolio, and job search.",
   pillars: [{"title": "ATS Resumes & CVs", "text": "Tailored layouts for industry & academia"}, {"title": "Smart Cover Letters", "text": "Role-matched letters in seconds"}, {"title": "Live Online Portfolios", "text": "Publish your personal career website"}],
   features: [
   {
@@ -56,108 +105,10 @@ export const defaults = {
     highlights: ["A4 & US Letter support", "Word (.doc) & Print PDF", "Unlimited saved resume versions"],
   },
 ],
-  faqs: [
-  {
-    q: "Does AI overwrite my Master Career Profile automatically?",
-    a: "No. Every suggestion extracted from pasted text or uploaded PDF/DOCX CVs enters your Review Panel so you can clarify, approve, or reject individual fields.",
-  },
-  {
-    q: "Can I create multiple resume versions without changing my saved profile?",
-    a: "Yes. Resume Studio maintains independent saved versions for different jobs, companies, or formats without altering other resumes or your Master Profile.",
-  },
-  {
-    q: "When do Resume Studio and Portfolio Studio unlock?",
-    a: "Resume Studio, Cover Letters, Portfolio Studio, and Job tools all unlock at 20% approved Master Profile completion.",
-  },
-  {
-    q: "Which export formats are supported right now?",
-    a: "You can print/save crisp A4 & Letter PDFs, export plain-text (.txt), download Word-compatible (.doc) files, and share live online portfolio links.",
-  },
-  {
-    q: "Where do candidates and admins sign in?",
-    a: "Candidates register or sign in at /register and /login. Demo administrators can manage jobs, categories, users, and thresholds via the Admin Portal (/admin/login).",
-  },
-],
+  faqs: LANDING_FAQS,
   links: [
-  {
-    "group": "Resumes",
-    "href": "/templates",
-    "label": "All Templates"
-  },
-  {
-    "group": "Resumes",
-    "href": "/resume-examples",
-    "label": "Resume Examples"
-  },
-  {
-    "group": "Resumes",
-    "href": "/candidate/resume",
-    "label": "Resume Studio"
-  },
-  {
-    "group": "Resumes",
-    "href": "/candidate/ats",
-    "label": "ATS Checker"
-  },
-  {
-    "group": "Studios",
-    "href": "/cover-letter-examples",
-    "label": "Cover Letters"
-  },
-  {
-    "group": "Studios",
-    "href": "/candidate/cover-letters",
-    "label": "Letter Studio"
-  },
-  {
-    "group": "Studios",
-    "href": "/candidate/portfolio",
-    "label": "Portfolio Studio"
-  },
-  {
-    "group": "Studios",
-    "href": "/candidate/interview",
-    "label": "Interview Studio"
-  },
-  {
-    "group": "Jobs & Growth",
-    "href": "/jobs",
-    "label": "Find Jobs"
-  },
-  {
-    "group": "Jobs & Growth",
-    "href": "/jobs?region=india",
-    "label": "Jobs in India"
-  },
-  {
-    "group": "Jobs & Growth",
-    "href": "/jobs?region=remote",
-    "label": "Remote Jobs"
-  },
-  {
-    "group": "Jobs & Growth",
-    "href": "/candidate/applications",
-    "label": "Application Tracker"
-  },
-  {
-    "group": "Support",
-    "href": "/resources",
-    "label": "Career Guides"
-  },
-  {
-    "group": "Support",
-    "href": "/about",
-    "label": "About Us"
-  },
-  {
-    "group": "Support",
-    "href": "/contact",
-    "label": "Contact"
-  },
-  {
-    "group": "Support",
-    "href": "/privacy",
-    "label": "Privacy & Terms"
-  }
-],
+    ...PRODUCT_LINKS.map(link => ({ ...link, group: "Products" })),
+    ...RESOURCE_LINKS.map(link => ({ ...link, group: "Resources" })),
+    ...COMPANY_LEGAL_LINKS.map(link => ({ ...link, group: "Company & Legal" })),
+  ],
 };

@@ -253,7 +253,7 @@ const SHOWCASE_RESUME_IDS = [
 
 const SHOWCASE_PORTFOLIO_IDS = ["minimal", "editorial", "bento"];
 
-export function Landing({ all = false, demos, initialFilter = "resume" }) {
+export function Landing({ all = false, demos, year, initialFilter = "resume" }) {
   const { currentUser } = useAuth();
   const buildHref =
     currentUser?.role === "admin"
@@ -275,7 +275,13 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
         : "/register?next=%2Fcandidate%2Fportfolio";
   const templateFilter = initialFilter === "portfolio" ? "portfolio" : "resume";
   const [homePreview, setHomePreview] = useState(null);
-  const showcaseResumes = SHOWCASE_RESUME_IDS.map((id) => designs.find((d) => d.id === id)).filter(Boolean);
+  const { hiddenTemplates = [], faqs } = useWebsite();
+  const orderedIds = new Set([...SHOWCASE_RESUME_IDS, ...designs.map(design => design.id)]);
+  const showcaseResumes = [...orderedIds]
+    .filter(id => !hiddenTemplates.includes(id))
+    .map(id => designs.find(design => design.id === id))
+    .filter(Boolean)
+    .slice(0, 3);
   const showcasePortfolios = SHOWCASE_PORTFOLIO_IDS.map((id) => PORTFOLIO_TEMPLATES.find((t) => t.id === id)).filter(Boolean);
   return (
     <div className={s.public}>
@@ -395,12 +401,12 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
               </div>
             </SectionReveal>
 
-            <FaqAccordion />
+            <FaqAccordion items={faqs} />
             <ContactSection />
           </>
         )}
       </main>
-      <Footer landing={!all} />
+      <Footer landing={!all} year={year} />
     </div>
   );
 }

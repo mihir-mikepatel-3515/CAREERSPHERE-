@@ -166,3 +166,19 @@ test("landing contact validates and handles pending, API errors and retry", asyn
   await expect(form.getByRole("status")).toContainText("Thanks!");
   await expect(message).toHaveValue("");
 });
+
+test("landing renders one set of fragment targets and respects contact voice settings", async ({ page }) => {
+  await page.route("**/api/speech/settings", route => route.fulfill({
+    json: { settings: { enabled: true, modules: { contact: false } } },
+  }));
+  const settings = page.waitForResponse("**/api/speech/settings");
+  await openLanding(page);
+  await settings;
+  await expect(page.locator("#workflow-title")).toHaveCount(1);
+  await expect(page.locator("#faq")).toHaveCount(1);
+  await expect(page.locator("#contact")).toHaveCount(1);
+  await expect(page.locator("#contact [data-voice-mic]")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeEditable();
+  await expect(page).toHaveTitle("CareerSphere | One Profile, Complete Career Kit");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", await page.title());
+});

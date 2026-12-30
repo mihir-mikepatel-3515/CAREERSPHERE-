@@ -41,6 +41,9 @@
 .actions [role=alert] {color:var(--danger,var(--text-primary))}
 .success {display:flex;align-items:center;gap:6px;color:var(--text-primary)}
 .footer {flex:none; min-width:0; overflow-wrap:anywhere}
+.footer :global(.cs-compact-footer-legal) { flex-wrap: wrap; row-gap: 10px; }
+.footer :global(.footer-links) { min-width: 0; }
+.heading, .card, .form { overflow-wrap: anywhere; }
 .footer a,.footer button {transition:color .18s,opacity .18s}
 @media(max-width:640px){.form fieldset {grid-template-columns:minmax(0,1fr)}.actions .primaryAction {width:100%}}
 @media(prefers-reduced-motion:no-preference){

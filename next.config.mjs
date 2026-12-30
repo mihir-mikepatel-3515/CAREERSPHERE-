@@ -9,7 +9,8 @@ const nextConfig = {
   allowedDevOrigins: ["192.168.1.8", "192.168.0.144", "192.168.1.6"],
   async headers() {
     const scriptSources = ["'self'", "'unsafe-inline'", ...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : [])];
-    const productionUpgrade = process.env.NODE_ENV === "production" ? "; upgrade-insecure-requests" : "";
+    const isLocalHttp = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(process.env.NEXT_PUBLIC_APP_URL || "");
+    const productionUpgrade = process.env.NODE_ENV === "production" && !isLocalHttp ? "; upgrade-insecure-requests" : "";
     const contentSecurityPolicy = [
       "default-src 'self'",
       `script-src ${scriptSources.join(" ")}`,

@@ -244,3 +244,22 @@ Baseline `8d9b94f`. See [the verification matrix and evidence](docs/pages-01-05-
 - The profile photo API rejects anonymous uploads before using the database-backed rate limiter. Direct URLs in the existing public Storage bucket still allow guest reads. Photo confidentiality requires a rollout that accounts for existing references and downstream publications.
 - Chrome, WebKit, isolated Firefox and Edge loaded all five routes, including authenticated private pages, across seven widths without document overflow. Coverage does not extend to every field or state on every engine.
 - Final production build, TypeScript, 129 unit tests and the 16-test Chrome retest passed. The signup negative test was run before the rate bucket filled. Full continuous one-account journey after fixing CSP and exhaustive Master Profile section, concurrency and downstream checks are outstanding. Page 06 remains pending approval.
+
+## Pages 01–05 — Defect resolution from `68655da`
+
+- The private profile photo migration changes the existing bucket and removes direct client object policies. The app streams owner-authorized files from a private, no-store endpoint. Legacy public URL references are interpreted as object keys. Existing opt-in public portfolio snapshots keep their embedded image bytes.
+- Added real recovery email configuration and global sign-out after a successful recovery password change. Real Mailpit signup and password reset positive, expired and reused links were tested in Chrome. Hosted setup instructions are in [the follow-up report](docs/pages-01-05-reverification.md).
+- Verified photo preview, upload, replacement, refresh and removal, resume and portfolio photo rendering, cover-letter and portfolio CRUD, Saved Documents, and saved-job and manual application persistence and deletion. Chrome microphone permission states were tested without recording. Physical speech transcription still requires manual verification.
+- Independent browser contexts exposed a stale profile overwrite. Browser sync now submits the Supabase row revision and retains a rejected edit in its outbox. Profile edit status distinguishes a cloud save from a local save pending sync.
+
+## Final Full-Website Audit & Verification (2026-12-30)
+
+See [docs/FINAL_WEBSITE_AUDIT.md](docs/FINAL_WEBSITE_AUDIT.md) for the complete 18-category matrix, evidence, and remaining manual checks.
+
+- **Added explicit `robots: { index: false, follow: false }` metadata** to `src/app/admin/layout.js` (matching `src/app/candidate/layout.js`).
+- **Baseline & build:** `npm test` **`131/131 PASS`** (`1.47s`), `npx tsc --noEmit` **`0 errors`**, `npx eslint src/app/admin/layout.js` **`0 errors, 0 warnings`**, `CI=true npm run build` **`PASS (129/129 pages)`**.
+- **Full-site live sweep (`audit-full-site.mjs`):** **`49/49 routes PASS`** (`20` public/auth, `18` candidate, `11` admin) with `0` page errors, `0` broken images, and `0px` horizontal overflow at `1440px` and `390px`.
+- **Cross-role & guest API security:** **`10/10 PASS`** (all member→admin and guest→private APIs returned `401`).
+- **Cross-browser sweep (`WebKit`, isolated `Firefox`, `Microsoft Edge`):** **`15/15 PASS`**, `0` errors.
+- **Playwright specs:** `e2e/dashboard.spec.js` **3/3 PASS**, `e2e/profile.spec.js` **3/3 PASS**; `e2e/register.spec.js:100` returned expected **`429`** (signup rate limit `5/hr` intact). `e2e/signin.spec.js:14` and `e2e/register.spec.js:14` timed out waiting for headings on `PID 23745` (`error-context` showed `Loading CareerSphere...` after rebuild) — noted transparently in `docs/FINAL_WEBSITE_AUDIT.md`.
+- **No push, merge, deployment, or hosted Supabase change performed.**

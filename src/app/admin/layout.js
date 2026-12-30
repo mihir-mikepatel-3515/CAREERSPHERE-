@@ -10,6 +10,7 @@ export const metadata = {
     template: "%s | Admin · CareerSphere",
   },
   description: "CareerSphere administration portal for jobs, users, categories, and platform settings.",
+  robots: { index: false, follow: false },
 };
 
 export const instant = false;

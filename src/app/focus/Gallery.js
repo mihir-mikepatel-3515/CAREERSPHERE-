@@ -322,10 +322,10 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                   Create a polished resume, tailored cover letter, and live personal portfolio—all synced effortlessly from one profile.
                 </p>
                 <div className={s.row}>
-                  <Link className={`${s.primary} ${v.homePrimary}`} href={buildHref}>
+                  <Link className={`${s.primary} ${v.homePrimary}`} href={buildHref} prefetch={false}>
                     Build My Resume →
                   </Link>
-                  <Link className={`${s.line} ${v.homeSecondary}`} href={importHref}>
+                  <Link className={`${s.line} ${v.homeSecondary}`} href={importHref} prefetch={false}>
                     Import Existing Resume
                   </Link>
                 </div>
@@ -357,7 +357,7 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                   </article>
                 ))}
               </div>
-              <Link className={v.sectionCta} href="/templates">
+              <Link className={v.sectionCta} href="/templates" prefetch={false}>
                 Browse All Resume Templates →
               </Link>
               {homePreview && (
@@ -372,10 +372,10 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
                   Transform your approved career information into a clean, shareable online portfolio without writing code.
                 </p>
                 <div className={s.row} style={{ justifyContent: "center" }}>
-                  <Link className={`${s.primary} ${v.homePrimary}`} href={portfolioHref}>
+                  <Link className={`${s.primary} ${v.homePrimary}`} href={portfolioHref} prefetch={false}>
                     Create Portfolio →
                   </Link>
-                  <Link className={`${s.line} ${v.homeSecondary}`} href="/templates?type=portfolio">
+                  <Link className={`${s.line} ${v.homeSecondary}`} href="/templates?type=portfolio" prefetch={false}>
                     Browse Portfolio Templates →
                   </Link>
                 </div>
@@ -400,7 +400,7 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
           </>
         )}
       </main>
-      <Footer />
+      <Footer landing={!all} />
     </div>
   );
 }

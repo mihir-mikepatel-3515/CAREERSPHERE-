@@ -183,7 +183,7 @@ export default function Workflow({ steps }) {
           })}
         </div>
         <div className={s.ctaRow}>
-          {ready ? <Link className={s.start} href={isAuthenticated ? "/candidate/dashboard" : "/register"}>Get Started Free →</Link>
+          {ready ? <Link className={s.start} href={isAuthenticated ? "/candidate/dashboard" : "/register"} prefetch={false}>Get Started Free →</Link>
             : <span className={s.start} aria-busy="true">Get Started Free →</span>}
         </div>
       </div>

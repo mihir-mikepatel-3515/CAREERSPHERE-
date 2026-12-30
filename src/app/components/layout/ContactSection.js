@@ -65,7 +65,7 @@ export default function ContactSection() {
       lock.current = false;
     }
   }
-  return <SectionReveal id="contact" aria-labelledby="contact-title" className={s.section}>
+  return <SectionReveal id="contact" clientAnchor aria-labelledby="contact-title" className={s.section}>
     <header className={s.heading}>
       <span>Contact us</span>
       <h2 id="contact-title">Have a question? Get in touch.</h2>

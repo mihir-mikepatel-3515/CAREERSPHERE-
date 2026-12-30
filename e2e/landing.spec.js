@@ -34,7 +34,10 @@ test("landing navigation, theme, legal links and cookie preferences", async ({ p
     await page.goto("/");
   }
 
-  const footer = page.locator("footer");
+  const footer = page.locator("footer:visible");
+  await footer.getByRole("link", { name: "Contact Us" }).click();
+  await expect(page).toHaveURL(/#contact$/);
+  await expect(page.locator("#contact h2")).toBeInViewport();
   await expect(footer.getByRole("link", { name: "Privacy Policy" })).toHaveCount(2);
   await expect(footer.getByRole("link", { name: "Terms and Conditions" })).toHaveCount(2);
   await footer.getByRole("button", { name: /cookie and diagnostics preferences/i }).click();
@@ -66,8 +69,8 @@ test("landing mobile menu and responsive sections fit narrow through desktop wid
   for (const width of [320, 375, 768, 1024, 1051, 1440]) {
     await page.setViewportSize({ width, height: 812 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.locator("footer").scrollIntoViewIfNeeded();
-    await expect(page.locator("footer")).toBeInViewport();
+    await page.locator("footer:visible").scrollIntoViewIfNeeded();
+    await expect(page.locator("footer:visible")).toBeInViewport();
   }
 });
 
@@ -93,7 +96,7 @@ test("landing studio scene tabs, resume previews, portfolio cards and FAQ", asyn
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true", { timeout: 7000 });
   await studio.getByRole("button", { name: /pause product demonstration/i }).click();
 
-  for (const preview of await page.locator('[aria-labelledby="resume-showcase-title"] article button').all()) {
+  for (const preview of await page.locator('[aria-labelledby="resume-showcase-title"]:visible article button').all()) {
     await preview.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -102,7 +105,7 @@ test("landing studio scene tabs, resume previews, portfolio cards and FAQ", asyn
     await expect(dialog).toBeHidden();
     await expect(preview).toBeFocused();
   }
-  await expect(page.locator('[aria-labelledby="portfolio-showcase-title"] article a')).toHaveCount(3);
+  await expect(page.locator('[aria-labelledby="portfolio-showcase-title"]:visible article a')).toHaveCount(3);
   const faq = page.locator("#faq");
   for (const button of await faq.getByRole("button").all()) {
     if (await button.getAttribute("aria-expanded") === "true") await button.click();
@@ -134,18 +137,30 @@ test("landing contact validates and handles pending, API errors and retry", asyn
   await form.getByRole("button", { name: "Topic" }).click();
   await page.getByRole("option", { name: "Other" }).click();
 
-  let status = 429;
+  await name.fill("  ");
+  await form.getByRole("button", { name: "Send Message" }).click();
+  await expect(form.getByRole("alert")).toContainText("at least two characters");
+  await name.fill("Landing QA");
+
+  const responses = [429, 400, 503, null, 201];
   await page.route("**/api/contact", async route => {
     expect(route.request().postDataJSON().topic).toBe("Other");
     await expect(form.getByRole("button", { name: "Sending…" })).toBeDisabled();
-    const response = { status, json: { success: status === 201 } };
-    status = status === 429 ? 503 : 201;
-    await route.fulfill(response);
+    const status = responses.shift();
+    if (status === null) {
+      await route.abort("failed");
+      return;
+    }
+    await route.fulfill({ status, json: { success: status === 201 } });
   });
   await form.getByRole("button", { name: "Send Message" }).click();
   await expect(form.getByRole("alert")).toContainText("Too many requests");
   await form.getByRole("button", { name: "Retry" }).click();
+  await expect(form.getByRole("alert")).toContainText("Check your email");
+  await form.getByRole("button", { name: "Retry" }).click();
   await expect(form.getByRole("alert")).toContainText("couldn't save");
+  await form.getByRole("button", { name: "Retry" }).click();
+  await expect(form.getByRole("alert")).toContainText("couldn't confirm delivery");
   await expect(message).toHaveValue("Synthetic landing page test message.");
   await form.getByRole("button", { name: "Retry" }).click();
   await expect(form.getByRole("status")).toContainText("Thanks!");

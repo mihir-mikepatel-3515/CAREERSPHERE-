@@ -32,7 +32,7 @@ test("homepage walkthrough advances, pauses, wraps and routes visitors to regist
 test("landing page hero, templates strip, and FAQ accordion order and accessibility", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /necessary only/i }).click();
-  const h1 = page.locator("h1").first();
+  const h1 = page.getByRole("heading", { level: 1, name: "One Profile, Complete Career Kit" });
   await expect(h1).toHaveText("One Profile, Complete Career Kit");
   const workflowHeading = page.getByRole("heading", { name: /Build a Standout Career Kit/i });
   const templatesHeading = page.getByRole("heading", { name: /Pick a template and build your resume in minutes/i });
@@ -42,18 +42,18 @@ test("landing page hero, templates strip, and FAQ accordion order and accessibil
   await expect(faqHeading).toBeVisible();
 
   const positions = await page.evaluate(() => ({
-    h1Top: document.querySelector("h1")?.getBoundingClientRect().top ?? 0,
-    workflowTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("Build a Standout Career Kit"))?.getBoundingClientRect().top ?? 0,
-    templatesTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("Pick a Template and Build Your Resume in Minutes"))?.getBoundingClientRect().top ?? 0,
-    faqTop: Array.from(document.querySelectorAll("h2")).find(e => e.textContent?.includes("Frequently Asked Questions"))?.getBoundingClientRect().top ?? 0,
+    h1Top: document.querySelector("main:not([hidden] *) h1")?.getBoundingClientRect().top ?? 0,
+    workflowTop: Array.from(document.querySelectorAll("main:not([hidden] *) h2")).find(e => e.textContent?.includes("Build a Standout Career Kit"))?.getBoundingClientRect().top ?? 0,
+    templatesTop: Array.from(document.querySelectorAll("main:not([hidden] *) h2")).find(e => e.textContent?.includes("Pick a Template and Build Your Resume in Minutes"))?.getBoundingClientRect().top ?? 0,
+    faqTop: Array.from(document.querySelectorAll("main:not([hidden] *) h2")).find(e => e.textContent?.includes("Frequently Asked Questions"))?.getBoundingClientRect().top ?? 0,
   }));
   expect(positions.h1Top).toBeLessThan(positions.workflowTop);
   expect(positions.workflowTop).toBeLessThan(positions.templatesTop);
   expect(positions.templatesTop).toBeLessThan(positions.faqTop);
-  await expect(page.locator('[aria-labelledby="resume-showcase-title"] article')).toHaveCount(3);
-  await expect(page.locator('[aria-labelledby="portfolio-showcase-title"] article')).toHaveCount(3);
+  await expect(page.locator('[aria-labelledby="resume-showcase-title"]:visible article')).toHaveCount(3);
+  await expect(page.locator('[aria-labelledby="portfolio-showcase-title"]:visible article')).toHaveCount(3);
 
-  const faqButtons = page.locator("section[aria-labelledby=\"landing-faq-title\"] button");
+  const faqButtons = page.locator("section#faq button");
   await expect(faqButtons).toHaveCount(6);
   await expect(faqButtons.nth(0)).toHaveAttribute("aria-expanded", "true");
   await faqButtons.nth(1).click();

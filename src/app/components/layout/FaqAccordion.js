@@ -37,7 +37,7 @@ export default function FaqAccordion({items = LANDING_FAQS, standalone = false})
   const Heading = standalone ? "h1" : "h2";
   const [openIndex, setOpenIndex] = useState(0);
   return (
-    <SectionReveal id="faq" className={support.section} aria-labelledby="landing-faq-title">
+    <SectionReveal id="faq" clientAnchor={!standalone} className={support.section} aria-labelledby="landing-faq-title">
       <header className={support.heading}>
         <span>FAQ</span>
         <Heading id="landing-faq-title">Frequently Asked Questions</Heading>

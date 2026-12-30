@@ -76,6 +76,7 @@ export default function Navbar() {
   }, [mobileOpen]);
 
   const links = getNavLinks(member);
+  const landing = pathname === "/";
 
   return (
     <header className="navbar">
@@ -110,18 +111,20 @@ export default function Navbar() {
             </Link>
           ) : (
             links.map(([label, href]) => {
+              const NavLink = landing && href.startsWith("/#") ? "a" : Link;
               const baseHref = href.split("?")[0];
               const isActive = pathname === href || (baseHref !== "/templates" && pathname === baseHref);
               return (
-                <Link
+                <NavLink
                   key={label}
                   href={href}
+                  {...(NavLink === Link && landing ? { prefetch: false } : {})}
                   className="navbar-direct-link"
                   onClick={() => setMobileOpen(false)}
                   aria-current={isActive ? "page" : undefined}
                 >
                   {label}
-                </Link>
+                </NavLink>
               );
             })
           )}
@@ -133,6 +136,7 @@ export default function Navbar() {
             <>
               <Link
                 href="/login"
+                prefetch={landing ? false : undefined}
                 className="login-link"
                 onClick={() => setMobileOpen(false)}
               >
@@ -140,6 +144,7 @@ export default function Navbar() {
               </Link>
               <Link
                 href="/register"
+                prefetch={landing ? false : undefined}
                 className="register-btn"
                 onClick={() => setMobileOpen(false)}
               >

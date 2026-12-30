@@ -25,7 +25,12 @@ const COMPANY_LEGAL_LINKS = [
   { label: "Terms and Conditions", href: "/terms" },
 ];
 
-export default function Footer({ member = false }) {
+function FooterLink({ href, landing, prefetch, children }) {
+  if (landing && href.startsWith("/#")) return <a href={href}>{children}</a>;
+  return <Link href={href} prefetch={landing ? false : prefetch}>{children}</Link>;
+}
+
+export default function Footer({ member = false, landing = false }) {
   const currentYear = new Date().getFullYear();
 
   return (
@@ -45,13 +50,14 @@ export default function Footer({ member = false }) {
         <div className="footer-links">
           <h3>Products</h3>
           {PRODUCT_LINKS.map((item) => (
-            <Link
+            <FooterLink
               key={item.href}
               href={item.href}
+              landing={landing}
               prefetch={!item.href.startsWith("/candidate/")}
             >
               {item.label}
-            </Link>
+            </FooterLink>
           ))}
         </div>
 
@@ -60,18 +66,18 @@ export default function Footer({ member = false }) {
           {member && <Link href="/candidate/settings">Settings</Link>}
           {member && <Link href="/help">Help</Link>}
           {RESOURCE_LINKS.map((item) => (
-            <Link key={item.href} href={item.href}>
+            <FooterLink key={item.href} href={item.href} landing={landing}>
               {item.label}
-            </Link>
+            </FooterLink>
           ))}
         </nav>
 
         <div className="footer-links">
           <h3>Company &amp; Legal</h3>
           {COMPANY_LEGAL_LINKS.map((item) => (
-            <Link key={item.href} href={item.href}>
+            <FooterLink key={item.href} href={item.href} landing={landing}>
               {item.label}
-            </Link>
+            </FooterLink>
           ))}
           <button
             type="button"
@@ -87,8 +93,8 @@ export default function Footer({ member = false }) {
       <div className="footer-bottom cs-compact-footer-bottom">
         <p>© {currentYear} CareerSphere. All rights reserved.</p>
         <div className="cs-compact-footer-legal">
-          <Link href="/privacy">Privacy Policy</Link>
-          <Link href="/terms">Terms and Conditions</Link>
+          <FooterLink href="/privacy" landing={landing}>Privacy Policy</FooterLink>
+          <FooterLink href="/terms" landing={landing}>Terms and Conditions</FooterLink>
         </div>
       </div>
     </SectionReveal>

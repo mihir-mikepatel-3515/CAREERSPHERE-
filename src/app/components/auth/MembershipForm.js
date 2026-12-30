@@ -382,7 +382,7 @@ function MembershipFormContent({ mode = "register" }) {
               <p>
                 {isRegister
                   ? "Save your resumes, CVs and favorite jobs."
-                  : "Use your email address and password."}
+                  : "Use your email address or username and password."}
               </p>
             </div>
 
@@ -465,6 +465,7 @@ function MembershipFormContent({ mode = "register" }) {
                     className="auth-eye-btn"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
                   >
                     {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>

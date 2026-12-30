@@ -122,5 +122,19 @@ Work stays on `codex/testing` in `careersphere-codex`. Use localhost:3001 with t
 - Local integration passed for guest denial, private drafts, conflicting saves (409), public publication and restoration, invalid content rejection, contact creation (201), admin inbox, resolution and private note persistence. Validation returned 400 and request six returned 429 with Retry-After. RLS was enabled and anon/authenticated had no direct SELECT on support_requests, site_revisions or contact_settings. Synthetic revisions and the resolved QA ticket remain in local history.
 - Chrome checks covered 320, 390, 768, 1024, 1366 and 1440 px, two themes, 24 route targets, fragments, keyboard controls, motion, consent, template previews, simulated speech and form failures. No testimonial content or social account was supplied. No live microphone transcription was attempted.
 - Run `E2E_BASE_URL=http://localhost:3001 npm run test:e2e -- e2e/landing.spec.js e2e/workflow.spec.js e2e/critical-flows.spec.js --grep 'landing navigation|landing mobile|landing studio|landing contact|landing renders|homepage walkthrough|landing page hero|mobile walkthrough|privacy choices|robots and sitemap'`. The landing subset passed 10/10, unit tests passed 129/129, targeted ESLint and production build passed. No migration required.
+- Final verification rerun on `http://localhost:3001` against commit `d300462` (`npm run start -- -p 3001`, ready in `231ms`): all **10/10** Playwright Chrome regression tests **PASSED** in `1.4m` (`privacy choices`, `robots and sitemap`, `landing navigation/theme/legal`, `landing mobile/responsive`, `landing studio scene tabs/previews/FAQ`, `landing contact validation/error/retry`, `landing renders fragment targets & voice settings`, `homepage walkthrough`, `landing page hero/templates/FAQ accessibility`, `mobile walkthrough reduced motion`). Live OS microphone permission-granted audio capture was **NOT TESTED** in headless/automated Chrome.
 - Compared the MIT-licensed HireStack AI landing FAQ and Reactive Resume hero and motion controls. Reviewed Velora and CareerBridge for layout comparison only because their root licenses could not be verified. All implementation and copy are CareerSphere-specific.
 - Stop at Page 01 until approval. No merge, push, hosted database change or deployment.
+
+## Page 02 — Sign In Page Audit, 2026-12-30
+
+- Audited `src/app/(auth)/signin/page.js`, `src/app/(auth)/login/page.js`, `src/app/components/auth/MembershipForm.js`, `src/lib/authValidation.js`, and `src/app/api/auth/login/route.js`.
+- **Fixes applied:**
+  - `src/app/components/auth/MembershipForm.js`: Aligned Sign In subtitle copy with backend capability (`"Use your email address or username and password."`) and added `aria-pressed={showPassword}` to the password show/hide toggle.
+  - `src/app/api/auth/login/route.js`: Explicitly return HTTP `403` (`"This account has been suspended. Please contact support."`) when Supabase reports a banned account, preserving non-enumerating `401` responses for wrong email/password.
+  - `src/app/(auth)/signin/page.js` & `src/app/(auth)/login/page.js`: Added static `openGraph` metadata matching Page 01 SEO conventions.
+- **Verified results on `http://localhost:3001`:**
+  - `GET /signin`, `/login`, `/forgot-password`, `/register` all returned HTTP **`200 OK`** with CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
+  - `POST /api/auth/login` correctly returned **`403`** (`demoMisconfigured()`) in production mode while `DEMO_OTP_ENABLED` / `AUTH_DEMO_MODE` are enabled in `.env.local` (confirming production demo-auth protection).
+  - `npx eslint` (4 Page 02 files) **0 errors, 0 warnings** · `npm test` **129/129 PASS** · `npx tsc --noEmit` **0 errors**.
+- Stop at Page 02 until approval. No merge, push, hosted database change or deployment.

@@ -86,6 +86,9 @@ export async function POST(request) {
     });
 
     if (error || !data?.user) {
+      if (/banned/i.test(error?.message || "")) {
+        return jsonError("This account has been suspended. Please contact support.", 403);
+      }
       return jsonError(
         error?.message === "Email not confirmed"
           ? "Please confirm your email address before signing in."

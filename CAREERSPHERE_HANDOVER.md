@@ -212,3 +212,35 @@ Work stays on `codex/testing` in `careersphere-codex`. Use localhost:3001 with t
   - Playwright suites: **12/12 PASS (`49.1s`)** — `e2e/profile.spec.js` **3/3**, `e2e/dashboard.spec.js` **3/3**, `e2e/register.spec.js` **3/3**, `e2e/signin.spec.js` **3/3**.
 - **Not tested / deferred:** Individual interactive add/edit/delete UI clicks for all 21+ optional sections, actual image file upload/crop/remove in Storage UI, and deep AI extraction / approval workflows (deferred to Page 06).
 - Stop at Page 05 until approval. No merge, push, hosted database change or deployment.
+
+## Pages 01–05 — Independent production-mode reverification
+
+Baseline `8d9b94f`. See [the verification matrix and evidence](docs/pages-01-05-reverification.md) for exact coverage and gaps. All runs used the `codex/testing` worktree, localhost:3001 and disposable local Supabase. Demo authentication was disabled.
+
+### Page 01 — Landing
+
+- Chrome reran the landing regressions. Real local admin draft, publish, conflict and restoration checks passed for hero, notice, FAQ, footer, template visibility and speech policy.
+- Real Contact Us submission returned 201, appeared in Operations, and retained a resolved state and private note. The sixth request returned 429. The run's synthetic revisions, support ticket and associated operation log were removed after restoration.
+
+### Page 02 — Sign In
+
+- Email and username sign-in succeeded in Chrome. Logout invalidated protected access. Scope-specific admin denial, suspended login, cross-account write denial, safe candidate redirects and private no-store responses were verified. Full password reset and login throttling remain unchecked.
+
+### Page 03 — Registration and email confirmation
+
+- Added the Supabase signup confirmation template at `supabase/templates/confirmation.html`. With local email confirmation temporarily enabled, real Mailpit links worked in the original browser and an independent context. Unconfirmed login and token reuse were rejected. The signup rate limit subsequently returned 429 and was left intact.
+- Restore `auth.email.enable_confirmations` to the original local value after testing. An approved hosted rollout requires applying the Confirm signup email template and validating the HTTPS Site URL. Hosted changes were not made. SMS, token expiry and resend coverage are still open.
+
+### Page 04 — Candidate Dashboard
+
+- Fixed the isolated production-mode CSP that denied browser requests to local Supabase. For explicit loopback application builds it now allows the exact configured local Supabase origin. WebKit's localhost HTTPS upgrade exception remains in place.
+- Dashboard badges and Admin API matched 0, 15, 20, 25, 90 and 100. Resume writes returned 403 below 20 and 200 at or above 20. Chrome created a resume through the template UI, downloaded `Audit_Candidate_Resume.pdf` with a valid PDF signature, deleted the record and saw the empty state after reload.
+- Chrome created a real synthetic PNG object and downloaded it. Other dashboard document collections, saved-job and application CRUD, and complete statistics reconciliation are outstanding.
+
+### Page 05 — Master Profile
+
+- The live route uses the seven-step Builder. The editor changed in `8d9b94f` is available through archive mode. Actual personal information edits reached Supabase and recovered after localStorage was cleared while preserving cookies.
+- Live UI saves also reached Supabase for headline, summary and skills. Work experience, education and projects passed add, reload, cancel removal and remove checks. Six additional groups passed add, save and remove.
+- The profile photo API rejects anonymous uploads before using the database-backed rate limiter. Direct URLs in the existing public Storage bucket still allow guest reads. Photo confidentiality requires a rollout that accounts for existing references and downstream publications.
+- Chrome, WebKit, isolated Firefox and Edge loaded all five routes, including authenticated private pages, across seven widths without document overflow. Coverage does not extend to every field or state on every engine.
+- Final production build, TypeScript, 129 unit tests and the 16-test Chrome retest passed. The signup negative test was run before the rate bucket filled. Full continuous one-account journey after fixing CSP and exhaustive Master Profile section, concurrency and downstream checks are outstanding. Page 06 remains pending approval.

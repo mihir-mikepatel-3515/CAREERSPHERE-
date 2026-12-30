@@ -40,7 +40,7 @@ test("Page 05 profile photo and user-data APIs reject unauthenticated requests",
   const postPhoto = await request.post(`${BASE}/api/profile/photo`, {
     data: { test: true },
   });
-  expect([400, 401, 403, 415]).toContain(postPhoto.status());
+  expect(postPhoto.status()).toBe(401);
 
   const userData = await request.get(`${BASE}/api/user-data`);
   expect([401, 403]).toContain(userData.status());

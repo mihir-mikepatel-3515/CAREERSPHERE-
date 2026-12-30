@@ -4,7 +4,8 @@ import { createClient as createSupabaseServerClient } from "@/lib/supabase/serve
 function getSafeRedirectPath(candidate) {
   if (
     typeof candidate === "string" &&
-    candidate.startsWith("/candidate/") && !/[\\\x00-\x1f]/.test(candidate)
+    candidate.startsWith("/candidate/") && !/[\\\x00-\x1f]/.test(candidate) &&
+    new URL(candidate, "https://local.invalid").pathname.startsWith("/candidate/")
   ) {
     return candidate;
   }
@@ -17,7 +18,13 @@ export async function GET(request) {
   const type = searchParams.get("type");
   const code = searchParams.get("code");
   const flow = searchParams.get("flow");
-  const next = getSafeRedirectPath(searchParams.get("next"));
+  let next = getSafeRedirectPath(searchParams.get("next"));
+  if (tokenHash && type === "signup") {
+    const redirectTo = URL.parse(searchParams.get("redirect_to") || "");
+    if (redirectTo?.origin === origin && redirectTo.pathname === "/auth/confirm") {
+      next = getSafeRedirectPath(redirectTo.searchParams.get("next"));
+    }
+  }
 
   const supabase = await createSupabaseServerClient();
 
@@ -69,7 +76,7 @@ export async function GET(request) {
       return NextResponse.redirect(`${origin}${next}`);
     }
     return NextResponse.redirect(
-      `${origin}/verify-email?error=${encodeURIComponent(error.message || "Unable to confirm authentication code.")}`
+      `${origin}/verify-email?error=${encodeURIComponent(flow === "signup" ? "Try signing in if you already confirmed your email. To request a new confirmation link, enter your email below." : "This authentication link is invalid or expired.")}`
     );
   }
 

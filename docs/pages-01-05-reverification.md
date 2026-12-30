@@ -1,0 +1,93 @@
+# Pages 01–05 independent reverification
+
+Baseline `8d9b94f` on `codex/testing`. Isolated localhost:3001 and disposable local Supabase. Test identities and uploaded synthetic images were scoped to the audit. The manual server was left running.
+
+## Verification matrix
+
+A **NOT TESTED** cell indicates incomplete coverage for that page and category even when some checks passed. **FIXED** identifies a defect reproduced or identified in the active code path and covered by the listed retests.
+
+| Category | 01 Landing | 02 Sign In | 03 Registration | 04 Dashboard | 05 Master Profile |
+|---|---|---|---|---|---|
+| 1. Functionality | PASS | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED |
+| 2. UI and layout | PASS | PASS | NOT TESTED | NOT TESTED | NOT TESTED |
+| 3. CSS and motion | PASS | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED |
+| 4. Responsive overflow | PASS | PASS | PASS | PASS | PASS |
+| 5. Frontend and rendering | PASS | PASS | PASS | FIXED | FIXED |
+| 6. APIs and errors | PASS | NOT TESTED | FIXED | NOT TESTED | FIXED |
+| 7. Supabase and persistence | PASS | PASS | PASS | NOT TESTED | FAIL |
+| 8. Admin and settings | PASS | PASS | PASS | NOT TESTED | NOT TESTED |
+| 9. Auth and isolation | PASS | NOT TESTED | NOT TESTED | NOT TESTED | FAIL |
+| 10. Routing | PASS | PASS | PASS | NOT TESTED | NOT TESTED |
+| 11. Performance and caching | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED |
+| 12. AI and providers | NOT TESTED | N/A | N/A | NOT TESTED | NOT TESTED |
+| 13. Accessibility | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED |
+| 14. Metadata | PASS | PASS | PASS | PASS | PASS |
+| 15. Browser rendering | PASS | PASS | PASS | PASS | PASS |
+| 16. Edge and error states | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED | NOT TESTED |
+| 17. Code and production build | PASS | PASS | PASS | PASS | PASS |
+| 18. Remaining workflow gaps | PASS | NOT TESTED | FIXED | NOT TESTED | FAIL |
+
+## Page 01 — Landing
+
+- Chrome reran the header, mobile navigation, theme, cookie preferences, walkthrough, portfolio and resume previews, FAQ, and contact checks. Public metadata and Open Graph are present. The landing suite intercepts selected failure responses for UI regression coverage only.
+- Independent live admin run published synthetic hero text, notice, FAQ, footer, link, template visibility and speech policy. The draft stayed private, a stale version returned 409, and the active copy was restored. Guest admin requests returned 401.
+- A real contact form submission returned 201. The administrator found it through the support inbox, then resolved it and saved a private note. Four invalid payloads returned 400 and the sixth request returned 429 with Retry-After. The synthetic ticket, operation log, and three audit revisions were removed after restoration.
+- Live transcription, a full assistive-technology pass and synthetic-to-field performance comparisons remain unverified. No provided testimonial content to test.
+- **Readiness:** Core landing workflows verified.
+
+## Page 02 — Sign In
+
+- Real email and username sign-ins, cookie-backed refresh, logout and sign-in again worked on disposable local accounts. The sign-in suite verified validation, visibility and links. A local session cookie used SameSite Lax. Local HTTP did not set Secure.
+- A suspended account returned 403. A member account was denied administrator sign-in. A traversal-style invalid next destination fell back to the candidate dashboard. Candidate pages emitted private, no-store headers. A signed-in member could not access the administrator content or users endpoints.
+- Forgot Password link checked. Full password reset, login throttling, persistent-browser restart and disabled-account variants remain unverified.
+- **Readiness:** Core sign-in verified with the listed coverage gaps.
+
+## Page 03 — Registration and email confirmation
+
+- Real Chrome registration returned 202 twice. Mailpit delivered the authored Supabase confirmation template. An independent context confirmed one account and the original browser context confirmed another. An unverified login returned 401 and a reused confirmation link was rejected.
+- The default Supabase confirmation link required the original PKCE verifier cookie for code exchange. The new template routes the one-time token hash to the existing verifyOtp handler so confirmation works in a separate context. Its redirect accepts a same-origin confirmation URL and a normalized candidate path. Older signup code exchange errors now tell the user what to do if confirmation already occurred.
+- Restoring the previous local email-confirmation setting leaves the template available for later activation. Any hosted Supabase project needs the confirmation template and application Site URL configured before using this flow. Hosted settings are outside this audit.
+- Registration validation suite passed in the initial run. The signup bucket subsequently returned the expected 429 and was left intact. Full duplicate coverage, expired tokens, resend/cooldown, and SMS remain unverified. SMS has no configured test provider.
+- **Readiness:** Local email flows verified. Hosted template activation and remaining registration scenarios are outstanding.
+
+## Page 04 — Candidate Dashboard
+
+- The production build's development-only loopback CSP blocked browser Supabase Auth requests. The exact local Supabase origin now works when the build is explicitly configured for loopback HTTP, including production-mode testing. The hosted HTTPS policy retains upgrade-insecure-requests.
+- Actual authenticated dashboard rendering passed on all four engines. Chrome displayed 0, 15, 20, 25, 90 and 100 percent using controlled Supabase fixtures. Admin returned matching numbers. The resume collection write was forbidden below 20 and allowed at or above 20. Section weights were preserved.
+- The photo UI uploaded a synthetic PNG, created a Supabase Storage object, and offered a successful PNG download. The owner-only photo endpoint returned 200 for the owner and 401 to a guest. The direct Storage URL still returned 200 to a guest. See Page 05.
+- Chrome created a resume from the template preview, verified one Supabase resume, downloaded a 98,263-byte file named `Audit_Candidate_Resume.pdf` with a valid PDF signature, then deleted it and saw the empty state after refresh.
+- AI provider work remains outside this audit. Complete cover letter, portfolio, saved job and application CRUD/statistics, all visible actions, and timing under load remain unverified.
+- **Readiness:** Authenticated rendering and threshold verified. Dashboard-wide data workflows remain partially verified.
+
+## Page 05 — Master Profile
+
+- The default route uses the seven-step Builder. `ProfilePageClient.js` from `8d9b94f` is exposed through the archive mode (`?archive=1`). The audit used the default route for live edits. Chrome saved personal information through the normal wizard controls, and Supabase returned the changed record. Clearing localStorage and reloading with valid cookies recovered it. A second member's write to the owner's data key returned 403.
+- The photo API now rejects unauthenticated uploads before calling the database-backed rate limiter. Regression test requires 401. Public Storage photo URLs remain readable without authentication even though the app endpoint enforces ownership. A storage privacy change needs migration of existing photo references and verification in resume, portfolio, and published exports.
+- Photo management was verified from the dashboard. The normal Master Profile route did not expose the archive editor's photo controls. Advanced section-by-section editing, same-account conflict resolution, offline recovery, and downstream document propagation are incomplete.
+
+| Implemented section or route | Result | Evidence |
+|---|---|---|
+| Personal information | PASS | UI edit, Save & Continue, Supabase value, reload after localStorage clear |
+| Professional headline | NOT TESTED | An edit autosaved to Supabase. Full validation and cancel coverage is incomplete. |
+| Professional summary | NOT TESTED | An edit autosaved to Supabase. Full edit lifecycle was not covered. |
+| Work experience | NOT TESTED | Added, saved and reloaded a record with year-only start and current employment. Cancelled removal, then removed it. Multiple records and duplicate/date validation remain unverified. |
+| Education | NOT TESTED | Added, saved and reloaded a year-only graduation record. Cancelled removal, then removed it. Multiple records and duplicate/date validation remain unverified. |
+| Technical skills | NOT TESTED | Entered three skills and verified the stored count. Duplicate and editor validation remain unverified. |
+| Projects | NOT TESTED | Added, saved, reloaded, cancelled removal and removed a record. Full field validation remains unverified. |
+| Certifications, Languages, Awards | NOT TESTED | Added, persisted and removed one record per group. Full validation and edit lifecycle remain unverified. |
+| Interests or training, Publication or research, Teaching or conference | NOT TESTED | Added, persisted and removed one record per group. Full validation and edit lifecycle remain unverified. |
+| Professional links | NOT TESTED | Input group exists on Personal information. CRUD unverified. |
+| Internships, career gaps, soft skills, industry experience, management, volunteer experience, memberships, career preferences, portfolio links, references and supporting documents | NOT TESTED | Archive or schema sections. Individual UI workflows unverified. |
+| Photo | FAIL | Dashboard upload/download and persistence passed. Guest direct Storage read returned 200. Photo replace/remove/crop and downstream exports unverified. |
+| Wizard | NOT TESTED | Save & Continue and direct step navigation worked. Interruptions, every step's validation, Skip and Previous require a full pass. |
+
+**Readiness:** Core save and recovery verified. Storage confidentiality and comprehensive section and downstream testing remain open.
+
+## Cross-page evidence
+
+- Four engines and seven widths (320, 375, 390, 768, 1024, 1366 and 1920 px). All 20 route/engine pairs loaded the intended routes. Both private pages used a real session with cookies. No document-level horizontal overflow was observed in those measurements. This is browser rendering coverage and does not cover every action or visual state on all engines.
+- The independent guest landing run resolved 24 destinations, found no broken images, and produced a 396 ms LCP sample with zero layout shift and 39 resources.
+- Chrome DOMContentLoaded samples were 564 ms landing, 235 ms sign-in, 145 ms registration, 1,566 ms dashboard, and 694 ms profile. These are local navigation samples. The post-rebuild dashboard and profile rendered after successful browser Auth calls. Navigation cancellation produced aborted requests. Applied no hosted changes.
+- Continuous Chrome journey reached Landing → Registration → Mailpit confirmation in a separate browser context → Sign In → Dashboard. The original run then hit the CSP defect before finishing Profile. After the fix a separate authorized account completed sign-in → Dashboard → Profile save → persistent recovery → threshold fixtures and dashboard checks → logout → username sign-in. The full sequence on a single newly registered identity after the CSP fix remains **NOT TESTED** due to the signup rate limit.
+- Automated totals: 129 unit tests passed. The baseline Chrome run had 16 passes and 1 failure during the local database restart. The fixed build had 16 Chrome passes, including the corrected upload authorization check. The signup negative suite was exercised in the initial run and excluded from the final rerun because the account-creation rate bucket was full. ESLint completed with 0 errors and 3 existing image warnings. TypeScript and the 129-page production build passed.
+- Reference: [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates) and [Supabase local email template configuration](https://supabase.com/docs/guides/local-development/customizing-email-templates). This pass uses the existing application and Supabase flow. No external component or repository code was imported.

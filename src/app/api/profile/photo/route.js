@@ -57,19 +57,19 @@ export async function GET(request) {
 
 export async function POST(request) {
   const user = await getRequestSessionUser(request);
-  const rateLimited = await enforceRateLimit(request, "profile-photo-upload", {
-    userId: user?.id,
-    limit: 20,
-    windowSeconds: 600,
-  });
-  if (rateLimited) return rateLimited;
-
   if (!user) {
     return NextResponse.json(
       { success: false, message: "Please sign in to upload a profile photo." },
       { status: 401 }
     );
   }
+
+  const rateLimited = await enforceRateLimit(request, "profile-photo-upload", {
+    userId: user.id,
+    limit: 20,
+    windowSeconds: 600,
+  });
+  if (rateLimited) return rateLimited;
 
   let formData;
   try {

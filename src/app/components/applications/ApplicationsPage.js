@@ -91,6 +91,7 @@ export default function ApplicationsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addModalFullscreen, setAddModalFullscreen] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const [newForm, setNewForm] = useState({
     jobTitle: "",
@@ -106,25 +107,30 @@ export default function ApplicationsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
+    async function loadApplications() {
       const localApplications = getApplications();
-      setApplications(localApplications);
-      setResumes(listResumes());
-      setCoverLetters(listCoverLetters());
-      setLoaded(true);
-      const member = getCurrentMember();
-      if (member?.id) {
-        migrateLegacyCandidateData(member.id).finally(() => fetch("/api/jobs/applications", { cache: "no-store" })
-          .then((response) => response.ok ? response.json() : null)
-          .then((payload) => {
-            if (!cancelled && Array.isArray(payload?.applications)) {
-              setApplications(mergeApplications(payload.applications, localApplications));
-            }
-          })
-          .catch(() => {}));
+      try {
+        const member = getCurrentMember();
+        if (member?.id) await migrateLegacyCandidateData(member.id);
+        const response = await fetch("/api/jobs/applications", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) throw new Error("Applications unavailable.");
+        const { applications: cloud } = await response.json();
+        if (!Array.isArray(cloud)) throw new Error("Invalid response.");
+        if (cancelled) return;
+        // A local mirror can have a different ID from the matching cloud record.
+        // Wait for cloud IDs before enabling edit and delete actions.
+        setApplications(mergeApplications(cloud, localApplications));
+        setResumes(listResumes());
+        setCoverLetters(listCoverLetters());
+        setLoaded(true);
+      } catch {
+        if (!cancelled) setLoadError(true);
       }
-    });
+    }
+    void loadApplications();
     return () => {
       cancelled = true;
     };
@@ -258,7 +264,14 @@ export default function ApplicationsPage() {
     return (
       <div className={styles.page}>
         <div className={styles.container}>
-          <p>Loading your applications...</p>
+          {loadError ? (
+            <div role="alert">
+              <p>Unable to load your applications.</p>
+              <button type="button" className={styles.secondaryButton} onClick={() => window.location.reload()}>
+                Retry
+              </button>
+            </div>
+          ) : <p role="status">Loading your applications...</p>}
         </div>
       </div>
     );

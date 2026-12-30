@@ -7,7 +7,6 @@ import {
   getRequestSessionUser,
   getSupabaseAdminClient,
   jsonError,
-  sanitizeServerUser,
 } from "@/lib/server/authStore";
 import {
   PW_RESET_COOKIE,
@@ -95,17 +94,23 @@ export async function POST(request) {
     }
 
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.auth.updateUser({
+    const { error } = await supabase.auth.updateUser({
       password: parsed.data.newPassword,
     });
     if (error) {
       return jsonError(error.message || "Unable to reset password.", 400);
     }
 
+    // Revoke refresh tokens for the recovery session and other sessions.
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
+    if (signOutError) {
+      console.error("Password changed but session revocation failed:", signOutError.code);
+      await supabase.auth.signOut({ scope: "local" });
+    }
+
     return NextResponse.json({
       success: true,
       message: "Password reset successfully.",
-      user: sanitizeServerUser({ ...sessionUser, ...data?.user }),
     });
   } catch (err) {
     console.error("Password reset error:", err);

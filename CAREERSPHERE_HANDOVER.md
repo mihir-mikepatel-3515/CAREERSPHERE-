@@ -264,4 +264,10 @@ See [docs/FINAL_WEBSITE_AUDIT.md](docs/FINAL_WEBSITE_AUDIT.md) for the complete 
 - **Playwright specs (clean rebuild):** **`12/12 PASS (25.4s)`** — `e2e/dashboard.spec.js` **3/3**, `e2e/profile.spec.js` **3/3**, `e2e/register.spec.js` **3/3**, `e2e/signin.spec.js` **3/3** after `rm -rf .next && CI=true npm run build` (`129/129` pages) resolved stale `cacheComponents` chunk hashes.
 - **CI/Vercel review:** `.gitignore`, `vercel.json`, and `job-sync.yml` verified clean. `.github/workflows/ci.yml` uses placeholder Supabase env vars and runs `npm run test:e2e` without a running server.
 - **Isolated PDF API note:** Minimal synthetic payload hit `waitForSelector` 30s timeout (`503`); full UI Resume Builder download previously verified valid `98,263`-byte `%PDF-`.
+- **Final technical fixes (2026-12-31):**
+  - Fixed `POST /api/documents/pdf` 503 timeout by guarding undefined arrays/objects in `forPrint()` and `compare()` (`src/app/focus/document.mjs`) and validating `type` (`resume | cover-letter | portfolio` → `400`) in `src/app/api/documents/pdf/route.js`.
+  - Verified live binary `%PDF-` downloads: Resume (`70,365 B`, `200`), Cover Letter (`78,008 B`, `200`), Portfolio (`32,774 B`, `200`), invalid type (`400`).
+  - Updated `.github/workflows/ci.yml` to run `npx tsc --noEmit`, clean `rm -rf .next && npm run build`, and start `next start -p 3001` before Playwright E2E.
+  - Verified `GET /api/ai/providers` (`200`): all 4 providers (`gemini`, `groq`, `openrouter`, `rules`) enabled and configured.
+  - Clean rebuild (`129/129` pages), `npm test` **`131/131 PASS`**, `tsc --noEmit` **`0 errors`**, Playwright **`12/12 PASS (29.4s)`**.
 - **No push, merge, deployment, or hosted Supabase change performed.**

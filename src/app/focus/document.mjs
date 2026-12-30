@@ -205,13 +205,24 @@ export function applyDocumentChanges(snapshot, before, after, academic) {
   return result;
 }
 
-export function forPrint(p, template) {
+export function forPrint(rawProfile, template = "") {
+  const p = rawProfile && typeof rawProfile === "object" ? rawProfile : {};
+  const arr = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
+  const info = p.personalInfo && typeof p.personalInfo === "object" ? p.personalInfo : {};
+  const projects = arr(p.projects);
+  const certifications = arr(p.certifications);
+  const achievements = arr(p.achievements);
+  const languages = arr(p.languages);
+  const workExperience = arr(p.workExperience);
+  const customResumeSections = arr(p.customResumeSections);
+  const additionalInformation = arr(p.additionalInformation);
   const location =
-    [p.personalInfo.city, p.personalInfo.country].filter(Boolean).join(", ") ||
-    p.personalInfo.location;
+    [info.city, info.country].filter(Boolean).join(", ") ||
+    info.location ||
+    "";
   const join = (...values) => values.filter(Boolean).join("\n");
   // Fill gaps in template-specific layouts through the renderer's existing custom blocks.
-  const layout = template.replace("enhancv-", "");
+  const layout = String(template || "").replace("enhancv-", "");
   const extra = [];
   const line = (...parts) => parts.filter(Boolean).join(" · ");
   const block = (sectionTitle, rows) => {
@@ -228,7 +239,7 @@ export function forPrint(p, template) {
   )
     block(
       "Projects",
-      p.projects.map((x) =>
+      projects.map((x) =>
         line(
           x.projectName,
           x.description,
@@ -245,7 +256,7 @@ export function forPrint(p, template) {
   )
     block(
       "Certifications",
-      p.certifications.map((x) =>
+      certifications.map((x) =>
         line(
           x.certificateName,
           x.issuingOrganization,
@@ -265,7 +276,7 @@ export function forPrint(p, template) {
   )
     block(
       "Awards",
-      p.achievements.map((x) =>
+      achievements.map((x) =>
         line(x.title, x.issuingOrganization, x.dateReceived, x.description),
       ),
     );
@@ -280,16 +291,16 @@ export function forPrint(p, template) {
   )
     block(
       "Languages",
-      p.languages.map((x) => line(x.language, x.overallProficiency)),
+      languages.map((x) => line(x.language, x.overallProficiency)),
     );
   return {
     ...p,
-    personalInfo: { ...p.personalInfo, location },
-    workExperience: p.workExperience.map((x) => ({
+    personalInfo: { ...info, location },
+    workExperience: workExperience.map((x) => ({
       ...x,
-      description: join(x.responsibilities, x.achievements),
+      description: join(x.responsibilities, x.achievements, x.description),
     })),
-    projects: p.projects.map((x) => ({
+    projects: projects.map((x) => ({
       ...x,
       description: join(
         x.description,
@@ -299,9 +310,9 @@ export function forPrint(p, template) {
       ),
     })),
     customResumeSections: [
-      ...p.customResumeSections,
+      ...customResumeSections,
       ...extra,
-      ...p.additionalInformation.map((x) => ({
+      ...additionalInformation.map((x) => ({
         sectionTitle: x.title,
         content: x.details,
       })),
@@ -309,14 +320,16 @@ export function forPrint(p, template) {
   };
 }
 
-export function compare(p, description) {
-  const terms = description.match(/[\p{L}][\p{L}\d+#.-]{2,}/gu) || [];
+export function compare(rawProfile, description = "") {
+  const p = rawProfile && typeof rawProfile === "object" ? rawProfile : {};
+  const arr = (v) => (Array.isArray(v) ? v.filter(Boolean) : []);
+  const terms = String(description || "").match(/[\p{L}][\p{L}\d+#.-]{2,}/gu) || [];
   const evidence = [
     p.professionalSummary,
     p.professionalHeadline,
-    ...p.technicalSkills.map((t) => t.skillName),
-    ...p.workExperience.map((t) => t.responsibilities),
-    ...p.projects.map((t) => t.technologies),
+    ...arr(p.technicalSkills).map((t) => (typeof t === "string" ? t : t.skillName)),
+    ...arr(p.workExperience).map((t) => t.responsibilities || t.description),
+    ...arr(p.projects).map((t) => t.technologies),
   ]
     .join(" ")
     .toLowerCase();

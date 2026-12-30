@@ -71,6 +71,7 @@ export async function POST(request) {
   if (limited) return limited;
   const { id, type = "resume",photoData="",skipPhoto=false } = await request.json().catch(() => ({})) || {};
   if (!id || typeof id !== "string") return jsonError("Choose a saved document.", 400);
+  if (!["resume", "cover-letter", "portfolio"].includes(type)) return jsonError("Unsupported document type.", 400);
 
   if(photoData && (typeof photoData!=="string"||photoData.length>6990530||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(photoData)))return jsonError("Invalid photo.",400);
   const profileKey = "careersphere-profile-" + user.id;

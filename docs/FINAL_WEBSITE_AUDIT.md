@@ -96,5 +96,24 @@
 
 ## 6. Final Website Readiness
 
-**Status: READY FOR LOCAL STAGING / MANUAL REVIEW (with listed manual checks pending before any production rollout).**
-No push, merge, deployment, or hosted Supabase modification was performed.
+## 7. Final Technical Fixes & Production Verification (2026-12-31)
+
+- **PDF Generation (`FIXED & VERIFIED`):**
+  - Root cause: `forPrint()` and `compare()` in `src/app/focus/document.mjs` threw `TypeError: Cannot read properties of undefined (reading 'map')` when resume snapshots omitted optional arrays (`projects`, `certifications`, `achievements`, `languages`, `workExperience`, `customResumeSections`, `additionalInformation`), preventing `.resume-sheet` from mounting inside `/document-print` and causing `POST /api/documents/pdf` to return `503`.
+  - Fixed defensively in `src/app/focus/document.mjs` and added strict `type` validation (`resume | cover-letter | portfolio` → `400`) in `src/app/api/documents/pdf/route.js`.
+  - Verified live after clean rebuild (`rm -rf .next && CI=true npm run build`):
+    - **Resume (minimal snapshot):** **`200 OK`**, `70,365 bytes`, `%PDF-`, `PDF_Fixed_User_Resume.pdf` (`4.1s`)
+    - **Cover Letter:** **`200 OK`**, `78,008 bytes`, `%PDF-`, `PDF_Fixed_User_Cover_Letter.pdf` (`1.7s`)
+    - **Portfolio:** **`200 OK`**, `32,774 bytes`, `%PDF-`, `PDF_Fixed_User_Portfolio.pdf` (`1.7s`)
+    - **Invalid `type`:** **`400 Bad Request`** (`"Unsupported document type."`, `44ms`)
+  - **Vercel runtime note:** `process.env.VERCEL` intentionally returns `503` directing users to browser Print because standard Vercel Serverless Functions do not bundle Chromium.
+- **GitHub CI/CD (`.github/workflows/ci.yml` — `FIXED`):** Added `npx tsc --noEmit`, clean `rm -rf .next && npm run build`, and launched a real `next start -p 3001` server with health polling before running Playwright E2E (`--workers=1`). Note: remote CI still uses placeholder Supabase credentials, so authenticated flows require CI secrets/services if enabled in GitHub Actions.
+- **AI Providers (`GET /api/ai/providers` as Admin — `PASS`):** `200 OK` — all 4 providers (`gemini`, `groq`, `openrouter`, `rules`) returned `enabled: true, configured: true` without exposing keys.
+- **Final Verification Totals:**
+  - `npx eslint` (edited files): **`0 errors, 0 warnings`**
+  - `npm test`: **`131/131 PASS`** (`1.24s`)
+  - `npx tsc --noEmit`: **`0 errors`**
+  - `rm -rf .next && CI=true npm run build`: **`PASS (129/129 pages)`**
+  - Playwright regression (`e2e/dashboard.spec.js`, `e2e/profile.spec.js`, `e2e/register.spec.js`, `e2e/signin.spec.js`): **`12/12 PASS (29.4s)`**
+- **Remaining manual/deployment items:** Hosted Supabase migrations (`private-photo`, `profile-revision`), HTTPS Auth **Site URL** + `confirmation.html`/`recovery.html` email templates, `CRON_SECRET` / `CAREERSPHERE_BASE_URL` secrets, SMS OTP (not configured locally), live LLM extraction end-to-end check, and physical microphone speech capture.
+

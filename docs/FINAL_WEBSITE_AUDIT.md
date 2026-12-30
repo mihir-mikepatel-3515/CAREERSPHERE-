@@ -73,8 +73,14 @@
   - Member → `/api/admin/users`, `/content`, `/operations`, `/dashboard`, `/job-sync`: ALL **`401`**.
   - Guest → `/api/user-data`, `/api/profile/photo`, `/api/jobs/applications`, `/api/admin/users`, `/api/admin/content`: ALL **`401`**.
 - **Cross-browser sweep (`WebKit`, isolated `Firefox`, `Microsoft Edge` on `/`, `/templates`, `/jobs`, `/signin`, `/admin/login`):** **`15/15 PASS`**, `0` errors.
-- **Playwright suites (`e2e/dashboard.spec.js`, `e2e/profile.spec.js`):** **`6/6 PASS`**.
-- **Playwright UI retry note (`e2e/signin.spec.js:14`, `e2e/register.spec.js:14`):** Even after stopping stale `PID 21580`, both UI heading assertions timed out at 5s on `Loading CareerSphere...` in the final Playwright run (whereas earlier runs passed `12/12` and `audit-full-site.mjs` + cross-browser sweep passed `49/49` and `15/15`). Re-verify with a completely clean single `next start -p 3001` process before shipping.
+- **Playwright suites (`e2e/dashboard.spec.js`, `e2e/profile.spec.js`, `e2e/register.spec.js`, `e2e/signin.spec.js`):** **`12/12 PASS (25.4s)`** after clean `rm -rf .next && CI=true npm run build` (`129/129` pages) and single fresh `http://localhost:3001` listener (`Ready in 261ms`).
+- **Root cause of earlier `Loading CareerSphere...` failure:** Incremental webpack rebuild over a previous `.next` directory with `cacheComponents: true` left stale prerendered HTML referencing old chunk hashes (`404` on `main-app-30284eb6cb0b6e8e.js`). Clean rebuild resolved it completely.
+- **Isolated `POST /api/documents/pdf` diagnostic:** On a minimal synthetic resume payload (`personalInfo` + `professionalHeadline` + `professionalSummary` only), Playwright returned `503` with server log `TimeoutError page.waitForSelector: Timeout 30000ms exceeded.` (earlier full UI Resume Builder download verified a valid `98,263`-byte `%PDF-` file named `Audit_Candidate_Resume.pdf`).
+- **CI/CD & Vercel Readiness Check:**
+  - `.gitignore` properly excludes `.env*` (`!.env.example`), `node_modules/`, `.next/`, `test-results/`, `playwright-report/`, `private-uploads/`, `*.zip`.
+  - `vercel.json` defines crons for `/api/cron/sync-jobs?action=enqueue` and `/api/cron/job-alerts`.
+  - `.github/workflows/job-sync.yml` enforces HTTPS origin, single-line `CRON_SECRET`, `permissions: {}`, and concurrency lock.
+  - `.github/workflows/ci.yml` uses placeholder Supabase env vars (`https://ci-placeholder.supabase.co`) and runs `npm run test:e2e` without starting a local server or Supabase instance — needs a `webServer` / local test target before remote E2E passes in GitHub Actions.
 
 ---
 

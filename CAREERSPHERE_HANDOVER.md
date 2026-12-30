@@ -261,5 +261,7 @@ See [docs/FINAL_WEBSITE_AUDIT.md](docs/FINAL_WEBSITE_AUDIT.md) for the complete 
 - **Full-site live sweep (`audit-full-site.mjs`):** **`49/49 routes PASS`** (`20` public/auth, `18` candidate, `11` admin) with `0` page errors, `0` broken images, and `0px` horizontal overflow at `1440px` and `390px`.
 - **Cross-role & guest API security:** **`10/10 PASS`** (all member→admin and guest→private APIs returned `401`).
 - **Cross-browser sweep (`WebKit`, isolated `Firefox`, `Microsoft Edge`):** **`15/15 PASS`**, `0` errors.
-- **Playwright specs:** `e2e/dashboard.spec.js` **3/3 PASS**, `e2e/profile.spec.js` **3/3 PASS**; `e2e/register.spec.js:100` returned expected **`429`** (signup rate limit `5/hr` intact). `e2e/signin.spec.js:14` and `e2e/register.spec.js:14` timed out waiting for headings on `PID 23745` (`error-context` showed `Loading CareerSphere...` after rebuild) — noted transparently in `docs/FINAL_WEBSITE_AUDIT.md`.
+- **Playwright specs (clean rebuild):** **`12/12 PASS (25.4s)`** — `e2e/dashboard.spec.js` **3/3**, `e2e/profile.spec.js` **3/3**, `e2e/register.spec.js` **3/3**, `e2e/signin.spec.js` **3/3** after `rm -rf .next && CI=true npm run build` (`129/129` pages) resolved stale `cacheComponents` chunk hashes.
+- **CI/Vercel review:** `.gitignore`, `vercel.json`, and `job-sync.yml` verified clean. `.github/workflows/ci.yml` uses placeholder Supabase env vars and runs `npm run test:e2e` without a running server.
+- **Isolated PDF API note:** Minimal synthetic payload hit `waitForSelector` 30s timeout (`503`); full UI Resume Builder download previously verified valid `98,263`-byte `%PDF-`.
 - **No push, merge, deployment, or hosted Supabase change performed.**

@@ -161,11 +161,15 @@ export default function CandidateProfilePage() {
 
     window.addEventListener("storage", syncProfileFromStorage);
     window.addEventListener("focus", syncProfileFromStorage);
+    window.addEventListener("careersphere-user-data-ready", syncProfileFromStorage);
+    window.addEventListener("careersphere-profile-updated", syncProfileFromStorage);
 
     return () => {
       cancelled = true;
       window.removeEventListener("storage", syncProfileFromStorage);
       window.removeEventListener("focus", syncProfileFromStorage);
+      window.removeEventListener("careersphere-user-data-ready", syncProfileFromStorage);
+      window.removeEventListener("careersphere-profile-updated", syncProfileFromStorage);
     };
   }, []);
 

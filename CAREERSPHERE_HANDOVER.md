@@ -195,3 +195,20 @@ Work stays on `codex/testing` in `careersphere-codex`. Use localhost:3001 with t
     5. **Authenticated Cross-Browser Compatibility:** Signed in cleanly from fresh contexts and verified **`WebKit (Safari engine)` PASS**, **`Firefox (Playwright isolated)` PASS**, and **`Microsoft Edge` PASS** (`renderedBadge: "90% complete"`, `overflow1280: 0`, `overflow390: 0`, `pageErrors: []`).
     6. **Navigation (Actual Clicks):** Clicked all **7/7** sidebar links (`Resume Builder`, `Cover Letters`, `Online Portfolio`, `Jobs`, `Saved Documents`, `Settings`, `Dashboard`) — every click landed on its exact destination URL (**PASS**).
 - Stop at Page 04 until approval. No merge, push, hosted database change or deployment.
+
+## Page 05 — Master Profile Audit, 2026-12-30
+
+- Audited `src/app/candidate/profile/page.js`, `src/app/candidate/profile/ProfilePageClient.js`, `src/app/focus/Builder.js`, `src/lib/supabase/userDataSync.js`, `src/lib/profileManager.js`, `src/lib/profileSteps.js`, `src/lib/profileProgress.mjs`, and `src/app/api/profile/photo/route.js`.
+- **Root-cause fixes applied:**
+  - `src/app/candidate/profile/ProfilePageClient.js`: Added missing `"careersphere-user-data-ready"` and `"careersphere-profile-updated"` event listeners so Master Profile immediately refreshes when Supabase finishes hydrating.
+  - `src/lib/supabase/userDataSync.js`: Dispatched `"careersphere-profile-updated"` alongside `"careersphere-user-data-ready"` after applying authoritative cloud rows so all consumers stay synchronized.
+- **Verified results on `http://localhost:3001` (`DEMO_OTP_ENABLED=false AUTH_DEMO_MODE=false`):**
+  - `npx eslint` (2 modified files): **0 errors, 0 warnings** · `npm test`: **129/129 PASS** · `CI=true npm run build`: **PASS (129/129 pages)**.
+  - Live zero-mock verification with 3 disposable local Supabase accounts (User A, User B, Admin — all cleaned up in `finally`):
+    - Canonical `100%` completion (`certificateName` + `issuingOrganization`, `language`, etc.): **`profileProgress()` = `100%`**, `incomplete: []`, Admin API `GET /api/admin/users?id=...` = **`100`** (`"100%"`).
+    - Cross-account isolation: User B `PUT /api/user-data` on User A's profile key → **`403`**.
+    - Photo upload validation: non-image upload to `POST /api/profile/photo` → **`400`**.
+    - Authenticated multi-browser `/candidate/profile` (`robots: "noindex, nofollow"`, `hasHeading: true`, `showsPersonalInfo: true`, `overflow1280: 0`, `overflow390: 0`, `pageErrors: []`): **`Chromium` PASS**, **`WebKit (Safari engine)` PASS**, **`Firefox (Playwright isolated)` PASS**, **`Microsoft Edge` PASS**.
+  - Playwright suites: **12/12 PASS (`49.1s`)** — `e2e/profile.spec.js` **3/3**, `e2e/dashboard.spec.js` **3/3**, `e2e/register.spec.js` **3/3**, `e2e/signin.spec.js` **3/3**.
+- **Not tested / deferred:** Individual interactive add/edit/delete UI clicks for all 21+ optional sections, actual image file upload/crop/remove in Storage UI, and deep AI extraction / approval workflows (deferred to Page 06).
+- Stop at Page 05 until approval. No merge, push, hosted database change or deployment.

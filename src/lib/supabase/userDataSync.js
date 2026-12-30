@@ -226,6 +226,7 @@ export async function hydrateSupabaseUserData(userId) {
 
     await flushOutbox(activeUserId);
     window.dispatchEvent(new Event("careersphere-user-data-ready"));
+    window.dispatchEvent(new Event("careersphere-profile-updated"));
     return { success: true };
   })().finally(() => {
     if (inFlightHydrations.get(normalizedId) === task) {

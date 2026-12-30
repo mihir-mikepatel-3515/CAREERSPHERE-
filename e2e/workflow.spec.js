@@ -88,11 +88,11 @@ test("portfolio gallery opens directly and preserves the selected design", async
     "bento",
     "dark-studio",
     "creative-studio",
-    "product-designer",
+    "glass",
     "swiss-grid",
-    "personal-brand",
+    "terminal",
     "timeline",
-    "academic",
+    "showcase",
   ]) {
     await expect(page.getByRole("main").locator(`a[href="/candidate/portfolio?template=${id}"]`)).toBeVisible();
   }

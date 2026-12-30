@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 // Opt in because this test registers two disposable local accounts and requires Chrome.
-const localOrigins = ["http://localhost:3001", "http://localhost:3000"];
+const localOrigins = ["http://localhost:3001"];
 test.use({ trace: "off", video: "off", screenshot: "off" });
 
 async function register(api) {
@@ -23,7 +23,7 @@ async function register(api) {
 }
 
 test("dashboard order, live review validation and persistent edits",async({page,baseURL})=>{
- test.skip(process.env.E2E_LOCAL_DOCUMENTS!=="1"||baseURL!=="http://localhost:3000"||process.env.PW_HEADED_CHROME!=="1");
+ test.skip(process.env.E2E_LOCAL_DOCUMENTS!=="1"||!localOrigins.includes(baseURL)||process.env.PW_HEADED_CHROME!=="1");
  test.setTimeout(180000);
  const api=page.request;
  const {id}=await register(api);

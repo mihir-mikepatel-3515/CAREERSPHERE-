@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AlertCircle, Check, CheckCircle2, LoaderCircle, X } from "lucide-react";
 import RoyalLoader from "../components/common/RoyalLoader";
-import { RESUME_TEMPLATES } from "@/data/resumeTemplates";
+import { RESUME_TEMPLATES, resolveEnhancvTemplateId } from "@/data/resumeTemplates";
 import { groupSession, approvalStatus, canContinue } from "@/lib/approvalSession.mjs";
 import { getProfileCompletionDetails, REQUIRED_RECORD_FIELDS } from "@/lib/profileManager";
 import { issueFor } from "./ProposalCard";
@@ -262,7 +262,8 @@ export function buildInitialItem(item, index) {
 function builderUrl() {
   const current = new URLSearchParams(window.location.search);
   const params = new URLSearchParams();
-  const template = RESUME_TEMPLATES.find(t => t.id === current.get("template"));
+  const templateId = resolveEnhancvTemplateId(current.get("template"), { strict: true });
+  const template = RESUME_TEMPLATES.find(t => t.id === templateId);
   if (template) {
     params.set("template", template.id);
     if (template.type === "cv") params.set("kind", "cv");

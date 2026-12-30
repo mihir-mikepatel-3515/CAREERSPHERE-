@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test("Gujarat, manual city, radius and statewide reset", async ({ page, context, baseURL }) => {
-  test.skip(baseURL !== "http://localhost:3000" || process.env.PW_HEADED_CHROME !== "1", "Local visible Chrome only");
+  test.skip(baseURL !== "http://localhost:3001" || process.env.PW_HEADED_CHROME !== "1", "Local visible Chrome only");
   test.setTimeout(100000);
   await context.setGeolocation({ latitude: 23.03, longitude: 72.57 });
   await context.grantPermissions(["geolocation"]);

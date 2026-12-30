@@ -3,31 +3,47 @@ name: CareerSphere job sync
 on:
   schedule:
     - cron: "*/15 * * * *"
-    - cron: "17 2 * * *"
   workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: careersphere-job-sync
+  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      BASE_URL: ${{ secrets.CAREERSPHERE_BASE_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
-      - name: Enqueue provider work once per day
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 2 * * *'
-        env:
-          BASE_URL: ${{ secrets.CAREERSPHERE_BASE_URL }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      - name: Validate deployment configuration
+        id: config
         run: |
-          curl --fail-with-body --silent --show-error \
-            -X POST "${BASE_URL%/}/api/cron/sync-jobs" \
-            -H "x-cron-secret: ${CRON_SECRET}" \
-            -H "content-type: application/json" \
-            --data '{"action":"enqueue"}'
-      - name: Process the next queue batch
-        env:
-          BASE_URL: ${{ secrets.CAREERSPHERE_BASE_URL }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          if [[ -z "$BASE_URL" || -z "$CRON_SECRET" ]]; then
+            echo "::warning::Job sync inactive. Configure CAREERSPHERE_BASE_URL and CRON_SECRET in repository secrets."
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+            exit 0
+          fi
+          if [[ ! "$BASE_URL" =~ ^https://[A-Za-z0-9.-]+/?$ || "$CRON_SECRET" == *$'\r'* || "$CRON_SECRET" == *$'\n'* ]]; then
+            echo "::error::Expected an HTTPS origin and a single-line cron credential."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Process queue or manually refresh providers
+        if: steps.config.outputs.ready == 'true'
         run: |
-          curl --fail-with-body --silent --show-error \
-            -X POST "${BASE_URL%/}/api/cron/sync-jobs" \
-            -H "x-cron-secret: ${CRON_SECRET}" \
-            -H "content-type: application/json" \
-            --data '{}'
+          sync_jobs() {
+            curl --fail --silent --show-error --max-time 75 \
+              -X POST "${BASE_URL%/}/api/cron/sync-jobs" \
+              -H "x-cron-secret: ${CRON_SECRET}" \
+              -H "content-type: application/json" \
+              --data "$1" | jq -e '.success == true' >/dev/null
+          }
+          set -eo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            sync_jobs '{"action":"enqueue"}'
+          fi
+          sync_jobs '{}'

@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 
-const baseURL = "http://localhost:3000";
+const baseURL = "http://localhost:3001";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 if (url !== "http://127.0.0.1:54321" || process.env.DEMO_OTP_ENABLED !== "true" || process.env.VERCEL) {
   throw new Error("Requires disposable local Supabase with demo authentication.");

@@ -39,7 +39,7 @@ Guest job searches and pending application return paths are stored in separate, 
 
 ## Scheduled sync options
 
-Vercel has two configured schedules in `vercel.json`: process due work every 15 minutes and enqueue all enabled providers daily. Add `CRON_SECRET` and the Supabase/provider values to the deployment environment. The GitHub Actions workflow `.github/workflows/job-sync.yml` calls the same endpoint; add repository secrets `CAREERSPHERE_BASE_URL` and `CRON_SECRET`.
+Vercel runs daily job enqueue with an initial batch and daily alerts. Set `CRON_SECRET` and the Supabase/provider values in the deployment environment. For additional batches every 15 minutes, configure GitHub Actions repository secrets `CAREERSPHERE_BASE_URL` (the deployed HTTPS origin) and `CRON_SECRET` (matching Vercel). Missing secrets produce a scheduled warning and block manual runs. Manual dispatch enqueues jobs and processes a batch. Check the response and queue after enabling.
 
 ### Optional Supabase Cron (`pg_cron` + `pg_net`)
 

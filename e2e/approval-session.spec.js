@@ -21,7 +21,7 @@ async function register(api) {
 }
 
 test("personal approval, partial retry and persisted builder handoff", async ({page, baseURL}) => {
-  test.skip(process.env.E2E_LOCAL_DOCUMENTS !== "1" || baseURL !== "http://localhost:3000" ||
+  test.skip(process.env.E2E_LOCAL_DOCUMENTS !== "1" || baseURL !== "http://localhost:3001" ||
     process.env.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:54321");
   test.setTimeout(360000);
   page.setDefaultTimeout(30000);
@@ -92,7 +92,7 @@ test("personal approval, partial retry and persisted builder handoff", async ({p
     const docs=(await (await api.get("/api/user-data")).json()).rows.find(r=>r.data_key==="careersphere-resumes-"+id);
     const draft=docs?.data.resumes[0];
     return [draft?.selectedTemplate,draft?.customization?.accentColor];
-  },{timeout:30000}).toEqual(["classic-professional","#123456"]);
+  },{timeout:30000}).toEqual(["single-column","#123456"]);
   await page.goto("/candidate/profile?mode=manual");
   await page.reload();
   await expect(page.getByLabel("State / Province",{exact:true})).toHaveValue("Gujarat",{timeout:30000});

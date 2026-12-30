@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 
 export async function checkPaths({ account, expect, browser, users, baseURL }) {
-  if (baseURL !== "http://localhost:3000") throw Error("Local browser only");
+  if (baseURL !== "http://localhost:3001") throw Error("Local browser only");
   const page = await browser.newPage({ baseURL });
   page.setDefaultTimeout(60000);
   const errors = [];

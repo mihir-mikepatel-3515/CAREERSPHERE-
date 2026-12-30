@@ -1,5 +1,6 @@
 "use client";
 
+import Footer from "@/app/components/layout/Footer";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -409,14 +410,7 @@ function MemberWorkspace({ children }) {
             ) : children}
           </ReviewContext.Provider>
           </div>
-          {!["resume","cv","portfolio","cover-letters"].includes(current) &&
-            <footer className={s.memberFooter}>
-              <span><b>CareerSphere</b> © {new Date().getFullYear()} · One profile, one career kit</span>
-              <nav aria-label="Member resources">
-                {[["Help","/help"],["FAQ","/faq"],["Contact","/contact"],["Privacy","/privacy"],["Terms","/terms"],["Settings","/candidate/settings"]].map(([label,href])=>
-                  <Link href={href} key={href} prefetch={false}>{label}</Link>)}
-              </nav>
-            </footer>}
+          <Footer member />
         </main>
       </div>
     </div>

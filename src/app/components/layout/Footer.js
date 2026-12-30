@@ -1,5 +1,7 @@
 "use client";
 
+import SectionReveal from "./SectionReveal";
+import styles from "./Support.module.css";
 import Link from "next/link";
 
 const PRODUCT_LINKS = [
@@ -12,22 +14,22 @@ const PRODUCT_LINKS = [
 const RESOURCE_LINKS = [
   { label: "Resume Templates", href: "/templates" },
   { label: "Portfolio Templates", href: "/templates?type=portfolio" },
-  { label: "Frequently Asked Questions", href: "/faq" },
+  { label: "Frequently Asked Questions", href: "/#faq" },
   { label: "Career Resources", href: "/resources" },
 ];
 
 const COMPANY_LEGAL_LINKS = [
   { label: "About Us", href: "/about" },
-  { label: "Contact Us", href: "/contact" },
+  { label: "Contact Us", href: "/#contact" },
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms and Conditions", href: "/terms" },
 ];
 
-export default function Footer() {
+export default function Footer({ member = false }) {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="footer cs-compact-footer">
+    <SectionReveal as="footer" className={`footer cs-compact-footer ${styles.footer}`}>
       <div className="footer-container cs-compact-footer-grid">
         <div className="footer-brand">
           <Link href="/" className="footer-logo">
@@ -35,7 +37,7 @@ export default function Footer() {
           </Link>
 
           <p>
-            One Master Profile for ATS-ready resumes, academic CVs, tailored
+            One Master Profile for ATS-ready resumes, tailored
             cover letters, a live online portfolio, and job search.
           </p>
         </div>
@@ -53,14 +55,16 @@ export default function Footer() {
           ))}
         </div>
 
-        <div className="footer-links">
+        <nav className="footer-links" aria-label={member ? "Member resources" : "Resources"}>
           <h3>Resources</h3>
+          {member && <Link href="/candidate/settings">Settings</Link>}
+          {member && <Link href="/help">Help</Link>}
           {RESOURCE_LINKS.map((item) => (
             <Link key={item.href} href={item.href}>
               {item.label}
             </Link>
           ))}
-        </div>
+        </nav>
 
         <div className="footer-links">
           <h3>Company &amp; Legal</h3>
@@ -87,6 +91,6 @@ export default function Footer() {
           <Link href="/terms">Terms and Conditions</Link>
         </div>
       </div>
-    </footer>
+    </SectionReveal>
   );
 }

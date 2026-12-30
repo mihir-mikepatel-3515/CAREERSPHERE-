@@ -1,0 +1,69 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Send, CircleCheck } from "lucide-react";
+import SectionReveal from "./SectionReveal";
+import s from "./Support.module.css";
+
+export default function ContactSection() {
+  const lock = useRef(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const busy = status === "sending";
+  async function submit(event) {
+    event.preventDefault();
+    if (lock.current) return;
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    if (values.name.trim().length < 2 || values.message.trim().length < 10) {
+      setError("Enter at least two characters for your name and ten for your message.");
+      return;
+    }
+    lock.current = true;
+    setError("");
+    setStatus("sending");
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(values), signal: AbortSignal.timeout(30000),
+      });
+      const data = await response.json();
+      if (response.status !== 201 || data.success !== true) {
+        setError(response.status === 429 ? "Too many requests. Please wait a few minutes and retry." :
+          response.status === 400 ? "Check your email, name and message length." : "We couldn't save your message. Please retry.");
+        setStatus("failed");
+        return;
+      }
+      form.reset();
+      setStatus("saved");
+    } catch {
+      setStatus("failed");
+      setError("We couldn't confirm delivery. Check your connection and retry.");
+    } finally {
+      lock.current = false;
+    }
+  }
+  return <SectionReveal id="contact" aria-labelledby="contact-title" className={s.section}>
+    <header className={s.heading}>
+      <span>Contact us</span>
+      <h2 id="contact-title">Have a question? Get in touch.</h2>
+      <p>Tell us what you need help with. Please leave out passwords and sensitive details.</p>
+    </header>
+    <form className={s.form} onSubmit={submit} aria-busy={busy} onChange={() => {setStatus("");setError("");}}>
+      <fieldset disabled={busy}>
+        <label>Full Name<input name="name" required autoComplete="name" minLength={2} maxLength={100} /></label>
+        <label>Email<input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
+        <label>Topic<select name="topic" required defaultValue="">
+          <option value="" disabled>Choose a topic</option>
+          {["Account & Profile","AI Extraction","Resume & Portfolio Builder","Cover Letters","Job Discovery","Other"].map(topic=><option key={topic}>{topic}</option>)}
+        </select></label>
+        <label>Message<textarea name="message" required minLength={10} maxLength={4000} rows={5} placeholder="How can we help?" /></label>
+      </fieldset>
+      <div className={s.actions}>
+        <button disabled={busy} type="submit"><Send size={16} aria-hidden="true" />{busy ? "Sending…" : status === "failed" ? "Retry" : "Send Message"}</button>
+        {error && <span role="alert">{error}</span>}
+        {status === "saved" && <span className={s.success} role="status"><CircleCheck size={18} aria-hidden="true" />Thanks! We received your message.</span>}
+      </div>
+    </form>
+  </SectionReveal>;
+}

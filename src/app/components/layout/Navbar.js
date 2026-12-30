@@ -23,6 +23,8 @@ function getNavLinks(member) {
     ["Cover Letter", "/cover-letter-examples"],
     ["Online Portfolio", "/templates?type=portfolio"],
     ["Find Job", "/jobs"],
+    ["FAQ", "/#faq"],
+    ["Contact", "/#contact"],
   ];
 }
 

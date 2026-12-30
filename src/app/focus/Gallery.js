@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Eye } from "lucide-react";
+import { Eye } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import Workflow from "./Workflow";
 import HeroDemo from "./HeroDemo";
@@ -11,6 +11,8 @@ import { NEUTRAL_PORTFOLIO_PREVIEW_PROFILE } from "@/data/portfolioPreviewSample
 import v from "./Welcome.module.css";
 import { useWebsite } from "@/context/Website";
 import Link from "next/link";
+import FaqAccordion from "@/app/components/layout/FaqAccordion";
+import ContactSection from "@/app/components/layout/ContactSection";
 import Footer from "@/app/components/layout/Footer";
 import { getSampleProfile } from "@/data/templateSamples";
 import StudioPaper from "./StudioPaper";
@@ -242,33 +244,6 @@ export function Gallery({
     </>
   );
 }
-const LANDING_FAQS = [
-  {
-    q: "Is CareerSphere free to use?",
-    a: "Yes. You can build your Master Profile, create ATS-ready resumes, academic CVs, and cover letters, publish an online portfolio, and search jobs on CareerSphere without paid plans.",
-  },
-  {
-    q: "How does the Master Profile work?",
-    a: "You enter or extract your career details once into your Master Profile and approve every change before saving. Your approved profile then populates your resumes, CVs, cover letters, and portfolio automatically.",
-  },
-  {
-    q: "Are CareerSphere resumes ATS-friendly?",
-    a: "CareerSphere formats resumes and CVs with clean semantic headings, selectable text, and structured sections designed for standard Applicant Tracking Systems.",
-  },
-  {
-    q: "Can I download my resume, CV, and cover letter as a PDF?",
-    a: "Yes. Once your Master Profile reaches 50% completion, you can export your saved resumes, CVs, and cover letters as downloadable PDF files.",
-  },
-  {
-    q: "Can I publish my own online portfolio?",
-    a: "Yes. After reaching 50% Master Profile completion, you can customize your Online Portfolio, publish a shareable link, or download a self-contained HTML copy.",
-  },
-  {
-    q: "How much of my Master Profile must I complete before using the Career Kit?",
-    a: "You need at least 50% Master Profile completion to unlock the Resume Builder, Cover Letter Builder, and Online Portfolio. Job search is always open.",
-  },
-];
-
 const SHOWCASE_RESUME_IDS = [
   "single-column",
   "double-column",
@@ -276,50 +251,6 @@ const SHOWCASE_RESUME_IDS = [
 ];
 
 const SHOWCASE_PORTFOLIO_IDS = ["minimal", "editorial", "bento"];
-
-function FaqAccordion() {
-  const [openIndex, setOpenIndex] = useState(0);
-  return (
-    <section className={v.faqSection} aria-labelledby="landing-faq-title">
-      <h2 id="landing-faq-title">Frequently Asked Questions</h2>
-      <div className={v.faqList}>
-        {LANDING_FAQS.map((item, index) => {
-          const isOpen = openIndex === index;
-          const panelId = `landing-faq-panel-${index}`;
-          const btnId = `landing-faq-btn-${index}`;
-          return (
-            <div key={item.q} className={v.faqItem}>
-              <button
-                id={btnId}
-                type="button"
-                className={v.faqTrigger}
-                aria-expanded={isOpen}
-                aria-controls={panelId}
-                onClick={() => setOpenIndex(isOpen ? -1 : index)}
-              >
-                <span>{item.q}</span>
-                <ChevronDown
-                  size={18}
-                  aria-hidden="true"
-                  className={isOpen ? v.faqChevronOpen : v.faqChevron}
-                />
-              </button>
-              <div
-                id={panelId}
-                role="region"
-                aria-labelledby={btnId}
-                hidden={!isOpen}
-                className={v.faqPanel}
-              >
-                <p>{item.a}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
 
 export function Landing({ all = false, demos, initialFilter = "resume" }) {
   const { currentUser } = useAuth();
@@ -485,6 +416,7 @@ export function Landing({ all = false, demos, initialFilter = "resume" }) {
             </section>
 
             <FaqAccordion />
+            <ContactSection />
           </>
         )}
       </main>

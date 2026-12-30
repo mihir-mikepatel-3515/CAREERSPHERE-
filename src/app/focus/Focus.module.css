@@ -2361,14 +2361,9 @@
 
 .scroll {display:flex;flex-direction:column;}
 .workspaceContent {flex:1 0 auto;min-width:0;}
-.memberFooter,.memberFooter nav {display:flex;align-items:center;flex-wrap:wrap;gap:12px;}
-.memberFooter {flex:none;justify-content:space-between;border-top:1px solid var(--border-default);padding:18px clamp(16px,3vw,32px);font-size:13px;color:var(--text-secondary);}
-.memberFooter b,.memberFooter a:hover {color:var(--accent-primary);}
-.memberFooter a {color:inherit;padding-block:6px;}
 .nav a {min-height:40px;}
 .nav a[aria-current] {background:var(--accent-tint);}
 @media(min-width:1024px){.body {grid-template-columns:248px minmax(0,1fr);}}
-@media print {.memberFooter {display:none!important;}}
 
 .approvalDialog {
   margin: auto;

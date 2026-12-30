@@ -35,6 +35,7 @@ import { computeProfileCompletion } from "@/lib/profileProgress.mjs";
 import { getCurrentMember } from "@/lib/memberAuth";
 import { forPrint } from "./document.mjs";
 import { useAuth } from "@/context/AuthContext";
+import DashboardPhoto from "./DashboardPhoto";
 import DashboardChat, { ReviewContext } from "./DashboardChat";
 import OnboardingWizard from "../components/onboarding/OnboardingWizard";
 import GuidedTour from "../components/onboarding/GuidedTour";
@@ -635,6 +636,7 @@ export default function Library() {
           </h1>
           <p className={s.welcomeSub}>Your next career opportunity starts here.</p>
         </div>
+        <DashboardPhoto profile={profile} refresh={refresh}/>
         <button
           type="button"
           className={s.tourBtn}

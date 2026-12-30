@@ -7,7 +7,7 @@ const DATABASE_NAME = "careersphere-media";
 const DATABASE_VERSION = 1;
 const PHOTO_STORE = "profilePhotos";
 
-const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
 const ALLOWED_TYPES = [
   "image/jpeg",
@@ -83,7 +83,7 @@ function validatePhoto(file) {
   }
 
   if (file.size > MAX_PHOTO_SIZE) {
-    throw new Error("Photo size must be 2 MB or less.");
+    throw new Error("Photo size must be 5 MB or less.");
   }
 
   if (file.size === 0) {
@@ -94,76 +94,85 @@ function validatePhoto(file) {
 export async function saveProfilePhoto(file, previousReference = "") {
   validatePhoto(file);
 
-  try {
-    const formData = new FormData();
-    formData.append("photo", file);
-    if (previousReference && /^https?:\/\//i.test(previousReference)) {
-      formData.append("previousUrl", previousReference);
-    }
-    const response = await fetch("/api/profile/photo", {
-      method: "POST",
-      body: formData,
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (response.ok && payload?.url) {
-      return payload.url;
-    }
-    if (response.status >= 400 && response.status < 500 && response.status !== 401) {
-      throw new Error(payload.message || "Unable to upload profile photo.");
-    }
-  } catch (error) {
-    if (error instanceof Error && /2 MB|JPG|empty/i.test(error.message)) {
-      throw error;
-    }
+  const formData = new FormData();
+  // The storage migration caps objects at 2 MiB. Keep smaller originals intact.
+  if (file.size > 2*1024*1024) {
+    const image=await createImageBitmap(file);
+    try {
+      const scale=Math.min(1,1280/Math.max(image.width,image.height));
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(image.width*scale));
+      canvas.height=Math.max(1,Math.round(image.height*scale));
+      const context=canvas.getContext("2d");
+      context.fillStyle="#fff";
+      context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(image,0,0,canvas.width,canvas.height);
+      const compressed=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
+      if (!compressed || compressed.size>2*1024*1024) throw Error("Choose a smaller photo.");
+      formData.append("photo",compressed,"profile.jpg");
+    } finally { image.close(); }
+  } else formData.append("photo", file);
+  if (previousReference && /^https?:\/\//i.test(previousReference)) {
+    formData.append("previousUrl", previousReference);
   }
-
-  const database = await openPhotoDatabase();
-  const id = createPhotoId();
-
-  const photoRecord = {
-    id,
-    owner: getCurrentMember()?.id,
-    blob: file,
-    fileName: file.name,
-    fileType: file.type,
-    fileSize: file.size,
-    createdAt: new Date().toISOString(),
-  };
-
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(
-      PHOTO_STORE,
-      "readwrite"
-    );
-
-    transaction.objectStore(PHOTO_STORE).put(photoRecord);
-
-    transaction.oncomplete = () => {
-      database.close();
-      resolve(`idb:${id}`);
-    };
-
-    transaction.onerror = () => {
-      database.close();
-
-      reject(
-        transaction.error ||
-          new Error("Unable to save your profile photo.")
-      );
-    };
-
-    transaction.onabort = () => {
-      database.close();
-
-      reject(
-        transaction.error ||
-          new Error("Photo saving was cancelled.")
-      );
-    };
+  const response = await fetch("/api/profile/photo", {
+    method: "POST",
+    body: formData,
   });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload?.url) {
+    throw new Error(
+      payload?.message || "Unable to upload profile photo to durable storage. Please try again."
+    );
+  }
+  return payload.url;
+}
+
+/**
+ * Safely migrates a legacy IndexedDB photo (`idb:...`) to durable Supabase Storage
+ * when the bytes are still accessible on the current device.
+ */
+export async function migrateLegacyPhotoToDurable(photoReference) {
+  if (typeof photoReference !== "string" || !photoReference.startsWith("idb:")) {
+    return null;
+  }
+  const id = photoReference.slice(4);
+  if (!id) return null;
+  try {
+    const database = await openPhotoDatabase();
+    const record = await new Promise((resolve, reject) => {
+      const tx = database.transaction(PHOTO_STORE, "readonly");
+      const req = tx.objectStore(PHOTO_STORE).get(id);
+      req.onsuccess = () => {
+        database.close();
+        resolve(req.result || null);
+      };
+      req.onerror = () => {
+        database.close();
+        reject(req.error);
+      };
+    });
+    if (!record?.blob || (record.owner && record.owner !== getCurrentMember()?.id)) {
+      return null;
+    }
+    const file = new File(
+      [record.blob],
+      record.fileName || "profile-photo.jpg",
+      { type: record.fileType || record.blob.type || "image/jpeg" }
+    );
+    const durableUrl = await saveProfilePhoto(file);
+    return durableUrl || null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getProfilePhoto(photoReference) {
+  const blob=await getProfilePhotoBlob(photoReference);
+  return blob ? URL.createObjectURL(blob) : null;
+}
+
+export async function getProfilePhotoBlob(photoReference) {
   if (
     typeof photoReference !== "string" ||
     !photoReference.startsWith("idb:")
@@ -196,7 +205,7 @@ export async function getProfilePhoto(photoReference) {
         return;
       }
 
-      resolve(URL.createObjectURL(record.blob));
+      resolve(record.blob);
     };
 
     request.onerror = () => {

@@ -11,6 +11,7 @@ export async function validatedOutput(generate, options, validate, budget) {
     } catch (error) {
       if (budget.remaining < 1 || options.signal?.aborted) throw error;
       budget.remaining--;
+      await new Promise(resolve=>setTimeout(resolve,150 * 2 ** attempt + Math.random()*100));
     }
   }
 }

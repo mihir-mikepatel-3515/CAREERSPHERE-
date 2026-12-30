@@ -13,6 +13,7 @@ export function sanitizeServerUser(user) {
   return {
     id: user.id,
     name: user.name,
+    accountPhoto:user.accountPhoto || "",
     email: user.email,
     mobile: user.mobile || "",
     role: user.role === "admin" ? "admin" : "member",

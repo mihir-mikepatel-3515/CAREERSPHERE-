@@ -79,7 +79,9 @@ test("portfolio gallery opens directly and preserves the selected design", async
   await page.goto("/");
   await page.getByRole("button", { name: /necessary only/i }).click();
   await page.getByRole("link", { name: "Browse Portfolio Templates →" }).click();
-  await expect(page.getByRole("button", { name: "Portfolio", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/templates\?type=portfolio/);
+  await expect(page.getByRole("heading",{name:"Personal Online Portfolio Templates",exact:true})).toBeVisible();
+  await expect(page.locator('main a[href^="/candidate/portfolio?template="]')).toHaveCount(12);
   for (const id of [
     "editorial",
     "developer",

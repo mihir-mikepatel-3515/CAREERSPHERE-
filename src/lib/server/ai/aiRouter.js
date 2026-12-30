@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { validatedOutput, parseProposals } from "./validatedOutput.mjs";
 import { AIServiceError, normalizeAIError } from "./aiErrors";
 import { getProviderApiKey, isAvailable } from "./providerConfig";
@@ -30,7 +31,22 @@ function splitIntoChunks(text, maxChars = 18000) {
   return chunks;
 }
 
+const cooldowns = new Map();
+
+const extractions = new Map();
 export async function generateAI(input) {
+  if (input.feature!=="profile-extract" || !input.userId) return runAI(input);
+  const fingerprint = createHash("sha256").update(JSON.stringify([
+    input.userId,input.provider,input.model,input.system,input.messages,input.parts
+  ])).digest("hex");
+  if (extractions.has(fingerprint)) return extractions.get(fingerprint);
+  const job = runAI(input).finally(()=>extractions.delete(fingerprint));
+  extractions.set(fingerprint,job);
+  return job;
+}
+
+async function runAI(input) {
+  let lastFailure;
   enforceAIRateLimit(input.userId);
   validateAIRequest(input);
   cancelled(input.signal);
@@ -65,6 +81,13 @@ export async function generateAI(input) {
 
     for (const candidate of candidates) {
       cancelled(request.signal);
+      const cooldown = cooldowns.get(candidate);
+      if (cooldown?.until > Date.now()) {
+        lastFailure = Object.assign(new AIServiceError(cooldown.message,cooldown),{retryAfter:Math.ceil((cooldown.until-Date.now())/1000)});
+        reason = lastFailure.code;
+        continue;
+      }
+      cooldowns.delete(candidate);
       const attemptStart = Date.now();
       let model = "auto";
       try {
@@ -151,6 +174,11 @@ export async function generateAI(input) {
         };
       } catch (error) {
         cancelled(request.signal);
+        if (error instanceof AIServiceError) {
+          lastFailure = error;
+          if (error.retryAfter) cooldowns.set(candidate,{until:Date.now()+1000*error.retryAfter,
+            code:error.code,status:error.status,message:error.message});
+        }
         reason = error instanceof SyntaxError || error.name === "ZodError" ? "malformed_response" : error instanceof AIServiceError ? error.code : normalizeAIError(error).code || "provider_failed";
         recordAIUsage({
           ...usage,
@@ -167,6 +195,7 @@ export async function generateAI(input) {
 
   cancelled(request.signal);
   if (request.requireCloud || !isAvailable("rules") || (chosen!=="rules" && (!settings.fallback || settings.routingMode==="strict"))) {
+    if (lastFailure) throw lastFailure;
     throw new AIServiceError("The selected provider could not respond. Check provider settings or retry.", {code:reason||"provider_failed",status:503});
   }
   const text = profileText

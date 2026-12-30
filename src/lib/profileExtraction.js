@@ -1,3 +1,4 @@
+import { aiRequestError } from "./aiRetry.mjs";
 
 const EXTRACTION_API = "/api/profile/extract";
 
@@ -42,9 +43,7 @@ export async function extractProfileFromText(description, aiSelection = {}, sign
   const result = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(
-      result.message || "Unable to analyze career information."
-    );
+    throw aiRequestError(response,result);
   }
 
   if (!result.success || !Array.isArray(result.proposals)) {
@@ -88,9 +87,7 @@ export async function extractProfileFromDocument(file, aiSelection = {}, signal)
   const result = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(
-      result.message || "Unable to extract information from this document."
-    );
+    throw aiRequestError(response,result);
   }
 
   if (!result.success || !Array.isArray(result.proposals)) {

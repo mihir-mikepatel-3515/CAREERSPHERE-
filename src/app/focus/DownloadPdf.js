@@ -8,6 +8,7 @@ import { getCurrentMember } from "@/lib/memberAuth";
 import { getProfileData } from "@/lib/profileManager";
 import { detectDataMismatches } from "@/lib/dataMismatch.mjs";
 import DataMismatchModal from "@/app/components/common/DataMismatchModal";
+import s from "./Focus.module.css";
 
 function safeFilenamePart(value) {
   return String(value || "")
@@ -29,9 +30,10 @@ export function buildPdfFilename(doc, candidateName = "") {
 export default function DownloadPdf({ doc, type = "resume", candidateName = "", label = "Download PDF", className = "" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [photoRecovery, setPhotoRecovery] = useState(false);
   const [mismatchConflicts, setMismatchConflicts] = useState([]);
 
-  async function download(skipMismatchCheck = false) {
+  async function download(skipMismatchCheck = false, skipPhoto = false) {
     if (busy || !doc?.id) return;
     if (!skipMismatchCheck) {
       const snapshot = doc?.snapshot || doc?.profile;
@@ -44,28 +46,39 @@ export default function DownloadPdf({ doc, type = "resume", candidateName = "", 
     }
     setBusy(true);
     setError("");
+    setPhotoRecovery(false);
     try {
       if (!await confirmDocumentSave(getCurrentMember()?.id,type==="portfolio"?"portfolios":type==="cover-letter"?"cover-letters":"resumes")) throw new Error("Wait for your changes to sync and retry.");
       let photoData="";
       const profile = getProfileData();
-      const photo = type === "portfolio" && doc.customizations?.showPhoto
+      const photo = !skipPhoto && (type === "portfolio" && doc.customizations?.showPhoto
         ? documentPhoto(doc.customizations.portfolioPhoto || profile.personalInfo?.profilePhoto)
-        : type === "resume" && doc.customization?.studio && resumePhoto(doc, profile);
-      if(photo){
+        : type === "resume" && resumePhoto(doc, profile));
+      // Resolve storage and linked Google photos on the server without resending image bytes.
+      if (photo && (photo.startsWith("idb:") || photo.startsWith("data:") ||
+          (photo.startsWith("https:") && new URL(photo).origin!==new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin &&
+          photo!==getCurrentMember()?.accountPhoto))) {
         photoData=await resolveEmbeddedPhoto(photo);
-        if(!photoData)throw Error("Photo unavailable on this device. Upload it again or select No Photo.");
       }
       const response = await fetch("/api/documents/pdf", {
         method: "POST",signal:AbortSignal.timeout(120000),
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: doc.id, type,photoData }),
+        body: JSON.stringify({ id: doc.id, type, photoData, skipPhoto }),
       });
-      if (!response.ok || !response.headers.get("content-type")?.startsWith("application/pdf")) {
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok || !contentType.startsWith("application/pdf")) {
         const result = await response.json().catch(() => ({}));
-        throw new Error(result.message || "Unable to export PDF. Please try Print.");
+        if (photo && response.status===422 && /photo/i.test(result.message || result.error || "")) setPhotoRecovery(true);
+        throw new Error(result.message || result.error || "Unable to export PDF. Please try Print.");
+      }
+      const blob = await response.blob();
+      const header = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+      const sig = String.fromCharCode(...header);
+      if (!sig.startsWith("%PDF-")) {
+        throw new Error("The exported file was not a valid PDF. Please retry.");
       }
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(await response.blob());
+      link.href = URL.createObjectURL(blob);
       link.download = buildPdfFilename({ ...doc, type }, candidateName);
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
@@ -80,6 +93,14 @@ export default function DownloadPdf({ doc, type = "resume", candidateName = "", 
       <button type="button" className={className} disabled={busy} onClick={() => download(false)}>
         {busy ? "Preparing PDF…" : label}
       </button>
+      {photoRecovery && (
+        <small role="status">
+
+          <button type="button" className={s.line} onClick={() => download(true, true)}>
+            Download Without Photo
+          </button>
+        </small>
+      )}
       {error && <small role="alert">{error}</small>}
       <DataMismatchModal
         open={mismatchConflicts.length > 0}

@@ -1,0 +1,7 @@
+.photo {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
+.photo button {display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 10px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--bg-surface);color:var(--text-primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.photo button:hover {color:var(--accent-primary);border-color:currentColor}
+.photo button:disabled {opacity:.65;cursor:wait}
+.photo img {border-radius:50%;object-fit:cover;width:34px;height:34px}
+.photo small {flex-basis:100%;color:var(--text-secondary)}
+@media (max-width: 900px) {.photo {margin-inline-start:0}}

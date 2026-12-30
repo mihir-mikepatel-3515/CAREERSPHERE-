@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { documentPhoto } from "@/lib/documentPhoto";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
 import { resolveEnhancvTemplateId } from "@/data/resumeTemplates";
@@ -179,6 +179,7 @@ function layout(root,p,id,c,photo,interactive,thumbnail){
 }
 export default function StudioPaper({profile,template,customization,onEdit,thumbnail=false}){
  const ref=useRef(null);
+ const {c,density}=useMemo(()=>{
  const baseStyle=styleFor(template,customization);
  const density=baseStyle.density||customization?.density||"standard";
  const c=density==="compact"?{
@@ -196,6 +197,8 @@ export default function StudioPaper({profile,template,customization,onEdit,thumb
    line:Math.max(1.18,Number((baseStyle.line-0.18).toFixed(2))),
    size:Math.max(11.5,Number((baseStyle.size-1.3).toFixed(1))),
  }:baseStyle;
+ return {c,density};
+ },[template,customization]);
  useLayoutEffect(()=>{
    const root=ref.current;
    let disposed=false,url="";
@@ -257,7 +260,7 @@ export default function StudioPaper({profile,template,customization,onEdit,thumb
        else if(photo){url=photo;draw(photo)}
      }).catch(()=>{});
    return ()=>{disposed=true;root.removeEventListener("error",failed,true);if(url)URL.revokeObjectURL(url)};
- },[profile,template,customization,onEdit,thumbnail]);
+ },[profile,template,customization,onEdit,thumbnail,c,density]);
  function edit(e){
    const el=e.target.closest("[data-field]");
    if(el)onEdit?.(el.dataset.field,Number(el.dataset.index));

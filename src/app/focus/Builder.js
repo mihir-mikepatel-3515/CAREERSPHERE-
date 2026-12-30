@@ -12,7 +12,7 @@ import { getProfileData, saveProfileData } from "@/lib/profileManager";
 import { saveApplication, getApplications } from "@/lib/storage";
 import { completedCount } from "@/lib/jobs/completion.mjs";
 import { getCurrentMember } from "@/lib/memberAuth";
-import { documentPhoto, watchAccountPhoto } from "@/lib/documentPhoto";
+import { accountPhoto, documentPhoto, watchAccountPhoto } from "@/lib/documentPhoto";
 import { getResumeTemplateMeta } from "@/data/resumeTemplates";
 import { saveProfilePhoto } from "@/lib/profilePhotoStorage";
 import {
@@ -385,7 +385,7 @@ function Editor({ kind, params }) {
     if (reusable || !draftDoc?.snapshot) return draftDoc;
     const snapshot = draftDoc.snapshot;
     const ref = draftDoc.customization?.photoSource === "custom"
-      ? snapshot.personalInfo?.profilePhoto : getProfileData().personalInfo?.profilePhoto;
+      ? snapshot.personalInfo?.profilePhoto : accountPhoto(getProfileData());
     return { ...draftDoc, snapshot: { ...snapshot, personalInfo: {
       ...snapshot.personalInfo, profilePhoto: documentPhoto(ref),
     } } };
@@ -1062,7 +1062,7 @@ function Editor({ kind, params }) {
               />
             </label>
             {!reusable && !photoEnabled && <p>This design is photo-free. Your photo preference is kept for compatible designs.</p>}
-            {!reusable && <button type="button" onClick={() => setPhoto(getProfileData().personalInfo?.profilePhoto || "", "account", true)}>
+            {!reusable && <button type="button" onClick={() => setPhoto(accountPhoto(getProfileData()) || "", "account", true)}>
               Reset to Account Profile Photo
             </button>}
             {p.personalInfo.profilePhoto && (

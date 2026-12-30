@@ -4,6 +4,7 @@ import {memberRequest} from "@/app/components/ai/memberRequest";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {
   ArrowUp,
   BriefcaseBusiness,
@@ -40,6 +41,9 @@ import { latestProfileState } from "@/lib/supabase/userDataSync";
 import ProposalCard, { issueFor } from "./ProposalCard";
 import DataApprovalModal, { buildInitialItem } from "./DataApprovalModal";
 import { normalizeProposal } from "@/lib/approvalFields.mjs";
+import {normalizeEducation} from "@/lib/approvalSession.mjs";
+import {retrySeconds} from "@/lib/aiRetry.mjs";
+import useProfileReview from "./useProfileReview";
 import s from "./Focus.module.css";
 
 const MAX_WORDS = 5000;
@@ -83,9 +87,10 @@ export default function DashboardChat({
   sectionRef,
 }) {
   const [proposals, setProposals] = useContext(ReviewContext);
+  const router=useRouter();
   const saving = useRef(false);
   const valid = proposals.filter((item) => !item.saved && !issueFor(item));
-  const pendingReview = !embedded && !reviewing && proposals.some(item => item._uiKey && !item.saved);
+  const pendingReview = !embedded && !reviewing && proposals.some(item => item._uiKey && !item.saved && !item.rejected);
 
   const [input, setInput] = useState("");
   const [agent, setAgent] = useState("");
@@ -95,6 +100,16 @@ export default function DashboardChat({
   const [loading, setLoading] = useState(false);
   const [processingPhase, setProcessingPhase] = useState("");
   const [error, setError] = useState("");
+  const review = useProfileReview(!embedded && !reviewing,setProposals,setError);
+  const submitting = useRef(false);
+  const fileResults = useRef(new WeakMap());
+  const [retryIn,setRetryIn] = useState(0);
+  useEffect(()=>{
+    if (!retryIn) return;
+    const deadline=Date.now()+1000*retryIn;
+    const timer=setInterval(()=>setRetryIn(Math.max(0,Math.ceil((deadline-Date.now())/1000))),1000);
+    return ()=>clearInterval(timer);
+  },[retryIn]);
   const [profileError, setProfileError] = useState(null);
   const [improving, setImproving] = useState(false);
   const [improveError, setImproveError] = useState("");
@@ -157,14 +172,15 @@ export default function DashboardChat({
     } catch {
       // ignore storage errors
     }
-    window.location.href = "/login?next=%2Fcandidate%2Fdashboard";
-  }, [input]);
+    router.replace("/login?next=%2Fcandidate%2Fdashboard");
+  }, [input,router]);
 
   const handleImproveText = useCallback(async (event) => {
     event?.preventDefault?.();
     event?.stopPropagation?.();
     const trimmed = input.trim();
-    if (!trimmed || overLimit || improving || loading) return;
+    if (!trimmed || overLimit || improving || loading || submitting.current || retryIn) return;
+    submitting.current=true;
     setImproveReview(null);
     setImproving(true);
     setImproveError("");
@@ -181,6 +197,7 @@ export default function DashboardChat({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.suggestion) {
+        setRetryIn(retrySeconds(res.headers.get("retry-after")));
         const fallbackMsg =
           res.status === 401
             ? "Please sign in again to improve your text."
@@ -208,9 +225,10 @@ export default function DashboardChat({
           : err?.message || "Unable to improve text right now. Your original draft is unchanged."
       );
     } finally {
+      submitting.current=false;
       setImproving(false);
     }
-  }, [input, overLimit, improving, loading, agent]);
+  }, [input, overLimit, improving, loading, agent,retryIn]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -309,8 +327,8 @@ export default function DashboardChat({
     };
   }, []);
 
-  function applyDiffResult(rawProposals, profile, hadExplicitInput = true) {
-    const candidates = filterAndClassifyProposals(rawProposals.map(normalizeProposal), profile);
+  async function applyDiffResult(rawProposals, profile, hadExplicitInput = true) {
+    const candidates = filterAndClassifyProposals(rawProposals.map(normalizeProposal).map(normalizeEducation), profile);
     const classified = candidates.flatMap((item) => {
       if (item.action === "DELETE" || item.action === "REORDER") return [item];
       const preview = createProfileProposals([item], "AI_TEXT", true).added?.[0];
@@ -322,7 +340,7 @@ export default function DashboardChat({
           fieldKey: preview.fieldKey,
           section: preview.section,
           recordId: preview.recordId,
-          action: preview.action,
+          action: /exact name or title|source before saving/i.test(item.question || "") ? "NEEDS_CLARIFICATION" : preview.action,
           oldValue: preview.oldValue,
           question: preview.question,
         },
@@ -331,7 +349,13 @@ export default function DashboardChat({
     if (classified.length > 0) {
       const session = crypto.randomUUID();
       const batch = classified.map((p, idx) => ({ ...p, _uid: session + "-" + idx, selected: true }));
-      setProposals(embedded || reviewing ? batch : batch.map(buildInitialItem));
+      if (embedded || reviewing) setProposals(batch);
+      else {
+        const distinct = new Map(batch.map(i=>[JSON.stringify([i.path,i.recordId,i.action,i.proposedValue]),i]));
+        const items = [...distinct.values()].map(buildInitialItem);
+        await review.write({items});
+        setProposals(items);
+      }
       if (!reviewing && !embedded) {
         setModalError("");
         setModalOpen(true);
@@ -388,7 +412,7 @@ export default function DashboardChat({
 
   async function submitText(event) {
     event?.preventDefault();
-    if (improving) return;
+    if (improving || submitting.current || retryIn || !review.ready) return;
     if (pendingReview) return setModalOpen(true);
     const text = input.trim();
     const files = attachedFiles;
@@ -404,6 +428,7 @@ export default function DashboardChat({
     setSavedNotice("");
     setJobMatches(null);
     setLoading(true);
+    submitting.current=true;
     setProcessingPhase("Reading your information...");
 
     try {
@@ -431,13 +456,13 @@ export default function DashboardChat({
 
         const order = skillOrderRequest(text, profile);
         if (order) {
-          applyDiffResult([order], profile);
+          await applyDiffResult([order], profile);
           return;
         }
 
         const removals = detectRemovalProposals(text, profile);
         if (removals.length > 0) {
-          applyDiffResult(removals, profile, true);
+          await applyDiffResult(removals, profile, true);
           return;
         }
       }
@@ -447,7 +472,9 @@ export default function DashboardChat({
 
       for (const file of files) {
         setProcessingPhase(`Extracting career details from ${file.name}...`);
-        const fileResult = await extractSingleFile(file);
+        const cached=fileResults.current.get(file);
+        const fileResult = cached?.agent===agent ? cached.result : await extractSingleFile(file);
+        fileResults.current.set(file,{agent,result:fileResult});
         collectedProposals.push(...fileResult.proposals);
         if (!text && fileResult.explicitText) explicitHint = fileResult.explicitText;
       }
@@ -461,7 +488,8 @@ export default function DashboardChat({
       }
 
       setProcessingPhase("Checking existing profile information...");
-      const openedModal = applyDiffResult(collectedProposals, profile, explicitHint);
+      const openedModal = await applyDiffResult(collectedProposals, profile, explicitHint);
+      fileResults.current=new WeakMap();
       if (openedModal) {
         setProcessingPhase("Preparing your review...");
       } else {
@@ -469,9 +497,11 @@ export default function DashboardChat({
         setAttachedFiles([]);
       }
     } catch (err) {
+      setRetryIn(err?.retryAfter || 0);
       setError(err?.message || "Unable to analyze your input right now.");
     } finally {
       setLoading(false);
+      submitting.current=false;
       setProcessingPhase("");
     }
   }
@@ -742,121 +772,41 @@ export default function DashboardChat({
     }
   }
 
-  async function approveSession(batch, onProgress) {
+  async function approveSession(batch, onProgress, accepted) {
     if (saving.current || loading) return false;
-    const keys = new Set(batch.map(item => item._uiKey));
-    const eligible = proposals.filter(item => keys.has(item._uiKey) && !item.saved && item.selected && !issueFor(item));
+    const eligible = batch.filter(i=>!i.saved && !i.rejected && i.selected && !issueFor(i));
     if (!eligible.length) return false;
-
-    saving.current = true;
+    saving.current=true;
     setLoading(true);
-    setSavedNotice("");
-    setError("");
     setModalError("");
-
-    const total = eligible.length;
-    const succeededKeys = new Set();
-    const failedMap = new Map();
-
+    setError("");
+    const keys=eligible.map(i=>i._uiKey);
     try {
-      let currentProfile = await loadApproved();
-      const before = embedded ? structuredClone(currentProfile) : null;
-      const { conflicts } = detectDataMismatches(eligible, currentProfile);
-      const criticalConflictUids = new Set(
-        conflicts.filter(c => c.severity === "critical").map(c => c.uid)
-      );
-      if (criticalConflictUids.size > 0 && eligible.length === 1) {
-        setMismatchState({ conflicts, pendingList: eligible });
-        return false;
-      }
-
-      let workingProfile = structuredClone(currentProfile);
-      let appliedCount = 0;
-
-      for (let i = 0; i < eligible.length; i += 1) {
-        const item = eligible[i];
-        onProgress?.(i + 1, total);
-        if (criticalConflictUids.has(item._uid)) {
-          failedMap.set(item._uiKey, "Identity conflict — review before approving.");
-          continue;
-        }
+      await review.flush();
+      const result=await review.write({approve:keys,accept:accepted?._uiKey,current:accepted?.oldValue});
+      const byKey = new Map(result.map(i=>[i._uiKey,i]));
+      const savedAt=Date.now();
+      setProposals(previous=>previous.map(i=>{
+        const row=byKey.get(i._uiKey);
+        return row?.saved ? {...row,savedAt} : row || i;
+      }));
+      const saved=result.filter(i=>i.saved).length;
+      onProgress?.(saved,keys.length);
+      if (saved) {
         try {
-          if (item.action === "REORDER") {
-            const records = workingProfile[item.path];
-            const ordered = orderedSkills(records, item.proposedValue);
-            if (!ordered || records.some((record, idx) => canonicalSkill(record) !== canonicalSkill(item.oldValue[idx]))) {
-              failedMap.set(item._uiKey, "Skills changed. Review latest order and retry.");
-              continue;
-            }
-            workingProfile[item.path] = ordered;
-            succeededKeys.add(item._uiKey);
-            appliedCount += 1;
-          } else if (item.action === "DELETE" && !item.recordId && (item.path === "technicalSkills" || item.path === "softSkills")) {
-            const target = String(item.oldValue || item.proposedValue || "").trim().toLowerCase();
-            if (Array.isArray(workingProfile[item.path])) {
-              workingProfile[item.path] = workingProfile[item.path].filter((entry) => {
-                const name = (typeof entry === "string" ? entry : entry?.skillName || entry?.name || "").trim().toLowerCase();
-                return name !== target;
-              });
-            }
-            succeededKeys.add(item._uiKey);
-            appliedCount += 1;
-          } else {
-            const single = createProfileProposals([item], "AI_TEXT", true, workingProfile);
-            if (single.success) {
-              workingProfile = prepareApprovedProfile(workingProfile, [item]);
-              succeededKeys.add(item._uiKey);
-              appliedCount += 1;
-            } else if (single.unchanged) {
-              succeededKeys.add(item._uiKey);
-            } else {
-              failedMap.set(item._uiKey, single.message || "Could not apply this change.");
-            }
-          }
-        } catch (itemErr) {
-          failedMap.set(item._uiKey, itemErr?.message || "Could not apply this change.");
-        }
+          const latest=await loadApproved();
+          onProfileUpdated?.(null,latest);
+        } catch { setModalError("Saved. Refresh to reload your profile."); }
       }
-
-      if (appliedCount > 0) {
-        await commitApprovedProfile(workingProfile);
-        onProfileUpdated?.(before, workingProfile);
-      }
-
-      setProposals(previous => previous.map(item => {
-        if (item.saved) return item;
-        if (succeededKeys.has(item._uiKey)) {
-          return { ...item, saved: true, selected: false, saveError: "" };
-        }
-        if (failedMap.has(item._uiKey)) {
-          return { ...item, saveError: failedMap.get(item._uiKey) };
-        }
-        return item;
-      }));
-
-      if (succeededKeys.size > 0 && failedMap.size === 0) {
-        setSavedNotice("Your Master Profile has been updated successfully.");
-        return true;
-      }
-      if (succeededKeys.size > 0 && failedMap.size > 0) {
-        setModalError(`Saved ${succeededKeys.size} items; ${failedMap.size} need review or retry.`);
-        return true;
-      }
-      if (failedMap.size > 0) {
-        setModalError(`Could not save ${failedMap.size} items. Review errors or click Retry All Failed.`);
-      }
-      return false;
+      if (saved!==keys.length) setModalError("Review the remaining fields before continuing.");
+      return saved===keys.length;
     } catch (err) {
-      const msg = err?.message || "Unable to save approved profile updates.";
-      setModalError(msg);
-      const attempted = new Set(eligible.map(item => item._uiKey));
-      setProposals(previous => previous.map(item => {
-        if (item.saved || !attempted.has(item._uiKey)) return item;
-        return { ...item, saveError: msg };
-      }));
+      const message=err.message || "Could not save your review.";
+      setModalError(message);
+      review.edit(proposals.map(i=>keys.includes(i._uiKey) ? {...i,saveError:message} : i));
       return false;
     } finally {
-      saving.current = false;
+      saving.current=false;
       setLoading(false);
     }
   }
@@ -1053,13 +1003,13 @@ export default function DashboardChat({
 
       {error && (
         <div className="auth-message is-error" role="alert">
-          {error}
+          {error} {retryIn>0 && `Retry in ${retryIn}s`}
         </div>
       )}
 
-      {!modalOpen && !embedded && !reviewing && proposals.some(item => item._uiKey) && (
+      {!modalOpen && !embedded && !reviewing && !pendingReview && proposals.some(item => item.saved) && (
         <button type="button" className={s.line} onClick={() => setModalOpen(true)}>
-          {pendingReview ? "Resume review" : "View approval summary"}
+          View approval summary
         </button>
       )}
       {savedNotice && !modalOpen && (
@@ -1214,7 +1164,7 @@ export default function DashboardChat({
                   className={s.extractBtn}
                   title="Extract &amp; Review"
                   aria-label="Extract &amp; Review"
-                  disabled={loading || overLimit || (!input.trim() && attachedFiles.length === 0)}
+                  disabled={!review.ready || retryIn>0 || improving || loading || overLimit || (!input.trim() && attachedFiles.length === 0)}
                 >
                   {loading ? (
                     <LoaderCircle size={20} strokeWidth={2.4} className={s.spin} />
@@ -1251,6 +1201,8 @@ export default function DashboardChat({
               <Link href="/candidate/profile?mode=manual" className={s.entryPill}>
                 <PenLine size={14} strokeWidth={2} /> Enter Manually
               </Link>
+              {pendingReview && review.count>0 && <button type="button" className={s.entryPill}
+                onClick={()=>setModalOpen(true)}>Remaining Approvals ({review.count})</button>}
             </div>
 
             <div className={s.composerRightGroup}>
@@ -1272,7 +1224,7 @@ export default function DashboardChat({
                 data-composer-btn="true"
                 className={s.improveTextBtn}
                 onClick={handleImproveText}
-                disabled={improving || loading || overLimit || !input.trim()}
+                disabled={retryIn>0 || improving || loading || overLimit || !input.trim()}
                 title={
                   overLimit
                     ? `Trim ${(words - MAX_WORDS).toLocaleString()} words to improve`
@@ -1301,8 +1253,8 @@ export default function DashboardChat({
 
           {improveError && (
             <div className="auth-message is-error" role="alert" style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <span>{improveError}</span>
-              <button type="button" data-composer-btn="true" className={s.entryPill} onClick={handleImproveText} disabled={improving}>
+              <span>{improveError} {retryIn>0 && `Retry in ${retryIn}s`}</span>
+              <button type="button" data-composer-btn="true" className={s.entryPill} onClick={handleImproveText} disabled={improving || retryIn>0}>
                 Retry
               </button>
             </div>
@@ -1384,7 +1336,8 @@ export default function DashboardChat({
           proposals={proposals}
           saving={loading}
           error={modalError}
-          setItems={setProposals}
+          setItems={(update,typing)=>review.edit(update(proposals),typing)}
+          flush={review.flush}
           onApprove={approveSession}
           loadApproved={loadStored}
           onCancel={handleModalCancel}

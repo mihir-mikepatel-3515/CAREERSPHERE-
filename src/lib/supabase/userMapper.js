@@ -6,6 +6,8 @@
  * the protected public.profiles table—never from client-editable user_metadata.
  */
 
+import {googleAvatar} from "../accountAvatar.mjs";
+
 export function resolveSupabaseRole(supabaseUser, profileRow = null) {
   if (!supabaseUser?.app_metadata?.demo_email && supabaseUser?.app_metadata?.role === "admin") {
     return "admin";
@@ -23,6 +25,7 @@ export function mapSupabaseUser(supabaseUser, profileRow = null) {
 
   return {
     id: String(supabaseUser.id),
+    accountPhoto:googleAvatar(supabaseUser),
     name: String(
       profileRow?.full_name ||
         meta.full_name ||

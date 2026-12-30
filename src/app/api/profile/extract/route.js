@@ -1,3 +1,4 @@
+import { normalizeEducation } from "@/lib/approvalSession.mjs";
 import { checkSources } from "@/lib/server/ai/validatedOutput.mjs";
 import { normalizeProposal, personalPaths } from "@/lib/approvalFields.mjs";
 
@@ -203,7 +204,7 @@ function cleanProposal(proposal) {
     return null;
   }
 
-  proposal = normalizeProposal(proposal);
+  proposal = normalizeEducation(normalizeProposal(proposal));
   const allowedActions = new Set([
     "ADD",
     "UPDATE",
@@ -405,55 +406,8 @@ async function analyzeCareerParts(userParts, options) {
 }
 
 async function analyzeCareerText(description, options) {
-  const words = countWords(description);
-  if (words <= 1400) {
-    return analyzeCareerParts(
-      [{ text: `Extract career profile suggestions from this text:\n\n${description}` }],
-      options
-    );
-  }
-
-  // Split long inputs on paragraph boundaries so large CVs/paragraphs don't truncate mid-JSON.
-  const paragraphs = description.split(/\n{2,}/).filter((p) => p.trim());
-  const chunks = [];
-  let current = [];
-  let currentWords = 0;
-  for (const para of paragraphs) {
-    const pw = countWords(para);
-    if (current.length > 0 && currentWords + pw > 1100) {
-      chunks.push(current.join("\n\n"));
-      current = [para];
-      currentWords = pw;
-    } else {
-      current.push(para);
-      currentWords += pw;
-    }
-  }
-  if (current.length > 0) chunks.push(current.join("\n\n"));
-
-  const merged = [];
-  const seen = new Set();
-  let lastMeta = { provider: options.provider || "", model: options.model || "", fallbackUsed: false, requestedProvider: options.provider || "", fallbackReason: "" };
-
-  for (const chunk of chunks) {
-    const res = await analyzeCareerParts(
-      [{ text: `Extract career profile suggestions from this text:\n\n${chunk}` }],
-      options
-    );
-    lastMeta = res;
-    for (const p of res.proposals) {
-      const sig = `${p.path}:${typeof p.proposedValue === "object" ? JSON.stringify(p.proposedValue) : String(p.proposedValue || "").trim().toLowerCase()}`;
-      if (!seen.has(sig)) {
-        seen.add(sig);
-        merged.push(p);
-      }
-    }
-  }
-
-  return {
-    ...lastMeta,
-    proposals: merged.slice(0, MAX_PROPOSALS),
-  };
+  // The router owns chunking, deduplication and the single repair budget.
+  return analyzeCareerParts([{text: `Extract career profile suggestions from this text:\n\n${description}`}],options);
 }
 
 async function analyzeCareerPdf(buffer, options) {
@@ -856,6 +810,7 @@ export async function POST(request) {
           : "Unable to analyze your career information.",
     },
     {
+      headers: error.retryAfter ? {"Retry-After":String(error.retryAfter)} : {},
       status:
         error instanceof CareerSphereError || error instanceof AIServiceError
           ? error.status

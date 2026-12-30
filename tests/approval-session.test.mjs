@@ -43,3 +43,39 @@ test("both document types retain approved contact fields",async()=>{
   for(const cv of [false,true])
     assert.deepEqual(documentProfile({personalInfo},cv).personalInfo,personalInfo);
 });
+
+import { normalizeEducation, educationIssue, identityChange } from "../src/lib/approvalSession.mjs";
+import { retrySeconds } from "../src/lib/aiRetry.mjs";
+import { fetchProviderJson } from "../src/lib/server/ai/providerUtils.js";
+
+test("education preserves precision, normalizes aliases and revalidates dates",()=>{
+  const row = normalizeEducation({path:"education",action:"NEEDS_CLARIFICATION",proposedValue:{
+    degreeName:"MBA",institutionName:"College",duration:"2018–2021"
+  }});
+  assert.equal(row.action,"ADD");
+  assert.deepEqual(row.proposedValue,{degree:"MBA",institution:"College",startDate:"2018",endDate:"2021"});
+  const check = patch=>educationIssue({...row.proposedValue,...patch});
+  assert.equal(check({startDate:"08/2021"}),"");
+  assert.equal(check({startDate:"2020-02-29",endDate:"Present"}),"");
+  assert.match(check({endDate:"2021-02-29"}),/Invalid end/);
+  assert.match(check({institution:" "}),/institution/);
+  assert.match(check({startDate:"2022"}),/earlier/);
+  assert.equal(normalizeEducation({...row,action:"NEEDS_CLARIFICATION",question:"Please confirm the exact name or title from your source before saving."}).action,"NEEDS_CLARIFICATION");
+});
+
+test("identity corrections require explicit resolution, never bulk retry",()=>{
+  const row={path:"personalInfo.email",selected:true,oldValue:"a@work.test",proposedValue:"b@work.test",saveError:"conflict"};
+  assert.ok(identityChange(row));
+  assert.equal(groupSession([row],()=>false).Failed.length,0);
+  assert.equal(identityChange({...row,rejected:true}),false);
+});
+
+test("provider throttling, hard quota and credentials have distinct outcomes",async t=>{
+  assert.equal(retrySeconds("Thu, 01 Jan 1970 00:00:12 GMT",1000),11);
+  for(const [status,message,code] of [[429,"busy","rate_limit"],[429,"insufficient_quota","billing"],[401,"invalid","authentication"]]){
+    const response = Response.json({error:{message}},{status,headers:{"Retry-After":"12"}});
+    t.mock.method(globalThis,"fetch",async()=>response);
+    await assert.rejects(fetchProviderJson("QA","https://example.invalid",{}),e=>e.code===code&&e.retryAfter===12);
+    t.mock.restoreAll();
+  }
+});

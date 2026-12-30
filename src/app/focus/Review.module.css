@@ -1,0 +1,19 @@
+.header {
+  position: sticky;
+  top: 0;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--bg-surface);
+}
+.header h2 { flex: 1 1 180px; }
+.card { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .3s ease, opacity .3s ease, margin .3s ease; }
+.card > div { min-height: 0; }
+.card[data-leaving] { grid-template-rows: 0fr; opacity: 0; margin-bottom: -10px; }
+.card[data-leaving] > div { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+}
+@media (max-width: 560px) {
+  .header h2 { order: 3; flex-basis: 100%; }
+}

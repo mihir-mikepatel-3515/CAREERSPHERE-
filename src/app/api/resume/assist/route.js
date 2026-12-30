@@ -338,7 +338,7 @@ export async function POST(request) {
             ? error.message
             : "The AI writing service is unavailable. Please try again shortly.",
       },
-      { status: error instanceof AIServiceError ? error.status : 503 }
+      { status: error instanceof AIServiceError ? error.status : 503, headers:error.retryAfter ? {"Retry-After":String(error.retryAfter)} : {} }
     );
   }
 }

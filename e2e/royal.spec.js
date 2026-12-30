@@ -37,8 +37,11 @@ test("dashboard order, live review validation and persistent edits",async({page,
  expect(order.every((n,i)=>n>=0&&(!i||n>order[i-1]))).toBe(true);
  await expect(main.getByText("Check Missing Info",{exact:true})).toHaveCount(0);
  await expect(main.getByRole("navigation",{name:"Member resources"}).getByRole("link")).toHaveCount(6);
- await page.screenshot({path:"qa/royal/dashboard-ready.png"});
+ await page.screenshot({path:test.info().outputPath("dashboard-ready.png")});
  const input=page.getByLabel("Career information");
+ await page.route("**/api/profile/extract",route=>route.continue({
+   postData:JSON.stringify({...route.request().postDataJSON(),provider:"rules"})
+ }));
  await input.fill("Professional headline: Software Engineer\nSkills: Python, JavaScript, SQL\nI work as a Software Engineer at Example Labs since 2022.\nI earned a BSc from Example University in 2021.");
  await page.getByRole("button",{name:"Extract & Review"}).click();
  const dialog=page.getByRole("dialog",{name:/Review & Approve/});
@@ -55,10 +58,11 @@ test("dashboard order, live review validation and persistent edits",async({page,
    await field.press("Tab");
    await expect(field).not.toBeFocused();
  }
- await page.screenshot({path:"qa/royal/review.png"});
+ await page.screenshot({path:test.info().outputPath("review.png")});
  const submit=dialog.getByRole("button",{name:/^Approve All \(/});
  await submit.evaluate(b=>{b.click();b.click()});
- await expect(dialog).toHaveCount(0,{timeout:15000});
+ await expect(dialog.getByText(/saved · 0 remaining/).first()).toBeVisible({timeout:15000});
+ await expect(dialog.locator("article")).toHaveCount(0,{timeout:10000});
  await page.reload();
  await expect(page.getByText("Check Missing Info",{exact:true}).first()).toBeVisible({timeout:15000});
  const data=await (await api.get("/api/user-data")).json();

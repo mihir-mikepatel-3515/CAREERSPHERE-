@@ -77,10 +77,9 @@ export function enforceAIRateLimit(userId) {
   );
 
   if (recent.length >= limit) {
-    throw new AIServiceError(
-      "You have reached the AI request limit. Please wait a minute and try again.",
-      { code: "rate_limit", status: 429 }
-    );
+    const error = new AIServiceError("CareerSphere's per-minute AI request limit was reached.", {code:"rate_limit",status:429});
+    error.retryAfter = Math.max(1, Math.ceil((recent[0]+WINDOW_MS-now)/1000));
+    throw error;
   }
 
   recent.push(now);

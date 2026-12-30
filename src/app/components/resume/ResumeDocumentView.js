@@ -132,7 +132,7 @@ export default function ResumeDocumentView({
     template,
     profile,
     customization,
-    resolvedPhoto: storedPhotoUrl,
+    resolvedPhoto: customization.photoData || storedPhotoUrl,
   });
 
   const resolvedMeta = getResumeTemplateMeta(doc.templateId);

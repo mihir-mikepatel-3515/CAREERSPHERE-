@@ -1,3 +1,4 @@
+import {detectImageMime,extractOwnedPhotoPath,fetchAccountImage} from "@/lib/server/profileImage";
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getRequestSessionUser } from "@/lib/server/authStore";
@@ -12,15 +13,6 @@ const ALLOWED_MIME = new Map([
   ["image/webp", "webp"],
 ]);
 
-function extractOwnedObjectPath(urlOrPath, userId) {
-  const raw = String(urlOrPath || "").trim();
-  if (!raw) return "";
-  const marker = `/storage/v1/object/public/${BUCKET}/`;
-  const idx = raw.indexOf(marker);
-  const path = idx >= 0 ? decodeURIComponent(raw.slice(idx + marker.length).split("?")[0]) : raw;
-  return path.startsWith(`${userId}/`) && !path.includes("..") ? path : "";
-}
-
 async function ensureBucket(admin) {
   const { data: existing } = await admin.storage.getBucket(BUCKET);
   if (existing) return;
@@ -31,13 +23,52 @@ async function ensureBucket(admin) {
   });
 }
 
+export async function GET(request) {
+  const user = await getRequestSessionUser(request);
+  if (!user) {
+    return NextResponse.json({ success: false, message: "Please sign in." }, { status: 401 });
+  }
+  if (new URL(request.url).searchParams.get("account")==="google") {
+    const photo=await fetchAccountImage(user.accountPhoto);
+    if (!photo) return NextResponse.json({message:"Google photo unavailable."},{status:404});
+    return new Response(photo,{headers:{"Content-Type":detectImageMime(photo),"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+  }
+  const ref = new URL(request.url).searchParams.get("ref") || "";
+  const objectPath = extractOwnedPhotoPath(ref, user.id);
+  if (!objectPath) {
+    return NextResponse.json({ success: false, message: "Photo not found." }, { status: 404 });
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.storage.from(BUCKET).download(objectPath);
+  if (error || !data) {
+    return NextResponse.json({ success: false, message: "Photo not found." }, { status: 404 });
+  }
+  const buffer = Buffer.from(await data.arrayBuffer());
+  const mime = detectImageMime(buffer) || "image/jpeg";
+  return new Response(buffer, {
+    headers: {
+      "Content-Type": mime,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 export async function POST(request) {
   const user = await getRequestSessionUser(request);
-  const rateLimited = await enforceRateLimit(request, "profile-photo-upload", { userId: user?.id, limit: 20, windowSeconds: 600 });
+  const rateLimited = await enforceRateLimit(request, "profile-photo-upload", {
+    userId: user?.id,
+    limit: 20,
+    windowSeconds: 600,
+  });
   if (rateLimited) return rateLimited;
 
   if (!user) {
-    return NextResponse.json({ success: false, message: "Please sign in to upload a profile photo." }, { status: 401 });
+    return NextResponse.json(
+      { success: false, message: "Please sign in to upload a profile photo." },
+      { status: 401 }
+    );
   }
 
   let formData;
@@ -52,26 +83,32 @@ export async function POST(request) {
     return NextResponse.json({ success: false, message: "Please select an image file." }, { status: 400 });
   }
 
-  const ext = ALLOWED_MIME.get(String(file.type || "").toLowerCase());
-  if (!ext) {
-    return NextResponse.json({ success: false, message: "Please upload a JPG, JPEG, PNG, or WebP image." }, { status: 415 });
-  }
-
   if (file.size <= 0) {
     return NextResponse.json({ success: false, message: "The selected photo is empty." }, { status: 400 });
   }
 
   if (file.size > MAX_PHOTO_SIZE) {
-    return NextResponse.json({ success: false, message: "Photo size must be 2 MB or less." }, { status: 413 });
+    return NextResponse.json({ success: false, message: "Stored photo size must be 2 MB or less." }, { status: 413 });
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  // Validate actual image magic bytes, not just filename or client-supplied MIME type.
+  const verifiedMime = detectImageMime(buffer);
+  const ext = verifiedMime ? ALLOWED_MIME.get(verifiedMime) : null;
+  if (!verifiedMime || !ext) {
+    return NextResponse.json(
+      { success: false, message: "Please upload a valid JPG, JPEG, PNG, or WebP image." },
+      { status: 415 }
+    );
   }
 
   const admin = createSupabaseAdminClient();
   await ensureBucket(admin);
 
+  // Versioned object path prevents stale cached images after replacement.
   const objectPath = `${user.id}/${randomUUID()}.${ext}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
   const { error: uploadError } = await admin.storage.from(BUCKET).upload(objectPath, buffer, {
-    contentType: file.type,
+    contentType: verifiedMime,
     upsert: false,
   });
 
@@ -79,7 +116,8 @@ export async function POST(request) {
     return NextResponse.json({ success: false, message: "Unable to upload profile photo." }, { status: 500 });
   }
 
-  const previousPath = extractOwnedObjectPath(formData.get("previousUrl"), user.id);
+  // Delete previous owned photo only after the new upload succeeds.
+  const previousPath = extractOwnedPhotoPath(formData.get("previousUrl"), user.id);
   if (previousPath && previousPath !== objectPath) {
     await admin.storage.from(BUCKET).remove([previousPath]).catch(() => {});
   }
@@ -91,11 +129,14 @@ export async function POST(request) {
 export async function DELETE(request) {
   const user = await getRequestSessionUser(request);
   if (!user) {
-    return NextResponse.json({ success: false, message: "Please sign in to remove a profile photo." }, { status: 401 });
+    return NextResponse.json(
+      { success: false, message: "Please sign in to remove a profile photo." },
+      { status: 401 }
+    );
   }
 
   const body = await request.json().catch(() => ({}));
-  const objectPath = extractOwnedObjectPath(body?.url, user.id);
+  const objectPath = extractOwnedPhotoPath(body?.url, user.id);
   if (!objectPath) {
     return NextResponse.json({ success: true });
   }

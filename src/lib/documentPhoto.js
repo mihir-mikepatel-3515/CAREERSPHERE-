@@ -24,12 +24,17 @@ export function documentPhoto(ref) {
   }
 }
 
+export function accountPhoto(profile) {
+  const info=profile?.personalInfo || {};
+  return documentPhoto(info.profilePhoto || info.profilePhotoUrl || info.photoUrl || getCurrentMember()?.accountPhoto);
+}
+
 export function resumePhoto(doc, profile) {
   const settings = doc.customization || {};
   if (settings.showPhoto === false || !getResumeTemplateMeta(doc.selectedTemplate).supportsPhoto) return "";
   return documentPhoto(settings.photoSource === "custom"
     ? doc.snapshot?.personalInfo?.profilePhoto
-    : profile?.personalInfo?.profilePhoto);
+    : accountPhoto(profile));
 }
 
 // Refresh only the linked image, leaving document-specific text and edits intact.

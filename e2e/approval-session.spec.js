@@ -59,9 +59,9 @@ test("personal approval, partial retry and persisted builder handoff", async ({p
   await row(/Country/).getByRole("checkbox").uncheck();
   await expect(button("Approve All (2)")).toBeVisible({timeout:25000});
   let fail=true;
-  await page.route("**/api/user-data",route=>{
+  await page.route("**/api/profile/review",route=>{
     const req=route.request();
-    if(fail && req.method()==="PUT" && req.postDataJSON().key===key){
+    if(fail && req.method()==="POST" && req.postDataJSON().approve){
       fail=false;
       return route.abort("internetdisconnected");
     }
@@ -108,7 +108,7 @@ test("personal approval, partial retry and persisted builder handoff", async ({p
   await expect(d.getByText(/65% complete/)).toBeVisible({timeout:20000});
   await button("Go Back to Review").click();
   await button("Approve All (2)").click();
-  await expect(d.getByText(/2 saved · 0 remaining/)).toBeVisible({timeout:30000});
+  await expect(d.getByText("2 saved · 0 remaining",{exact:true})).toBeVisible({timeout:30000});
   expect((await read()).personalInfo.state).toBe("Gujarat");
   expect(await d.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
   await button(/Continue to Resume/).click();

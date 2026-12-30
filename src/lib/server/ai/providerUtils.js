@@ -1,3 +1,4 @@
+import { retrySeconds } from "../../aiRetry.mjs";
 import { AIServiceError, providerHttpError, diagnosticMessage } from "./aiErrors.js";
 
 export async function fetchProviderJson(providerName, url, options) {
@@ -24,7 +25,10 @@ export async function fetchProviderJson(providerName, url, options) {
 
   const result = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = providerHttpError(providerName, response.status);
+    const exhausted = response.status===429 && /insufficient_quota|quota_exhausted|perday|daily (limit|quota)|billing hard limit|limit: 0\b/i.test(JSON.stringify(result));
+    const error = providerHttpError(providerName, exhausted ? 402 : response.status);
+    const delay = Array.isArray(result?.error?.details) && result.error.details.find(d=>d?.retryDelay)?.retryDelay;
+    error.retryAfter = retrySeconds(response.headers.get("retry-after") || delay);
     error.providerStatus = response.status;
     const credentials = Object.values(options.headers || {}).map(v => String(v).replace(/^Bearer /i, ""));
     error.diagnostic = diagnosticMessage(response.status, result, credentials);

@@ -50,6 +50,9 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   await expect(page.getByText(/Share career details/)).toHaveCount(0);
   const missing = page.getByText("Check Missing Info", { exact: true });
   await expect(missing).toHaveCount(0);
+  await page.route("**/api/profile/extract",route=>route.continue({
+    postData:JSON.stringify({...route.request().postDataJSON(),provider:"rules"})
+  }));
   await input.fill("Professional headline: Software Engineer\nSkills: Python, JavaScript, SQL\nI work as a Software Engineer at Example Labs since 2022.");
   await page.getByRole("button", { name: "Extract & Review", exact: true }).click();
   const approval=page.getByRole("dialog",{name:/Review & Approve/});
@@ -58,8 +61,8 @@ test("local review, saved resume and CV, private PDF downloads", async ({ page, 
   const approve = approval.getByRole("button", { name: /^Approve All \(/ });
   let saves = 0;
   page.on("request", request => {
-    if (request.method() === "PUT" && request.url() === baseURL + "/api/user-data" &&
-        request.postDataJSON().key === profileKey) saves++;
+    if (request.method() === "POST" && request.url() === baseURL + "/api/profile/review" &&
+        request.postDataJSON().approve) saves++;
   });
   await approve.evaluate(button => { button.click(); button.click(); });
   await expect(page.getByText(/Your Master Profile has been updated successfully/).first()).toBeVisible({ timeout: 45000 });

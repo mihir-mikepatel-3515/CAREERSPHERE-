@@ -1,7 +1,7 @@
 "use client";
 
 import { documentPhoto } from "./documentPhoto";
-import { getProfilePhoto } from "./profilePhotoStorage";
+import { getProfilePhotoBlob } from "./profilePhotoStorage";
 import { getPortfolioTemplateMeta } from "@/data/portfolioTemplates";
 
 function escapeHtml(value) {
@@ -29,17 +29,13 @@ export async function resolveEmbeddedPhoto(photoRef) {
   if (!photoRef) return "";
   if (photoRef.startsWith("data:image/")) return photoRef;
   try {
-    let targetUrl = photoRef;
-    let objectUrl = "";
-    if (photoRef.startsWith("idb:")) {
-      objectUrl = (await getProfilePhoto(photoRef)) || "";
-      targetUrl = objectUrl;
+    let blob;
+    if (photoRef.startsWith("idb:")) blob=await getProfilePhotoBlob(photoRef);
+    else {
+      const response=await fetch(photoRef);
+      if (response.ok) blob=await response.blob();
     }
-    if (!targetUrl) return "";
-    const response = await fetch(targetUrl);
-    if (!response.ok) return "";
-    const blob = await response.blob();
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    if (!blob) return "";
     return await new Promise((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : "");

@@ -1,4 +1,5 @@
 import { REQUIRED_RECORD_FIELDS } from "@/lib/profileManager";
+import { educationIssue } from "@/lib/approvalSession.mjs";
 import s from "./Focus.module.css";
 
 const actions = { ADD: "Add", UPDATE: "Update", REPLACE: "Replace", DELETE: "Remove", MERGE: "Merge", REORDER: "Reorder", NEEDS_CLARIFICATION: "Needs review" };
@@ -60,6 +61,10 @@ export function issueFor(item) {
   const section = item.path?.split(".")[0] || item.section;
   if (item.action === "DELETE" || item.action === "REORDER") return "";
   const value = item.proposedValue;
+  if (section==="education") {
+    const issue = educationIssue(value);
+    if (issue || item.action!=="NEEDS_CLARIFICATION") return issue;
+  }
   const required = REQUIRED_RECORD_FIELDS[section] || [];
   if (required.length && value && typeof value === "object" && !Array.isArray(value)) {
     const missing = required.filter((key) => !present(value[key]));

@@ -51,3 +51,12 @@ test("reject unsupported job claims, injected fields and unchanged drafts",()=>{
     {edits:[{...plan.edits[0],text:"Created 100 SQL reports."},plan.edits[1]]},
   ])assert.throws(()=>applyCvPlan(evidence,job,{...plan,...patch}));
 });
+
+test("a borrowed tool is replaced with intact ranked evidence from the same record",async()=>{
+  const {supportedPassage}=await import("../src/lib/server/ai/jobCv.mjs");
+  const source="Developed checkout software. Documented workflows and tracked issues.";
+  const ranked=["tracked issues.","Developed checkout software."];
+  const output=supportedPassage(source,ranked,"Maintained Oracle databases.",job);
+  assert.equal(output,"Documented workflows and tracked issues. Developed checkout software.");
+  assert.doesNotMatch(output,/Oracle/);
+});

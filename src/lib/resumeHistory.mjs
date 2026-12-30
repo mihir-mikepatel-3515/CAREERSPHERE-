@@ -18,3 +18,12 @@ export function restoreVersion(doc, version) {
   const {snapshot,customization,selectedTemplate,generation,kind,title} = version;
   return {...doc,snapshot,customization,selectedTemplate,generation,kind,title};
 }
+
+export function publicResumeCopy(resume) {
+  const copy = {...resume};
+  delete copy.history;
+  delete copy.generation;
+  delete copy.jobTarget;
+  delete copy.targetText;
+  return copy;
+}

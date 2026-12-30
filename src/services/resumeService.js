@@ -1,5 +1,6 @@
 "use client";
 
+import { publicResumeCopy } from "@/lib/resumeHistory.mjs";
 import { getCurrentMember } from "@/lib/memberAuth";
 
 const LEGACY_BUILDER_PREFIX = "careersphere-resume-builder-";
@@ -226,7 +227,7 @@ export function publishPublicResume({ resume, profile }) {
 
     registry[slug] = {
       slug,
-      resume,
+      resume: publicResumeCopy(resume),
       profile,
       publishedAt: new Date().toISOString(),
     };

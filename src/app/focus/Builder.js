@@ -615,7 +615,7 @@ function Editor({ kind, params }) {
     {doc.generation.evidence && <details><summary>Review original sources</summary>
       <p>Summary sources · {doc.generation.evidence.summary.join(" · ")}</p>
       {doc.generation.evidence.edits.map(item=><div key={item.key}>
-        <p><strong>Approved</strong> {item.original}</p><p><strong>Generated</strong> {item.rewrite}</p>
+        <p><strong>Approved</strong> {item.original}</p><p><strong>{item.selected ? "Selected from approved text" : "Generated"}</strong> {item.rewrite}</p>
       </div>)}
     </details>}
     <Link href="/candidate/jobs">Back to Job Finder</Link>

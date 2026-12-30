@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {checkSources,parseProposals,validatedOutput} from "../src/lib/server/ai/validatedOutput.mjs";
-import {checkpoint,restoreVersion} from "../src/lib/resumeHistory.mjs";
+import {checkpoint,restoreVersion,publicResumeCopy} from "../src/lib/resumeHistory.mjs";
 import {buildResumeDocxBytes} from "../src/lib/exportDocx.mjs";
 import {publicIdentity} from "../src/lib/portfolioIdentity.mjs";
 import {publicListingUrl} from "../src/lib/jobs/external-links.mjs";
@@ -46,4 +46,10 @@ test("job links, reminders and associated documents stay scoped",()=>{
  assert.equal(linkedResume(item,[{id:"r",jobTarget:{jobId:"b"}}]),undefined);
  assert.equal(nextAction(item,Date.UTC(2020,0,10)),"Consider following up");
  assert.equal(nextAction({...item,status:"Rejected"}),"");
+});
+
+test("public resume excludes recovery history, evidence and job targeting",()=>{
+  const doc={id:"1",snapshot:{name:"Approved"},history:[{snapshot:"private"}],generation:{evidence:"private"},jobTarget:"private",targetText:"private"};
+  assert.deepEqual(publicResumeCopy(doc),{id:"1",snapshot:doc.snapshot});
+  assert.equal(doc.history.length,1);
 });

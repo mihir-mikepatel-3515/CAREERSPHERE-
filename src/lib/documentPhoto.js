@@ -1,5 +1,6 @@
 "use client";
 
+import { ownedPhotoPath, photoEndpoint } from "./profilePhotoReference.mjs";
 import { getCurrentMember } from "./memberAuth";
 import { getResumeTemplateMeta } from "@/data/resumeTemplates";
 
@@ -10,18 +11,10 @@ export function documentPhoto(ref) {
   const owner = getCurrentMember()?.id;
   if (!owner) return "";
   if (ref.startsWith("idb:")) return ref;
-  try {
-    const url = new URL(ref);
-    if (url.protocol === "https:" && /^(lh\d+\.googleusercontent\.com|avatars\.githubusercontent\.com)$/.test(url.hostname)) return url.href;
-    const base = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL);
-    if (url.origin !== base.origin) return "";
-    const path = url.pathname.match(/^\/storage\/v1\/object\/(public|sign)\/profile-photos\/([^/]+)\/([\w.-]+)$/);
-    if (!path || path[2] !== owner) return "";
-    // The upload API uses the public profile-photos bucket. Drop stale signed query strings.
-    return base.origin + "/storage/v1/object/public/profile-photos/" + owner + "/" + path[3];
-  } catch {
-    return "";
-  }
+  const path = ownedPhotoPath(ref, owner, process.env.NEXT_PUBLIC_SUPABASE_URL);
+  if (path) return photoEndpoint(path);
+  const url = URL.parse(ref);
+  return url?.protocol === "https:" && /^(lh\d+\.googleusercontent\.com|avatars\.githubusercontent\.com)$/.test(url.hostname) ? url.href : "";
 }
 
 export function accountPhoto(profile) {

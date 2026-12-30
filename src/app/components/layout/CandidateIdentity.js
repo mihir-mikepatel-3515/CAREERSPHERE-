@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { documentPhoto } from "@/lib/documentPhoto";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
 
 function initials(name) {
@@ -30,7 +31,7 @@ function Avatar({ photo, name }) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [photo]);
-  const src = photo.startsWith("idb:") ? blobUrl : photo;
+  const src = photo.startsWith("idb:") ? blobUrl : documentPhoto(photo);
   return (
     <span className="cs-avatar" aria-hidden="true">
       {src && !failed ? (

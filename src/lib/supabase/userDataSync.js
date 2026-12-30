@@ -28,6 +28,7 @@ const pendingWrites = new Map();
 const latestResumeWrite = new Map();
 const inFlightHydrations = new Map();
 const inFlightLatestProfile = new Map();
+const profileRevisions = new Map();
 let nativeSetItem;
 let nativeRemoveItem;
 
@@ -75,16 +76,34 @@ function removeOutboxEntry(userId, entry) {
   );
 }
 
-async function sendEntry(userId, entry) {
+async function sendEntry(userId, entry, { advanceQueue = true } = {}) {
   if (activeUserId !== userId) return false;
   const response = await fetch("/api/user-data", {
     method: entry.deleted ? "DELETE" : "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(
-      entry.deleted ? { key: entry.key } : { key: entry.key, value: entry.value }
+      entry.deleted ? { key: entry.key } : {
+        key: entry.key, value: entry.value,
+        ...(Object.hasOwn(entry, "expectedRevision") ? { expectedRevision: entry.expectedRevision } : {}),
+      }
     ),
   });
-  if (!response.ok) return false;
+  if (!response.ok) {
+    if (response.status === 409 && Object.hasOwn(entry, "expectedRevision")) {
+      window.dispatchEvent(new Event("careersphere-profile-conflict"));
+    }
+    return false;
+  }
+  if (Object.hasOwn(entry, "expectedRevision")) {
+    const { revision } = await response.json().catch(() => ({}));
+    if (typeof revision === "string") {
+      profileRevisions.set(entry.key, revision);
+      const queued = readOutbox(userId).find(item => item.key === entry.key);
+      if (advanceQueue && queued && queued.expectedRevision === entry.expectedRevision && JSON.stringify(queued) !== JSON.stringify(entry)) {
+        updateOutbox(userId, { ...queued, expectedRevision: revision });
+      }
+    }
+  }
   removeOutboxEntry(userId, entry);
   return true;
 }
@@ -103,6 +122,16 @@ function serializeWrite(entry, write) {
 }
 
 function enqueueEntry(userId, entry) {
+  if (!entry.deleted && entry.key === "careersphere-profile-" + userId) {
+    const previous = readOutbox(userId).find(item => item.key === entry.key);
+    const expectedRevision = previous && Object.hasOwn(previous, "expectedRevision")
+      ? previous.expectedRevision : profileRevisions.get(entry.key) ?? null;
+    updateOutbox(userId, { ...entry, expectedRevision });
+    return serializeWrite(entry, () => {
+      const pending = readOutbox(userId).find(item => item.key === entry.key);
+      return pending ? sendEntry(userId, pending) : true;
+    });
+  }
   updateOutbox(userId, entry);
   if (!entry.deleted && pendingWrites.has(entry.key) && entry.key === "careersphere-resumes-" + userId) {
     // Persist to the local outbox immediately and coalesce typing bursts before network writes.
@@ -176,6 +205,10 @@ async function flushOutbox(userId) {
     if (pendingWrites.has(entry.key)) continue;
     const synced = await serializeWrite(entry, () => {
       const current = readOutbox(userId).find(item => item.key === entry.key);
+      if (current?.key === "careersphere-profile-" + userId && !current.deleted && !Object.hasOwn(current, "expectedRevision")) {
+        window.dispatchEvent(new Event("careersphere-profile-conflict"));
+        return false;
+      }
       return current ? sendEntry(userId, current) : true;
     });
     if (!synced) break;
@@ -202,6 +235,8 @@ export async function hydrateSupabaseUserData(userId) {
     if (activeUserId !== normalizedId) return { success: false };
     hydratedUserId = activeUserId;
 
+    const profileKey = "careersphere-profile-" + normalizedId;
+    profileRevisions.set(profileKey, (result.rows || []).find(row => row.data_key === profileKey)?.updated_at ?? null);
     applyingCloudData = true;
     try {
       for (const row of result.rows || []) {
@@ -240,6 +275,7 @@ export async function hydrateSupabaseUserData(userId) {
 export function deactivateSupabaseUserData() {
   activeUserId = "";
   hydratedUserId = "";
+  profileRevisions.clear();
 }
 
 // Approvals must be acknowledged before the profile or review UI changes.
@@ -252,7 +288,9 @@ export async function commitProfile(key, value) {
   // Failed approvals stay in review. Never retry them silently on reconnect.
   const saved = await serializeWrite(entry, async () => {
     const previous = readOutbox(userId).find(item => item.key === key);
-    if (!await sendEntry(userId, entry) || userId !== activeUserId) return false;
+    const expectedRevision = previous && Object.hasOwn(previous, "expectedRevision")
+      ? previous.expectedRevision : profileRevisions.get(key) ?? null;
+    if (!await sendEntry(userId, { ...entry, expectedRevision }, { advanceQueue: false }) || userId !== activeUserId) return false;
     if (previous) removeOutboxEntry(userId, previous);
     if (!readOutbox(userId).some(item => item.key === key)) {
       nativeSetItem.call(window.localStorage, key, JSON.stringify(value));
@@ -316,9 +354,11 @@ export async function latestProfileState(userId, onStored) {
       err.code = "SESSION_CHANGED";
       throw err;
     }
-    const profile = rows.find(row => row.data_key === key)?.data;
-    if (profile && !pendingWrites.has(key) && !readOutbox(normalizedId).some(item => item.key === key)) {
-      nativeSetItem.call(window.localStorage, key, JSON.stringify(profile));
+    const row = rows.find(row => row.data_key === key);
+    const profile = row?.data;
+    if (!pendingWrites.has(key) && !readOutbox(normalizedId).some(item => item.key === key)) {
+      profileRevisions.set(key, row?.updated_at ?? null);
+      if (profile) nativeSetItem.call(window.localStorage, key, JSON.stringify(profile));
     }
     return {
       profile,

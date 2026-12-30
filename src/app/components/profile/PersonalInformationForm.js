@@ -18,8 +18,9 @@ import {
 import {
   saveProfilePhoto,
   getProfilePhoto,
-  deleteProfilePhoto,
 } from "@/lib/profilePhotoStorage";
+
+import { documentPhoto } from "@/lib/documentPhoto";
 
 function getInitials(name) {
   const words = String(name || "").replace(/\([^)]*\)/g, " ").match(/\p{L}+/gu) || ["C"];
@@ -75,13 +76,8 @@ export default function PersonalInformationForm({
         return;
       }
 
-      if (reference.startsWith("http")) {
-        setPhotoPreview(reference);
-        return;
-      }
-
       if (!reference.startsWith("idb:")) {
-        setPhotoPreview("");
+        setPhotoPreview(documentPhoto(reference));
         return;
       }
 
@@ -155,13 +151,9 @@ export default function PersonalInformationForm({
     try {
       setPhotoLoading(true);
 
-      const newReference = await saveProfilePhoto(file, value.profilePhoto);
+      const newReference = await saveProfilePhoto(file);
 
-      const previewUrl = newReference.startsWith("http")
-        ? newReference
-        : URL.createObjectURL(file);
-
-      replacePreview(previewUrl);
+      replacePreview(documentPhoto(newReference));
 
       updateField("profilePhoto", newReference);
 
@@ -186,11 +178,6 @@ export default function PersonalInformationForm({
 
     setPhotoError("");
     setPhotoMessage("");
-
-    const previous = value.profilePhoto;
-    if (previous) {
-      await deleteProfilePhoto(previous).catch(() => {});
-    }
 
     replacePreview("");
     updateField("profilePhoto", "");

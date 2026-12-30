@@ -27,7 +27,7 @@ test("published portfolios include only opted-in, embedded photo bytes", () => {
 });
 
 import {googleAvatar} from "../src/lib/accountAvatar.mjs";
-import {extractOwnedPhotoPath} from "../src/lib/server/profileImage.js";
+import {ownedPhotoPath} from "../src/lib/profilePhotoReference.mjs";
 
 test("profile photo downloads only accept owned objects or linked Google images",()=>{
   const picture="https://lh3.googleusercontent.com/a/photo=s96-c";
@@ -37,8 +37,8 @@ test("profile photo downloads only accept owned objects or linked Google images"
   assert.equal(googleAvatar({...user,user_metadata:{picture:"https://lh3.googleusercontent.com.fake.test/a"}}),"");
   for(const kind of ["sign","authenticated","public"]){
     const base="https://storage.test/storage/v1/object/"+kind+"/profile-photos/";
-    assert.equal(extractOwnedPhotoPath(base+"me/pic.png?token=ignored","me"),"me/pic.png");
-    assert.equal(extractOwnedPhotoPath(base+"another/pic.png","me"),"");
-    assert.equal(extractOwnedPhotoPath(base+"me/%2e%2e/other/pic.png","me"),"");
+    assert.equal(ownedPhotoPath(base+"me/pic.png?token=ignored","me","https://storage.test"),"me/pic.png");
+    assert.equal(ownedPhotoPath(base+"another/pic.png","me","https://storage.test"),"");
+    assert.equal(ownedPhotoPath(base+"me/%2e%2e/other/pic.png","me","https://storage.test"),"");
   }
 });

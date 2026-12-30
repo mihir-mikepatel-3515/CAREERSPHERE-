@@ -60,6 +60,23 @@ export async function PUT(request) {
       return jsonError("Invalid document owner.", 403);
     }
 
+    if (ownedKey?.[1] === "profile" && Object.hasOwn(body, "expectedRevision")) {
+      const revision = body.expectedRevision;
+      if (revision !== null && (typeof revision !== "string" || !Number.isFinite(Date.parse(revision)))) {
+        return jsonError("Invalid profile revision.", 400);
+      }
+      const write = revision === null
+        ? supabase.from("user_data").insert({ user_id: user.id, data_key: key, data: body.value })
+        : supabase.from("user_data").update({ data: body.value })
+          .eq("user_id", user.id).eq("data_key", key).eq("updated_at", revision);
+      const { data: saved, error } = await write.select("updated_at").maybeSingle();
+      if (error?.code === "23505" || (!error && !saved)) {
+        return jsonError("Your profile changed in another session. Your edits were kept on this device.", 409);
+      }
+      if (error) return jsonError("Unable to save your profile to Supabase.", 503);
+      return NextResponse.json({ success: true, revision: saved.updated_at });
+    }
+
     const collection = key.match(/^careersphere-(resumes|portfolios|cover-letters)-(.+)$/);
     if (collection) {
       const { data, error } = await supabase.from("user_data").select("data")

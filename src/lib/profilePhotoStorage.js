@@ -91,7 +91,7 @@ function validatePhoto(file) {
   }
 }
 
-export async function saveProfilePhoto(file, previousReference = "") {
+export async function saveProfilePhoto(file) {
   validatePhoto(file);
 
   const formData = new FormData();
@@ -112,9 +112,6 @@ export async function saveProfilePhoto(file, previousReference = "") {
       formData.append("photo",compressed,"profile.jpg");
     } finally { image.close(); }
   } else formData.append("photo", file);
-  if (previousReference && /^https?:\/\//i.test(previousReference)) {
-    formData.append("previousUrl", previousReference);
-  }
   const response = await fetch("/api/profile/photo", {
     method: "POST",
     body: formData,
@@ -224,17 +221,13 @@ export async function deleteProfilePhoto(photoReference) {
     return false;
   }
 
-  if (/^https?:\/\//i.test(photoReference)) {
+  if (!photoReference.startsWith("idb:")) {
     const response = await fetch("/api/profile/photo", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: photoReference }),
     }).catch(() => null);
     return Boolean(response?.ok);
-  }
-
-  if (!photoReference.startsWith("idb:")) {
-    return false;
   }
 
   const id = photoReference.slice(4);

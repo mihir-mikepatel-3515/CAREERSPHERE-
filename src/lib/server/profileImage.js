@@ -1,4 +1,4 @@
-const BUCKET = "profile-photos";
+import { ownedPhotoPath } from "../profilePhotoReference.mjs";
 export function detectImageMime(buffer) {
   if (!buffer || buffer.length < 12) return null;
   // JPEG: FF D8 FF
@@ -29,22 +29,7 @@ export function detectImageMime(buffer) {
 }
 
 export function extractOwnedPhotoPath(urlOrPath, userId) {
-  const raw = String(urlOrPath || "").trim();
-  if (!raw || !userId) return "";
-  let path = raw;
-  for (const kind of ["public", "sign", "authenticated"]) {
-    const marker = `/storage/v1/object/${kind}/${BUCKET}/`;
-    const idx = raw.indexOf(marker);
-    if (idx >= 0) {
-      try { path = decodeURIComponent(raw.slice(idx + marker.length).split("?")[0]); } catch { return ""; }
-      break;
-    }
-  }
-  if (path.startsWith("storage:")) path = path.slice(8);
-  if (!path.startsWith(`${userId}/`) || path.includes("..") || path.includes("\\")) {
-    return "";
-  }
-  return path;
+  return ownedPhotoPath(urlOrPath, userId, process.env.NEXT_PUBLIC_SUPABASE_URL);
 }
 
 

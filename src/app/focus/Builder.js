@@ -45,6 +45,7 @@ import DownloadPdf from "./DownloadPdf";
 import { confirmDocumentSave } from "@/lib/supabase/userDataSync";
 import StudioPaper from "./StudioPaper";
 import StudioTools, { Writer } from "./StudioTools";
+import DashboardPhoto from "./DashboardPhoto";
 import ResumePhotoManager from "./ResumePhotoManager";
 import Paper from "../components/resume/ResumeDocumentView";
 
@@ -514,6 +515,15 @@ function Editor({ kind, params }) {
     return () => {cancelled=true;unsubscribe?.();window.removeEventListener("resize", resize)};
   }, [params, reusable, kind]);
 
+  useEffect(() => {
+    if (!reusable) return;
+    function announceConflict() {
+      setStatus("Profile changed in another session. Your edits are on this device.");
+    }
+    window.addEventListener("careersphere-profile-conflict", announceConflict);
+    return () => window.removeEventListener("careersphere-profile-conflict", announceConflict);
+  }, [reusable]);
+
   function save(next, forceCheckpoint = false) {
     if (!owner.current || owner.current !== getCurrentMember()?.id) {
       setStatus("Session changed. Sign in again.");
@@ -530,9 +540,18 @@ function Editor({ kind, params }) {
         last.current = result.profile.updatedAt;
         setDoc(next);
       }
-      const ok = result.success;
-      setStatus(ok ? "Profile saved" : "Profile could not be saved");
-      return ok;
+      if (!result.success) {
+        setStatus("Profile could not be saved");
+        return false;
+      }
+      const editVersion = last.current;
+      setStatus("Syncing profile…");
+      confirmDocumentSave(owner.current, "profile").then(synced => {
+        if (last.current !== editVersion) return;
+        setStatus(currentStatus => currentStatus.startsWith("Profile changed in another session")
+          ? currentStatus : synced ? "Profile saved" : "Profile saved on this device. Reconnect to sync.");
+      });
+      return true;
     }
     const collection = getResumeCollection();
     const previous = collection.resumes.find((x) => x.id === next.id);
@@ -1020,9 +1039,16 @@ function Editor({ kind, params }) {
               />
             </label>
           </div>
+          {reusable && (
+            <DashboardPhoto profile={p} refresh={() => {
+              const profile = getProfileData();
+              last.current = profile.updatedAt;
+              setDoc(previous => ({ ...previous, snapshot: profile }));
+            }} />
+          )}
           {!reusable && (
             <ResumePhotoManager
-              photoUrl={p.personalInfo?.profilePhoto || ""}
+              photoUrl={documentPhoto(p.personalInfo?.profilePhoto)}
               accountPhotoUrl={accountPhoto(getProfileData()) || ""}
               showPhoto={doc.customization?.showPhoto !== false}
               photoEnabled={photoEnabled}

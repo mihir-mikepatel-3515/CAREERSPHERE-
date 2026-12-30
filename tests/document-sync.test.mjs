@@ -20,10 +20,12 @@ test("sync retains newer failed saves without auto-approving failed profile chan
   });
   const writes = [];
   let online = false;
+  let conflict = false;
+  const revision = "2026-12-31T00:00:00Z";
   t.mock.method(globalThis, "fetch", async (_, options) => {
     if (!options?.body) return Response.json({ rows: [] });
     writes.push(JSON.parse(options.body));
-    return { ok: online || writes.length === 1 };
+    return Response.json({ revision }, { status: conflict ? 409 : online || writes.length === 1 ? 200 : 503 });
   });
   await hydrateSupabaseUserData("candidate");
   const key = "careersphere-resumes-candidate";
@@ -43,5 +45,13 @@ test("sync retains newer failed saves without auto-approving failed profile chan
   assert.deepEqual(outbox(), []);
   online = true;
   await commitProfile(profile, { fullName: "Confirmed" });
+  assert.equal(writes.at(-1).expectedRevision, null);
   assert.equal(JSON.parse(storage.getItem(profile)).fullName, "Confirmed");
+
+  conflict = true;
+  const announced = new Promise(resolve => window.addEventListener("careersphere-profile-conflict", resolve, { once: true }));
+  storage.setItem(profile, '{"fullName":"Stale edit"}');
+  await announced;
+  assert.equal(writes.at(-1).expectedRevision, revision);
+  assert.deepEqual(outbox(), [{ key: profile, value: { fullName: "Stale edit" }, deleted: false, expectedRevision: revision }]);
 });

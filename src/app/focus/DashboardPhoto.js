@@ -2,10 +2,10 @@
 
 import {useEffect,useRef,useState} from "react";
 import Image from "next/image";
-import {Camera,Download} from "lucide-react";
+import {Camera,Download,Trash2} from "lucide-react";
 import {getCurrentMember} from "@/lib/memberAuth";
 import {accountPhoto} from "@/lib/documentPhoto";
-import {getProfilePhotoBlob,saveProfilePhoto} from "@/lib/profilePhotoStorage";
+import {deleteProfilePhoto,getProfilePhotoBlob,saveProfilePhoto} from "@/lib/profilePhotoStorage";
 import {commitApprovedProfile,getProfileData} from "@/lib/profileManager";
 import {latestProfileState} from "@/lib/supabase/userDataSync";
 import styles from "./DashboardPhoto.module.css";
@@ -30,7 +30,7 @@ export default function DashboardPhoto({profile,refresh}) {
       }
       else {
         const src=ref===getCurrentMember()?.accountPhoto
-          ? "/api/profile/photo?account=google" : "/api/profile/photo?ref="+encodeURIComponent(ref.split("?")[0]);
+          ? "/api/profile/photo?account=google" : ref;
         const response=await fetch(src,{signal:AbortSignal.timeout(15000)});
         if (!response.ok) throw Error();
         blob=await response.blob();
@@ -49,16 +49,41 @@ export default function DashboardPhoto({profile,refresh}) {
     if (!file || busy || !owner) return;
     setBusy("Uploading…");
     setError("");
+    let photo;
     try {
-      const photo=await saveProfilePhoto(file);
+      photo=await saveProfilePhoto(file);
       await latestProfileState(owner);
       if (getCurrentMember()?.id!==owner) throw Error("Session changed. Sign in again.");
       const latest=getProfileData();
       await commitApprovedProfile({...latest,personalInfo:{...latest.personalInfo,profilePhoto:photo}});
+      photo="";
       refresh();
-    } catch (err) {setError(err.message || "Could not save your photo. Please retry.");}
-    finally {setBusy("");}
+    } catch (err) {
+      if (photo) await deleteProfilePhoto(photo);
+      setError(err.message || "Could not save your photo. Please retry.");
+    } finally {setBusy("");}
   }
+
+  async function remove() {
+    if (!owner || busy || !window.confirm("Remove your profile photo?")) return;
+    setBusy("Removing…");
+    setError("");
+    try {
+      await latestProfileState(owner);
+      if (getCurrentMember()?.id!==owner) throw Error("Session changed. Sign in again.");
+      const latest=getProfileData();
+      const previous=latest.personalInfo?.profilePhoto;
+      if (!previous) return;
+      await commitApprovedProfile({...latest,personalInfo:{...latest.personalInfo,profilePhoto:""}});
+      refresh();
+      if (!await deleteProfilePhoto(previous) && accountPhoto(latest).startsWith("/api/profile/photo?")) {
+        setError("Photo removed from your profile. The stored file could not be removed.");
+      }
+    } catch (err) {
+      setError(err.message || "Could not remove your photo. Please retry.");
+    } finally {setBusy("");}
+  }
+
   async function download() {
     setBusy("Downloading…");
     setError("");
@@ -80,6 +105,9 @@ export default function DashboardPhoto({profile,refresh}) {
       {busy || (ref ? "Change photo" : "Upload photo")}
     </button>
     {ready && preview.url && <button type="button" disabled={!!busy} onClick={download} aria-label="Download profile photo" title="Download profile photo"><Download size={17}/> Download</button>}
+    {profile?.personalInfo?.profilePhoto && <button type="button" disabled={!!busy || !owner} onClick={remove}>
+      <Trash2 size={17} aria-hidden="true"/> Remove profile photo
+    </button>}
     {(error || (ready && !preview.url)) && <small role="alert">{error || "Photo unavailable. Choose another photo."}</small>}
   </div>;
 }

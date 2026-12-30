@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { documentPhoto } from "@/lib/documentPhoto";
 import { getProfilePhoto } from "@/lib/profilePhotoStorage";
 import { getResumeTemplateMeta } from "@/data/resumeTemplates";
 import {
@@ -132,7 +133,7 @@ export default function ResumeDocumentView({
     template,
     profile,
     customization,
-    resolvedPhoto: customization.photoData || storedPhotoUrl,
+    resolvedPhoto: customization.photoData || (profilePhotoKey.startsWith("idb:") ? storedPhotoUrl : documentPhoto(profilePhotoKey)),
   });
 
   const resolvedMeta = getResumeTemplateMeta(doc.templateId);

@@ -5,23 +5,13 @@ import { getRequestSessionUser } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 
-const BUCKET = "profile-photos";
+import { PROFILE_PHOTO_BUCKET as BUCKET } from "@/lib/profilePhotoReference.mjs";
 const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
 const ALLOWED_MIME = new Map([
   ["image/jpeg", "jpg"],
   ["image/png", "png"],
   ["image/webp", "webp"],
 ]);
-
-async function ensureBucket(admin) {
-  const { data: existing } = await admin.storage.getBucket(BUCKET);
-  if (existing) return;
-  await admin.storage.createBucket(BUCKET, {
-    public: true,
-    fileSizeLimit: MAX_PHOTO_SIZE,
-    allowedMimeTypes: Array.from(ALLOWED_MIME.keys()),
-  });
-}
 
 export async function GET(request) {
   const user = await getRequestSessionUser(request);
@@ -103,7 +93,6 @@ export async function POST(request) {
   }
 
   const admin = createSupabaseAdminClient();
-  await ensureBucket(admin);
 
   // Versioned object path prevents stale cached images after replacement.
   const objectPath = `${user.id}/${randomUUID()}.${ext}`;
@@ -116,14 +105,9 @@ export async function POST(request) {
     return NextResponse.json({ success: false, message: "Unable to upload profile photo." }, { status: 500 });
   }
 
-  // Delete previous owned photo only after the new upload succeeds.
-  const previousPath = extractOwnedPhotoPath(formData.get("previousUrl"), user.id);
-  if (previousPath && previousPath !== objectPath) {
-    await admin.storage.from(BUCKET).remove([previousPath]).catch(() => {});
-  }
-
-  const { data: pub } = admin.storage.from(BUCKET).getPublicUrl(objectPath);
-  return NextResponse.json({ success: true, url: pub.publicUrl, path: objectPath });
+  return NextResponse.json({ success: true, url: "storage:" + objectPath }, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }
 
 export async function DELETE(request) {
@@ -138,10 +122,11 @@ export async function DELETE(request) {
   const body = await request.json().catch(() => ({}));
   const objectPath = extractOwnedPhotoPath(body?.url, user.id);
   if (!objectPath) {
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: false, message: "Photo not found." }, { status: 404 });
   }
 
   const admin = createSupabaseAdminClient();
-  await admin.storage.from(BUCKET).remove([objectPath]).catch(() => {});
+  const { error } = await admin.storage.from(BUCKET).remove([objectPath]);
+  if (error) return NextResponse.json({ success: false, message: "Unable to remove photo." }, { status: 503 });
   return NextResponse.json({ success: true });
 }

@@ -492,6 +492,7 @@ function MembershipFormContent({ mode = "register" }) {
                       type="button"
                       className="auth-eye-btn"
                       onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      aria-pressed={showConfirmPassword}
                       aria-label={
                         showConfirmPassword
                           ? "Hide confirm password"

@@ -144,3 +144,16 @@ Work stays on `codex/testing` in `careersphere-codex`. Use localhost:3001 with t
     - `POST /api/auth/login`: `400` bad email, `400` empty password, `401` non-enumerating wrong credentials (`216ms`).
   - Live credential sign-in with an existing Supabase account, suspended account, and Safari/Firefox/Edge cross-browser runs were **NOT TESTED** in this automated pass.
 - Stop at Page 02 until approval. No merge, push, hosted database change or deployment.
+
+## Page 03 — Registration & OTP Audit, 2026-12-30
+
+- Audited `src/app/(auth)/register/page.js`, `src/app/(auth)/signup/page.js`, `src/app/api/auth/register/route.js`, `src/app/components/auth/Verification.js`, and `src/app/components/auth/MembershipForm.js`.
+- **Fixes applied:**
+  - `src/app/(auth)/register/page.js` & `src/app/(auth)/signup/page.js`: Added static `openGraph` metadata matching Page 01 & Page 02 SEO conventions.
+  - `src/app/components/auth/Verification.js`: Added `aria-pressed={visible}` on Show/Hide passwords toggle and `ArrowLeft`/`ArrowRight` keyboard navigation between the 5 OTP inputs.
+  - `src/app/components/auth/MembershipForm.js`: Added `aria-pressed={showConfirmPassword}` on Confirm Password visibility toggle.
+- **Verified results on `http://localhost:3001`:**
+  - `npx eslint` (5 Page 03 files) **0 errors, 0 warnings**.
+  - `e2e/register.spec.js` — **3/3 PASSED** (`14.3s`): render, both password toggles, inline validation (email, names, length, mismatch), links, Light/Dark modes, 0 page/unexpected console errors, all 7 viewports (`320`–`1920px`) with 0px horizontal overflow, and `POST /api/auth/register` (`415` non-JSON, `403` demo bypass, `400` invalid payload).
+  - Live email/SMS OTP delivery and Safari/Firefox/Edge cross-browser runs were **NOT TESTED** in this automated pass.
+- Stop at Page 03 until approval. No merge, push, hosted database change or deployment.

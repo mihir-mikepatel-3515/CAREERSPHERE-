@@ -112,7 +112,7 @@ export default function Verification({
               />
             </label>
           ))}
-          <button type="button" onClick={() => setVisible(!visible)}>
+          <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)}>
             {visible ? "Hide" : "Show"} passwords
           </button>
         </>
@@ -152,6 +152,12 @@ export default function Verification({
                   if (event.key === "Backspace" && !value && index) {
                     event.preventDefault();
                     insert(index - 1, "");
+                  } else if (event.key === "ArrowLeft" && index > 0) {
+                    event.preventDefault();
+                    inputs.current[index - 1]?.focus();
+                  } else if (event.key === "ArrowRight" && index < OTP_LENGTH - 1) {
+                    event.preventDefault();
+                    inputs.current[index + 1]?.focus();
                   }
                 }}
               />

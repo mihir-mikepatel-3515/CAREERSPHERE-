@@ -745,7 +745,7 @@ export default function Library() {
       </div>
 
       {/* 3. Your Career Journey */}
-      {progress && docs && (
+      {progress && docs ? (
         <div className={`${s.dashSection} ${s.dashSection3}`}>
           <Journey
             previousLogin={previousLogin}
@@ -758,6 +758,12 @@ export default function Library() {
             onCheckMissingInfo={handleCheckMissingInfo}
           />
         </div>
+      ) : (
+        <section className={`${s.journeySection} ${s.dashSection} ${s.dashSection3}`} role="status" aria-live="polite" aria-label="Loading career journey">
+          <div className={s.stageCard} style={{ minHeight: 112, display: "grid", alignItems: "center" }}>
+            <span style={{ color: "var(--text-secondary)", fontSize: 13.5 }}>Loading your Career Journey…</span>
+          </div>
+        </section>
       )}
 
       {/* 4 & 5. My Documents and Application History (2-column balanced grid) */}
@@ -821,7 +827,7 @@ export default function Library() {
                       >
                         <Pencil size={14} aria-hidden="true" /> Edit
                       </Link>
-                      <DownloadPdf doc={doc} />
+                      <DownloadPdf doc={doc} candidateName={displayName} />
                       {confirmDeleteId === doc.id ? (
                         <span className={s.itemActions}>
                           <button

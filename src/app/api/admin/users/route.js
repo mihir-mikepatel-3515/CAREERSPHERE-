@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getAdminSessionUser, getSupabaseAdminClient, jsonError } from "@/lib/server/authStore";
 import { mapSupabaseUser } from "@/lib/supabase/userMapper";
 import { readSupabaseProfileRow } from "@/lib/server/authStore";
+import { profileProgress } from "@/lib/profileProgress.mjs";
 
 export async function GET(request) {
   const sessionUser = await getAdminSessionUser(request);
@@ -30,14 +31,16 @@ export async function GET(request) {
     const list = value => Array.isArray(value) ? value : [];
     const resumes = list(row("resumes")?.data?.resumes);
     const cvs = resumes.filter(doc => doc?.resumeFormat === "academic-cv").length;
+    const profileCompletion = profileProgress(row("profile")?.data || {}).percentage;
     const activity = {
       "Master profile": row("profile") ? "Saved" : "No synced record",
+      "Profile completion": `${profileCompletion}%`,
       "Résumés": resumes.length - cvs, "CVs": cvs,
       "Cover letters": list(row("cover-letters")?.data).length,
       Portfolios: list(row("portfolios")?.data?.portfolios).length,
       "Saved jobs": saved.count, Applications: applications.count,
     };
-    return NextResponse.json({ user: { ...mapSupabaseUser(data.user, profile), activity,
+    return NextResponse.json({ user: { ...mapSupabaseUser(data.user, profile), profileCompletion, activity,
       demo: Boolean(data.user.app_metadata?.demo_email) } }, {headers:{"Cache-Control":"private, no-store"}});
   }
 

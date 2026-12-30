@@ -96,6 +96,14 @@ function AdminUserDetailsContent() {
               </span>
             </p>
           </div>
+          <div>
+            <strong>Profile Completion</strong>
+            <p>
+              <span className={`cs-admin-badge ${(member.profileCompletion ?? 0) >= 20 ? "is-green" : "is-amber"}`}>
+                {member.profileCompletion ?? 0}%
+              </span>
+            </p>
+          </div>
         </div>
 
         <h2>Synced workspace activity</h2>

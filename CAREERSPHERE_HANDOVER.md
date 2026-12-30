@@ -169,3 +169,22 @@ Work stays on `codex/testing` in `careersphere-codex`. Use localhost:3001 with t
     4. **Cross-Browser Compatibility & Safari/WebKit CSP Fix:** Diagnosed and fixed a real WebKit compatibility bug in `next.config.mjs`: emitting `upgrade-insecure-requests` unconditionally when `NODE_ENV === "production"` caused Safari/WebKit on `http://localhost:3001` to rewrite every `/_next/static/*` request to `https://localhost:3001/...` (TLS error → stuck on `"Loading CareerSphere..."`). Updated `next.config.mjs` to skip `upgrade-insecure-requests` only when `NEXT_PUBLIC_APP_URL` is explicit `http://localhost` / `http://127.0.0.1` (still enforced on real HTTPS production deployments). Rebuilt (`CI=true npm run build` **129/129** pages PASS), restarted port `3001`, and verified **`WebKit (Safari engine)` PASS**, **`Firefox (Playwright isolated)` PASS**, and **`Microsoft Edge` PASS** (`status: 200`, password toggle OK, inline email validation OK, `0px` overflow, `0` page errors).
     5. **Git & Handover:** Updated `CAREERSPHERE_HANDOVER.md` and committed verified changes locally on `codex/testing`.
 - Stop at Page 03 until approval. No merge, push, hosted database change or deployment.
+
+## Page 04 — Candidate Dashboard Audit, 2026-12-30
+
+- Audited `src/app/candidate/dashboard/page.js`, `src/app/candidate/layout.js`, `src/app/focus/Workspace.js`, `src/app/focus/Guidance.js`, `src/app/focus/DownloadPdf.js`, `src/lib/profileProgress.mjs`, `src/app/api/admin/users/route.js`, and `src/app/admin/users/[userId]/page.js`.
+- **Fixes applied:**
+  - `src/app/candidate/layout.js`: Added explicit `export const metadata = { robots: { index: false, follow: false } };` so private `/candidate/*` routes emit `noindex, nofollow`.
+  - `src/app/api/admin/users/route.js`: Computed and returned canonical numeric `profileCompletion` (via `profileProgress()`) and `activity["Profile completion"]` so Admin Portal matches Dashboard & Master Profile (`0%` for unsynced profiles without creating duplicate records).
+  - `src/app/admin/users/[userId]/page.js`: Displayed the numeric `Profile Completion` badge alongside Verification Status.
+  - `src/app/focus/Workspace.js`: Added a `role="status"` loading placeholder for the Career Journey section while `!(progress && docs)` and passed `candidateName={displayName}` to `<DownloadPdf />` in `#my-documents`.
+- **Verified results on `http://localhost:3001` (`DEMO_OTP_ENABLED=false AUTH_DEMO_MODE=false`):**
+  - `npx eslint` (4 modified files): **0 errors, 0 warnings** · `npm test`: **129/129 PASS** · `CI=true npm run build`: **PASS (129/129 pages)**.
+  - Live zero-mock verification with 3 disposable local Supabase accounts (Candidate A, Candidate B, Admin — all cleaned up in `finally`):
+    - Profile completion sync on `/api/admin/users?id=...`: **`0%`** (`0`), **`15%`** (`15`, below threshold), **`25%`** (`25`, above `20%` threshold), **`100%`** (`100`).
+    - API latencies: `/api/auth/me` **`29ms`** (`200`), `/api/user-data` **`23ms`** (`200`), `/api/jobs/applications` **`27ms`** (`200`), `/api/admin/users?id=...` **`41ms`** (`200`).
+    - Cross-account isolation: User B `PUT` on User A's profile key → **`403`**, `DELETE` → **`400`**.
+    - Suspended account login: **`403`** (`"This account has been suspended. Please contact support."`).
+    - Authenticated Chrome dashboard: `loadMs: 1323ms`, `robots: "noindex, nofollow"`, `breadcrumbHidden: true`, `hasUnlockedCopy: true`, `0px` overflow at `1440px` and `390px`, Dark mode OK, all 7 sidebar links verified, `0` page errors.
+  - Playwright suites: `e2e/dashboard.spec.js` **3/3 PASS** (`307` server-side redirect → `/login?next=%2Fcandidate%2Fdashboard`, `cache-control: private, no-store`, 7 viewports `0px` overflow, unauthenticated API `401`/`403`), Page 02 `e2e/signin.spec.js` **3/3 PASS**, Page 03 `e2e/register.spec.js` **3/3 PASS**.
+- Stop at Page 04 until approval. No merge, push, hosted database change or deployment.

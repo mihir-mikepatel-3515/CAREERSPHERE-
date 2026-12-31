@@ -84,6 +84,18 @@ export default function AdminJobSyncPage() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || payload.error || "Sync failed.");
+      if (action === "probe") {
+        const label = {
+          reachable:`${payload.valid} listings with specific recruitment links from ${payload.received} returned.`,
+          empty:"The source returned no listings for the configured feed.",
+          invalid:"None of the returned listings passed link validation.",
+          "not-configured":"Check provider authorization or feed settings.",
+          "rate-limited":"The provider is rate limiting requests.",
+          unavailable:"The provider could not be reached.",
+        };
+        setStatusMsg(`${provider.name} · ${label[payload.status] || "Feed check unavailable."}`);
+        return;
+      }
       await load();
       setStatusMsg(
         action === "pause"
@@ -263,7 +275,10 @@ export default function AdminJobSyncPage() {
                     <td><button type="button" className="cs-admin-btn-secondary"
                       disabled={busy || !provider.enabled || !provider.configured}
                       aria-label={`Sync ${provider.name} now`}
-                      onClick={() => runAction("fetch-now", provider)}>Sync Now</button></td>
+                      onClick={() => runAction("fetch-now", provider)}>Sync Now</button>{" "}
+                      <button type="button" className="cs-admin-btn-secondary" disabled={busy || !provider.configured}
+                        aria-label={`Check ${provider.name} feed`} onClick={() => runAction("probe",provider)}>Check Feed</button>
+                    </td>
                   </tr>
                 );
               })}

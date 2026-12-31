@@ -10,13 +10,16 @@ export const verificationStates = [...verifiedStates, "pending", "conflicting", 
 export const matchSorts = ["best-match", "newest", "nearest", "salary-desc", "salary-asc", "deadline", "verified"];
 const parts = z.array(z.string().trim().min(1).max(100)).max(25).default([]);
 const optionalNumber = z.number().finite().positive().optional();
+const experienceMonths = z.number().int().min(0).max(720).optional();
 export const preferencesSchema = z.object({
   titles: parts, industries: parts, locations: parts, country: z.string().trim().max(100).default(""),
   distance: z.union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)]).optional(),
   workplace: z.enum(["", "remote", "hybrid", "on-site"]).default(""),
+  minimumExperienceMonths:experienceMonths, maximumExperienceMonths:experienceMonths,
   salary: optionalNumber, currency: z.string().regex(/^[A-Z]{3}$/).default("INR"),
   employment: parts, relocation: z.boolean().default(false), authorization: parts, categories: parts, transitions: parts,
-}).strict();
+}).strict().refine(preferences => preferences.minimumExperienceMonths == null || preferences.maximumExperienceMonths == null ||
+  preferences.minimumExperienceMonths <= preferences.maximumExperienceMonths,"Preferred experience minimum exceeds the maximum.");
 export const requirementsSchema = z.object({
   mandatorySkills: parts.optional(), preferredSkills: parts.optional(), qualifications: parts.optional(),
   certifications: parts.optional(), languages: parts.optional(), remoteCountries: parts.optional(),
@@ -26,6 +29,9 @@ export const requirementsSchema = z.object({
   industry: z.string().max(100).optional(), district: z.string().max(100).optional(),
   employmentType: z.enum(["full-time","part-time","contract","freelance","internship"]).optional(),
   salaryPeriod: z.enum(["annual","monthly","hourly","lpa"]).optional(),
+  weeklyHours: z.number().positive().max(168).optional(),
+  longRunning: z.boolean().optional(),
+  postalCode: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 -]{0,11}$/).optional(),
 }).strict().refine(value => value.maximumMonths == null || value.minimumMonths == null || value.maximumMonths >= value.minimumMonths,
   "Maximum experience must be at least the minimum.");
 export const settingsSchema = z.object({
@@ -78,9 +84,10 @@ export function relevantMonths(rows, role, now = new Date()) {
   return total;
 }
 
-export function annualAmount(amount, period) {
+export function annualAmount(amount, period, weeklyHours) {
   if (!Number.isFinite(Number(amount)) || amount == null || amount === "") return null;
-  const scale = { annual: 1, monthly: 12, lpa: 100000 }[period];
+  const yearlyHours = Number.isFinite(weeklyHours) && weeklyHours > 0 && weeklyHours <= 168 ? weeklyHours*52 : null;
+  const scale = { annual: 1, monthly: 12, hourly:yearlyHours, lpa: 100000 }[period];
   return scale ? Number(amount)*scale : null;
 }
 
@@ -90,8 +97,12 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   const checks = {};
   const age = (now.getTime()-Date.parse(job.original_posted_at))/86400000;
   const verificationAge = (now.getTime()-Date.parse(job.last_verified_at))/86400000;
+  const deadline = Date.parse(job.expires_at);
+  const extended = deadline > now.getTime() && (job.verification_status === "government" ||
+    (job.source === "jobtech" && job.verification_status === "cross-verified") ||
+    (job.verification_status === "admin-reviewed" && r.longRunning === true));
   checks.vacancy = job.status === "active" && !job.closed_at && !["careersphere-sample","careersphere"].includes(job.source) &&
-    Object.hasOwn(rank,job.verification_status) && age >= 0 && age <= settings.maximumAge &&
+    Object.hasOwn(rank,job.verification_status) && age >= 0 && (age <= settings.maximumAge || extended) &&
     verificationAge >= 0 && verificationAge <= (age >= 14 ? 3 : 7) &&
     (!job.expires_at || Date.parse(job.expires_at) > now.getTime());
 
@@ -106,6 +117,9 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   const months = relevantMonths(profile.workExperience, job.title, now);
   checks.experience = r.minimumMonths == null ? true : months >= r.minimumMonths;
   if (r.maximumMonths != null) checks.experience &&= months <= r.maximumMonths;
+  checks.experiencePreference =
+    (prefs.minimumExperienceMonths == null || (r.minimumMonths != null && r.minimumMonths >= prefs.minimumExperienceMonths)) &&
+    (prefs.maximumExperienceMonths == null || (r.minimumMonths != null && (r.maximumMonths ?? r.minimumMonths)<=prefs.maximumExperienceMonths));
   const education = list(profile.education).flatMap(row => [row.degree, row.degreeName, row.fieldOfStudy, [row.degree ?? row.degreeName,row.fieldOfStudy].filter(Boolean).join(" ")]).filter(Boolean);
   const credentials = [...education, ...list(profile.certifications).map(row => field(row,"certificationName","name","title"))].filter(Boolean);
   const languages = list(profile.languages).map(row => typeof row === "string" ? row : field(row,"language","languageName","name")).filter(Boolean);
@@ -132,7 +146,7 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   checks.authorization = list(r.workAuthorization).every(value => matches(value,prefs.authorization));
   checks.categories = (!prefs.industries.length || matches(r.industry || job.category,prefs.industries)) &&
     (!prefs.categories.length || matches(job.category,prefs.categories));
-  const salary = annualAmount(job.salary_max ?? job.salary_min,r.salaryPeriod);
+  const salary = annualAmount(job.salary_max ?? job.salary_min,r.salaryPeriod,r.weeklyHours);
   const salaryFit = Boolean(prefs.salary && salary != null && normalized(job.currency) === normalized(prefs.currency) && salary >= prefs.salary);
   const factors = {
     skills: desired.length ? matchingSkills.length/desired.length : null,
@@ -152,7 +166,11 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   return { eligible, visible: eligible && coverage >= 80 && meetsThreshold(score, settings.minimumScore), score, coverage,
     tier: score >= 95 ? "Excellent Match" : score >= 90 ? "Strong Match" : score >= 85 ? "Highly Suitable" : "Good Match",
     scoreBreakdown, checks, matchingSkills, missingSkills, months, minimumMonths:r.minimumMonths ?? null,
-    maximumMonths:r.maximumMonths ?? null, qualifications:list(r.qualifications), salary, mode };
+    maximumMonths:r.maximumMonths ?? null, qualifications:list(r.qualifications), salary, mode,
+    matchedQualifications:list(r.qualifications).filter(value => matches(value,education)),
+    preferences:{location:prefs.locations.join(", ") || prefs.country,workplace:prefs.workplace,salary:prefs.salary ?? null,currency:prefs.currency},
+    workLocation:[job.city,job.state,job.country].filter(Boolean).join(", "), jobCurrency:job.currency || null };
+
 }
 
 export function meetsThreshold(score, minimum = 80) {
@@ -209,10 +227,12 @@ export function parseJobQuery(query) {
 
 export function matchesStrictFilters(job, filter) {
   const r = job.requirements || {};
-  const salaryMin = annualAmount(job.salary_min,r.salaryPeriod);
-  const salaryMax = annualAmount(job.salary_max,r.salaryPeriod);
+  const salaryMin = annualAmount(job.salary_min,r.salaryPeriod,r.weeklyHours);
+  const salaryMax = annualAmount(job.salary_max,r.salaryPeriod,r.weeklyHours);
   const skills = [...list(job.skills),...list(r.mandatorySkills),...list(r.preferredSkills)];
   return (!filter.skills || filter.skills.split(",").map(skill => skill.trim()).filter(Boolean).every(skill => matches(skill,skills))) &&
+    (!filter.postalCode || (r.postalCode != null &&
+      normalized(r.postalCode).replace(/[ -]/g,"") === normalized(filter.postalCode).replace(/[ -]/g,""))) &&
     (!filter.currency || normalized(job.currency) === normalized(filter.currency)) &&
     (filter.salaryMin == null || ((salaryMax ?? salaryMin) != null && (salaryMax ?? salaryMin) >= filter.salaryMin)) &&
     (filter.salaryMax == null || ((salaryMin ?? salaryMax) != null && (salaryMin ?? salaryMax) <= filter.salaryMax)) &&

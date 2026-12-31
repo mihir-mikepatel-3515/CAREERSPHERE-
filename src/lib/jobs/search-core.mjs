@@ -16,6 +16,7 @@ export const jobSearchQuerySchema = z.object({
   region: z.enum(["near-me", "gujarat", "india", "worldwide", "remote"]).optional(),
   location: z.string().trim().max(100).optional(),
   district: z.string().trim().max(100).optional(),
+  postalCode: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 -]{0,11}$/).optional(),
   state: z.string().trim().max(100).optional(),
   country: z.string().trim().max(100).optional(),
   radiusKm: z.coerce.number().int().min(1).max(500).optional(),

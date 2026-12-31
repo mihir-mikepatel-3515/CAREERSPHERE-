@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const endpoint = "/api/admin/job-intelligence";
-const queueStatuses = ["pending","employer","government","cross-verified","admin-reviewed","conflicting","suspicious","rejected","expired"];
+const queueStatuses = ["all","active-verified","flagged","invalid","duplicates","translated","translation-failed","pending","employer","government","cross-verified","admin-reviewed","conflicting","suspicious","rejected","expired"];
 const outcomes = {
   open:"The official provider confirmed an open vacancy.",closed:"The official provider confirmed closure.",
   conflicting:"The official source returned conflicting vacancy evidence.",unavailable:"The official provider did not confirm the vacancy.",
@@ -19,6 +19,8 @@ export default function JobIntelligencePage() {
   const [data,setData] = useState(null);
   const [settings,setSettings] = useState(null);
   const [status,setStatus] = useState("pending");
+  const [queueSource,setQueueSource] = useState("");
+  const [queuePage,setQueuePage] = useState(1);
   const [selection,setSelection] = useState(null);
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
@@ -28,32 +30,42 @@ export default function JobIntelligencePage() {
   const [report,setReport] = useState(null);
   const [busy,setBusy] = useState(false);
 
-  async function load(next,signal,keepDraft = false) {
-    const res = await fetch(`${endpoint}?status=${next}`,{signal,cache:"no-store"});
+  const load = useCallback(async (signal,keepDraft = false) => {
+    const params = new URLSearchParams({status,page:String(queuePage)});
+    if (queueSource) params.set("source",queueSource);
+    const res = await fetch(`${endpoint}?${params}`,{signal,cache:"no-store"});
     if (!res.ok) throw Error("Unable to load job intelligence.");
     const value = await res.json();
     if (signal?.aborted) return;
     setData(value);
     if (!keepDraft) setSettings(value.settings);
-  }
+  },[status,queueSource,queuePage]);
 
   useEffect(() => {
     const controller = new AbortController();
     queueMicrotask(() => {
-      if (!controller.signal.aborted) void load(status,controller.signal).catch(err => {
+      if (!controller.signal.aborted) void load(controller.signal).catch(err => {
         if (!controller.signal.aborted) setError(err.message);
       });
     });
     return () => controller.abort();
-  },[status]);
+  },[load]);
 
   const pending = data?.recalculations.some(run => ["queued","running"].includes(run.status));
   useEffect(() => {
     if (!pending) return;
     const controller = new AbortController();
-    const timer = setInterval(() => void load(status,controller.signal,true).catch(() => {}),3000);
+    const timer = setInterval(() => void load(controller.signal,true).catch(() => {}),3000);
     return () => { clearInterval(timer); controller.abort(); };
-  },[pending,status]);
+  },[pending,load]);
+
+  function showRecords(filter,source = "") {
+    setSelection(null);
+    setStatus(filter);
+    setQueueSource(source);
+    setQueuePage(1);
+    document.getElementById("vacancy-review")?.scrollIntoView({block:"start"});
+  }
 
   function change(key,value) { setSettings(previous => ({ ...previous,[key]:value })); }
 
@@ -66,7 +78,7 @@ export default function JobIntelligencePage() {
       const result = await res.json();
       if (!res.ok) throw Error(result.message || "Unable to save.");
       if (result.report) { setReport(result.report); return; }
-      await load(status,undefined,method === "POST");
+      await load(undefined,method === "POST");
       if (method === "PATCH") setSelection(null);
       if (method === "POST") {
         setMessage(result.outcome === "indexed" ? `Indexed ${result.count} vacancies for semantic search.` : outcomes[result.outcome]);
@@ -80,14 +92,22 @@ export default function JobIntelligencePage() {
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
     {!data || !settings ? <p role="status">Loading job intelligence…</p> : <>
-      <p>{data.metrics.indexed} indexed · {data.metrics.verified} active verified · {data.metrics.expired} expired · {data.metrics.flagged} flagged</p>
-      <p>{data.metrics.pending} pending · {data.metrics.crossVerified} cross-verified · {data.metrics.duplicates} duplicate application URLs · {data.metrics.checked} official checks</p>
-      <p>{data.metrics.translated} translated · {data.metrics.translationFailed} translation failures · {data.metrics.embedded} embedded</p>
-      <p>Last successful sync {data.metrics.lastSync ? new Date(data.metrics.lastSync.created_at).toLocaleString() : "Unavailable"}</p>
+      <div role="group" aria-label="Vacancy statistics">
+        {[
+          ["all",data.metrics.indexed,"indexed"],["active-verified",data.metrics.verified,"active verified"],
+          ["expired",data.metrics.expired,"expired"],["flagged",data.metrics.flagged,"flagged"],
+          ["pending",data.metrics.pending,"pending"],["cross-verified",data.metrics.crossVerified,"cross-verified"],
+          ["duplicates",data.metrics.duplicates,"duplicates"],["translated",data.metrics.translated,"translated"],
+          ["translation-failed",data.metrics.translationFailed,"translation failures"],["invalid",data.metrics.invalidLinks,"invalid links"],
+        ].map(([filter,count,label]) => <button type="button" key={filter} aria-controls="vacancy-review"
+          className="cs-admin-btn-secondary" onClick={() => showRecords(filter)}>{count} {label}</button>)}
+      </div>
+      <p>{data.metrics.checked} official checks · {data.metrics.embedded} embedded</p>
+      <p><a href="/admin/jobs/sync">Last successful sync</a>{" "}
+        {data.metrics.lastSync ? new Date(data.metrics.lastSync.created_at).toLocaleString() : "Unavailable"}</p>
       <details><summary>Indexed vacancies by provider</summary>
-        <ul>{Object.entries(data.metrics.providers || {}).map(([provider,count]) => <li key={provider}>{provider} · {count}</li>)}</ul>
+        <ul>{Object.entries(data.metrics.providers || {}).map(([provider,count]) => <li key={provider}><button type="button" className="cs-admin-btn-secondary" onClick={() => showRecords("all",provider)}>{provider} · {count}</button></li>)}</ul>
       </details>
-      <p>{data.metrics.invalidLinks} application links flagged invalid</p>
       <details><summary>Provider verification status</summary>
         <ul>{data.metrics.sources.map(source => <li key={source.source}>
           {source.source} · {source.active} active · {source.verified_active} verified · {source.open_checks} open checks · {source.closed_checks} closed · {source.conflicts} conflicts · {source.unavailable} unavailable
@@ -157,24 +177,36 @@ export default function JobIntelligencePage() {
         <ul>{data.recalculations.map(run => <li key={run.id}>
           {data.previewProfiles.find(profile => profile.profile_id === run.profile_id)?.label || "QA profile"} · Revision {run.revision} · {run.status}
           {run.eligible_total != null && ` · ${run.eligible_total} eligible vacancies`}
+          {run.duration_ms != null && ` · ${run.duration_ms} ms`}
         </li>)}</ul>
       </details>}
-      <h2>Vacancy review</h2>
-      <label>Review status <select value={status} onChange={e => { setStatus(e.target.value); setSelection(null); }}>
+      <h2 id="vacancy-review">Vacancy review</h2>
+      <label>Review status <select value={status} onChange={e => showRecords(e.target.value,queueSource)}>
         {queueStatuses.map(value => <option key={value}>{value}</option>)}
+      </select></label>
+      <label>Review provider <select value={queueSource} onChange={e => showRecords(status,e.target.value)}>
+        <option value="">All providers</option>
+        {Object.keys(data.metrics.providers || {}).map(value => <option key={value}>{value}</option>)}
       </select></label>
       <ul>{data.queue.map(job => <li key={job.id}>
         <strong>{job.title}</strong> · {job.company} · {job.source}{" "}
         {job.corroborating_sources?.length > 0 && <span>Also listed by {job.corroborating_sources.join(", ")}{" "}</span>}
         {/^https:\/\//i.test(job.source_url) && <a href={job.source_url} target="_blank" rel="noreferrer">Original source</a>}{" "}
-        {["pending","employer","government"].includes(job.verification_status) && ["jobtech","greenhouse","lever","ashby","smartrecruiters"].includes(job.source) &&
+        {/^https:\/\//i.test(job.employer_url) && <a href={job.employer_url} target="_blank" rel="noreferrer">Employer website</a>}{" "}
+        {/^https:\/\//i.test(job.apply_url) && <a href={job.apply_url} target="_blank" rel="noreferrer">Application</a>}{" "}
+        {(["pending","employer","government"].includes(job.verification_status) || job.requirements?.longRunning === true) && ["jobtech","greenhouse","lever","ashby","smartrecruiters"].includes(job.source) &&
           <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify",jobId:job.id,source:job.source})}>Check this vacancy</button>}{" "}
         <button className="cs-admin-btn-secondary" type="button" onClick={() => setSelection({
           id:job.id,title:job.title,decision:"admin-reviewed",applicationUrl:job.apply_url || job.source_url || "",
           publicationDate:job.original_posted_at?.slice(0,10) || "",note:"",requirements:JSON.stringify(job.requirements || {},null,2),
         })}>Review</button>
       </li>)}</ul>
-      {!data.queue.length && <p>No vacancies in this status.</p>}
+      {!data.queue.length && <p>No vacancies match this review filter.</p>}
+      <nav aria-label="Vacancy review pages">
+        <button type="button" className="cs-admin-btn-secondary" disabled={queuePage === 1} onClick={() => setQueuePage(page => page-1)}>Previous review page</button>{" "}
+        Page {queuePage}{" "}
+        <button type="button" className="cs-admin-btn-secondary" disabled={!data.hasMore} onClick={() => setQueuePage(page => page+1)}>Next review page</button>
+      </nav>
       {selection && <form onSubmit={event => {
         event.preventDefault();
         let requirements;

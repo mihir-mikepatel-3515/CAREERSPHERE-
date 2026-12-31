@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { JOB_PROVIDERS, enqueueSyncQueue, processSyncQueue, syncJobs, syncMinimumMinutes } from "@/lib/jobs/sync";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
+import { recruitmentUrl } from "@/lib/jobs/verification.mjs";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const SCHEDULE_KEY = "__schedule__";
@@ -147,13 +149,38 @@ export async function PATCH(request) {
 }
 
 export async function POST(request) {
-  if (!await requireAdmin(request)) return jsonError("Administrator sign-in required.", 401);
+  const administrator = await requireAdmin(request);
+  if (!administrator) return jsonError("Administrator sign-in required.", 401);
   const body = await request.json().catch(() => ({}));
   const action = body?.action || "enqueue-and-run";
   const providerIds = body?.providers;
   if (providerIds != null && (!Array.isArray(providerIds) ||
     providerIds.some(id => !JOB_PROVIDERS.some(provider => provider.id === id)))) {
     return jsonError("Invalid provider selection.", 400);
+  }
+  if (action === "probe") {
+    if (providerIds?.length !== 1) return jsonError("Choose one provider to check.",400);
+    const provider = JOB_PROVIDERS.find(item => item.id === providerIds[0]);
+    const headers = {"Cache-Control":"private, no-store"};
+    const result = (status,fields = {}) => Response.json({provider:provider.id,status,...fields},{headers});
+    if (provider.configured?.() === false) return result("not-configured");
+    const restricted = await enforceRateLimit(request,`job-feed-probe-${provider.id}`,{
+      userId:administrator.id,limit:1,windowSeconds:60*syncMinimumMinutes(provider.id),
+    });
+    if (restricted) return restricted;
+    try {
+      const params = (provider.buildUnits?.() || [{}])[0];
+      if (!params) return result("not-configured");
+      const response = await provider.fetchJobs({params,cursor:{}});
+      const jobs = Array.isArray(response) ? response : response.jobs || [];
+      const valid = jobs.filter(job => job.company && job.title && job.externalId &&
+        recruitmentUrl(job.sourceUrl) && recruitmentUrl(job.applyUrl || job.sourceUrl));
+      return result(!jobs.length ? "empty" : valid.length ? "reachable" : "invalid",
+        {received:jobs.length,valid:valid.length});
+    } catch (error) {
+      return result(error?.status === 429 ? "rate-limited" : "unavailable",
+        { ...(Number.isInteger(error?.status) ? { upstreamStatus:error.status } : {}) });
+    }
   }
   try {
     const supabase = createSupabaseAdminClient();

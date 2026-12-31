@@ -70,27 +70,23 @@ export async function collectMatchingVacancies(admin, profile, settings, filters
   const embeddingStart = performance.now();
   const vector = await queryEmbedding(filters.q,signal);
   const embedding = Math.round(performance.now()-embeddingStart);
-  let databaseMs = 0;
-  let scoringMs = 0;
-  const args = {f:verifiedFilters,cities,query_vector:vector,embedding_model:embeddingVersion};
-  for (let first = 0; ; first += 250) {
-    const queryStarted = performance.now();
-    const request = admin.rpc("discover_hybrid_jobs",{...args,start_at:first});
-    if (signal) request.abortSignal(signal);
-    const { data, error } = await request;
-    databaseMs += performance.now()-queryStarted;
-    if (error) throw error;
-    const scoringStarted = performance.now();
-    for (const job of data.slice(0,250)) {
-      if (!matchesStrictFilters(job,filters)) continue;
-      const match = scoreVacancy(job,profile,{...settings, minimumScore:Math.max(settings.minimumScore,filters.minimumScore || 0)},now);
-      if (match.visible) matching.push({job,match});
-    }
-    scoringMs += performance.now()-scoringStarted;
-    if (data.length <= 250) break;
-    // The SQL RPC clamps its offset at 200,000.
-    if (first === 200000) throw new Error("Verified inventory exceeds the search limit.");
+  const queryStarted = performance.now();
+  // The initial candidate set and deduplication come from a single statement snapshot.
+  const request = admin.rpc("discover_hybrid_jobs",{
+    f:verifiedFilters,cities,query_vector:vector,embedding_model:embeddingVersion,start_at:-1,
+  });
+  if (signal) request.abortSignal(signal);
+  const {data,error} = await request;
+  if (error) throw error;
+  const databaseMs = performance.now()-queryStarted;
+  const scoringStarted = performance.now();
+  const scoringSettings = {...settings,minimumScore:Math.max(settings.minimumScore,filters.minimumScore || 0)};
+  for (const job of data) {
+    if (!matchesStrictFilters(job,filters)) continue;
+    const match = scoreVacancy(job,profile,scoringSettings,now);
+    if (match.visible) matching.push({job,match});
   }
+  const scoringMs = performance.now()-scoringStarted;
   rankVacancies(matching, filters.sort || settings.sort);
   return {matching,timings:{embedding,database:Math.round(databaseMs),scoring:Math.round(scoringMs)}};
 }

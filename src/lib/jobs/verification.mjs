@@ -1,4 +1,5 @@
 import { vacancyLanguage } from "./job-language.mjs";
+import { factualTokens } from "./translation-evidence.mjs";
 import { normalized } from "./intelligence.mjs";
 
 const ATS = {
@@ -64,6 +65,10 @@ export function ingestionEvidence(job, now) {
     source.pathname === "/platsbanken/annonser/"+job.externalId && application?.href === source.href;
   const posted = job.originalPostedAt && new Date(job.originalPostedAt);
   const reliable = posted && Number.isFinite(posted.getTime()) && posted <= now;
+  const language = vacancyLanguage(job.originalLanguage,job.title+" "+(job.description || ""));
+  const requirements = extractRequirements(job);
+  if (language && language !== "en" && !job.structuredRequirements) requirements.requiresReview = true;
+  if (/^[A-Za-z0-9][A-Za-z0-9 -]{0,11}$/.test(job.postalCode || "")) requirements.postalCode = job.postalCode;
   return {
     verification_status: !application || !source ? "suspicious" : trustedEmployer ? "employer" : government ? "government" : "pending",
     original_posted_at: reliable ? posted.toISOString() : null,
@@ -72,16 +77,15 @@ export function ingestionEvidence(job, now) {
     employer_url: recruitmentUrl(job.employerUrl)?.href || null,
     last_synced_at: now.toISOString(),
     last_verified_at: trustedEmployer || government ? now.toISOString() : null,
-    requirements: extractRequirements(job),
-    source_content: { title: job.title, description: job.description || "", language:vacancyLanguage(job.originalLanguage,job.title+" "+(job.description || "")) },
+    requirements,
+    source_content: { title: job.title, description: job.description || "", language },
   };
 }
 
 export function translationPreservesEvidence(original, translated) {
-  const tokens = value => [...String(value).matchAll(/https?:\/\/[^\s<>"]+|[\p{Sc}]?\d+[\d.,:%+/-]*/gu)]
-    .map(match => match[0].replace(/[.,:]$/,"")).sort();
   return original.description !== translated.description &&
     (!original.company || ![original.title,original.description].join(" ").includes(original.company) ||
       [translated.title,translated.description].join(" ").includes(original.company)) &&
-    JSON.stringify(tokens(original.title+" "+original.description)) === JSON.stringify(tokens(translated.title+" "+translated.description));
+    ["title","description"].every(field =>
+      JSON.stringify(factualTokens(original[field])) === JSON.stringify(factualTokens(translated[field])));
 }

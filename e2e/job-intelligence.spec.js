@@ -127,6 +127,27 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await candidate.goto("/candidate/jobs?region=gujarat&location=Surat",{waitUntil:"domcontentloaded",timeout:90000});
     await candidate.getByRole("button",{name:"Necessary only",exact:true}).click({timeout:2500}).catch(()=>{});
     await expect(candidate.getByText("Step A High",{exact:true})).toBeVisible({timeout:45000});
+    const highCard = candidate.locator('[aria-haspopup="dialog"][role="button"]').filter({hasText:"Step A High"});
+    await expect(highCard.getByText("Deadline not disclosed",{exact:true})).toBeVisible();
+    await expect(highCard.getByRole("link",{name:"Apply Now",exact:true})).toHaveAttribute("href",rows[0].apply_url);
+    await expect(highCard.getByRole("link",{name:"Make CV for This Job",exact:true})).toHaveAttribute("href",
+      `/candidate/resume/new?kind=cv&jobId=${fixtureIds[0]}`);
+    await highCard.getByRole("button",{name:"View details",exact:true}).click();
+    const details = candidate.getByRole("dialog",{name:"Selected job details"});
+    await expect(details).toBeVisible();
+    await expect(details.getByRole("link",{name:"View Original Listing"})).toHaveAttribute("href",rows[0].source_url);
+    await details.getByRole("button",{name:"Close details"}).click();
+    const saving = candidate.waitForResponse(res => res.url().endsWith("/api/jobs/saved") && res.request().method() === "POST");
+    await highCard.getByRole("button",{name:"Save job",exact:true}).click();
+    expect((await saving).status()).toBe(201);
+    await expect(highCard.getByRole("button",{name:"Remove saved job",exact:true})).toBeVisible();
+    const removing = candidate.waitForResponse(res => res.url().includes("/api/jobs/saved?jobId=") && res.request().method() === "DELETE");
+    await highCard.getByRole("button",{name:"Remove saved job",exact:true}).click();
+    expect((await removing).ok()).toBe(true);
+    await highCard.getByRole("button",{name:"Track Application",exact:true}).click();
+    const application = candidate.getByRole("dialog",{name:"Apply for React Developer",exact:true});
+    await expect(application).toBeVisible();
+    await application.getByRole("button",{name:"Close",exact:true}).click();
     await candidate.getByRole("button",{name:"Compatibility for React Developer",exact:true}).first().click();
     await expect(candidate.getByRole("dialog",{name:"Job compatibility report"})).toBeVisible();
     await candidate.getByRole("button",{name:"Close compatibility report"}).click();
@@ -160,6 +181,19 @@ test("verified job recommendations, profile preferences and Admin settings use l
     expect(secondPage.total).toBe(21);
     expect(secondPage.jobs.map(job => job.matchScore)).toEqual([85]);
     expect(new Set([...firstPage.jobs,...secondPage.jobs].map(job => job.id)).size).toBe(21);
+    const boundary = requireData(await db.from("jobs").insert({
+      ...rows[0],company:"Boundary QA",external_id:`qa:${id}:boundary`,dedupe_key:`qa-${id}-boundary`,
+      source_url:`https://jobs.ashbyhq.com/qa/${id}-boundary`,canonical_url:`https://jobs.ashbyhq.com/qa/${id}-boundary`,
+      requirements:{...req,minimumMonths:undefined,maximumMonths:undefined,postalCode:"395006"},
+    }).select("id").single());
+    fixtureIds.push(boundary.id);
+    const boundarySearch="/api/job-board?mode=verified&employer=Boundary%20QA&postalCode=395006";
+    expect((await measure(boundarySearch)).matching.jobs.map(job => job.matchScore)).toEqual([80]);
+    expect((await measure(boundarySearch+"&minimumScore=80.01")).matching.total).toBe(0);
+    expect((await measure(boundarySearch.replace("395006","395007"))).matching.total).toBe(0);
+    await candidate.getByRole("button",{name:"Advanced Filters",exact:true}).click();
+    await expect(candidate.getByLabel("Maximum annual salary")).toBeVisible();
+    await expect(candidate.getByLabel("Postal code")).toBeVisible();
     const nextProfile = requireData(await db.from("career_profiles").insert({
       user_id:userId,profile_name:"Medical QA",status:"available",profile_data:{professionalHeadline:"Medical Officer"},
     }).select("id").single());
@@ -182,6 +216,10 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await adminPage.getByRole("button",{name:"Necessary only",exact:true}).click({timeout:2500}).catch(()=>{});
     const minimum = adminPage.getByLabel("Minimum compatibility");
     await expect(minimum).toBeVisible({timeout:45000});
+    await adminPage.getByRole("button",{name:/^\d+ expired$/}).click();
+    await expect(adminPage.getByLabel("Review status")).toHaveValue("expired");
+    await adminPage.getByRole("button",{name:"Next review page"}).click();
+    await expect(adminPage.getByRole("navigation",{name:"Vacancy review pages"})).toContainText("Page 2");
     await adminPage.getByText("Indexed vacancies by provider").click();
     await expect(adminPage.getByText(/^jobtech · \d+$/)).toBeVisible();
     await adminPage.getByRole("button",{name:"Index semantic search batch"}).click();
@@ -229,6 +267,37 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await adminPage.getByRole("button",{name:`Restore revision ${createdRevisions[0]}`,exact:true}).click();
     await expect(minimum).toHaveValue("90",{timeout:30000});
     createdRevisions.push(requireData(await db.from("job_matching_settings").select("revision").single()).revision);
+    const roles = [
+      ["Senior Full Stack Developer","Node.js",120],
+      ["Graphic Designer","Illustrator",24],
+      ["Business Analyst","Excel",24],
+      ["Graduate QA Analyst","SQL",0],
+      ["Retail Store Supervisor","Inventory management",24],
+    ];
+    const reference = new Date(Date.now()-86400000).toISOString();
+    const roleJobs = roles.map(([title,skill,months],index) => ({
+      ...rows[0],title,company:`Profile Matrix QA ${index}`,external_id:`qa:${id}:role-${index}`,
+      dedupe_key:`qa-${id}-role-${index}`,source_url:`https://jobs.ashbyhq.com/qa/${id}-role-${index}`,
+      canonical_url:`https://jobs.ashbyhq.com/qa/${id}-role-${index}`,posted_at:reference,last_verified_at:reference,
+      skills:[skill],requirements:{...req,minimumMonths:months,maximumMonths:undefined,mandatorySkills:[skill]},
+    }));
+    fixtureIds.push(...requireData(await db.from("jobs").insert(roleJobs).select("id")).map(job => job.id));
+    for(const [title,skill,months] of roles) {
+      const roleProfile = requireData(await db.from("career_profiles").insert({
+        user_id:userId,profile_name:title,status:"available",profile_data:{
+          professionalHeadline:title,technicalSkills:[skill],education:[{degree:"BTech"}],
+          workExperience:months ? [{jobTitle:title,startDate:months===120?"2013-01":"2023-01",endDate:"2025-12"}] : [],
+        },
+      }).select("id").single());
+      requireData(await db.from("job_preferences").insert({user_id:userId,profile_id:roleProfile.id,preferences:{
+        locations:["Surat"],country:"India",workplace:"hybrid",salary:400000,currency:"INR",employment:["full-time"],
+      }}));
+      expect((await context.request.patch(`/api/profiles/${roleProfile.id}`,{data:{action:"activate"}})).ok()).toBe(true);
+      const result=(await measure("/api/job-board?mode=verified&employer=Profile%20Matrix%20QA")).matching;
+      expect(result.profileId).toBe(roleProfile.id);
+      expect(result.jobs.map(job => job.title)).toEqual([title]);
+      console.log("QA_PROFILE",title,result.total);
+    }
   } finally {
     if (createdRevisions.length) {
       await db.from("job_matching_history").delete().in("revision",createdRevisions);

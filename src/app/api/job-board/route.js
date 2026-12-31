@@ -159,6 +159,7 @@ async function search(request,params) {
       const serializationStart = performance.now();
       const body = JSON.stringify({ success:true, mode:"verified", ...recommendations, jobs:result.jobs.map(({job,match}) => ({
         ...mapJob(job), postedAt:job.original_posted_at,
+        ...(job.recruitment ? {recruitment:{...job.recruitment,apply:job.apply_url || job.source_url}} : {}),
         ...(job.translation ? { title:job.translation.title, description:job.translation.description,
           translation:{ language:job.translation.language, originalTitle:job.translation.originalTitle, originalDescription:job.translation.originalDescription } } : {}), applyUrl:job.apply_url || job.source_url,
         verificationStatus:job.verification_status, lastVerifiedAt:job.last_verified_at,

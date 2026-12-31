@@ -16,7 +16,7 @@ async function handle(request) {
     }
     const body = await request.json().catch(() => null);
     const parsed = preferencesSchema.safeParse(body?.preferences);
-    if (!parsed.success) return jsonError("Invalid job preferences.",400);
+    if (!parsed.success) return jsonError(parsed.error.issues[0].message,400);
     if (body.profileId !== profile.id) return jsonError("Your active profile changed. Reopen preferences.",409);
     const { error } = await db.from("job_preferences").upsert({
       user_id:user.id, profile_id:profile.id, preferences:parsed.data, updated_at:new Date().toISOString(),

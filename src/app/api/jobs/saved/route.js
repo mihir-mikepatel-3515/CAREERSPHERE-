@@ -30,7 +30,7 @@ function mapJob(row) {
     source: row.source,
     sourceName: row.source_name,
     sourceUrl: row.source_url || "",
-    applyUrl: row.source_url || "",
+    applyUrl: row.apply_url || row.source_url || "",
   };
 }
 

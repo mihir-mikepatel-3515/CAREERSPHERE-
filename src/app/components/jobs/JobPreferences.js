@@ -56,6 +56,9 @@ export default function JobPreferences({ onSaved, onClose }) {
       <label>Workplace preference <select value={form.preferences.workplace} onChange={e => update("workplace",e.target.value)}>
         <option value="">Any workplace</option><option value="remote">Remote only</option><option value="hybrid">Hybrid</option><option value="on-site">On-site</option>
       </select></label>
+      {Object.entries({minimumExperienceMonths:"Minimum listed experience in months",maximumExperienceMonths:"Maximum listed experience in months"}).map(([key,label]) =>
+        <label key={key}>{label}<input type="number" min="0" max="720" step="1" value={form.preferences[key] ?? ""}
+          onChange={event => update(key,event.target.value === "" ? undefined : Number(event.target.value))} /></label>)}
       <label>Expected annual salary <input type="number" min="1" value={form.preferences.salary || ""} onChange={e => update("salary",Number(e.target.value)||undefined)} /></label>
       <label>Currency <input pattern="[A-Z]{3}" maxLength={3} value={form.preferences.currency} onChange={e => update("currency",e.target.value.toUpperCase())} /></label>
       <label><input type="checkbox" checked={form.preferences.relocation} onChange={e => update("relocation",e.target.checked)} /> Willing to relocate</label>

@@ -44,6 +44,7 @@ export async function fetchJobs(unit?: JobSyncUnit): Promise<JobSyncPage> {
     });
     if (job && (!job.expiresAt || job.expiresAt.getTime() > Date.now())) jobs.push({ ...job, originalPostedAt: stockholmDate(row.publication_date),
       workplace: job.remote ? "remote" : undefined,
+      postalCode:address?.postcode ? String(address.postcode).trim() : undefined,
       originalLanguage: /\b(?:och|att|dig|från|är|ett|till)\b[\s\S]*\b(?:och|att|dig|från|är|ett|till)\b/i.test(job.description) ? "sv" : undefined });
   }
   const next = offset + result.hits.length;

@@ -30,6 +30,7 @@ export async function recalculateNextPreview(db, signal) {
   if (error) throw error;
   const request = data?.[0];
   if (!request) return;
+  const started = performance.now();
   let status = "stale";
   let total = null;
   try {
@@ -44,7 +45,7 @@ export async function recalculateNextPreview(db, signal) {
     }
   } catch { status = "failed"; }
   const update = await db.from("job_match_recalculations").update({
-    status,eligible_total:total,finished_at:new Date().toISOString(),
+    status,eligible_total:total,duration_ms:Math.round(performance.now()-started),finished_at:new Date().toISOString(),
   }).eq("id",request.id).eq("started_at",request.started_at).eq("status","running");
   if (update.error) throw update.error;
 }

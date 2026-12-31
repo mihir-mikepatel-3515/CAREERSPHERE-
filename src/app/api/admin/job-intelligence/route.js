@@ -18,23 +18,27 @@ async function admin(request) {
 export async function GET(request) {
   if (!await admin(request)) return jsonError("Administrator sign-in required.",401);
   const db = createSupabaseAdminClient();
-  const status = new URL(request.url).searchParams.get("status") || "pending";
-  if (!verificationStates.includes(status)) return jsonError("Invalid review status.",400);
+  const query = new URL(request.url).searchParams;
+  const status = query.get("status") || "pending";
+  const source = query.get("source");
+  const page = Number(query.get("page") || 1);
+  const additional = ["all","active-verified","flagged","invalid","duplicates","translated","translation-failed"];
+  if (![...verificationStates,...additional].includes(status) || (source && !/^[a-z0-9_-]{1,60}$/.test(source)) ||
+      !Number.isInteger(page) || page<1 || page>10000) return jsonError("Invalid review filter.",400);
   try {
     const [config,history,queue,metrics,sync,providers,previewProfiles,recalculations,failedTranslations] = await Promise.all([
       getMatchingSettings(), db.from("job_matching_history").select("revision,settings,created_at").order("revision",{ascending:false}).limit(20),
-      status === "cross-verified" ? db.rpc("job_corroborated_queue") : db.from("jobs").select("id,title,company,source,source_url,apply_url,original_posted_at,expires_at,verification_status,requirements")
-        .eq("verification_status",status).order("posted_at",{ascending:false}).limit(40),
+      db.rpc("job_intelligence_record_queue",{p_status:status,p_provider:source,p_offset:(page-1)*40}),
       db.rpc("job_intelligence_metrics"),
       db.from("sync_logs").select("provider,created_at").eq("status","success").order("created_at",{ascending:false}).limit(1),
       db.rpc("job_provider_verification_metrics"),
       db.from("job_preview_profiles").select("profile_id,label,career_profiles!inner(status)").eq("career_profiles.status","available").order("label").limit(50),
-      db.from("job_match_recalculations").select("id,profile_id,status,revision,eligible_total").order("requested_at",{ascending:false}).limit(20),
+      db.from("job_match_recalculations").select("id,profile_id,status,revision,eligible_total,duration_ms").order("requested_at",{ascending:false}).limit(20),
       db.from("job_translations").select("job_id,source_language,attempts,jobs(title)").eq("state","failed")
         .order("attempt_at",{ascending:false}).limit(20),
     ]);
     if ([history,queue,metrics,sync,providers,previewProfiles,recalculations,failedTranslations].some(result => result.error)) throw new Error("Catalog read failed");
-    return Response.json({ ...config, defaults, history:history.data, queue:queue.data,
+    return Response.json({ ...config, defaults, history:history.data, queue:queue.data.slice(0,40), hasMore:queue.data.length>40,
       metrics:{ ...metrics.data, ...providers.data, lastSync:sync.data?.[0] || null },
       previewProfiles:previewProfiles.data, recalculations:recalculations.data, failedTranslations:failedTranslations.data,
     },{headers:{"Cache-Control":"private, no-store"}});

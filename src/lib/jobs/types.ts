@@ -16,6 +16,11 @@ export type NormalizedJob = {
   salaryMax: number | null;
   currency: string;
   postedAt: Date;
+  originalLanguage?: string;
+  originalPostedAt?: string | Date | null;
+  applyUrl?: string;
+  employerUrl?: string;
+  workplace?: "remote" | "hybrid" | "on-site";
   expiresAt: Date | null;
   source: string;
   sourceName: string;

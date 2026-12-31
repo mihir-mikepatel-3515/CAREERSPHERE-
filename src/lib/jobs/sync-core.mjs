@@ -1,3 +1,4 @@
+import { ingestionEvidence } from "./verification.mjs";
 import { findLocationMatch } from "./gujarat-locations.mjs";
 
 export const UPSERT_BATCH_SIZE = 500;
@@ -90,7 +91,7 @@ export async function upsertProviderJobs(supabase, jobs) {
     }
     const { error } = await supabase
       .from("jobs")
-      .upsert(batch.map((job) => toDatabaseJob(job)), { onConflict: "source,external_id" });
+      .upsert(batch.map(job => ({ ...toDatabaseJob(job), ...ingestionEvidence(job, new Date()) })), { onConflict: "source,external_id" });
     if (error) throw error;
     updated += batch.filter((job) => existingIds.has(job.externalId)).length;
     inserted += batch.filter((job) => !existingIds.has(job.externalId)).length;

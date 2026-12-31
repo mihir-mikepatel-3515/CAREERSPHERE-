@@ -27,6 +27,7 @@ import JobAutocompleteInput from "./JobAutocompleteInput";
 import { rememberSearch,resumeLocation } from "./JobReturn";
 import SmartApplyModal from "./SmartApplyModal";
 import JobTailoringPanel from "./JobTailoringPanel";
+import JobPreferences from "./JobPreferences";
 
 import { getCurrentMember } from "@/lib/memberAuth";
 import { getSavedJobs } from "@/lib/storage";
@@ -144,6 +145,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
+  const strict = basePath === "/candidate/jobs";
   const targetJob = searchParams.get("selected");
   const openApplication = searchParams.get("apply") === "1";
   const [initialSearch] = useState(() => ({ sort: searchParams.has("sort"), nearby: searchParams.get("region") === "near-me" && openApplication }));
@@ -151,6 +153,10 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [profile, setProfile] = useState(null);
   const [savedIds, setSavedIds] = useState([]);
   const [jobs, setJobs] = useState([]);
+  const [matchResult, setMatchResult] = useState(null);
+  const [refreshSeconds, setRefreshSeconds] = useState(60);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [compatibility, setCompatibility] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [nextCursor, setNextCursor] = useState(null);
@@ -166,7 +172,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [workMode, setWorkMode] = useState(() => searchParams.get("workMode") || "");
   const [salaryMin, setSalaryMin] = useState(() => searchParams.get("salaryMin") || "");
   const [days, setDays] = useState(() => searchParams.get("days") || "");
-  const [sortBy, setSortBy] = useState(() => searchParams.get("sort") || "best-match");
+  const [sortBy, setSortBy] = useState(() => searchParams.get("sort") || (strict ? "" : "best-match"));
   const [openMatchId, setOpenMatchId] = useState(null);
   const [district, setDistrict] = useState(() => searchParams.get("district") || "");
   const [education, setEducation] = useState(() => searchParams.get("education") || "");
@@ -268,7 +274,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       }
       if (employment) params.set("jobType",employment);
       if (industry.trim()) params.set("category",industry.trim());
-      if (categoryTab==="recommended" || activeSort==="recommended") {
+      if (!strict && (categoryTab==="recommended" || activeSort==="recommended")) {
         const terms=[...(profile?.technicalSkills||[]).map(x=>x.skillName||x),
           ...(profile?.workExperience||[]).map(x=>x.jobTitle),
           ...(profile?.education||[]).map(x=>x.degreeName||x.degree),
@@ -276,6 +282,10 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           profile?.careerInterests,profile?.employmentPreference];
         const skills=terms.flat().filter(t=>typeof t==="string" && t.trim()).join(",").slice(0,200);
         if(skills) params.set("skills",skills);
+      }
+      if (strict) {
+        params.set("mode","verified");
+        if (salaryMin) params.set("currency","INR");
       }
       if (categoryTab === "recommended") params.set("recommended", "1");
       if (categoryTab === "government") params.set("sector", "government");
@@ -318,7 +328,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         }
         const incoming = Array.isArray(payload.jobs) ? payload.jobs : [];
         const target=targetJob;
-        if(!append && target && !returned.current && openApplication && !incoming.some(j=>j.id===target)){
+        if(!strict && !append && target && !returned.current && openApplication && !incoming.some(j=>j.id===target)){
           const response=await fetch("/api/jobs/"+encodeURIComponent(target),{signal:controller.signal});
           if(response.ok){
             const {job}=await response.json();
@@ -327,6 +337,10 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         }
         if(!append && !background)setDetailsOpen(false);
         setInventoryStatus(payload.inventoryStatus || null);
+        if (strict) {
+          setMatchResult({ total:payload.total, reason:payload.reason, disabled:payload.disabled });
+          setRefreshSeconds(payload.refreshSeconds || 60);
+        }
         setCheckedAt(new Date());
         setJobs(prev=>append ? [...new Map([...prev,...incoming].map(j=>[j.id,j])).values()] : incoming);
         setNextCursor(payload.nextCursor || null);
@@ -346,7 +360,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         if (!controller.signal.aborted) { setLoading(false); setLoadingMore(false); }
       }
     },
-    [targetJob, openApplication, setApplyJob, profile, industry, employment, region, sortBy, locationInput, detectedLoc, keyword, radiusKm, categoryTab, workMode, experienceLevel, salaryMin, days, district, education, sourceFilter, deadlineDays]
+    [targetJob, openApplication, setApplyJob, strict, profile, industry, employment, region, sortBy, locationInput, detectedLoc, keyword, radiusKm, categoryTab, workMode, experienceLevel, salaryMin, days, district, education, sourceFilter, deadlineDays]
   );
 
   useEffect(() => {
@@ -435,7 +449,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     setDistrict("");
     setRegion(nextRegion);
     setDetailsOpen(false);
-    setSortBy("relevance");
+    setSortBy(strict ? "" : "relevance");
   }
 
   function handleClearLocation() {
@@ -447,7 +461,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     setGeoMessage("");
     if (region === "near-me") {
       setRegion("gujarat");
-      setSortBy("relevance");
+      setSortBy(strict ? "" : "relevance");
     }
   }
 
@@ -465,7 +479,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     setSourceFilter("");
     setDeadlineDays("");
     setCategoryTab("all");
-    setSortBy(region === "near-me" ? "nearest" : "relevance");
+    setSortBy(region === "near-me" ? "nearest" : strict ? "" : "relevance");
   }
 
   async function handleToggleSaveJob(job) {
@@ -508,6 +522,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   // Enrich jobs with deterministic Master Profile match scores & sorting
   const profileReady = useMemo(() => hasMeaningfulProfile(profile), [profile]);
   const enrichedJobs = useMemo(() => {
+    if (strict) return jobs;
     const list = jobs.map((job) => {
       const matchObj = profileReady
         ? computeJobMatch(job, profile, { userLocation: detectedLoc?.displayLabel || locationInput })
@@ -524,16 +539,16 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     const sorted = sortJobs(list, effectiveSort, { query: keyword, profile });
     if (categoryTab === "recommended") return sorted.filter(j => (j.match ?? 0) >= RECOMMENDED_THRESHOLD);
     return sorted;
-  }, [jobs, profile, profileReady, categoryTab, sortBy, keyword, detectedLoc, locationInput]);
+  }, [jobs, strict, profile, profileReady, categoryTab, sortBy, keyword, detectedLoc, locationInput]);
 
   useEffect(()=>{
     const refresh=()=>{
-      if(document.hidden || detailsOpen || applyJob || loading || loadingMore)return;
+      if(document.hidden || detailsOpen || applyJob || preferencesOpen || compatibility || loading || loadingMore)return;
       if(jobs.length<=20)void fetchJobs({background:true});
     };
-    const timer=setInterval(refresh,60000);
+    const timer=setInterval(refresh,refreshSeconds*1000);
     return ()=>clearInterval(timer);
-  },[fetchJobs,detailsOpen,applyJob,loading,loadingMore,jobs.length]);
+  },[fetchJobs,detailsOpen,applyJob,preferencesOpen,compatibility,loading,loadingMore,jobs.length,refreshSeconds]);
 
   useEffect(()=>{
     const deadlines=jobs.map(job=>Date.parse(job.expiresAt)).filter(Number.isFinite);
@@ -667,6 +682,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           <span>Find Jobs</span>
         </button>
         {finder && importButton}
+        {strict && <button type="button" className={styles.secondaryBtn} onClick={() => setPreferencesOpen(true)}>Job Preferences</button>}
         {finder && <button type="button" className={styles.secondaryBtn}
           onClick={() => { setCategoryTab("recommended"); setSortBy("best-match"); }}>
           <Sparkles size={14} aria-hidden="true" /> Find My Job
@@ -783,7 +799,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
         >
-          <option value="best-match">Best Match (Profile)</option>
+          {strict && <option value="">Admin default</option>}
+          <option value="best-match">Highest Match</option>
+          {strict && <option value="verified">Recently Verified</option>}
           <option value="relevance">Most Relevant</option>
           <option value="newest">Newest First</option>
           <option value="salary-desc">Salary: High to Low by Currency</option>
@@ -892,7 +910,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         </div>
       )}
 
-      {categoryTab==="recommended" && !profile?.technicalSkills?.length && !profile?.professionalHeadline && (
+      {!strict && categoryTab==="recommended" && !profile?.technicalSkills?.length && !profile?.professionalHeadline && (
         <p className={styles.geoStatus}>Add skills or a headline to your Master Profile for more relevant suggestions. You can browse all openings here.</p>
       )}
       {error && (
@@ -911,7 +929,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       </nav>}
       {finder && !error && (
         <div className={styles.results}>
-          {!loading && <strong role="status">{enrichedJobs.length} matching {enrichedJobs.length === 1 ? "job" : "jobs"}{nextCursor ? " loaded" : ""}</strong>}
+          {!loading && <strong role="status">{matchResult?.total ?? enrichedJobs.length} matching {(matchResult?.total ?? enrichedJobs.length) === 1 ? "job" : "jobs"}</strong>}
           {filters.map(([label, clear], index) => label ? (
             <button type="button" key={index} onClick={() => clear("")} aria-label={`Remove ${label} filter`}>
               {label} <X size={14} />
@@ -927,7 +945,11 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
             </div>
           ) : enrichedJobs.length === 0 ? (
             <div className={styles.matchBox}>
-              {region === "near-me" ? (
+              {strict ? <>
+                <strong>{matchResult?.disabled ? "Recommendations are paused." : "No verified vacancies meet your profile and filters."}</strong>
+                <p>Check your active career profile and job preferences, or clear your filters.</p>
+                <button type="button" className={styles.secondaryBtn} onClick={handleClearAllFilters}>Clear All Filters</button>
+              </> : region === "near-me" ? (
                 <>
                   <strong>{radiusKm ? `No matching workplaces within ${radiusKm} km.` : "No matching jobs with known locations."}</strong>
                   <p style={{ margin: 0 }}>
@@ -1051,7 +1073,12 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                           </span>
                         );
                       })()}
-                      {job.matchDetails?.matchScore !== null && job.matchDetails?.matchScore !== undefined && (
+                      {strict && job.matchDetails && <button type="button" className={styles.badge}
+                        onClick={event => {event.stopPropagation();setCompatibility(job);}}
+                        aria-label={`Compatibility for ${job.title}`}>
+                        {Math.floor(job.matchDetails.score * 100) / 100}% · {job.matchDetails.tier}
+                      </button>}
+                      {!strict && job.matchDetails?.matchScore !== null && job.matchDetails?.matchScore !== undefined && (
                         <div style={{ position: finder ? "static" : "relative" }} onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
@@ -1145,7 +1172,12 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                     {job.recruitment?.advertisement && <span className={styles.badge}>Advt. {job.recruitment.advertisement}</span>}
                     {job.jobType && !job.recruitment?.indexedOnly && <span className={styles.badge}>{job.jobType}</span>}
                     {job.experienceLevel && <span className={styles.badge}>{job.experienceLevel}</span>}
-                    {job.expiresAt && <span className={styles.badge}>Closes {formatDate(job.expiresAt)}</span>}
+                    {job.expiresAt ? <span className={styles.badge}>Closes {formatDate(job.expiresAt)}</span>
+                      : strict && <span className={styles.badge}>Deadline not disclosed</span>}
+                    {job.translation && <span className={styles.badge}>Translated to English</span>}
+                    {strict && <span className={styles.badge}>{job.verificationStatus} · verified {formatDate(job.lastVerifiedAt)}</span>}
+                    {strict && job.matchDetails?.minimumMonths != null && <span className={styles.badge}>Minimum experience: {job.matchDetails.minimumMonths / 12} years</span>}
+                    {strict && job.matchDetails?.matchingSkills.length > 0 && <span className={styles.badge}>{job.matchDetails.matchingSkills.slice(0,5).join(", ")}</span>}
                     {job.salary && <span className={styles.badge}>{job.salary}</span>}
                     {job.sourceName && (getSafeHttpUrl(job.sourceUrl)
                       ? <a className={styles.badge} href={getSafeHttpUrl(job.sourceUrl)} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}>{job.sourceName}</a>
@@ -1260,6 +1292,11 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
               </div>
             </div>
 
+            {selectedJob.translation && <details>
+              <summary>View Original</summary>
+              <strong>{selectedJob.translation.originalTitle}</strong>
+              <p>{selectedJob.translation.originalDescription}</p>
+            </details>}
             {selectedJob.isGovernment && (
               <div className={styles.govBox}>
                 <strong>Official Government Recruitment Notice</strong>
@@ -1429,7 +1466,27 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         )}
       </section>
 
-      <LiveMarkets query={keyword} location={locationInput} basePath={basePath} />
+      {!strict && <LiveMarkets query={keyword} location={locationInput} basePath={basePath} />}
+
+      {preferencesOpen && <dialog ref={node => { if (node && !node.open) node.showModal(); }} className={styles.preferenceDialog}
+        aria-labelledby="job-preferences-title" onCancel={() => setPreferencesOpen(false)}>
+        <JobPreferences onClose={() => setPreferencesOpen(false)} onSaved={() => { setPreferencesOpen(false); void fetchJobs(); }} />
+      </dialog>}
+      {compatibility && <dialog ref={node => { if (node && !node.open) node.showModal(); }} className={styles.preferenceDialog}
+        aria-label="Job compatibility report" onCancel={() => setCompatibility(null)}>
+        <h2>{compatibility.title} compatibility</h2>
+        <p>{Math.floor(compatibility.matchDetails.score * 100) / 100}% · {compatibility.matchDetails.tier}</p>
+        <p>Evidence coverage: {compatibility.matchDetails.coverage}%</p>
+        <ul>{Object.entries(compatibility.matchDetails.scoreBreakdown).map(([criterion,score]) =>
+          <li key={criterion}>{criterion}: {score.toFixed(2)} points</li>)}</ul>
+        <p>Matching skills: {compatibility.matchDetails.matchingSkills.join(", ") || "None disclosed"}</p>
+        <p>Skills absent from profile: {compatibility.matchDetails.missingSkills.join(", ") || "None among listed skills"}</p>
+        <p>Relevant experience: {compatibility.matchDetails.months} months. Required minimum: {compatibility.matchDetails.minimumMonths ?? "not disclosed"}.</p>
+        <p>Qualifications: {compatibility.matchDetails.qualifications.join(", ") || "None disclosed"}</p>
+        <ul>{Object.entries(compatibility.matchDetails.checks).map(([criterion,passed]) =>
+          <li key={criterion}>{criterion}: {passed ? "No conflict found" : "Does not meet requirement"}</li>)}</ul>
+        <button type="button" className={styles.secondaryBtn} onClick={() => setCompatibility(null)}>Close compatibility report</button>
+      </dialog>}
 
       {importOpen && (
         <div

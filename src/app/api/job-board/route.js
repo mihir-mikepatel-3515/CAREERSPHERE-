@@ -7,6 +7,8 @@ import {
   RECOMMENDED_THRESHOLD,
   sortJobs,
 } from "@/lib/jobs/match-score.mjs";
+import { recommendJobs } from "@/lib/jobs/intelligence-server";
+import { parseJobQuery } from "@/lib/jobs/intelligence.mjs";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
@@ -88,14 +90,26 @@ async function search(request,params) {
     params.set("remote","true");
     params.delete("location");
   }
-  if (!params.has("sort")) params.set("sort","relevance");
+  const strict = params.get("mode") === "verified" || params.get("recommended") === "1" || params.get("sort") === "recommended";
+  if (strict && !sessionUser?.id) return Response.json({ success:false, message:"Sign in for profile recommendations." },{status:401});
+  const natural = strict ? parseJobQuery(params.get("q")) : null;
+  if (natural) {
+    params.delete("q");
+    for (const [key,value] of Object.entries(natural)) {
+      if (params.has(key) && params.get(key).toLowerCase() !== String(value).toLowerCase()) {
+        return Response.json({ success:false, message:"The search text conflicts with a selected filter." },{status:400});
+      }
+      params.set(key,String(value));
+    }
+  }
+  const requestedSort = params.has("sort");
   const parsed = jobSearchQuerySchema.safeParse(Object.fromEntries(params));
   if (!parsed.success) {
     return Response.json({ success: false, message: "Invalid job search filters." }, { status: 400 });
   }
 
   const filters = parsed.data;
-  const offset = filters.cursor ? Number(filters.cursor) : (filters.page - 1) * 20;
+  const offset = !strict && filters.cursor ? Number(filters.cursor) : (filters.page - 1) * 20;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 200000) {
     return Response.json({ success: false, message: "Invalid job pagination cursor." }, { status: 400 });
   }
@@ -109,7 +123,7 @@ async function search(request,params) {
 
   try {
     const supabase = await createClient();
-    if(params.has("listingUrl")){
+    if(!strict && params.has("listingUrl")){
       const listing=publicListingUrl(params.get("listingUrl"));
       if(!listing)return Response.json({success:false},{status:400});
       // Exact database lookup only. Never send a request to a user-supplied host.
@@ -129,6 +143,19 @@ async function search(request,params) {
         distance:nearby ? haversineKm(filters.userLat, filters.userLon, place.lat, place.lon, true) : null,
       }
     ]));
+    if (strict) {
+      const result = await recommendJobs({ db:supabase, userId:sessionUser.id,
+        filters:{...filters, sort:requestedSort ? filters.sort : undefined}, cities, signal:request.signal, cursor:filters.cursor, offset });
+      if (result.outdated) return Response.json({ success:false, message:"Results changed. Refresh to restart this search." },
+        { status:409, headers:{"Cache-Control":"private, no-store"} });
+      return Response.json({ success:true, mode:"verified", ...result, jobs:result.jobs.map(({job,match}) => ({
+        ...mapJob(job), postedAt:job.original_posted_at,
+        ...(job.translation ? { title:job.translation.title, description:job.translation.description,
+          translation:{ language:job.translation.language, originalTitle:job.translation.originalTitle, originalDescription:job.translation.originalDescription } } : {}), applyUrl:job.apply_url || job.source_url,
+        verificationStatus:job.verification_status, lastVerifiedAt:job.last_verified_at,
+        matchDetails:match, match:match.score, matchScore:match.score,
+      })) }, {headers:{"Cache-Control":"private, no-store","Server-Timing":`matching;dur=${result.elapsedMs ?? 0}`}});
+    }
     // One retry budget for the entire read, including ranking and inventory probes.
     let retried = false;
     async function discover(args) {

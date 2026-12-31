@@ -42,7 +42,9 @@ export async function fetchJobs(unit?: JobSyncUnit): Promise<JobSyncPage> {
       category: row.occupation_field?.label, description: row.description?.text,
       postedAt: stockholmDate(row.publication_date), expiresAt: end ? stockholmDate(end) : null,
     });
-    if (job && (!job.expiresAt || job.expiresAt.getTime() > Date.now())) jobs.push(job);
+    if (job && (!job.expiresAt || job.expiresAt.getTime() > Date.now())) jobs.push({ ...job, originalPostedAt: stockholmDate(row.publication_date),
+      workplace: job.remote ? "remote" : undefined,
+      originalLanguage: /\b(?:och|att|dig|från|är|ett|till)\b[\s\S]*\b(?:och|att|dig|från|är|ett|till)\b/i.test(job.description) ? "sv" : undefined });
   }
   const next = offset + result.hits.length;
   const hasMore = result.hits.length === pageSize && next < Math.min(windowSize, result.total?.value ?? windowSize);

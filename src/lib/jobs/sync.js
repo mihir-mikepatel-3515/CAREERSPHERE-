@@ -2,6 +2,7 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { JOB_PROVIDERS } from "./providers";
+import { translateNextJob } from "./job-translation";
 import { upsertProviderJobs } from "./sync-core.mjs";
 
 const DEFAULT_BATCH_UNITS = 2;
@@ -135,6 +136,9 @@ export async function processSyncQueue({ maxItems = DEFAULT_BATCH_UNITS, budgetM
     results.push(await processUnit(supabase, queueItem, byId.get(queueItem.provider)));
   }
   if (results.length) await expireStaleJobs(supabase);
+  if (automatic && Date.now() < deadline - 12000) {
+    await translateNextJob(supabase).catch(error => console.warn("Job translation unavailable.", error?.code || error?.name));
+  }
   return { results, claimed: results.length, processed: results.length, completedAt: new Date().toISOString() };
 }
 

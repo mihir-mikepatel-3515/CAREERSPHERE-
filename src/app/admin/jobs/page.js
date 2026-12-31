@@ -91,6 +91,7 @@ export default function AdminJobsPage() {
       <div className="cs-admin-actions" role="navigation" aria-label="Job management sections" style={{ marginBottom: 16 }}>
         <Link href="/admin/jobs" className="cs-admin-btn">Listings</Link>
         <Link href="/admin/jobs/reports" className="cs-admin-btn-secondary"><Flag size={15} /> Reports</Link>
+        <Link href="/admin/jobs/intelligence" className="cs-admin-btn-secondary">Job Intelligence</Link>
         <Link href="/admin/jobs/sync" className="cs-admin-btn-secondary">Job Sync</Link>
         <Link href="/admin/categories" className="cs-admin-btn-secondary">Categories</Link>
       </div>

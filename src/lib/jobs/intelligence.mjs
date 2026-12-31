@@ -1,0 +1,217 @@
+import { z } from "zod";
+
+export const weights = { skills: 30, experience: 20, role: 15, location: 15, workplace: 5, salary: 5, education: 5, employment: 5 };
+export const defaults = {
+  enabled: true, minimumScore: 80, maximumAge: 30, refreshSeconds: 60, sort: "best-match",
+  translation: true, crossVerification: true, weights,
+};
+export const verifiedStates = ["employer", "government", "cross-verified", "admin-reviewed"];
+export const verificationStates = [...verifiedStates, "pending", "conflicting", "expired", "suspicious", "rejected"];
+export const matchSorts = ["best-match", "newest", "nearest", "salary-desc", "salary-asc", "deadline", "verified"];
+const parts = z.array(z.string().trim().min(1).max(100)).max(25).default([]);
+const optionalNumber = z.number().finite().positive().optional();
+export const preferencesSchema = z.object({
+  titles: parts, industries: parts, locations: parts, country: z.string().trim().max(100).default(""),
+  distance: z.union([z.literal(10), z.literal(25), z.literal(50), z.literal(100)]).optional(),
+  workplace: z.enum(["", "remote", "hybrid", "on-site"]).default(""),
+  salary: optionalNumber, currency: z.string().regex(/^[A-Z]{3}$/).default("INR"),
+  employment: parts, relocation: z.boolean().default(false), authorization: parts, categories: parts, transitions: parts,
+}).strict();
+export const requirementsSchema = z.object({
+  mandatorySkills: parts.optional(), preferredSkills: parts.optional(), qualifications: parts.optional(),
+  certifications: parts.optional(), languages: parts.optional(), remoteCountries: parts.optional(),
+  workAuthorization: parts.optional(), responsibilities: parts.optional(),
+  workplace: z.enum(["remote","hybrid","on-site"]).optional(), remoteWorldwide: z.boolean().optional(),
+  minimumMonths: z.number().int().min(0).max(720).optional(), maximumMonths: z.number().int().min(0).max(720).optional(),
+  industry: z.string().max(100).optional(), district: z.string().max(100).optional(),
+  employmentType: z.enum(["full-time","part-time","contract","freelance","internship"]).optional(),
+  salaryPeriod: z.enum(["annual","monthly","hourly","lpa"]).optional(),
+}).strict().refine(value => value.maximumMonths == null || value.minimumMonths == null || value.maximumMonths >= value.minimumMonths,
+  "Maximum experience must be at least the minimum.");
+export const settingsSchema = z.object({
+  enabled: z.boolean(), minimumScore: z.number().min(80).max(100), maximumAge: z.number().int().min(1).max(30),
+  refreshSeconds: z.number().int().min(30).max(900), sort: z.enum(matchSorts),
+  translation: z.boolean(), crossVerification: z.boolean(),
+  weights: z.object(Object.fromEntries(Object.keys(weights).map(key => [key,z.number().int().min(0).max(100)]))).strict()
+    .refine(value => Object.values(value).reduce((sum, n) => sum + n, 0) === 100, "Weights must total 100."),
+}).strict();
+
+const aliases = new Map(Object.entries({ "react.js":"react", reactjs:"react", "node.js":"nodejs", "node js":"nodejs",
+  postgres:"postgresql", billimora:"bilimora", ahmadabad:"ahmedabad", us:"united states", usa:"united states",
+  in:"india", uk:"united kingdom", "chartered accountant":"ca" }));
+export function normalized(value) {
+  const text = String(value ?? "").normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ");
+  return aliases.get(text) || text;
+}
+const list = value => Array.isArray(value) ? value : [];
+const terms = value => normalized(value).split(/[^\p{L}\p{N}+#.]+/u).filter(word => word.length > 1 &&
+  !["senior","junior","lead","the","and","for","with","developer","engineer","manager","specialist"].includes(word));
+const tokens = value => new Set(terms(value));
+const field = (row, ...keys) => keys.map(key => row?.[key]).find(value => typeof value === "string" && value.trim());
+const matches = (value, options) => options.some(option => normalized(value) === normalized(option));
+const month = value => {
+  const text = String(value || "");
+  if (!/^\d{4}-(0[1-9]|1[0-2])(?:-\d\d)?$/.test(text)) return null;
+  return Number(text.slice(0,4)) * 12 + Number(text.slice(5,7)) - 1;
+};
+const present = (row, now) => row.isCurrent || row.currentlyWorking || row.currentlyWorkingHere ||
+  /^(present|current)$/i.test(row.endDate || "") ? now : month(row.endDate);
+
+export function relevantMonths(rows, role, now = new Date()) {
+  const jobTokens = tokens(role);
+  const nowMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
+  const spans = list(rows).flatMap(row => {
+    const title = field(row,"jobTitle","title","role");
+    if (!title || /\b(intern\w*|trainee|apprentice\w*|training)\b/i.test(title + " " + (row.employmentType || ""))) return [];
+    const same = normalized(title) === normalized(role) || terms(title).some(word => jobTokens.has(word));
+    const start = month(row.startDate);
+    const end = present(row, nowMonth);
+    return same && start !== null && end !== null && end >= start && start <= nowMonth
+      ? [[start, Math.min(end, nowMonth) + (end < nowMonth ? 1 : 0)]] : [];
+  }).sort((a,b) => a[0]-b[0]);
+  let total = 0;
+  let through = 0;
+  for (const [start,end] of spans) {
+    total += Math.max(0, end - Math.max(start,through));
+    through = Math.max(through,end);
+  }
+  return total;
+}
+
+export function annualAmount(amount, period) {
+  if (!Number.isFinite(Number(amount)) || amount == null || amount === "") return null;
+  const scale = { annual: 1, monthly: 12, lpa: 100000 }[period];
+  return scale ? Number(amount)*scale : null;
+}
+
+const rank = { employer: 0, government: 0, "cross-verified": 1, "admin-reviewed": 2 };
+export function assessVacancy(job, profile, prefs, settings = defaults, now = new Date()) {
+  const r = job.requirements || {};
+  const checks = {};
+  const age = (now.getTime()-Date.parse(job.original_posted_at))/86400000;
+  const verificationAge = (now.getTime()-Date.parse(job.last_verified_at))/86400000;
+  checks.vacancy = job.status === "active" && !job.closed_at && !["careersphere-sample","careersphere"].includes(job.source) &&
+    Object.hasOwn(rank,job.verification_status) && age >= 0 && age <= settings.maximumAge &&
+    verificationAge >= 0 && verificationAge <= (age >= 14 ? 3 : 7) &&
+    (!job.expires_at || Date.parse(job.expires_at) > now.getTime());
+
+  const skills = new Set([...list(profile.technicalSkills), ...list(profile.softSkills), ...list(profile.skills)]
+    .map(value => normalized(typeof value === "string" ? value : field(value,"skillName","name","skill"))).filter(Boolean));
+  const mandatory = list(r.mandatorySkills);
+  const desired = [...new Set([...mandatory, ...list(r.preferredSkills), ...list(job.skills)].map(normalized).filter(Boolean))];
+  const matchingSkills = desired.filter(skill => skills.has(skill));
+  const missingSkills = desired.filter(skill => !skills.has(skill));
+  checks.skills = mandatory.every(skill => skills.has(normalized(skill)));
+
+  const months = relevantMonths(profile.workExperience, job.title, now);
+  checks.experience = r.minimumMonths == null ? true : months >= r.minimumMonths;
+  if (r.maximumMonths != null) checks.experience &&= months <= r.maximumMonths;
+  const education = list(profile.education).flatMap(row => [row.degree, row.degreeName, row.fieldOfStudy, [row.degree ?? row.degreeName,row.fieldOfStudy].filter(Boolean).join(" ")]).filter(Boolean);
+  const credentials = [...education, ...list(profile.certifications).map(row => field(row,"certificationName","name","title"))].filter(Boolean);
+  const languages = list(profile.languages).map(row => typeof row === "string" ? row : field(row,"language","languageName","name")).filter(Boolean);
+  checks.qualifications = list(r.qualifications).every(value => matches(value,education)) &&
+    list(r.certifications).every(value => matches(value,credentials));
+  checks.languages = list(r.languages).every(value => matches(value,languages));
+  const candidateTitles = [profile.professionalHeadline,...prefs.titles,...prefs.transitions,
+    ...list(profile.workExperience).map(row => field(row,"jobTitle","title"))].filter(Boolean);
+  const titleTokens = [...tokens(job.title)];
+  const roleFit = candidateTitles.reduce((best,title) => Math.max(best,normalized(title) === normalized(job.title) ? 1 :
+    titleTokens.length ? titleTokens.filter(token => tokens(title).has(token)).length/titleTokens.length : 0),0);
+  checks.role = roleFit >= .5;
+  const mode = r.workplace || (job.remote ? "remote" : "");
+  const locationEvidence = [job.city,job.state,job.country,r.district].filter(Boolean);
+  const selectedCountry = prefs.country || profile.personalInfo?.country || "";
+  const allowed = list(r.remoteCountries);
+  const worldwide = r.remoteWorldwide === true;
+  checks.workplace = !prefs.workplace || prefs.workplace === mode;
+  checks.geography = mode === "remote" ? (worldwide || (!!selectedCountry && matches(selectedCountry,allowed))) :
+    (!prefs.country || matches(job.country,[prefs.country]) || prefs.relocation) &&
+    (!prefs.locations.length || prefs.locations.some(place => matches(place,locationEvidence)) || prefs.relocation);
+  checks.requirements = !r.requiresReview || job.verification_status === "admin-reviewed";
+  checks.authorization = list(r.workAuthorization).every(value => matches(value,prefs.authorization));
+  checks.categories = (!prefs.industries.length || matches(r.industry || job.category,prefs.industries)) &&
+    (!prefs.categories.length || matches(job.category,prefs.categories));
+  const salary = annualAmount(job.salary_max ?? job.salary_min,r.salaryPeriod);
+  const salaryFit = Boolean(prefs.salary && salary != null && normalized(job.currency) === normalized(prefs.currency) && salary >= prefs.salary);
+  const factors = {
+    skills: desired.length ? matchingSkills.length/desired.length : null,
+    experience: r.minimumMonths != null ? Number(checks.experience) : null,
+    role: roleFit,
+    location: mode === "remote" ? Number(checks.geography) :
+      prefs.locations.length || prefs.country ? Number(checks.geography) : null,
+    workplace: prefs.workplace && mode ? Number(checks.workplace) : null,
+    salary: prefs.salary && salary != null ? Number(salaryFit) : null,
+    education: list(r.qualifications).length ? Number(checks.qualifications) : null,
+    employment: prefs.employment.length && r.employmentType ? Number(matches(r.employmentType,prefs.employment)) : null,
+  };
+  const scoreBreakdown = Object.fromEntries(Object.entries(factors).map(([key,value]) => [key, (value ?? 0)*settings.weights[key]]));
+  const score = Object.values(scoreBreakdown).reduce((sum,value) => sum+value,0);
+  const coverage = Object.keys(factors).reduce((sum,key) => sum + (factors[key] === null ? 0 : settings.weights[key]),0);
+  const eligible = Object.values(checks).every(Boolean);
+  return { eligible, visible: eligible && coverage >= 80 && meetsThreshold(score, settings.minimumScore), score, coverage,
+    tier: score >= 95 ? "Excellent Match" : score >= 90 ? "Strong Match" : score >= 85 ? "Highly Suitable" : "Good Match",
+    scoreBreakdown, checks, matchingSkills, missingSkills, months, minimumMonths:r.minimumMonths ?? null,
+    maximumMonths:r.maximumMonths ?? null, qualifications:list(r.qualifications), salary, mode };
+}
+
+export function meetsThreshold(score, minimum = 80) {
+  return Number.isFinite(score) && score >= Math.max(80,minimum);
+}
+
+export function rankVacancies(matches, sort) {
+  const byAge = (a,b) => Date.parse(b.job.original_posted_at)-Date.parse(a.job.original_posted_at);
+  const value = {
+    newest: item => -Date.parse(item.job.original_posted_at),
+    nearest: item => item.job.km ?? Infinity,
+    deadline: item => item.job.expires_at ? Date.parse(item.job.expires_at) : Infinity,
+    verified: item => -Date.parse(item.job.last_verified_at),
+    "salary-desc": item => item.match.salary == null ? Infinity : -item.match.salary,
+    "salary-asc": item => item.match.salary ?? Infinity,
+  }[sort];
+  return matches.sort((a,b) => {
+    if (sort?.startsWith("salary") && a.match.salary != null && b.match.salary != null && a.job.currency !== b.job.currency) {
+      return String(a.job.currency).localeCompare(String(b.job.currency));
+    }
+    return (value ? value(a)-value(b) || 0 : 0) || b.match.score-a.match.score ||
+      rank[a.job.verification_status]-rank[b.job.verification_status] || byAge(a,b) ||
+      (a.job.km ?? Infinity)-(b.job.km ?? Infinity) || a.job.id.localeCompare(b.job.id);
+  });
+}
+
+export function parseJobQuery(query) {
+  const text = String(query || "").trim();
+  if (!text.includes(",")) return null;
+  const [first,...parts] = text.split(",").map(part => part.trim());
+  const primary = first.match(/^(.+?)\s+in\s+([\p{L} -]+)$/iu);
+  const filters = primary ? { title: primary[1], city: normalized(primary[2]) } : { title:first };
+  for (const part of parts) {
+    const years = part.match(/^(\d{1,2})(?:\s*[–-]\s*(\d{1,2}))?\s+years?(?:\s+experience)?$/i);
+    const salary = part.match(/^₹\s*(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\.\d+)?))?\s*lpa$/i);
+    const posted = part.match(/^posted within (\d+|seven|one|three|fourteen|thirty) days?$/i);
+    if (years) {
+      filters.experienceMin = Number(years[1])*12;
+      filters.experienceMax = Number(years[2] || years[1])*12;
+    } else if (salary) {
+      filters.salaryMin = Number(salary[1])*100000;
+      if (salary[2]) filters.salaryMax = Number(salary[2])*100000;
+      filters.currency = "INR";
+    } else if (posted) {
+      const value = posted[1].toLowerCase();
+      filters.days = Number(value) || {one:1,three:3,seven:7,fourteen:14,thirty:30}[value];
+    } else if (["remote","hybrid","on-site"].includes(normalized(part))) filters.workMode = normalized(part);
+    else if (["full-time","part-time","contract","internship","freelance"].includes(normalized(part))) filters.jobType = normalized(part);
+    else return null;
+  }
+  return filters;
+}
+
+export function matchesStrictFilters(job, filter) {
+  const r = job.requirements || {};
+  const salaryMin = annualAmount(job.salary_min,r.salaryPeriod);
+  const salaryMax = annualAmount(job.salary_max,r.salaryPeriod);
+  return (!filter.currency || normalized(job.currency) === normalized(filter.currency)) &&
+    (filter.salaryMin == null || ((salaryMax ?? salaryMin) != null && (salaryMax ?? salaryMin) >= filter.salaryMin)) &&
+    (filter.salaryMax == null || ((salaryMin ?? salaryMax) != null && (salaryMin ?? salaryMax) <= filter.salaryMax)) &&
+    (filter.experienceMin == null || (r.minimumMonths != null && r.minimumMonths >= filter.experienceMin)) &&
+    (filter.experienceMax == null || (r.minimumMonths != null && (r.maximumMonths ?? r.minimumMonths) <= filter.experienceMax));
+}

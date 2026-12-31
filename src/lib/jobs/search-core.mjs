@@ -2,6 +2,14 @@ import { Buffer } from "node:buffer";
 import { z } from "zod";
 
 export const jobSearchQuerySchema = z.object({
+  title: z.string().trim().max(160).optional(),
+  employer: z.string().trim().max(100).optional(),
+  city: z.string().trim().max(100).optional(),
+  experienceMin: z.coerce.number().int().min(0).max(720).optional(),
+  experienceMax: z.coerce.number().int().min(0).max(720).optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  minimumScore: z.coerce.number().min(80).max(100).optional(),
+  verificationStatus: z.enum(["employer", "government", "cross-verified", "admin-reviewed"]).optional(),
   q: z.string().trim().max(160).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
   cursor: z.string().max(3000).optional(),
@@ -30,7 +38,7 @@ export const jobSearchQuerySchema = z.object({
   skills: z.string().trim().max(200).optional(),
   salaryMin: z.coerce.number().nonnegative().optional(),
   salaryMax: z.coerce.number().nonnegative().optional(),
-  sort: z.enum(["best-match", "newest", "relevance", "salary", "salary-desc", "salary-asc", "nearest", "deadline", "recommended"]).default("relevance"),
+  sort: z.enum(["best-match", "newest", "relevance", "salary", "salary-desc", "salary-asc", "nearest", "deadline", "recommended", "verified"]).default("relevance"),
 });
 
 const cursorSchema = z.object({

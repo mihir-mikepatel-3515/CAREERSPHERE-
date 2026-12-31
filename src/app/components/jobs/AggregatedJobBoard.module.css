@@ -794,3 +794,26 @@
 }
 
 .finder .jobCard .cardActions div > a.findBtn { color:var(--bg-surface); grid-column:auto; align-self:stretch; }
+
+.preferenceDialog {
+  margin: auto;
+  max-width: min(580px, calc(100vw - 24px));
+  width: 100%;
+  max-height: 85dvh;
+  overflow: auto;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 18px;
+}
+.preferenceDialog::backdrop { background: rgb(12 20 36 / 45%); }
+.preferenceForm { display: grid; gap: 10px; margin-block: 12px; }
+.preferenceForm label { display: grid; gap: 4px; }
+.preferenceForm label:has(input[type="checkbox"]) { display: flex; }
+.preferenceForm :is(input:not([type="checkbox"]), select) {
+  background: var(--input-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  padding: 7px;
+}

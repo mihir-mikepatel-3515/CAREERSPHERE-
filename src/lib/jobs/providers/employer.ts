@@ -55,7 +55,12 @@ export function employer(source:Source, name:string) {
           postedAt:row.publishedAt || row.createdAt || row.first_published || row.updated_at,
           source, sourceName:name, sourceUrl:link, externalId:board+":"+(row.id || link),
         });
-        if(job) jobs.push(job);
+        if (job) jobs.push({
+          ...job, originalPostedAt: row.publishedAt || row.first_published || null,
+          applyUrl: row.applyUrl || row.apply_url || link,
+          workplace: row.workplaceType === "remote" ? "remote" : row.workplaceType === "hybrid" ? "hybrid" :
+            ["on-site","onsite","onSite"].includes(row.workplaceType) ? "on-site" : undefined,
+        });
         else complete=false;
       }
       const hasMore = source === "lever" && rows.length === 100 && skip < 9900;

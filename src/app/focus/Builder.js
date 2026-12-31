@@ -28,6 +28,7 @@ import {
   documentProfile,
   tailorDocument,
   applyDocumentChanges,
+  resumeDraftCustomization,
   forPrint,
   compare,
 } from "./document.mjs";
@@ -388,7 +389,7 @@ function Editor({ kind, params }) {
     const snapshot = draftDoc.snapshot;
     const ref = draftDoc.customization?.photoSource === "custom"
       ? snapshot.personalInfo?.profilePhoto : accountPhoto(getProfileData());
-    return { ...draftDoc, snapshot: { ...snapshot, personalInfo: {
+    return { ...draftDoc, customization: resumeDraftCustomization(draftDoc.customization), snapshot: { ...snapshot, personalInfo: {
       ...snapshot.personalInfo, profilePhoto: documentPhoto(ref),
     } } };
   }, [draftDoc, reusable]);
@@ -730,12 +731,7 @@ function Editor({ kind, params }) {
             setDocKind(nextKind);
             setTemplate(id);
             if (doc) {
-              const snapshot = {...doc.snapshot};
-              if(id==="research" && !snapshot.publicationsResearch?.length && !doc.customization?.researchInitialized) {
-                snapshot.publicationsResearch = documentProfile(getProfileData(),true).publicationsResearch;
-              }
-              if (!save({ ...doc, snapshot, kind: nextKind, selectedTemplate: id,customization:{...doc.customization,studio:true,
-                researchInitialized:doc.customization?.researchInitialized || id==="research" || doc.selectedTemplate==="research",
+              if (!save({ ...doc, kind: nextKind, selectedTemplate: id,customization:{...doc.customization,studio:true,
                 accentColor:accent||chosenDesign.defaultAccent} })) return;
               setMode("edit");
             } else {
@@ -785,6 +781,7 @@ function Editor({ kind, params }) {
         template={template}
         profile={mode === "legacy" ? p : forPrint(p, template)}
         customization={doc.customization}
+        useDraftSummary={mode !== "legacy"}
       />
     );
     return (
@@ -824,8 +821,12 @@ function Editor({ kind, params }) {
             </dialog>
             <DownloadPdf doc={doc} />
             <button onClick={async () => {
+              if (mode !== "legacy" && !await confirmDocumentSave(owner.current)) {
+                setStatus("Wait for your changes to sync and retry.");
+                return;
+              }
               const { downloadResumeDoc } = await import("@/lib/resumeExport");
-              downloadResumeDoc({ ...doc, profile: p, selectedTemplate: template });
+              downloadResumeDoc({ ...doc, profile: p, selectedTemplate: template, useDraftSummary: mode !== "legacy" });
             }}>Download Word</button>
 
             {employer && (
@@ -834,6 +835,7 @@ function Editor({ kind, params }) {
               </Link>
             )}
           </div>
+          {status && status !== "Saved" && <p role="status">{status}</p>}
           <p>
             Print preview · {doc.customization?.paperSize==="letter"?"Letter":"A4"}
           </p>
@@ -916,9 +918,11 @@ function Editor({ kind, params }) {
     if (reusable) previewDialog.current.showModal();
     else setMode("preview");
   }
-  function advance() {
+  async function advance() {
     if (warning) return setStatus(warning);
-    if (save(doc)) move(step + 1);
+    if (!save(doc)) return;
+    const revision = last.current;
+    if (reusable || (await confirmDocumentSave(owner.current) && last.current === revision)) move(step + 1);
   }
   return (
     <div className={s.wrap + " " + s.builder}>

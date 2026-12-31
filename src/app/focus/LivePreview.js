@@ -46,7 +46,7 @@ export default function LivePreview({ profile, template, customization, label, e
       {label === "Profile" ? <ProfileSummary profile={profile} /> :
         customization?.studio?<div style={{transform:"scale("+zoom*scale+")",transformOrigin:"top left"}}><StudioPaper profile={profile} template={template} customization={customization} onEdit={onEdit}/></div>:
         <div className={s.paper} style={{ zoom }}>
-          <Paper template={template} profile={forPrint(profile, template)} customization={customization} />
+          <Paper template={template} profile={forPrint(profile, template)} customization={customization} useDraftSummary />
         </div>}
     </div>
   </aside>;

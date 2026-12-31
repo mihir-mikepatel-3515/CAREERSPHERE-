@@ -132,7 +132,7 @@ function formatEducationDates(item) {
  * Normalize Master Profile + Resume Studio overrides into strict dynamic view data.
  * Never invents or renders placeholder dummy data for missing sections.
  */
-export function normalizeResumeData({ template = "enhancv-double-contour", profile = {}, customization = {}, resolvedPhoto = "" }) {
+export function normalizeResumeData({ template = "enhancv-double-contour", profile = {}, customization = {}, resolvedPhoto = "", useDraftSummary = false }) {
   const templateId = resolveEnhancvTemplateId(template);
   const templateMeta = RESUME_TEMPLATES.find((t) => t.id === templateId) || RESUME_TEMPLATES[0];
 
@@ -154,7 +154,9 @@ export function normalizeResumeData({ template = "enhancv-double-contour", profi
     profile?.professionalHeadline,
     personal.headline
   );
-  const summary = cleanExtractionArtifacts(getText(customization.summary, profile?.professionalSummary));
+  const summary = useDraftSummary
+    ? getText(profile?.professionalSummary)
+    : cleanExtractionArtifacts(getText(customization.summary, profile?.professionalSummary));
 
   const email = getText(customization.contactEmail, personal.email);
   const phone = getText(customization.contactPhone, personal.mobile);

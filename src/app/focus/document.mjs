@@ -64,6 +64,15 @@ export const groups = {
   customResumeSections: ["Teaching or conference", "sectionTitle", "content"],
 };
 
+// Snapshot-based documents keep content in the snapshot and styling in customization.
+export function resumeDraftCustomization(customization) {
+  const legacyContentKeys = new Set([
+    "summary", "headline", "targetRole", "skills", "contactName", "contactEmail",
+    "contactPhone", "contactLocation", "customSectionTitle", "customSectionBody",
+  ]);
+  return Object.fromEntries(Object.entries(customization || {}).filter(([key]) => !legacyContentKeys.has(key)));
+}
+
 export function documentProfile(
   source = createEmptyMasterProfile(),
   academic = false,

@@ -72,6 +72,7 @@ export default function ResumeDocumentView({
   template = "enhancv-double-contour",
   profile = {},
   customization = {},
+  useDraftSummary = false,
 }) {
   const [storedPhotoUrl, setStoredPhotoUrl] = useState("");
   const [isMultiPage, setIsMultiPage] = useState(false);
@@ -133,6 +134,7 @@ export default function ResumeDocumentView({
     template,
     profile,
     customization,
+    useDraftSummary,
     resolvedPhoto: customization.photoData || (profilePhotoKey.startsWith("idb:") ? storedPhotoUrl : documentPhoto(profilePhotoKey)),
   });
 

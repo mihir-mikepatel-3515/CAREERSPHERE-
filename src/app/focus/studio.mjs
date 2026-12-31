@@ -47,7 +47,7 @@ export function content(p,key,c){
  function add(text,kind="body",index=0){
    for(const line of String(text||"").split("\n").map(t=>t.trim()).filter(Boolean))out.push({text:line,kind,index,key});
  }
- if(key==="professionalSummary")add(cleanExtractionArtifacts(p[key]));
+ if(key==="professionalSummary")add(p[key]);
  else if(key.startsWith("custom:"))add(p.customResumeSections[Number(key.split(":")[1])]?.content);
  else if(key==="technicalSkills"){
    const skills=(p[key]||[]).map(x=>typeof x==="string"?x:x.skillName).filter(Boolean);

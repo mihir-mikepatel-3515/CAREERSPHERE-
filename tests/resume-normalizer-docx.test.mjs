@@ -11,6 +11,8 @@ import {
   buildDocxFilename,
   buildResumeDocxBytes,
 } from "../src/lib/exportDocx.mjs";
+import { resumeDraftCustomization } from "../src/app/focus/document.mjs";
+import { content } from "../src/app/focus/studio.mjs";
 
 test("resumeNormalizer cleans artifacts, formats dates, capitalizes entities, and splits bullets", () => {
   assert.equal(cleanExtractionArtifacts("completed in 2024"), "2024");
@@ -66,4 +68,22 @@ test("exportDocx produces a valid OOXML ZIP archive with Content_Types and word/
   assert.equal(clBytes[0], 0x50);
   assert.equal(clBytes[1], 0x4b);
   assert.equal(buildDocxFilename("Neha Sharma", "cover-letter"), "Neha_Sharma_Cover_Letter.docx");
+});
+
+test("snapshot resumes keep template styling and export edited or cleared summary text", () => {
+  const customization = { summary: "Stale summary", skills: "Old skills", contactName: "Old name", accentColor: "#123456" };
+  const draftOptions = resumeDraftCustomization(customization);
+  assert.deepEqual(draftOptions, { accentColor: "#123456" });
+  const profile = { professionalSummary: "I completed accessibility reviews.\nI test reliable release workflows." };
+  assert.deepEqual(content(profile, "professionalSummary", draftOptions).map(row => row.text), [
+    "I completed accessibility reviews.", "I test reliable release workflows.",
+  ]);
+  const decoded = new TextDecoder().decode(buildResumeDocxBytes({ profile, customization: draftOptions, useDraftSummary: true }));
+  assert.ok(decoded.includes("I completed accessibility reviews."));
+  assert.ok(!decoded.includes("Stale summary"));
+  const empty = { professionalSummary: "" };
+  assert.deepEqual(content(empty, "professionalSummary", draftOptions), []);
+  const cleared = new TextDecoder().decode(buildResumeDocxBytes({ profile: empty, customization, useDraftSummary: true }));
+  assert.ok(!cleared.includes("PROFESSIONAL SUMMARY"));
+  assert.ok(!cleared.includes("Stale summary"));
 });

@@ -419,7 +419,7 @@ export function buildResumePlainText({ title, profile, customization }) {
  * Generate a Word (.doc) document matching the live resume preview structure:
  * same header banner, font family, accent color, visible sections, and 1- or 2-column layout.
  */
-export function downloadResumeDoc({ title, profile, customization, selectedTemplate = "enhancv-double-contour" }) {
+export function downloadResumeDoc({ title, profile, customization, selectedTemplate = "enhancv-double-contour", useDraftSummary = false }) {
   const tplId = resolveEnhancvTemplateId(selectedTemplate);
   const tplMeta = RESUME_TEMPLATES.find((t) => t.id === tplId);
   const info = profile?.personalInfo || {};
@@ -535,7 +535,7 @@ export function downloadResumeDoc({ title, profile, customization, selectedTempl
 </body>
 </html>`;
 
-  const bytes = buildResumeDocxBytes({ profile, customization, title, selectedTemplate:tplId });
+  const bytes = buildResumeDocxBytes({ profile, customization, title, selectedTemplate:tplId, useDraftSummary });
   const candidateName = safeText(customization?.contactName) || safeText(info.fullName) || title || "CareerSphere";
   triggerDownload(
     buildDocxFilename(candidateName, "resume"),

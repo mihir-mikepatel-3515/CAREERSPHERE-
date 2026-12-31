@@ -196,7 +196,7 @@ export function buildDocxFilename(name, kind = "resume") {
   return `${prefix}_Resume.docx`;
 }
 
-export function buildResumeDocxBytes({ profile = {}, customization = {}, title = "", selectedTemplate }) {
+export function buildResumeDocxBytes({ profile = {}, customization = {}, title = "", selectedTemplate, useDraftSummary = false }) {
   const personal = profile?.personalInfo || {};
   const fullName = String(customization?.contactName || personal.fullName || title || "Candidate").trim();
   const headline = String(customization?.targetRole || customization?.headline || profile?.professionalHeadline || "").trim();
@@ -222,7 +222,9 @@ export function buildResumeDocxBytes({ profile = {}, customization = {}, title =
     return wrapDocxPackage(blocks.join("\n"));
   }
 
-  const summary = cleanExtractionArtifacts(customization?.summary || profile?.professionalSummary || "");
+  const summary = useDraftSummary
+    ? String(profile.professionalSummary || "").trim()
+    : cleanExtractionArtifacts(customization?.summary || profile?.professionalSummary || "");
   if (summary) {
     blocks.push(pXml("PROFESSIONAL SUMMARY", { bold: true, size: 22, color: "1E3A8A", spaceBefore: 120, spaceAfter: 60, borderBottom: true }));
     blocks.push(pXml(summary, { size: 20, spaceAfter: 100 }));

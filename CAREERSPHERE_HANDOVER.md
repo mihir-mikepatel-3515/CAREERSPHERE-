@@ -251,6 +251,7 @@ Baseline `8d9b94f`. See [the verification matrix and evidence](docs/pages-01-05-
 - Added real recovery email configuration and global sign-out after a successful recovery password change. Real Mailpit signup and password reset positive, expired and reused links were tested in Chrome. Hosted setup instructions are in [the follow-up report](docs/pages-01-05-reverification.md).
 - Verified photo preview, upload, replacement, refresh and removal, resume and portfolio photo rendering, cover-letter and portfolio CRUD, Saved Documents, and saved-job and manual application persistence and deletion. Chrome microphone permission states were tested without recording. Physical speech transcription still requires manual verification.
 - Independent browser contexts exposed a stale profile overwrite. Browser sync now submits the Supabase row revision and retains a rejected edit in its outbox. Profile edit status distinguishes a cloud save from a local save pending sync.
+- The continuous one-account Mailpit journey passed on the privacy and profile revision build, including a binary resume PDF and recovery after clearing localStorage. The subsequent application tracker fix passed live Chrome CRUD. The later journey rerun hit the signup limit. See [Pages 01–05 evidence](docs/pages-01-05-reverification.md) and the [reusable website audit prompt](docs/WEBSITE_AUDIT_PROMPT.md).
 
 ## Final Full-Website Audit & Verification (2026-12-30)
 

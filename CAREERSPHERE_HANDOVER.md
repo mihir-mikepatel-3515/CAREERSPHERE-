@@ -272,3 +272,10 @@ See [docs/FINAL_WEBSITE_AUDIT.md](docs/FINAL_WEBSITE_AUDIT.md) for the complete 
   - Verified `GET /api/ai/providers` (`200`): all 4 providers (`gemini`, `groq`, `openrouter`, `rules`) enabled and configured.
   - Clean rebuild (`129/129` pages), `npm test` **`131/131 PASS`**, `tsc --noEmit` **`0 errors`**, Playwright **`12/12 PASS (29.4s)`**.
 - **No push, merge, deployment, or hosted Supabase change performed.**
+
+## Complete local master QA audit from `2406f99`
+
+- The [master QA report](docs/CAREERSPHERE_COMPLETE_QA_AUDIT.md) records 62 page patterns, 67 API handlers, real browser and Supabase workflows, blockers, and the prioritized implementation plan.
+- Confirmed P1 CS-QA-001. Stored applications exported to PDF and DOCX omit the saved job title and employer because the export formatter does not use the owned row’s job snapshot. Both binaries opened. Fix and regress the record mapping after implementation approval.
+- The production build, 131 unit tests, and all 28 enabled Playwright cases passed. Five Playwright cases were skipped. The continuous Mailpit-to-resume journey and private photo access checks were independently reverified. Test fixtures were cleaned and local Auth settings were restored.
+- Application source, hosted services and localhost:3000 were left untouched during the audit.

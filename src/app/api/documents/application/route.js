@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { jsonError } from "@/lib/server/authStore";
 import { buildApplicationPacketDocxBytes, DOCX_MIME } from "@/lib/exportDocx.mjs";
+import { applicationExportDetails } from "@/lib/jobs/application-core.mjs";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -109,20 +110,7 @@ export async function POST(request) {
   const resumes = rows.find((r) => r.data_key === resumesKey)?.data?.resumes || [];
   const letters = rows.find((r) => r.data_key === lettersKey)?.data?.coverLetters || [];
 
-  const normalizedApp = {
-    id: application.id,
-    jobTitle: application.job_title || application.jobTitle || application.title || "Job Application",
-    company: application.company || application.company_name || "",
-    location: application.location || "",
-    employmentType: application.employment_type || application.employmentType || "",
-    status: application.status || "",
-    createdAt: application.created_at || application.createdAt || "",
-    appliedAt: application.applied_at || application.appliedAt || "",
-    updatedAt: application.updated_at || application.updatedAt || "",
-    jobUrl: application.job_url || application.jobUrl || application.apply_url || "",
-    description: application.description || application.job_description || "",
-    notes: application.notes || "",
-  };
+  const normalizedApp = applicationExportDetails(application);
 
   const attachedResume = application.resume_id || application.resumeId
     ? resumes.find((r) => r?.id === (application.resume_id || application.resumeId)) || null

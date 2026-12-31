@@ -40,3 +40,21 @@ export function buildApplicationInsert(userId, data, job, now = new Date()) {
     applied_at: isManualEntry && status !== "started" ? data.appliedAt || now.toISOString() : null,
   };
 }
+
+export function applicationExportDetails(application) {
+  const job = application.job_snapshot || application.jobSnapshot || {};
+  return {
+    id: application.id,
+    jobTitle: job.title || application.job_title || application.jobTitle || application.title || "Job Application",
+    company: job.company || application.company || application.company_name || "",
+    location: job.location || application.location || "",
+    employmentType: job.employment_type || job.employmentType || application.employment_type || application.employmentType || "",
+    status: application.status || "",
+    createdAt: application.created_at || application.createdAt || "",
+    appliedAt: application.applied_at || application.appliedAt || "",
+    updatedAt: application.updated_at || application.updatedAt || "",
+    jobUrl: job.source_url || job.sourceUrl || application.job_url || application.jobUrl || application.apply_url || "",
+    description: application.description || application.job_description || "",
+    notes: application.notes || "",
+  };
+}

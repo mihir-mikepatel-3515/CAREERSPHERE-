@@ -55,7 +55,7 @@ The Browser sweep completed 295 authenticated or guest page visits across the fo
 | A15 | Portfolio public visibility | PASS | Local publication read anonymously, no private photo reference in snapshot, and unpublish returned guest 404. |
 | A16 | Profile extraction and manual approval with rules | PASS | Invalid PDF 400, genuine TXT processing 200, four proposals, state approval persisted. |
 | A17 | Print and document binary format | PASS | 48 parsed template print outputs, three private document PDFs, actual resume DOCX and actual application DOCX parsed. |
-| A18 | Application export preserves the persisted job title and employer | FAIL | Both files used the generic title. OOXML omitted both business fields despite preserving notes and attached resume title. |
+| A18 | Application export preserves the persisted job title and employer | FIXED | Chrome downloaded and independently parsed both formats after the snapshot-mapping fix. See the remediation verification below. |
 | A19 | Public semantic accessibility and browser warning sweep | WARN | Initial Firefox CSP warning not repeated in isolated retest. Keyboard and heading checks did not cover every control or assistive technology. |
 | A20 | Dependency advisories | WARN | Three high and seven moderate advisory-bearing packages; applicability and upgrades need review. |
 | A21 | Completion requirement alignment | WARN | Current approved and implemented threshold is 20%; attached requirement says 50%. |
@@ -64,19 +64,19 @@ The Browser sweep completed 295 authenticated or guest page visits across the fo
 | A24 | Exhaustive all-action, field-level and failure-state coverage | BLOCKED | The page/handler matrices identify checks that were not exercised. |
 | A25 | Production deployment and provider operations | BLOCKED | Hosted deployment, paid/live data and production settings are excluded from local QA. |
 
-Acceptance checks **17 PASS, 1 FAIL, 3 WARN, 4 BLOCKED**. The requested score is **88.1/100**, calculated as `(17 + 0.5 × 3) / (17 + 1 + 3) × 100`. It applies only to the acceptance checks in this table. Browser samples, suite cases, render samples and per-route matrix cells are separate measures. Production readiness is **not signed off** with a confirmed application export defect and blocked coverage for live integrations.
+The baseline was **88.1/100** with 17 PASS, 1 FAIL, 3 WARN and 4 BLOCKED. After CS-QA-001, the same acceptance checks score **92.9/100**, counting FIXED as PASS: `(18 + 0.5 × 3) / (18 + 3) × 100`. Browser samples, suite cases, render samples and per-route matrix cells are separate measures. Production readiness remains open pending coverage for live integrations and the dependency advisory review.
 
 ## Prioritized findings and fix plan
 
 | ID | Severity | Status | Reproduction and acceptance criteria |
 |---|---|---|---|
-| CS-QA-001 | P1 | FAIL | In candidate applications, save a record with a distinct role and company. Confirm the detail API shows both. Request PDF and Word for that saved record. The PDF title was `Job Application` and the filenames were `job-application-application.pdf` and `.docx`. The Word XML omitted the job title and employer but retained notes and the attached resume. The export normalizer reads top-level job fields from a Supabase row whose listing fields live in `job_snapshot`. Use the authorized row’s snapshot when formatting title, company, location, employment type and source URL. Preserve older formats. Require actual PDF title/filename and Word contents to match an owned fixture, and repeat the guest/cross-candidate denial tests. [Export handler](../src/app/api/documents/application/route.js#L114), [application detail mapping](../src/app/api/jobs/applications/[applicationId]/route.js#L20). |
+| CS-QA-001 | P1 | FIXED | Both baseline exports used the generic job title and dropped the employer because the Supabase row stores those fields in `job_snapshot`. The shared formatter now gives the authorized saved snapshot precedence and retains legacy field fallbacks. Both downloaded files passed parsed-content checks. [Export handler](../src/app/api/documents/application/route.js), [Snapshot mapping](../src/lib/jobs/application-core.mjs). |
 | CS-QA-002 | P1 review | WARN | `npm audit` identified high advisories in the installed dependency graph. Review reachable code and supported upgrades for `@huggingface/transformers`, `sharp` and `tar`; evaluate Sentry-related warnings independently. Pin a tested upgrade and rerun install, build, file export and extraction checks before release. [Lockfile](../package-lock.json). |
 | CS-QA-003 | P2 | WARN | Firefox logged a CSP eval denial during the main sweep. Clean profile runs were quiet. Capture source and call site if it recurs, and retain current CSP while investigating. |
 | CS-QA-004 | P2 requirements | WARN | Decide which access threshold is authoritative before considering a settings or algorithm change. The local 20% behavior and 25% journey match the prior approval. |
 | CS-QA-005 | P3 | WARN | Three image-performance lint warnings remain in portfolio layout/preview. Measure LCP and thumbnail sizing before changing loading or the authorized image pipeline. |
 
-There was no confirmed P0 in the tested cases. The next implementation batch should address CS-QA-001 and review the advisory upgrade path. Afterward rerun the application owner and privacy checks, binary exports, four browser smoke checks and the production build. The attached instructions require approval before making application changes.
+There was no confirmed P0 in the tested cases. CS-QA-001 is verified locally. CS-QA-002 tracks the remaining high-advisory review and any needed dependency remediation.
 
 ## AI, documents and follow-up depth
 
@@ -87,7 +87,7 @@ There was no confirmed P0 in the tested cases. The next implementation batch sho
 | Gemini, Groq, OpenRouter | Admin configuration and published docs | Four cards were represented by the real Admin API. Rules was configured/default under the no-credentials audit overrides. The bounded free-only OpenRouter attempt returned HTTP 200 via `rules/templates` after 12.94 seconds, with five proposals covering four of five checked source facts. This establishes recovery via fallback. Successful cloud inference, Improve Text and tailored resume generation remain blocked. [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [Groq model and free-plan limits](https://console.groq.com/docs/rate-limits), [OpenRouter free routing](https://www.openrouter.ai/docs/guides/routing/routers/free-router). |
 | Resume PDF and Word | Private route and actual browser downloads | 46,318-byte journey PDF, 73,870-byte directed endpoint PDF, and a 3,776-byte DOCX opened as ZIP with `word/document.xml` containing the candidate name. |
 | Cover letter and portfolio PDF | Actual private endpoints | 88,675 and 53,044 bytes. Poppler recognized both as one-page A4. The cover letter DOCX also parsed at 5,909 bytes, with the candidate name and target role in its Word XML. The 2,761-byte portfolio HTML opened offline with one embedded image and no private Storage reference. ZIP packaging was not exercised. |
-| Application PDF and Word | Actual private endpoints | 91,623-byte PDF and 6,148-byte DOCX passed binary format checks. Both failed content fidelity. |
+| Application PDF and Word | Chrome downloads from the actual private endpoint | The fixed PDF and DOCX measured 103,654 and 6,189 bytes. Poppler and OOXML parsing confirmed the saved job title, employer, location, employment type, URL, notes and resume title in both. |
 | Expanded template rendering | Actual print route in Chromium print emulation | All 36 resume fixtures and 12 portfolio fixtures returned valid A4 files. The 12 longer resume fixtures used 2–4 pages. This checks renderability and page count. Visual content clipping, pagination aesthetics and individual photo-on exports were not measured for every file. |
 
 | Journey | Status | Remaining scope |
@@ -128,7 +128,7 @@ Categories 1 functionality, 2 UI/layout, 3 CSS/theme/motion, 4 responsiveness, 5
 | `/admin/users/[userId]` | B | P | P | P | P | B | B | B | B | P | B | N | B | P | P | B | P | B | Authenticated or public render; action-level verification incomplete; 5 render samples |
 | `/candidate/ai-chat` | B | P | P | P | P | B | B | N | B | P | B | B | B | P | P | B | P | B | Authenticated or public render; action-level verification incomplete; 5 render samples |
 | `/candidate/applications` | P | P | P | P | P | P | P | N | P | P | B | N | B | P | P | P | P | B | Create, change status, refresh and delete; 5 render samples |
-| `/candidate/applications/[applicationId]` | F | P | P | P | P | F | B | N | P | P | B | N | B | P | P | B | P | F | Live record and download content mismatch; 5 render samples |
+| `/candidate/applications/[applicationId]` | P | P | P | P | P | P | B | N | P | P | B | N | B | P | P | B | P | P | Live record and verified PDF/DOCX export; 5 render samples |
 | `/candidate/ats` | B | P | P | P | P | B | B | N | B | P | B | B | B | P | P | B | P | B | Intentional route alias; 5 render samples |
 | `/candidate/career-development` | B | P | P | P | P | B | B | N | B | P | B | N | B | P | P | B | P | B | Authenticated or public render; action-level verification incomplete; 5 render samples |
 | `/candidate/cover-letters` | P | P | P | P | P | P | P | N | B | P | B | B | B | P | P | B | P | B | Real CRUD and PDF; 5 render samples |
@@ -173,7 +173,7 @@ Categories 1 functionality, 2 UI/layout, 3 CSS/theme/motion, 4 responsiveness, 5
 | `/terms` | B | P | P | P | P | B | B | N | N | P | B | N | W | P | P | B | P | B | Authenticated or public render; action-level verification incomplete; 5 render samples |
 | `/verify-email` | P | P | P | P | W | P | P | N | P | P | B | N | B | P | P | P | P | B | Mailpit and expiry paths; 5 render samples |
 
-Matrix cells across 62 pages × 18 categories: **577 PASS, 3 FAIL, 20 WARN, 407 BLOCKED, 109 N/A**. The acceptance-check score above uses the named workflow rows and does not count page cells as independent workflow proofs.
+Matrix cells across 62 pages × 18 categories: **580 PASS, 0 FAIL, 20 WARN, 407 BLOCKED, 109 N/A**. The acceptance-check score above uses the named workflow rows and does not count page cells as independent workflow proofs.
 
 ## API and callback inventory
 
@@ -218,7 +218,7 @@ This table reports the checked method or boundary. BLOCKED means the end-to-end 
 | `/api/contact/settings` | GET | PASS — HTTP 200; unconfigured settings shape locally |
 | `/api/cron/job-alerts` | GET | BLOCKED — behavior not independently exercised on a controlled fixture |
 | `/api/cron/sync-jobs` | GET, POST | BLOCKED — behavior not independently exercised on a controlled fixture |
-| `/api/documents/application` | POST | FAIL — PDF/DOCX binary valid, role and company omitted |
+| `/api/documents/application` | POST | FIXED — real owner PDF/DOCX preserve saved role and employer; guest 401 and other candidate 404 |
 | `/api/documents/pdf` | POST | PASS — actual owner binary resume, cover letter and portfolio files; foreign gated |
 | `/api/job-alerts` | GET, POST | BLOCKED — behavior not independently exercised on a controlled fixture |
 | `/api/job-alerts/[searchId]` | PATCH, DELETE | BLOCKED — behavior not independently exercised on a controlled fixture |
@@ -248,3 +248,9 @@ This table reports the checked method or boundary. BLOCKED means the end-to-end 
 | `/api/user-data` | GET, PUT, DELETE | PASS — safe writes, denied cross-account, CAS and no-store |
 | `/auth/callback` | GET | BLOCKED — behavior not independently exercised on a controlled fixture |
 | `/auth/confirm` | GET | PASS — actual Mailpit signup and independent recovery |
+
+## CS-QA-001 remediation verification
+
+The Chrome test used an isolated Supabase fixture with job title `Quality Assurance Engineer` and employer `Synthetic Fixture Labs`. It checked the saved job snapshot and the authenticated application detail page, then downloaded both binaries from `POST /api/documents/application` on localhost:3001. Both filenames start with `quality-assurance-engineer-application`. A conflicting caller snapshot did not replace the persisted job details. The PDF text and Word XML contained the saved role, employer, location, employment type, URL, notes and attached resume title. Both responses used private, no-store caching. A guest received 401 and another candidate received 404. Both audit accounts and the saved record were removed. The application page currently has an attached-resume download, so the test used the application packet endpoint directly from the browser rather than an application packet button.
+
+The targeted job/application suite and full unit suite passed, with 132 tests overall. TypeScript and the production build passed against the local worktree. The fix requires no database migration.

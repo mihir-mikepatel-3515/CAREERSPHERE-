@@ -16,7 +16,7 @@ import {
   encodeCursor,
   jobSearchQuerySchema,
 } from "../src/lib/jobs/search-core.mjs";
-import { buildApplicationInsert } from "../src/lib/jobs/application-core.mjs";
+import { applicationExportDetails, buildApplicationInsert } from "../src/lib/jobs/application-core.mjs";
 import {
   createAccountExportPayload,
   normalizeImportBundle,
@@ -231,6 +231,39 @@ test("applications keep snapshots for database and external listings", () => {
   });
   assert.equal(database.job_id, "00000000-0000-4000-8000-000000000002");
   assert.equal(database.job_snapshot.title, "Engineer");
+});
+
+test("application exports use the saved job snapshot and preserve legacy field fallbacks", () => {
+  const saved = buildApplicationInsert("user-1", {
+    manual: true,
+    jobId: "MANUAL-123",
+    jobSnapshot: {
+      title: "Quality Engineer",
+      company: "Fixture Employer",
+      location: "Surat",
+      employmentType: "Full-time",
+      sourceUrl: "https://jobs.example.test/123",
+    },
+    notes: "Application notes",
+  }, null, new Date("2026-12-17T00:00:00.000Z"));
+  assert.deepEqual(applicationExportDetails({ ...saved, id: "app-1" }), {
+    id: "app-1",
+    jobTitle: "Quality Engineer",
+    company: "Fixture Employer",
+    location: "Surat",
+    employmentType: "Full-time",
+    status: "applied",
+    createdAt: "",
+    appliedAt: "2026-12-17T00:00:00.000Z",
+    updatedAt: "",
+    jobUrl: "https://jobs.example.test/123",
+    description: "",
+    notes: "Application notes",
+  });
+  const legacy = applicationExportDetails({ jobTitle: "Analyst", company_name: "Legacy Employer", jobUrl: "https://jobs.example.test/legacy" });
+  assert.equal(legacy.jobTitle, "Analyst");
+  assert.equal(legacy.company, "Legacy Employer");
+  assert.equal(legacy.jobUrl, "https://jobs.example.test/legacy");
 });
 
 test("account export and import remove secret fields and reject unknown sections", () => {

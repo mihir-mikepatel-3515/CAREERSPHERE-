@@ -279,3 +279,8 @@ See [docs/FINAL_WEBSITE_AUDIT.md](docs/FINAL_WEBSITE_AUDIT.md) for the complete 
 - Confirmed P1 CS-QA-001. Stored applications exported to PDF and DOCX omit the saved job title and employer because the export formatter does not use the owned row’s job snapshot. Both binaries opened. Fix and regress the record mapping after implementation approval.
 - The production build, 131 unit tests, and all 28 enabled Playwright cases passed. Five Playwright cases were skipped. The continuous Mailpit-to-resume journey and private photo access checks were independently reverified. Test fixtures were cleaned and local Auth settings were restored.
 - Application source, hosted services and localhost:3000 were left untouched during the audit.
+
+### P0/P1 follow-up
+
+- CS-QA-001 is fixed in `2ac0bd1`. The application packet endpoint preserves the job title and employer from the candidate’s saved application snapshot in both PDF and Word. The local Chrome retest parsed both downloaded files and verified guest and other-candidate denial.
+- CS-QA-002 updates Transformers.js to 4.4.0, resolves sharp to 0.35.6, and removes the old transitive tar package. The npm advisory scan now reports zero high or critical findings. Seven moderate findings remain. See the [master QA evidence](docs/CAREERSPHERE_COMPLETE_QA_AUDIT.md).

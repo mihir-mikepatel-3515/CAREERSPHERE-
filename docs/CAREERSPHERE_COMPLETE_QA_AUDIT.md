@@ -57,26 +57,26 @@ The Browser sweep completed 295 authenticated or guest page visits across the fo
 | A17 | Print and document binary format | PASS | 48 parsed template print outputs, three private document PDFs, actual resume DOCX and actual application DOCX parsed. |
 | A18 | Application export preserves the persisted job title and employer | FIXED | Chrome downloaded and independently parsed both formats after the snapshot-mapping fix. See the remediation verification below. |
 | A19 | Public semantic accessibility and browser warning sweep | WARN | Initial Firefox CSP warning not repeated in isolated retest. Keyboard and heading checks did not cover every control or assistive technology. |
-| A20 | Dependency advisories | WARN | Three high and seven moderate advisory-bearing packages; applicability and upgrades need review. |
+| A20 | Dependency advisories | WARN | All three high findings cleared after the Transformers.js upgrade. Seven moderate findings remain outside P0/P1. |
 | A21 | Completion requirement alignment | WARN | Current approved and implemented threshold is 20%; attached requirement says 50%. |
 | A22 | Real hosted AI generation, accuracy and timeouts | BLOCKED | The free-only OpenRouter request fell back to local rules after 12.94 seconds. Cloud inference was not observed. Gemini/Groq account entitlement and output remain unverified. |
 | A23 | Speech transcript and SMS delivery | BLOCKED | A physical transcript was not available, and local SMS is disabled. Permission coverage from the previous audit is reported separately. |
 | A24 | Exhaustive all-action, field-level and failure-state coverage | BLOCKED | The page/handler matrices identify checks that were not exercised. |
 | A25 | Production deployment and provider operations | BLOCKED | Hosted deployment, paid/live data and production settings are excluded from local QA. |
 
-The baseline was **88.1/100** with 17 PASS, 1 FAIL, 3 WARN and 4 BLOCKED. After CS-QA-001, the same acceptance checks score **92.9/100**, counting FIXED as PASS: `(18 + 0.5 × 3) / (18 + 3) × 100`. Browser samples, suite cases, render samples and per-route matrix cells are separate measures. Production readiness remains open pending coverage for live integrations and the dependency advisory review.
+The baseline was **88.1/100** with 17 PASS, 1 FAIL, 3 WARN and 4 BLOCKED. After CS-QA-001, the same acceptance checks score **92.9/100**, counting FIXED as PASS: `(18 + 0.5 × 3) / (18 + 3) × 100`. Browser samples, suite cases, render samples and per-route matrix cells are separate measures. Production readiness remains open pending coverage for live integrations and the remaining moderate dependency findings.
 
 ## Prioritized findings and fix plan
 
 | ID | Severity | Status | Reproduction and acceptance criteria |
 |---|---|---|---|
 | CS-QA-001 | P1 | FIXED | Both baseline exports used the generic job title and dropped the employer because the Supabase row stores those fields in `job_snapshot`. The shared formatter now gives the authorized saved snapshot precedence and retains legacy field fallbacks. Both downloaded files passed parsed-content checks. [Export handler](../src/app/api/documents/application/route.js), [Snapshot mapping](../src/lib/jobs/application-core.mjs). |
-| CS-QA-002 | P1 review | WARN | `npm audit` identified high advisories in the installed dependency graph. Review reachable code and supported upgrades for `@huggingface/transformers`, `sharp` and `tar`; evaluate Sentry-related warnings independently. Pin a tested upgrade and rerun install, build, file export and extraction checks before release. [Lockfile](../package-lock.json). |
+| CS-QA-002 | P1 | FIXED | Pinned Transformers.js to 4.4.0. The installed graph uses sharp 0.35.6 and no longer contains tar. The repeated npm advisory scan went from three high and seven moderate findings to zero high and seven moderate. [Lockfile](../package-lock.json). |
 | CS-QA-003 | P2 | WARN | Firefox logged a CSP eval denial during the main sweep. Clean profile runs were quiet. Capture source and call site if it recurs, and retain current CSP while investigating. |
 | CS-QA-004 | P2 requirements | WARN | Decide which access threshold is authoritative before considering a settings or algorithm change. The local 20% behavior and 25% journey match the prior approval. |
 | CS-QA-005 | P3 | WARN | Three image-performance lint warnings remain in portfolio layout/preview. Measure LCP and thumbnail sizing before changing loading or the authorized image pipeline. |
 
-There was no confirmed P0 in the tested cases. CS-QA-001 is verified locally. CS-QA-002 tracks the remaining high-advisory review and any needed dependency remediation.
+There was no confirmed P0 in the tested cases. CS-QA-001 is verified locally. CS-QA-002 cleared the three high dependency findings. The seven remaining moderate findings stay in the lower-priority audit backlog.
 
 ## AI, documents and follow-up depth
 
@@ -254,3 +254,9 @@ This table reports the checked method or boundary. BLOCKED means the end-to-end 
 The Chrome test used an isolated Supabase fixture with job title `Quality Assurance Engineer` and employer `Synthetic Fixture Labs`. It checked the saved job snapshot and the authenticated application detail page, then downloaded both binaries from `POST /api/documents/application` on localhost:3001. Both filenames start with `quality-assurance-engineer-application`. A conflicting caller snapshot did not replace the persisted job details. The PDF text and Word XML contained the saved role, employer, location, employment type, URL, notes and attached resume title. Both responses used private, no-store caching. A guest received 401 and another candidate received 404. Both audit accounts and the saved record were removed. The application page currently has an attached-resume download, so the test used the application packet endpoint directly from the browser rather than an application packet button.
 
 The targeted job/application suite and full unit suite passed, with 132 tests overall. TypeScript and the production build passed against the local worktree. The fix requires no database migration.
+
+## CS-QA-002 dependency remediation verification
+
+The supported Transformers.js 4.4.0 release upgraded the ONNX Runtime dependency path that previously brought in `tar@7.5.24` and resolved the previously nested `sharp@0.34.5` to `sharp@0.35.6`. No npm-wide auto-fix or unrelated package update was applied. A registry advisory scan of the new lockfile reported zero critical, zero high and seven moderate findings. [Transformers.js release notes](https://github.com/huggingface/transformers.js/releases), [sharp package](https://www.npmjs.com/package/sharp).
+
+The installed `pipeline` and `env` exports loaded, all 132 unit tests passed, TypeScript and the production build passed, and ESLint returned zero errors with the three preexisting image warnings. Both application downloads and the guest/second-account access checks passed again on the dependency-upgraded build. Landing, live speech settings and sign-in were smoke-tested in Chrome, Edge, isolated Firefox and Playwright WebKit. These checks do not establish live speech transcription or model inference. The active speech controls use the browser speech API, and no active route mounts the old Whisper component.

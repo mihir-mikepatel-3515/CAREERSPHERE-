@@ -9,7 +9,7 @@ The existing public discovery RPC, ingestion adapters, queue, saved jobs and app
 ## Reference review
 
 - The modular adapter and aggregator structure aligns with the existing CareerSphere registry. No Ever code was copied. [Ever Jobs](https://github.com/ever-co/jobs)
-- Existing PostgreSQL text search remains in use. Hybrid reciprocal rank fusion and pgvector were reviewed. The recommendation path does not claim semantic similarity. [Supabase hybrid search guide](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/ai/hybrid-search.mdx), [pgvector](https://github.com/pgvector/pgvector)
+- The recommendation path combines PostgreSQL text search with pgvector cosine similarity for keyword queries. Compatibility and mandatory eligibility remain independent of retrieval. [Supabase hybrid search guide](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/ai/hybrid-search.mdx), [pgvector](https://github.com/pgvector/pgvector)
 - Employer board source identity builds on the existing structured adapter. No third-party recruitment application API is called. [Lever Postings API](https://github.com/lever/postings-api)
 - Supported geospatial queries use PostGIS geography distance with stored workplace coordinates. The existing directory estimates distance only from known city points. No source code from PostGIS was copied. [PostGIS](https://github.com/postgis/postgis), [Supabase PostGIS guide](https://supabase.com/docs/guides/database/extensions/postgis)
 
@@ -29,9 +29,28 @@ The existing public discovery RPC, ingestion adapters, queue, saved jobs and app
 - Seven deterministic Step A regression tests cover overlapping dates, strict eligibility, closed/expired/undated exclusion, thresholds, report scoring, natural filters, canonical keys and missing original publication.
 - Full unit suite passed 143 tests. Targeted ESLint and TypeScript checks passed.
 
-## Limits
+## Hybrid search, revalidation and translation
 
-The import pipeline currently extracts limited deterministic requirements and records explicit verified adapter evidence. Automated revalidation across every provider, detection of arbitrary HTTP-200 closure pages, corroborated cross-source evidence, and batch verification of inherited records remain open. Canonical results are grouped by exact verified application URL. A complete source-reference graph and independent corroboration are not delivered. The API has a bounded verified-inventory scan. Result cursors carry the last ordered vacancy and a snapshot fingerprint, and expire when the ordered result set, profile selection, filters or configuration revision changes. The pgvector embedding and hybrid-search paths, broader language support, background matching caches, further Admin preview and recalculation controls, and full acceptance coverage remain pending. No changes were made to hosted Supabase, Step B, or CSS redesign scope.
+- `20261231125000_job_intelligence_enrichment.sql` adds service-only pgvector embeddings, source corroboration, vacancy check leases and an Admin metrics RPC. It follows the existing multi-profile and job-intelligence migrations.
+- Keyword discovery accepts lexical matches or English MiniLM cosine similarity of at least 0.55. Explicit filters, vacancy validity, mandatory eligibility, evidence coverage and the raw 80% floor still apply. Final ranking still starts with compatibility. Original and current translated text are searchable. An edited source invalidates cached translations and vectors until processing catches up.
+- Embeddings are generated with the existing Transformers.js dependency, in batches of up to 16, and keyed by model and a fingerprint of the relevant source and translated fields. Queries use the local CPU model. The cold or unavailable model path falls back to text search. The verified inventory uses exact vector comparisons, which avoids approximate-nearest-neighbor recall error for the current inventory.
+- The scheduled worker and authorized Admin share a bounded revalidation queue. It reads official JobTech, Greenhouse and Lever detail APIs only. Confirmed closure, including explicit closed status on HTTP 200, expires the vacancy. Provider errors retain the last good evidence. Conflicting identity or redirects go to the review queue. The check cannot overwrite a newer catalog or Admin update.
+- Corroboration requires an official vacancy anchor, a distinct recent provider and source URL, an identical canonical application URL, employer, title, location, salary and deadline, and source publication dates within 24 hours. A mirror does not independently become eligible. The Admin cross-verified queue shows the added source references.
+- The Swedish JobTech translation worker tries the configured free gateway and then a locally staged OPUS-MT model. Original content stays visible. A changed figure or URL causes rejection. The local fallback bounds input size. The Admin page shows verified and pending counts, duplicate URLs, current translation and embedding counts, provider totals and processing results.
+- Models are runtime assets, excluded from Git. To provision the local Transformers.js cache on a worker host, run this one-time command from the application root with approved outbound model download access. Stage the same cache with the worker for restart persistence.
+
+```sh
+node --input-type=module -e 'import { pipeline } from "@huggingface/transformers"; await (await pipeline("feature-extraction","Xenova/all-MiniLM-L6-v2",{dtype:"q8"})).dispose(); await (await pipeline("translation","onnx-community/opus-mt-sv-en",{dtype:"q8"})).dispose()'
+```
+
+- Model documentation and attribution. [MiniLM-L6-v2 ONNX](https://huggingface.co/Xenova/all-MiniLM-L6-v2), [OPUS-MT Swedish to English, CC BY 4.0](https://huggingface.co/onnx-community/opus-mt-sv-en)
+- Provider details documentation. [JobTech JobSearch](https://jobsearch.api.jobtechdev.se/), [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html), [Lever Postings API](https://github.com/lever/postings-api)
+
+## Remaining limits
+
+Historical rows without source evidence stay pending. Automated verification covers three official JSON detail formats, with JobTech used for the live check. Other providers still depend on authorized ingestion and review. Generic HTML closure classification, unrestricted multi-language translation, semantic indexing of untranslated foreign text, full AI extraction and employer identity verification for third-party-only sources remain open. Cross-checking deliberately requires exact evidence and leaves ambiguous matches pending for review.
+
+Candidate matching still scans a bounded verified inventory before paging. A larger verified catalog will need a measured ranking and indexing plan. Profile-specific result caches, advanced Admin preview and recalculation UI, and broader acceptance cases remain open. The public browsing flow is separate. No hosted database or Step B changes were made.
 
 ## Local acceptance and live sources
 
@@ -44,3 +63,13 @@ The import pipeline currently extracts limited deterministic requirements and re
 - **Performance, measured fixture only.** First and warm matching spans were 420 ms and 44 ms. Warm HTTP latency was 147 ms. This was a 20-row response path with controlled fixtures, not an indexed-catalog load test. The earlier 193–230 ms baseline came from the previous public search report and measures a different workload.
 
 - **Production build, PASS.** `CI=true npm run build` compiled successfully and generated 136 routes in an isolated copy without hosted credentials.
+
+## Follow-up local verification
+
+- **Official vacancy checks, PASS for JobTech.** Visible Chrome opened the Admin processing page on `localhost:3001` and confirmed live official vacancy status, persisted results, provider counts and page reload. A rolled-back PostgreSQL exercise confirmed exact source corroboration, rejection of a conflicting location and persistence of confirmed closure. Unit tests exercised a closed job returning HTTP 200 and a temporary provider failure. Live Greenhouse and Lever detail checks remain unverified.
+- **Translation, PASS for the sampled Swedish JobTech vacancies.** Visible Chrome triggered two successful translations and PostgreSQL confirmed two persisted English titles and descriptions tied to genuine JobTech rows. One earlier source was rejected and kept its original text. The locally cached Marian model also translated a short Swedish sentence independently.
+- **Hybrid retrieval, PASS for the controlled semantic case.** A related query with no full-text match returned the eligible React vacancy after the real model vector was stored. The candidate API kept the closed, geographically excluded and experience-ineligible fixtures out of recommendations. The same Admin worker runs the production embedding path and persisted genuine job vectors locally.
+- **Database and permissions, PASS.** The applied migration denied the internal hybrid RPC and corroboration view to authenticated members and the verification lease to anonymous access. The catalog snapshot showed 21,559 indexed, 147 active verified, 21,412 pending and 432 expired, with three completed official checks, eleven current embeddings, two successful translations, and one failed translation. No genuine corroborated combination matched the strict rules in that snapshot.
+- **Headed Chrome regression, PASS.** The final Playwright suite passed the authenticated candidate page, compatibility dialog, saved preferences, profile switching, real vector retrieval, Admin indexing, unauthorized action denial, persistence of the Admin threshold and its enforcement. Earlier runs exposed a semantic fixture below the retrieval threshold and a timeout during simultaneous build and translation work. The passing regression and the separate successful live Admin runs cover those paths.
+- **Performance.** The candidate fixture run measured 1,531 ms first and 477 ms warm for the server matching span, with 1,018 ms warm HTTP latency. The bound below 500 ms was met for the matching span, but not for that end-to-end HTTP sample. A subsequent corroboration index reduced SQL execution to 47 ms, plus 91 ms planning, in a local prepared-query profile. The indexed SQL measurement is not an HTTP or concurrency benchmark.
+- **Regression and build, PASS.** The workspace unit run passed 146 of 146 tests, including three vacancy-enrichment regressions. Targeted ESLint and TypeScript checks passed. An isolated `CI=true npm run build` completed and generated 136 routes without hosted credentials. The credential-free build emitted informational warnings for unconfigured integrations. Local development stayed on port 3001.

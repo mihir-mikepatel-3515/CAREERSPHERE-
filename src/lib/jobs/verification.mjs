@@ -57,7 +57,8 @@ export function ingestionEvidence(job, now) {
   const board = job.externalId.split(":")[0];
   const path = source?.pathname.split("/").filter(Boolean) || [];
   const trustedEmployer = ATS[job.source]?.includes(source?.hostname) && path[0]?.toLowerCase() === board.toLowerCase() &&
-    path.length >= 2 && application?.hostname === source.hostname && application.pathname.startsWith("/"+path[0]+"/");
+    path.length >= 2 && application?.origin === source.origin &&
+    application.pathname.replace(/\/(?:apply|application)\/?$|\/$/,"") === source.pathname.replace(/\/$/,"");
   const government = job.source === "jobtech" && source?.origin === "https://arbetsformedlingen.se" &&
     source.pathname === "/platsbanken/annonser/"+job.externalId && application?.href === source.href;
   const posted = job.originalPostedAt && new Date(job.originalPostedAt);

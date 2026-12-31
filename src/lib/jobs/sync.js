@@ -2,6 +2,8 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { JOB_PROVIDERS } from "./providers";
+import { indexVacancyEmbeddings } from "./job-embeddings";
+import { verifyNextVacancy } from "./job-verification.mjs";
 import { translateNextJob } from "./job-translation";
 import { upsertProviderJobs } from "./sync-core.mjs";
 
@@ -137,7 +139,13 @@ export async function processSyncQueue({ maxItems = DEFAULT_BATCH_UNITS, budgetM
   }
   if (results.length) await expireStaleJobs(supabase);
   if (automatic && Date.now() < deadline - 12000) {
-    await translateNextJob(supabase).catch(error => console.warn("Job translation unavailable.", error?.code || error?.name));
+    await Promise.allSettled([
+      verifyNextVacancy(supabase),
+      translateNextJob(supabase),
+      indexVacancyEmbeddings(supabase),
+    ]).then(outcomes => outcomes.forEach(result => {
+      if (result.status === "rejected") console.warn("Job enrichment unavailable.", result.reason?.code || result.reason?.name);
+    }));
   }
   return { results, claimed: results.length, processed: results.length, completedAt: new Date().toISOString() };
 }

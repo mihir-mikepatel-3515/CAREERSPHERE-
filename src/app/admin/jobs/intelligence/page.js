@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 
 const endpoint = "/api/admin/job-intelligence";
 const queueStatuses = ["pending","employer","government","cross-verified","admin-reviewed","conflicting","suspicious","rejected","expired"];
+const outcomes = {
+  open:"The official provider confirmed an open vacancy.",closed:"The official provider confirmed closure.",
+  conflicting:"The official source returned conflicting vacancy evidence.",unavailable:"The official provider did not confirm the vacancy.",
+  stale:"The vacancy changed while the check was running.",idle:"No eligible work is due.",
+  translated:"English translation saved.",failed:"Translation failed. The original is still available.",
+  disabled:"Automatic translation is disabled.","model-unavailable":"The local embedding model is unavailable.",
+};
+
 const decisions = ["admin-reviewed","conflicting","suspicious","rejected","expired"];
 
 export default function JobIntelligencePage() {
@@ -46,7 +54,9 @@ export default function JobIntelligencePage() {
       if (!res.ok) throw Error(result.message || "Unable to save.");
       await load(status);
       if (method === "PATCH") setSelection(null);
-      setMessage(method === "PATCH" ? "Vacancy review saved." : "Matching settings saved. New searches use them immediately.");
+      if (method === "POST") {
+        setMessage(result.outcome === "indexed" ? `Indexed ${result.count} vacancies for semantic search.` : outcomes[result.outcome]);
+      } else setMessage(method === "PATCH" ? "Vacancy review saved." : "Matching settings saved. New searches use them immediately.");
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -57,7 +67,16 @@ export default function JobIntelligencePage() {
     {message && <p role="status">{message}</p>}
     {!data || !settings ? <p role="status">Loading job intelligence…</p> : <>
       <p>{data.metrics.indexed} indexed · {data.metrics.verified} active verified · {data.metrics.expired} expired · {data.metrics.flagged} flagged</p>
-      <p>Last successful sync: {data.metrics.lastSync ? new Date(data.metrics.lastSync.created_at).toLocaleString() : "Unavailable"}</p>
+      <p>{data.metrics.pending} pending · {data.metrics.crossVerified} cross-verified · {data.metrics.duplicates} duplicate application URLs · {data.metrics.checked} official checks</p>
+      <p>{data.metrics.translated} translated · {data.metrics.translationFailed} translation failures · {data.metrics.embedded} embedded</p>
+      <p>Last successful sync {data.metrics.lastSync ? new Date(data.metrics.lastSync.created_at).toLocaleString() : "Unavailable"}</p>
+      <details><summary>Indexed vacancies by provider</summary>
+        <ul>{Object.entries(data.metrics.providers || {}).map(([provider,count]) => <li key={provider}>{provider} · {count}</li>)}</ul>
+      </details>
+      <h2>Vacancy processing</h2>
+      <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify"})}>Check next official vacancy</button>{" "}
+      <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"translate"})}>Translate next vacancy</button>{" "}
+      <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"index"})}>Index semantic search batch</button>
       <form onSubmit={event => { event.preventDefault(); void write("PUT",{settings,revision:data.revision}); }}>
         <h2>Matching settings</h2>
         <p>Mandatory eligibility, verified vacancy status, expiry, and the 80% minimum floor are enforced for every recommendation.</p>
@@ -87,6 +106,7 @@ export default function JobIntelligencePage() {
       </select></label>
       <ul>{data.queue.map(job => <li key={job.id}>
         <strong>{job.title}</strong> · {job.company} · {job.source}{" "}
+        {job.corroborating_sources?.length > 0 && <span>Also listed by {job.corroborating_sources.join(", ")}{" "}</span>}
         {/^https:\/\//i.test(job.source_url) && <a href={job.source_url} target="_blank" rel="noreferrer">Original source</a>}{" "}
         <button className="cs-admin-btn-secondary" type="button" onClick={() => setSelection({
           id:job.id,title:job.title,decision:"admin-reviewed",applicationUrl:job.apply_url || job.source_url || "",

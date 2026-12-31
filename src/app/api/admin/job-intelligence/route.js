@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { defaults, settingsSchema, requirementsSchema, verificationStates, verifiedStates } from "@/lib/jobs/intelligence.mjs";
+import { defaults, settingsSchema, requirementsSchema, verificationStates } from "@/lib/jobs/intelligence.mjs";
 import { getMatchingSettings } from "@/lib/jobs/intelligence-server";
+import { verifyNextVacancy } from "@/lib/jobs/job-verification.mjs";
+import { indexVacancyEmbeddings } from "@/lib/jobs/job-embeddings";
+import { translateNextJob } from "@/lib/jobs/job-translation";
 import { canonicalRecruitmentUrl, recruitmentUrl } from "@/lib/jobs/verification.mjs";
 
 async function admin(request) {
@@ -16,24 +19,35 @@ export async function GET(request) {
   const status = new URL(request.url).searchParams.get("status") || "pending";
   if (!verificationStates.includes(status)) return jsonError("Invalid review status.",400);
   try {
-    const today = new Date().toISOString();
-    const [config,history,queue,all,expired,verified,suspicious,sync] = await Promise.all([
+    const [config,history,queue,metrics,sync] = await Promise.all([
       getMatchingSettings(), db.from("job_matching_history").select("revision,settings,created_at").order("revision",{ascending:false}).limit(20),
-      db.from("jobs").select("id,title,company,source,source_url,apply_url,original_posted_at,expires_at,verification_status,requirements")
+      status === "cross-verified" ? db.rpc("job_corroborated_queue") : db.from("jobs").select("id,title,company,source,source_url,apply_url,original_posted_at,expires_at,verification_status,requirements")
         .eq("verification_status",status).order("posted_at",{ascending:false}).limit(40),
-      db.from("jobs").select("id",{count:"exact",head:true}),
-      db.from("jobs").select("id",{count:"exact",head:true}).or(`status.eq.expired,expires_at.lte.${today}`),
-      db.from("jobs").select("id",{count:"exact",head:true}).eq("status","active").in("verification_status",verifiedStates)
-        .is("closed_at",null).or(`expires_at.is.null,expires_at.gt.${today}`),
-      db.from("jobs").select("id",{count:"exact",head:true}).in("verification_status",["suspicious","rejected"]),
+      db.rpc("job_intelligence_metrics"),
       db.from("sync_logs").select("provider,created_at").eq("status","success").order("created_at",{ascending:false}).limit(1),
     ]);
-    if ([history,queue,all,expired,verified,suspicious,sync].some(result => result.error)) throw new Error("Catalog read failed");
+    if ([history,queue,metrics,sync].some(result => result.error)) throw new Error("Catalog read failed");
     return Response.json({ ...config, defaults, history:history.data, queue:queue.data,
-      metrics:{ indexed:all.count, expired:expired.count, verified:verified.count, flagged:suspicious.count, lastSync:sync.data?.[0] || null },
+      metrics:{ ...metrics.data, lastSync:sync.data?.[0] || null },
     },{headers:{"Cache-Control":"private, no-store"}});
   } catch {
     return jsonError("Job intelligence information is unavailable.",503);
+  }
+}
+
+const enrichment = {verify:verifyNextVacancy,translate:translateNextJob,index:indexVacancyEmbeddings};
+
+export async function POST(request) {
+  if (!await admin(request)) return jsonError("Administrator sign-in required.",401);
+  const schema = z.object({ action:z.enum(["verify","translate","index"]) }).strict();
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return jsonError("Invalid vacancy processing action.",400);
+  try {
+    return Response.json(await enrichment[parsed.data.action](createSupabaseAdminClient()), {
+      headers:{"Cache-Control":"private, no-store"},
+    });
+  } catch {
+    return jsonError("Vacancy processing is temporarily unavailable.",503);
   }
 }
 

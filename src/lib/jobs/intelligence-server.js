@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { defaults, preferencesSchema, assessVacancy, rankVacancies, matchesStrictFilters, normalized } from "./intelligence.mjs";
+import { embeddingVersion, queryEmbedding } from "./job-embeddings";
 import { haversineKm, findLocationMatch } from "./gujarat-locations.mjs";
 
 export async function getMatchingSettings() {
@@ -43,8 +44,10 @@ export async function recommendJobs({ db, userId, filters, cities, signal, curso
   const prefs = profile.preferences;
   const now = new Date();
   const matching = [];
+  const vector = await queryEmbedding(filters.q,signal);
+  const args = {f:verifiedFilters,cities,query_vector:vector,embedding_model:embeddingVersion};
   for (let first = 0; first < 2500; first += 250) {
-    const { data, error } = await admin.rpc("discover_verified_jobs",{ f:verifiedFilters, cities, start_at:first }).abortSignal(signal);
+    const { data, error } = await admin.rpc("discover_hybrid_jobs",{...args,start_at:first}).abortSignal(signal);
     if (error) throw error;
     for (const job of data.slice(0,250)) {
       if (!matchesStrictFilters(job,filters)) continue;

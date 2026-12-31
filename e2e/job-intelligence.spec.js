@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { pipeline } from "@huggingface/transformers";
 import { createServerClient } from "@supabase/ssr";
 
 test.use({ channel:"chrome", headless:false, launchOptions:{slowMo:300} });
@@ -10,7 +11,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
   test.skip(baseURL !== "http://localhost:3001" || config.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:54321" ||
     !config.SUPABASE_SECRET_KEY || !config.CAREERSPHERE_LOCAL_ADMIN_EMAIL || !config.CAREERSPHERE_LOCAL_ADMIN_PASSWORD,
   "Requires isolated local Supabase and the local Admin credentials.");
-  test.setTimeout(240000);
+  test.setTimeout(300000);
   const db = createClient(config.NEXT_PUBLIC_SUPABASE_URL,config.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
   const member = {email:`matching-${randomUUID()}@example.com`,password:`Aa1!${randomUUID()}`};
   const id = randomUUID();
@@ -50,6 +51,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
       posted_at:listingDate,original_posted_at:listingDate,last_verified_at:listingDate,verification_status:index===1?"admin-reviewed":"employer",
       salary_min:500000,salary_max:650000,currency:"INR",source_url:`https://jobs.ashbyhq.com/qa/${id}-${canonical}`,
       apply_url:`https://jobs.ashbyhq.com/qa/${id}-${canonical}`,canonical_url:`https://jobs.ashbyhq.com/qa/${id}-${canonical}`,
+      source_content:{language:"en",description:"Frontend software development and building web interfaces."},
       dedupe_key:`qa-${id}-${index}`,
     }));
     fixtureIds.push(...requireData(await db.from("jobs").insert(rows).select("id")).map(row => row.id));
@@ -72,8 +74,26 @@ test("verified job recommendations, profile preferences and Admin settings use l
     const warm = await context.request.get(matchingUrl);
     expect(warm.ok()).toBe(true);
     console.log("Recommendation timings", res.headers()["server-timing"], warm.headers()["server-timing"], "warm HTTP", Math.round(performance.now()-warmStart), "ms");
+    const lexicalQuery = "React software engineer";
+    const searchUrl = matchingUrl + "&q=" + encodeURIComponent(lexicalQuery);
+    expect((await (await context.request.get(searchUrl)).json()).total).toBe(0);
+    const extractor = await pipeline("feature-extraction","Xenova/all-MiniLM-L6-v2",{dtype:"q8",local_files_only:true,session_options:{intraOpNumThreads:2}});
+    try {
+      const {data:inputs,error} = await db.rpc("job_embedding_inputs");
+      if (error) throw error;
+      const input = inputs.find(row => row.job_id === fixtureIds[0]);
+      const vector = await extractor(input.content,{pooling:"mean",normalize:true});
+      requireData(await db.from("job_embeddings").upsert({job_id:input.job_id,source_fingerprint:input.fingerprint,
+        model:"Xenova/all-MiniLM-L6-v2/q8-v1",embedding:JSON.stringify(vector.tolist()[0])}));
+    } finally { await extractor.dispose(); }
+    await expect.poll(async () => {
+      const response = await context.request.get(searchUrl);
+      expect(response.status()).toBe(200);
+      return (await response.json()).jobs.map(job => job.company);
+    },{timeout:25000}).toEqual(["Step A High"]);
     const response = await context.request.get("/api/admin/job-intelligence");
     expect(response.status()).toBe(401);
+    expect((await context.request.post("/api/admin/job-intelligence",{data:{action:"verify"}})).status()).toBe(401);
     const candidate = await context.newPage();
     await candidate.goto("/candidate/jobs?region=gujarat&location=Surat",{waitUntil:"domcontentloaded",timeout:90000});
     await candidate.getByRole("button",{name:"Necessary only",exact:true}).click({timeout:2500}).catch(()=>{});
@@ -83,7 +103,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await candidate.getByRole("button",{name:"Close compatibility report"}).click();
     await candidate.getByRole("button",{name:"Job Preferences",exact:true}).click();
     const dialog = candidate.getByRole("dialog",{name:"Job preferences",exact:true});
-    await expect(dialog.getByLabel("Preferred locations")).toHaveValue("Surat");
+    await expect(dialog.getByLabel("Preferred locations")).toHaveValue("Surat",{timeout:30000});
     await dialog.getByLabel("Preferred locations").fill("Ahmedabad");
     await dialog.getByRole("button",{name:"Save preferences"}).click();
     await expect(dialog).toBeHidden();
@@ -111,6 +131,10 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await adminPage.getByRole("button",{name:"Necessary only",exact:true}).click({timeout:2500}).catch(()=>{});
     const minimum = adminPage.getByLabel("Minimum compatibility");
     await expect(minimum).toBeVisible({timeout:45000});
+    await adminPage.getByText("Indexed vacancies by provider").click();
+    await expect(adminPage.getByText(/^jobtech · /)).toBeVisible();
+    await adminPage.getByRole("button",{name:"Index semantic search batch"}).click();
+    await expect(adminPage.getByRole("status").filter({hasText:/indexed \d+ vacancies|no eligible work/i})).toBeVisible({timeout:30000});
     settingsSnapshot = requireData(await db.from("job_matching_settings").select("*").maybeSingle());
     const nextScore = "90";
     await minimum.fill(nextScore);

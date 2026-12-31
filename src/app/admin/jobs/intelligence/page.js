@@ -11,7 +11,8 @@ const outcomes = {
   corroborated:"Employer posting corroborated. Review the mandatory requirements before approving.",
   "official-closed":"The linked employer posting is closed.",
   "publisher-expired":"The publisher deadline has passed.",
-  "unsupported-link":"Enter an exact public Greenhouse or SmartRecruiters posting URL.",
+  "unsupported-link":"Enter an exact supported ATS posting or a posting on an authorized employer domain.",
+  "unconfigured-employer":"The employer identity for this ATS board has not been configured.",
   undated:"The employer posting lacks a reliable publication date.",
   "not-eligible":"This vacancy cannot be corroborated in its current state.",
   stale:"The vacancy changed while the check was running.",idle:"No eligible work is due.",
@@ -19,6 +20,14 @@ const outcomes = {
   queued:"Recalculation queued.",
   disabled:"Automatic translation is disabled.","model-unavailable":"The local embedding model is unavailable.",
 };
+
+function reviewSelection(job) {
+  return {
+    id:job.id,canCorroborate:job.canCorroborate,title:job.title,decision:"admin-reviewed",
+    applicationUrl:job.apply_url || job.source_url || "",publicationDate:job.original_posted_at?.slice(0,10) || "",
+    note:"",requirements:JSON.stringify(job.requirements || {},null,2),
+  };
+}
 
 const decisions = ["admin-reviewed","conflicting","suspicious","rejected","expired"];
 
@@ -29,6 +38,7 @@ export default function JobIntelligencePage() {
   const [queueSource,setQueueSource] = useState("");
   const [queuePage,setQueuePage] = useState(1);
   const [selection,setSelection] = useState(null);
+  const [publisherLink,setPublisherLink] = useState("");
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
   const [provider,setProvider] = useState("");
@@ -85,9 +95,14 @@ export default function JobIntelligencePage() {
       const result = await res.json();
       if (!res.ok) throw Error(result.message || "Unable to save.");
       if (result.report) { setReport(result.report); return; }
+      if (result.reviewJob) { setSelection(reviewSelection(result.reviewJob)); return; }
+      if (result.discovery) {
+        setSelection(current => current?.id===body.jobId ? {...current,discovery:result.discovery} : current);
+        return;
+      }
       if (body.action === "corroborate" && result.outcome === "corroborated") {
         setSelection(current => current?.id === body.jobId ? {...current,
-          publicationDate:result.publication.slice(0,10),applicationUrl:result.application} : current);
+          publicationDate:result.publication.slice(0,10),applicationUrl:result.application,employerEvidence:result} : current);
       }
       await load(undefined,method === "POST");
       if (method === "PATCH") setSelection(null);
@@ -192,6 +207,13 @@ export default function JobIntelligencePage() {
         </li>)}</ul>
       </details>}
       <h2 id="vacancy-review">Vacancy review</h2>
+      <form onSubmit={event => {
+        event.preventDefault();
+        void write("POST",{action:"find-publisher",link:publisherLink});
+      }}>
+        <label>Publisher vacancy URL <input type="url" value={publisherLink} onChange={event => setPublisherLink(event.target.value)} required maxLength={2000} /></label>
+        <button type="submit" disabled={busy} className="cs-admin-btn-secondary">Find publisher vacancy</button>
+      </form>
       <label>Review status <select value={status} onChange={e => showRecords(e.target.value,queueSource)}>
         {queueStatuses.map(value => <option key={value}>{value}</option>)}
       </select></label>
@@ -207,10 +229,7 @@ export default function JobIntelligencePage() {
         {/^https:\/\//i.test(job.apply_url) && <a href={job.apply_url} target="_blank" rel="noreferrer">Application</a>}{" "}
         {(["pending","employer","government"].includes(job.verification_status) || job.requirements?.longRunning === true) && ["jobtech","greenhouse","lever","ashby","smartrecruiters"].includes(job.source) &&
           <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify",jobId:job.id,source:job.source})}>Check this vacancy</button>}{" "}
-        <button className="cs-admin-btn-secondary" type="button" onClick={() => setSelection({
-          id:job.id,canCorroborate:job.canCorroborate,title:job.title,decision:"admin-reviewed",applicationUrl:job.apply_url || job.source_url || "",
-          publicationDate:job.original_posted_at?.slice(0,10) || "",note:"",requirements:JSON.stringify(job.requirements || {},null,2),
-        })}>Review</button>
+        <button className="cs-admin-btn-secondary" type="button" onClick={() => setSelection(reviewSelection(job))}>Review</button>
       </li>)}</ul>
       {!data.queue.length && <p>No vacancies match this review filter.</p>}
       <nav aria-label="Vacancy review pages">
@@ -236,11 +255,37 @@ export default function JobIntelligencePage() {
         </select></label>
         <label>Original publication date <input type="date" value={selection.publicationDate} onChange={e => setSelection({...selection,publicationDate:e.target.value})} /></label>
         <label>Official application URL <input type="url" value={selection.applicationUrl} onChange={e => setSelection({...selection,applicationUrl:e.target.value})} /></label>
-        {selection.canCorroborate &&
+        {selection.canCorroborate && <div>
+          <label>Requisition ID <input value={selection.requisition || ""} maxLength={100}
+            onChange={e => setSelection({...selection,requisition:e.target.value})} /></label>
+          <button type="button" disabled={busy} className="cs-admin-btn-secondary"
+            onClick={() => void write("POST",{action:"discover-employer",jobId:selection.id,requisition:selection.requisition})}>
+            Find employer postings
+          </button>{" "}
           <button type="button" disabled={busy} className="cs-admin-btn-secondary"
             onClick={() => void write("POST",{action:"corroborate",jobId:selection.id,link:selection.applicationUrl})}>
             Verify employer posting
-          </button>}
+          </button>
+          {selection.discovery && <section aria-label="Employer source suggestions">
+            {selection.discovery.authorizedDomains.length > 0 && <p>Authorized employer domains {selection.discovery.authorizedDomains.join(", ")}</p>}
+            {!selection.discovery.suggestions.length && <p>No matching official posting in the catalog. Enter the exact official application URL above.</p>}
+            <ul>{selection.discovery.suggestions.map(item => <li key={item.link}>
+              <a href={item.link} target="_blank" rel="noreferrer">{item.provider} · {item.requisition}</a>{" "}
+              {item.canonicalMatch && <span>Canonical URL match · </span>}
+              <button type="button" className="cs-admin-btn-secondary"
+                onClick={() => setSelection({...selection,applicationUrl:item.link})}>Use employer link</button>
+            </li>)}</ul>
+          </section>}
+          {selection.employerEvidence && <details>
+            <summary>Employer evidence</summary>
+            {selection.employerEvidence.requisition && <p>Requisition {selection.employerEvidence.requisition}</p>}
+            {selection.employerEvidence.officialDescription && <p>{selection.employerEvidence.officialDescription}</p>}
+            {Object.keys(selection.employerEvidence.suggestedRequirements || {}).length > 0 &&
+              <button type="button" className="cs-admin-btn-secondary" onClick={() => setSelection({...selection,
+                requirements:JSON.stringify(selection.employerEvidence.suggestedRequirements,null,2)})}>Use extracted requirements</button>}
+          </details>}
+          <p>Verified employer links are rechecked by the scheduled worker while the listing is active.</p>
+        </div>}
         <label>Structured requirements <textarea rows={8} value={selection.requirements} onChange={e => setSelection({...selection,requirements:e.target.value})} /></label>
         <label>Verification evidence <textarea required minLength={8} value={selection.note} onChange={e => setSelection({...selection,note:e.target.value})} /></label>
         <button disabled={busy} className="cs-admin-btn" type="submit">Save review</button>

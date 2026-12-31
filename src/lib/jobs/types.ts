@@ -20,6 +20,7 @@ export type NormalizedJob = {
   originalPostedAt?: string | Date | null;
   applyUrl?: string;
   employerUrl?: string;
+  requisitionId?: string;
   postalCode?: string;
   workplace?: "remote" | "hybrid" | "on-site";
   expiresAt: Date | null;

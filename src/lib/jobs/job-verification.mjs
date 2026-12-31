@@ -40,9 +40,9 @@ const samePosting = (value, source) => {
   return url.pathname.replace(/\/(?:apply|application)\/?$|\/$/,"") === source.pathname.replace(/\/$/,"");
 };
 
-function recordFor(job, payload) {
+export function officialPostingRecord(job, payload) {
   if (job.source !== "ashby") return payload;
-  return payload.jobs?.find(row => String(row.id || recruitmentUrl(row.jobUrl)?.pathname.split("/").at(-1)) === job.external_id.split(":")[1]);
+  return Array.isArray(payload?.jobs) ? payload.jobs.find(row => String(row.id || recruitmentUrl(row.jobUrl)?.pathname.split("/").at(-1)) === job.external_id.split(":")[1]) : undefined;
 }
 
 export function classifyOfficialVacancy(job, status, payload) {
@@ -50,7 +50,7 @@ export function classifyOfficialVacancy(job, status, payload) {
   if (status >= 300 && status < 400) return "conflicting";
   if (status !== 200 || !payload || typeof payload !== "object") return "unavailable";
   const id = job.source === "jobtech" ? job.external_id : job.external_id.split(":")[1];
-  const row = recordFor(job,payload);
+  const row = officialPostingRecord(job,payload);
   if (job.source === "ashby" && !row) {
     return Array.isArray(payload.jobs) && payload.jobs.length && !payload.nextPage ? "closed" : "unavailable";
   }
@@ -79,7 +79,7 @@ function officialDate(value) {
 }
 
 export function verifiedPostingEvidence(job,payload,now = new Date()) {
-  const row = recordFor(job,payload);
+  const row = officialPostingRecord(job,payload);
   const published = officialDate(row.first_published || row.publishedAt || row.releasedDate || row.publication_date);
   const deadline = officialDate(row.application_deadline || row.applicationDeadline || row.applicationDeadlineDate);
   const url = row.applyUrl || row.apply_url || row.absolute_url || row.hostedUrl || row.jobUrl || row.postingUrl ||

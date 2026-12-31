@@ -5,7 +5,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { defaults, settingsSchema, requirementsSchema, verificationStates } from "@/lib/jobs/intelligence.mjs";
 import { getMatchingSettings } from "@/lib/jobs/intelligence-server";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
-import { corroborateVacancy,mirrorProviders } from "@/lib/jobs/job-corroboration.mjs";
+import { corroborateVacancy,discoverEmployerPostings,mirrorProviders } from "@/lib/jobs/job-corroboration.mjs";
 import { verifyNextVacancy } from "@/lib/jobs/job-verification.mjs";
 import { authorizedPreviewProfile, previewMatching, recalculateNextPreview } from "@/lib/jobs/job-matching-admin";
 import { indexVacancyEmbeddings } from "@/lib/jobs/job-embeddings";
@@ -51,6 +51,8 @@ export async function GET(request) {
 
 const actions = z.discriminatedUnion("action",[
   z.object({action:z.literal("verify"),source:z.enum(["jobtech","greenhouse","lever","ashby","smartrecruiters"]).optional(),jobId:z.string().uuid().optional()}).strict(),
+  z.object({action:z.literal("find-publisher"),link:z.string().trim().max(2000)}).strict(),
+  z.object({action:z.literal("discover-employer"),jobId:z.string().uuid(),requisition:z.string().trim().max(100).optional()}).strict(),
   z.object({action:z.literal("corroborate"),jobId:z.string().uuid(),link:z.string().trim().max(2000)}).strict(),
   z.object({action:z.literal("translate"),jobId:z.string().uuid().optional()}).strict(),
   z.object({action:z.literal("index")}).strict(),
@@ -67,6 +69,19 @@ export async function POST(request) {
   const action = parsed.data;
   const db = createSupabaseAdminClient();
   try {
+    if (action.action === "find-publisher") {
+      if (!recruitmentUrl(action.link)) return jsonError("Enter an exact HTTPS publisher vacancy URL.",400);
+      const {data,error} = await db.from("jobs").select("id,source,title,source_url,apply_url,original_posted_at,requirements")
+        .eq("source_url",action.link).in("source",mirrorProviders).limit(2);
+      if (error) throw error;
+      if (!data.length) return jsonError("Publisher vacancy not found in the catalog.",404);
+      if (data.length!==1) return jsonError("Multiple vacancies use this URL. Select the record from the review queue.",409);
+      return Response.json({reviewJob:{...data[0],canCorroborate:true}},{headers:privateHeaders});
+    }
+    if (action.action === "discover-employer") {
+      const discovery = await discoverEmployerPostings(db,action.jobId,action.requisition);
+      return discovery ? Response.json({discovery},{headers:privateHeaders}) : jsonError("Publisher vacancy unavailable.",404);
+    }
     if (action.action === "corroborate") {
       const restricted = await enforceRateLimit(request,"job-corroboration",{userId:administrator.id,limit:10,windowSeconds:60});
       if (restricted) return restricted;
@@ -119,6 +134,8 @@ export async function PUT(request) {
   return Response.json({ success:true, revision:data });
 }
 
+const nativeReviewProviders = new Set(["greenhouse","lever","ashby","smartrecruiters","jobtech"]);
+
 const reviewSchema = z.object({
   id:z.string().uuid(), decision:z.enum(["admin-reviewed","conflicting","suspicious","rejected","expired"]),
   publicationDate:z.string().datetime({offset:true}).optional(), applicationUrl:z.string().max(2000).optional(),
@@ -158,10 +175,16 @@ export async function PATCH(request) {
       return jsonError("Verify the employer posting before approval. Keep the confirmed publication date and application URL.",400);
     }
   }
+  if (approved && !mirror && (!nativeReviewProviders.has(job.source) ||
+      !["employer","government","admin-reviewed"].includes(job.verification_status) || !job.original_posted_at ||
+      publicationDate.slice(0,10)!==job.original_posted_at.slice(0,10) ||
+      canonicalRecruitmentUrl(applicationUrl)!==canonicalRecruitmentUrl(job.apply_url))) {
+    return jsonError("Approval requires a previously verified official source. Keep the confirmed publication date and application URL.",400);
+  }
   const patch = {
     verification_status:decision, last_verified_at:now.toISOString(), updated_at:now.toISOString(),
-    ...(approved ? { original_posted_at:mirror ? job.original_posted_at : publicationDate,
-      apply_url:link.href, canonical_url:canonicalRecruitmentUrl(link.href),preserve_verification:mirror } : {}),
+    ...(approved ? { original_posted_at:job.original_posted_at,
+      apply_url:link.href, canonical_url:canonicalRecruitmentUrl(link.href),preserve_verification:true } : {}),
     ...(decision === "expired" ? { status:"expired", closed_at:now.toISOString() } : {}),
     ...(approved && requirements ? { requirements } : {}),
   };

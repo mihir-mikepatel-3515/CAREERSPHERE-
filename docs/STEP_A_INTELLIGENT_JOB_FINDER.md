@@ -224,3 +224,56 @@ The unchanged entries in the earlier 22-section matrix retain their previous evi
 **External limits.** Publisher feeds may omit the exact employer requisition or original deadline. The observed 424 authorized sample rows provided no matching ATS reference. Existing partner credentials, publisher link conditions, and authorization for sources outside the reviewed public APIs still apply.
 
 **STEP A STATUS — INCOMPLETE.** The corroboration flow and the missing genuine language checks are complete within the supported scope. The technical and external limits above remain open.
+
+## Employer-format completion follow-up
+
+This follow-up starts from `4e583d7`. Verified employer evidence and publisher review remain separate. The 80% candidate floor, matching model, translation pipeline and candidate request path are unchanged.
+
+| Original section | Status | New verification |
+|---|---|---|
+| 3. Centralized job processing | PARTIAL | The existing worker can recheck exact Lever, Ashby and authorized employer JobPosting links. New evidence stores the canonical application destination and original verification link separately. Unsupported partners still need authorized evidence. |
+| 4. Requirements extraction | PARTIAL | Admin can read the employer description and adopt extracted requirements before editing and approving them. A changed employer description returns the listing to requirements review on recheck. Broad automated interpretation of free text still needs work. |
+| 5. Freshness and vacancy verification | PASS | Checked named employer postings against original dates, deadlines and exact application destinations. Fixture regressions cover explicit closure on HTTP 200, missing postings, redirects, date conflicts, expired deadlines, unconfigured hosts and transient provider errors. |
+| 6. Cross-platform verification | PARTIAL | Compared genuine Jobicy, Arbeitnow and Remotive listings with official employer board records. The locally reviewed Ashby approval path works. No genuine publisher record from this bounded review met the strict freshness gate. |
+| 16. Admin matching configuration | PASS | The new vacancy review uses the existing Admin session and database review service. Prior matching settings and recalculation evidence still apply. |
+| 17. Admin monitoring | PARTIAL | The new workflow can open a specific stored publisher URL and display exact employer links and extracted requirements. Authorization for employer-hosted pages and unsupported partner sources remains per source. |
+| 18. Database and security | PASS | The local migration extends the service-only recheck lease. It retains prior evidence and preserves each publisher row, source URL and application history. |
+| 20. Browser acceptance | PARTIAL | The affected candidate and Admin lifecycle is covered in headed Chrome on isolated local Supabase. No live employer-hosted HTML domain was configured for the local test. |
+
+The other original matrix entries retain their earlier results.
+
+### Admin workflow and operational configuration
+
+1. Open **Job intelligence** and find the vacancy by its exact stored publisher URL or in the existing review queue.
+2. Use **Find employer postings** to inspect exact references already in the source and verified employer entries in the catalog. A requisition ID narrows the lookup. The results are leads and require a fresh official check.
+3. Confirm the posting link, run **Verify employer posting**, compare the employer description and mandatory requirements, then approve or reject with a review note. The worker schedules supported verified links for subsequent availability checks. Employer descriptions changed since the last recorded check require a fresh review.
+4. Use `LEVER_BOARDS` and `ASHBY_BOARDS` for verified board-name-to-company mappings. Configure authorized employer-owned structured pages through server-only `JOB_POSTING_EMPLOYERS` with the employer name, HTTPS origin, approved path prefix and optional separate official company origin. The verifier requires exact-page JobPosting evidence, a direct application, a reliable publication date and an active deadline. It does not follow redirects or retrieve arbitrary publisher URLs. The sample in `.env.example` contains no credentials.
+
+The public Lever response for Zoox's Administrative Business Partner, Product posting included the exact posting and application links and a creation timestamp. It provided no documented publication timestamp for that response. The posting remains undated for strict corroboration. The previously supported Greenhouse and SmartRecruiters paths retain their existing behavior. [Lever Postings API](https://github.com/lever/postings-api), [Ashby Job Posting API](https://developers.ashbyhq.com/docs/public-job-posting-api), [Google JobPosting structured data](https://developers.google.com/search/docs/appearance/structured-data/job-posting)
+
+### Genuine publisher evidence
+
+The original 424-row sample was a historical bounded survey. This follow-up found the following independent publisher listings and retrieved their matching official Ashby board records. Each underlying employer posting was still listed at verification time. None was promoted or imported as a fresh recommendation.
+
+| Genuine publisher record | Official publication date | Result |
+|---|---|---|
+| Zencastr, Senior Fullstack Engineer on Jobicy | 2025-08-08 | Exact ATS reference. The publisher showed 2026-12-11, which conflicts with the employer's original date. The corroboration function returned `conflicting`. |
+| Omnea, Founding Enterprise Account Executive, DACH on Arbeitnow | 2026-10-20 | Employer, title and Frankfurt location agreed. The official date was 72 days old and failed the normal 30-day limit. |
+| Eli Health, Head of Product on Remotive | 2026-09-28 | Exact employer requisition found on the linked board. The official date was 93 days old and failed the normal 30-day limit. |
+
+[Jobicy Zencastr listing](https://jobicy.com/jobs/168431-senior-fullstack-engineer-6), [official Zencastr posting](https://jobs.ashbyhq.com/zencastr/c4c91cc0-c5f9-4773-ab04-d239f9455aee), [Arbeitnow Omnea listing](https://www.arbeitnow.com/jobs/companies/omnea/founding-enterprise-account-executive-dach-frankfurt-383407), [official Omnea posting](https://jobs.ashbyhq.com/Omnea/2a64b304-b166-48c0-bf80-55b38beabf22), [Remotive Eli Health listing](https://remotive.com/remote/jobs/product/head-of-product-6052830), [official Eli Health posting](https://jobs.ashbyhq.com/eli/ac9325e1-c800-42ae-975b-e02d46d613d8)
+
+### Local acceptance results
+
+- **PASS** — Visible Google Chrome on `localhost:3001` with `slowMo: 300`. One targeted end-to-end test passed. A genuine OpenAI Ashby posting provided employer evidence for a disposable publisher fixture. The test exercised exact publisher lookup, requisition discovery, application link attachment, premature-approval denial, requirements review, approval, rechecks, publisher-change invalidation and rejection. Anonymous and candidate requests to protected Admin actions were denied. The candidate saw no fixture recommendation until approval, then received exactly 80%. A changed employer description returned the fixture to review and removed it from recommendations until reapproval. No application was submitted.
+- **PASS** — The local migration was applied. The real Ashby check ran through the scheduled worker's local lease in the browser test. A rollback-only SQL test verified Lever and JobPosting lease claims, the stored original employer link, duplicate-claim prevention, and service-role-only execution.
+- **PASS** — 162 unit tests, targeted ESLint, TypeScript and the isolated production build completed. The build generated 132 prerendered entries with no hosted credentials.
+- **PASS** — 20 authenticated warm candidate requests measured an 84 ms median, 242 ms nearest-rank P95 and 255 ms maximum. This run used the scoped fixture query. No fresh-process cold benchmark was repeated in this follow-up.
+- **PASS** — Disposable vacancies and accounts were removed. The retained local catalog held 21,559 indexed vacancies, 150 verified open, 21,409 pending and 432 expired. The current migration is local only.
+
+### Outstanding
+
+- **Technical** — Broad automatic interpretation of unstructured mandatory requirements, national postal geocoding and a persistent profile-specific recommendation cache remain open from the original Step A scope. The Admin review added here covers individual vacancies where evidence exists.
+- **External** — The verified publisher pairs had old or conflicting official dates. Further live acceptance needs a genuinely fresh public pair and explicit authorization for any additional employer domain, partner API or unsupported format. No credential-gated or unavailable source was treated as connected.
+
+**STEP A STATUS — INCOMPLETE.** The employer verification and Admin workflow have progressed. The technical and external gaps above remain open.

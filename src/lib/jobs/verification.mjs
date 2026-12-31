@@ -90,7 +90,8 @@ export function ingestionEvidence(job, now) {
     last_synced_at: now.toISOString(),
     last_verified_at: trustedEmployer || government ? now.toISOString() : null,
     requirements,
-    source_content: { title: job.title, description: job.description || "", language },
+    source_content: { title: job.title, description: job.description || "", language,
+      ...(job.requisitionId ? {requisition:String(job.requisitionId).slice(0,100)} : {}) },
   };
 }
 

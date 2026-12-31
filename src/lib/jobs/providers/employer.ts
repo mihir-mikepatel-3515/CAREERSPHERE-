@@ -1,4 +1,5 @@
 import { fetchJson, makeNormalizedJob, normalizeJobType } from "./provider-utils.ts";
+import { configuredEmployerBoards } from "../employer-boards.mjs";
 import type { JobSyncUnit, NormalizedJob } from "../types";
 
 // Allow board identifiers only. Neither the request nor the queue supplies a destination URL.
@@ -9,21 +10,8 @@ const endpoints = {
 };
 type Source = keyof typeof endpoints;
 
-// Public employer job boards for the isolated local index. Explicit configuration wins.
-const localBoards: Record<Source, string> = {
-  greenhouse: "razorpay:Razorpay,postman:Postman,meesho:Meesho,phonepe:PhonePe,groww:Groww,druva:Druva,pubmatic:PubMatic,stripe:Stripe,cloudflare:Cloudflare,databricks:Databricks,gitlab:GitLab,coinbase:Coinbase,twilio:Twilio,reddit:Reddit,airbnb:Airbnb,figma:Figma,dropbox:Dropbox,lyft:Lyft,pinterest:Pinterest,discord:Discord",
-  lever: "zeta:Zeta,cred:CRED,netflix:Netflix,atlassian:Atlassian,spotify:Spotify,plaid:Plaid,zoox:Zoox,matchgroup:Match Group,highlevel:HighLevel,wealthsimple:Wealthsimple",
-  ashby: "openai:OpenAI,notion:Notion,linear:Linear,ramp:Ramp,deel:Deel,vercel:Vercel,posthog:PostHog,deepgram:Deepgram,perplexity:Perplexity,elevenlabs:ElevenLabs",
-};
-
 export function employer(source:Source, name:string) {
-  function boards() {
-    const local = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321";
-    return (process.env[source.toUpperCase()+"_BOARDS"] ?? (local ? localBoards[source] : "")).split(",")
-      .map(pair=>pair.split(":").map(item=>item.trim()))
-      .filter(([board,company])=>/^[a-z0-9_-]{1,70}$/i.test(board) && company && company.length<=150)
-      .slice(0,20);
-  }
+  const boards = () => configuredEmployerBoards(source);
   return {
     id:source, name,
     configured:()=>boards().length>0,
@@ -58,6 +46,7 @@ export function employer(source:Source, name:string) {
         });
         if (job) jobs.push({
           ...job, originalPostedAt: row.publishedAt || row.first_published || null,
+          requisitionId: row.requisition_id == null ? undefined : String(row.requisition_id),
           applyUrl: row.applyUrl || row.apply_url || link,
           originalLanguage: typeof row.language === "string" ? row.language : row.language?.code,
           workplace: row.workplaceType === "remote" ? "remote" : row.workplaceType === "hybrid" ? "hybrid" :

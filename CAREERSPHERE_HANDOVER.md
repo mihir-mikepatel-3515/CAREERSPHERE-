@@ -284,3 +284,7 @@ See [docs/FINAL_WEBSITE_AUDIT.md](docs/FINAL_WEBSITE_AUDIT.md) for the complete 
 
 - CS-QA-001 is fixed in `2ac0bd1`. The application packet endpoint preserves the job title and employer from the candidate’s saved application snapshot in both PDF and Word. The local Chrome retest parsed both downloaded files and verified guest and other-candidate denial.
 - CS-QA-002 updates Transformers.js to 4.4.0, resolves sharp to 0.35.6, and removes the old transitive tar package. The npm advisory scan now reports zero high or critical findings. Seven moderate findings remain. See the [master QA evidence](docs/CAREERSPHERE_COMPLETE_QA_AUDIT.md).
+
+## Step A employer verification follow-up
+
+The Job Intelligence review now supports exact publisher URL lookup, catalog and requisition suggestions, Lever and Ashby corroboration, and explicitly authorized employer JobPosting pages. The local migration `20261231133000_employer_format_rechecks.sql` extends scheduled rechecks. Three genuine publisher-to-employer comparisons were recorded. Each remained outside the recommended feed because its official date was too old or conflicted with the publisher. See `docs/STEP_A_INTELLIGENT_JOB_FINDER.md` for test evidence, rollout configuration and the remaining Step A requirements.

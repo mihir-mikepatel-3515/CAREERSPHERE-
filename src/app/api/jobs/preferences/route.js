@@ -8,7 +8,7 @@ async function handle(request) {
   if (!user) return jsonError("Sign in to manage job preferences.",401);
   try {
     const db = await createClient();
-    const profile = await selectedCareerProfile(db,user.id);
+    const profile = await selectedCareerProfile(db);
     if (!profile) return jsonError("Select an available career profile.",409);
     if (request.method === "GET") {
       return Response.json({ profileId:profile.id, profileName:profile.name, preferences:profile.preferences },

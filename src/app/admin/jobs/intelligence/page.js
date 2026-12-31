@@ -9,6 +9,7 @@ const outcomes = {
   conflicting:"The official source returned conflicting vacancy evidence.",unavailable:"The official provider did not confirm the vacancy.",
   stale:"The vacancy changed while the check was running.",idle:"No eligible work is due.",
   translated:"English translation saved.",failed:"Translation failed. The original is still available.",
+  queued:"Recalculation queued.",
   disabled:"Automatic translation is disabled.","model-unavailable":"The local embedding model is unavailable.",
 };
 
@@ -21,15 +22,19 @@ export default function JobIntelligencePage() {
   const [selection,setSelection] = useState(null);
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
+  const [provider,setProvider] = useState("");
+  const [profileId,setProfileId] = useState("");
+  const [vacancyId,setVacancyId] = useState("");
+  const [report,setReport] = useState(null);
   const [busy,setBusy] = useState(false);
 
-  async function load(next,signal) {
+  async function load(next,signal,keepDraft = false) {
     const res = await fetch(`${endpoint}?status=${next}`,{signal,cache:"no-store"});
     if (!res.ok) throw Error("Unable to load job intelligence.");
     const value = await res.json();
     if (signal?.aborted) return;
     setData(value);
-    setSettings(value.settings);
+    if (!keepDraft) setSettings(value.settings);
   }
 
   useEffect(() => {
@@ -42,6 +47,14 @@ export default function JobIntelligencePage() {
     return () => controller.abort();
   },[status]);
 
+  const pending = data?.recalculations.some(run => ["queued","running"].includes(run.status));
+  useEffect(() => {
+    if (!pending) return;
+    const controller = new AbortController();
+    const timer = setInterval(() => void load(status,controller.signal,true).catch(() => {}),3000);
+    return () => { clearInterval(timer); controller.abort(); };
+  },[pending,status]);
+
   function change(key,value) { setSettings(previous => ({ ...previous,[key]:value })); }
 
   async function write(method,body) {
@@ -52,7 +65,8 @@ export default function JobIntelligencePage() {
       const res = await fetch(endpoint,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const result = await res.json();
       if (!res.ok) throw Error(result.message || "Unable to save.");
-      await load(status);
+      if (result.report) { setReport(result.report); return; }
+      await load(status,undefined,method === "POST");
       if (method === "PATCH") setSelection(null);
       if (method === "POST") {
         setMessage(result.outcome === "indexed" ? `Indexed ${result.count} vacancies for semantic search.` : outcomes[result.outcome]);
@@ -73,10 +87,26 @@ export default function JobIntelligencePage() {
       <details><summary>Indexed vacancies by provider</summary>
         <ul>{Object.entries(data.metrics.providers || {}).map(([provider,count]) => <li key={provider}>{provider} · {count}</li>)}</ul>
       </details>
+      <p>{data.metrics.invalidLinks} application links flagged invalid</p>
+      <details><summary>Provider verification status</summary>
+        <ul>{data.metrics.sources.map(source => <li key={source.source}>
+          {source.source} · {source.active} active · {source.verified_active} verified · {source.open_checks} open checks · {source.closed_checks} closed · {source.conflicts} conflicts · {source.unavailable} unavailable
+        </li>)}</ul>
+      </details>
       <h2>Vacancy processing</h2>
-      <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify"})}>Check next official vacancy</button>{" "}
+      <label>Official provider <select value={provider} onChange={e => setProvider(e.target.value)}>
+        <option value="">Any supported official provider</option>
+        {["jobtech","greenhouse","lever","ashby","smartrecruiters"].map(value => <option key={value}>{value}</option>)}
+      </select></label>
+      <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify",...(provider ? {source:provider} : {})})}>Check next official vacancy</button>{" "}
       <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"translate"})}>Translate next vacancy</button>{" "}
       <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"index"})}>Index semantic search batch</button>
+      {data.failedTranslations.length > 0 && <details><summary>Failed translations</summary>
+        <ul>{data.failedTranslations.map(item => <li key={item.job_id}>
+          {item.jobs?.title || "Vacancy"} · {item.source_language} · {item.attempts} attempts{" "}
+          <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"translate",jobId:item.job_id})}>Retry translation</button>
+        </li>)}</ul>
+      </details>}
       <form onSubmit={event => { event.preventDefault(); void write("PUT",{settings,revision:data.revision}); }}>
         <h2>Matching settings</h2>
         <p>Mandatory eligibility, verified vacancy status, expiry, and the 80% minimum floor are enforced for every recommendation.</p>
@@ -98,8 +128,37 @@ export default function JobIntelligencePage() {
         <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => setSettings(data.defaults)}>Reset to defaults</button>
       </form>
       <details><summary>Configuration history</summary>
-        {data.history.length ? <ol>{data.history.map(entry => <li key={entry.revision}>Revision {entry.revision} · {new Date(entry.created_at).toLocaleString()} · {entry.settings.minimumScore}% minimum</li>)}</ol> : <p>No changes recorded.</p>}
+        {data.history.length ? <ol>{data.history.map(entry => <li key={entry.revision}>Revision {entry.revision} · {new Date(entry.created_at).toLocaleString()} · {entry.settings.minimumScore}% minimum{" "}
+          <button type="button" className="cs-admin-btn-secondary" disabled={busy || entry.revision === data.revision} onClick={() => void write("PUT",{restoreRevision:entry.revision,revision:data.revision})}>Restore revision {entry.revision}</button>
+        </li>)}</ol> : <p>No changes recorded.</p>}
       </details>
+      <h2>Matching preview</h2>
+      <label>Authorized QA profile <select value={profileId} onChange={event => { setProfileId(event.target.value); setReport(null); }}>
+        <option value="">Select a profile</option>
+        {data.previewProfiles.map(profile => <option key={profile.profile_id} value={profile.profile_id}>{profile.label}</option>)}
+      </select></label>
+      <label>Preview vacancy <select value={vacancyId} onChange={event => { setVacancyId(event.target.value); setReport(null); }}>
+        <option value="">Select a vacancy from the review queue</option>
+        {data.queue.map(job => <option key={job.id} value={job.id}>{job.title} · {job.company}</option>)}
+      </select></label>
+      <button type="button" className="cs-admin-btn-secondary" disabled={busy || !profileId || !vacancyId}
+        onClick={() => void write("POST",{action:"preview",profileId,jobId:vacancyId,settings})}>Preview matching results</button>{" "}
+      <button type="button" className="cs-admin-btn-secondary" disabled={busy || !profileId}
+        onClick={() => void write("POST",{action:"recalculate",profileId})}>Recalculate eligible matches</button>
+      {report && <section aria-label="Matching preview result">
+        <h3>{report.title} · {report.company}</h3>
+        <p>{report.match.visible ? "Recommended" : "Excluded"} · {report.match.score.toFixed(2)}% compatibility · {report.match.coverage}% evidence</p>
+        <ul>{Object.entries(report.match.scoreBreakdown).map(([factor,value]) => <li key={factor}>{factor} · {value.toFixed(2)} points</li>)}</ul>
+        <ul>{Object.entries(report.match.checks).map(([check,passed]) => <li key={check}>{check} · {passed ? "Passed" : "Failed"}</li>)}</ul>
+        <p>Matching skills {report.match.matchingSkills.join(", ") || "Unavailable"}. Missing skills {report.match.missingSkills.join(", ") || "None"}.</p>
+        <p>Relevant experience {report.match.months} months. Required minimum {report.match.minimumMonths ?? "Undisclosed"}.</p>
+      </section>}
+      {data.recalculations.length > 0 && <details open><summary>Recalculation progress</summary>
+        <ul>{data.recalculations.map(run => <li key={run.id}>
+          {data.previewProfiles.find(profile => profile.profile_id === run.profile_id)?.label || "QA profile"} · Revision {run.revision} · {run.status}
+          {run.eligible_total != null && ` · ${run.eligible_total} eligible vacancies`}
+        </li>)}</ul>
+      </details>}
       <h2>Vacancy review</h2>
       <label>Review status <select value={status} onChange={e => { setStatus(e.target.value); setSelection(null); }}>
         {queueStatuses.map(value => <option key={value}>{value}</option>)}
@@ -108,6 +167,8 @@ export default function JobIntelligencePage() {
         <strong>{job.title}</strong> · {job.company} · {job.source}{" "}
         {job.corroborating_sources?.length > 0 && <span>Also listed by {job.corroborating_sources.join(", ")}{" "}</span>}
         {/^https:\/\//i.test(job.source_url) && <a href={job.source_url} target="_blank" rel="noreferrer">Original source</a>}{" "}
+        {["pending","employer","government"].includes(job.verification_status) && ["jobtech","greenhouse","lever","ashby","smartrecruiters"].includes(job.source) &&
+          <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify",jobId:job.id,source:job.source})}>Check this vacancy</button>}{" "}
         <button className="cs-admin-btn-secondary" type="button" onClick={() => setSelection({
           id:job.id,title:job.title,decision:"admin-reviewed",applicationUrl:job.apply_url || job.source_url || "",
           publicationDate:job.original_posted_at?.slice(0,10) || "",note:"",requirements:JSON.stringify(job.requirements || {},null,2),

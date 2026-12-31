@@ -53,11 +53,13 @@ export function employer(source:Source, name:string) {
           description:row.descriptionPlain || row.description || row.descriptionHtml || row.content,
           category:row.department || row.departments?.[0]?.name || row.categories?.team || "Other",
           postedAt:row.publishedAt || row.createdAt || row.first_published || row.updated_at,
+          expiresAt:row.application_deadline || row.applicationDeadline || null,
           source, sourceName:name, sourceUrl:link, externalId:board+":"+(row.id || link),
         });
         if (job) jobs.push({
           ...job, originalPostedAt: row.publishedAt || row.first_published || null,
           applyUrl: row.applyUrl || row.apply_url || link,
+          originalLanguage: typeof row.language === "string" ? row.language : row.language?.code,
           workplace: row.workplaceType === "remote" ? "remote" : row.workplaceType === "hybrid" ? "hybrid" :
             ["on-site","onsite","onSite"].includes(row.workplaceType) ? "on-site" : undefined,
         });

@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { JOB_PROVIDERS } from "./providers";
 import { indexVacancyEmbeddings } from "./job-embeddings";
 import { verifyNextVacancy } from "./job-verification.mjs";
+import { recalculateNextPreview } from "./job-matching-admin";
 import { translateNextJob } from "./job-translation";
 import { upsertProviderJobs } from "./sync-core.mjs";
 
@@ -138,11 +139,12 @@ export async function processSyncQueue({ maxItems = DEFAULT_BATCH_UNITS, budgetM
     results.push(await processUnit(supabase, queueItem, byId.get(queueItem.provider)));
   }
   if (results.length) await expireStaleJobs(supabase);
-  if (automatic && Date.now() < deadline - 12000) {
+  if (automatic && Date.now() < deadline - 16000) {
     await Promise.allSettled([
       verifyNextVacancy(supabase),
       translateNextJob(supabase),
       indexVacancyEmbeddings(supabase),
+      recalculateNextPreview(supabase,AbortSignal.timeout(Math.max(1,deadline-Date.now()-1000))),
     ]).then(outcomes => outcomes.forEach(result => {
       if (result.status === "rejected") console.warn("Job enrichment unavailable.", result.reason?.code || result.reason?.name);
     }));

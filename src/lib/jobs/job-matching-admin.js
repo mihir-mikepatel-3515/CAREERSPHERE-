@@ -1,0 +1,50 @@
+import "server-only";
+import { collectMatchingVacancies,getMatchingSettings,scoreVacancy } from "./intelligence-server";
+import { preferencesSchema } from "./intelligence.mjs";
+
+export async function authorizedPreviewProfile(db,id) {
+  const {data,error} = await db.from("job_preview_profiles").select(
+    "profile_id,career_profiles!inner(id,profile_data,status,job_preferences(preferences))"
+  ).eq("profile_id",id).eq("career_profiles.status","available").maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const profile = data.career_profiles;
+  return {id:profile.id,data:profile.profile_data,preferences:preferencesSchema.parse(profile.job_preferences?.preferences || {})};
+}
+
+export async function previewMatching(db,profileId,jobId,settings) {
+  const [profile,result] = await Promise.all([
+    authorizedPreviewProfile(db,profileId),
+    db.from("jobs").select("id,title,company,status,closed_at,source,verification_status,original_posted_at,last_verified_at,expires_at,requirements,skills,remote,city,state,country,category,salary_min,salary_max,currency,workplace_lat,workplace_lon")
+      .eq("id",jobId).maybeSingle(),
+  ]);
+  if (result.error) throw result.error;
+  if (!profile || !result.data) return null;
+  const job = result.data;
+  const match = scoreVacancy(job,profile,settings);
+  return {title:job.title,company:job.company,match:{...match,visible:match.visible && settings.enabled}};
+}
+
+export async function recalculateNextPreview(db, signal) {
+  const {data,error} = await db.rpc("claim_job_match_recalculation");
+  if (error) throw error;
+  const request = data?.[0];
+  if (!request) return;
+  let status = "stale";
+  let total = null;
+  try {
+    const [profile,config] = await Promise.all([authorizedPreviewProfile(db,request.profile_id),getMatchingSettings()]);
+    if (profile && config.revision === request.revision) {
+      const {matching} = await collectMatchingVacancies(db,profile,config.settings,{}, {}, signal);
+      const latest = await getMatchingSettings();
+      if (latest.revision === request.revision) {
+        status = "completed";
+        total = matching.length;
+      }
+    }
+  } catch { status = "failed"; }
+  const update = await db.from("job_match_recalculations").update({
+    status,eligible_total:total,finished_at:new Date().toISOString(),
+  }).eq("id",request.id).eq("started_at",request.started_at).eq("status","running");
+  if (update.error) throw update.error;
+}

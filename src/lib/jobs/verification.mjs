@@ -1,3 +1,4 @@
+import { vacancyLanguage } from "./job-language.mjs";
 import { normalized } from "./intelligence.mjs";
 
 const ATS = {
@@ -72,7 +73,7 @@ export function ingestionEvidence(job, now) {
     last_synced_at: now.toISOString(),
     last_verified_at: trustedEmployer || government ? now.toISOString() : null,
     requirements: extractRequirements(job),
-    source_content: { title: job.title, description: job.description || "", language:job.originalLanguage || null },
+    source_content: { title: job.title, description: job.description || "", language:vacancyLanguage(job.originalLanguage,job.title+" "+(job.description || "")) },
   };
 }
 
@@ -80,5 +81,7 @@ export function translationPreservesEvidence(original, translated) {
   const tokens = value => [...String(value).matchAll(/https?:\/\/[^\s<>"]+|[\p{Sc}]?\d+[\d.,:%+/-]*/gu)]
     .map(match => match[0].replace(/[.,:]$/,"")).sort();
   return original.description !== translated.description &&
+    (!original.company || ![original.title,original.description].join(" ").includes(original.company) ||
+      [translated.title,translated.description].join(" ").includes(original.company)) &&
     JSON.stringify(tokens(original.title+" "+original.description)) === JSON.stringify(tokens(translated.title+" "+translated.description));
 }

@@ -126,7 +126,8 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   checks.workplace = !prefs.workplace || prefs.workplace === mode;
   checks.geography = mode === "remote" ? (worldwide || (!!selectedCountry && matches(selectedCountry,allowed))) :
     (!prefs.country || matches(job.country,[prefs.country]) || prefs.relocation) &&
-    (!prefs.locations.length || prefs.locations.some(place => matches(place,locationEvidence)) || prefs.relocation);
+    (prefs.distance ? job.km != null && job.km <= prefs.distance :
+      !prefs.locations.length || prefs.locations.some(place => matches(place,locationEvidence)) || prefs.relocation);
   checks.requirements = !r.requiresReview || job.verification_status === "admin-reviewed";
   checks.authorization = list(r.workAuthorization).every(value => matches(value,prefs.authorization));
   checks.categories = (!prefs.industries.length || matches(r.industry || job.category,prefs.industries)) &&
@@ -159,6 +160,7 @@ export function meetsThreshold(score, minimum = 80) {
 }
 
 export function rankVacancies(matches, sort) {
+  const order = sort === "salary" ? "salary-desc" : sort;
   const byAge = (a,b) => Date.parse(b.job.original_posted_at)-Date.parse(a.job.original_posted_at);
   const value = {
     newest: item => -Date.parse(item.job.original_posted_at),
@@ -167,9 +169,9 @@ export function rankVacancies(matches, sort) {
     verified: item => -Date.parse(item.job.last_verified_at),
     "salary-desc": item => item.match.salary == null ? Infinity : -item.match.salary,
     "salary-asc": item => item.match.salary ?? Infinity,
-  }[sort];
+  }[order];
   return matches.sort((a,b) => {
-    if (sort?.startsWith("salary") && a.match.salary != null && b.match.salary != null && a.job.currency !== b.job.currency) {
+    if (order?.startsWith("salary") && a.match.salary != null && b.match.salary != null && a.job.currency !== b.job.currency) {
       return String(a.job.currency).localeCompare(String(b.job.currency));
     }
     return (value ? value(a)-value(b) || 0 : 0) || b.match.score-a.match.score ||
@@ -209,7 +211,9 @@ export function matchesStrictFilters(job, filter) {
   const r = job.requirements || {};
   const salaryMin = annualAmount(job.salary_min,r.salaryPeriod);
   const salaryMax = annualAmount(job.salary_max,r.salaryPeriod);
-  return (!filter.currency || normalized(job.currency) === normalized(filter.currency)) &&
+  const skills = [...list(job.skills),...list(r.mandatorySkills),...list(r.preferredSkills)];
+  return (!filter.skills || filter.skills.split(",").map(skill => skill.trim()).filter(Boolean).every(skill => matches(skill,skills))) &&
+    (!filter.currency || normalized(job.currency) === normalized(filter.currency)) &&
     (filter.salaryMin == null || ((salaryMax ?? salaryMin) != null && (salaryMax ?? salaryMin) >= filter.salaryMin)) &&
     (filter.salaryMax == null || ((salaryMin ?? salaryMax) != null && (salaryMin ?? salaryMax) <= filter.salaryMax)) &&
     (filter.experienceMin == null || (r.minimumMonths != null && r.minimumMonths >= filter.experienceMin)) &&

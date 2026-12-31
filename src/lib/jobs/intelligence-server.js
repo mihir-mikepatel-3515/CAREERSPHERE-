@@ -12,59 +12,36 @@ export async function getMatchingSettings() {
   return { settings: data?.settings || defaults, revision: data?.revision || 0, updatedAt: data?.updated_at || null };
 }
 
-export async function selectedCareerProfile(db, userId) {
-  const fetchSelection = () => db.from("user_preferences").select("active_profile_id,updated_at").eq("user_id",userId).maybeSingle();
-  const selection = await fetchSelection();
-  if (selection.error) throw selection.error;
-  if (!selection.data?.active_profile_id) return null;
-  const id = selection.data.active_profile_id;
-  const [profile, live, preferences] = await Promise.all([
-    db.from("career_profiles").select("id,profile_name,profile_data,updated_at").eq("user_id",userId).eq("id",id).eq("status","available").maybeSingle(),
-    db.from("user_data").select("data,updated_at").eq("user_id",userId).eq("data_key",`careersphere-profile-${userId}`).maybeSingle(),
-    db.from("job_preferences").select("preferences").eq("profile_id",id).eq("user_id",userId).maybeSingle(),
-  ]);
-  const current = await fetchSelection();
-  if (profile.error || live.error || preferences.error || current.error) throw profile.error || live.error || preferences.error || current.error;
-  if (!profile.data || current.data?.active_profile_id !== id || current.data?.updated_at !== selection.data.updated_at) return null;
-  const changedAfterSelection = live.data && live.data.updated_at >= selection.data.updated_at;
-  return { id, name:profile.data.profile_name, data:changedAfterSelection ? live.data.data : profile.data.profile_data,
-    preferences:preferencesSchema.parse(preferences.data?.preferences || {}) };
+export async function selectedCareerProfile(db) {
+  const {data,error} = await db.rpc("job_candidate_profile");
+  if (error) throw error;
+  return data ? {...data,preferences:preferencesSchema.parse(data.preferences)} : null;
 }
 
-export async function recommendJobs({ db, userId, filters, cities, signal, cursor, offset }) {
+export function scoreVacancy(job, profile, settings, now = new Date()) {
+  const prefs = profile.preferences;
+  if (prefs.distance && !job.remote) {
+    const target = findLocationMatch(prefs.locations[0]);
+    const distance = target && job.workplace_lat != null && job.workplace_lon != null
+      ? haversineKm(target.lat, target.lon, job.workplace_lat, job.workplace_lon) : null;
+    job.km = distance;
+  }
+  return assessVacancy(job,profile.data || {},prefs,settings,now);
+}
+
+export async function recommendJobs({ db, filters, cities, signal, cursor, offset }) {
   const start = performance.now();
-  const [profile, config] = await Promise.all([selectedCareerProfile(db,userId),getMatchingSettings()]);
+  const timings = {};
+  async function timed(name,promise) {
+    const started = performance.now();
+    try { return await promise; }
+    finally { timings[name] = Math.round(performance.now()-started); }
+  }
+  const [profile,config] = await Promise.all([timed("profile",selectedCareerProfile(db)),timed("settings",getMatchingSettings())]);
   const { settings } = config;
   const result = { jobs:[], total:0, nextCursor:null, profileId:profile?.id || null, refreshSeconds:settings.refreshSeconds };
   if (!profile || !settings.enabled) return { ...result, disabled:!settings.enabled, reason:"profile-or-settings" };
-  const admin = createSupabaseAdminClient();
-  const verifiedFilters = { ...filters, maximumAge:settings.maximumAge };
-  if (verifiedFilters.city) verifiedFilters.city = normalized(verifiedFilters.city);
-  if (verifiedFilters.location) verifiedFilters.location = normalized(verifiedFilters.location);
-  const prefs = profile.preferences;
-  const now = new Date();
-  const matching = [];
-  const vector = await queryEmbedding(filters.q,signal);
-  const args = {f:verifiedFilters,cities,query_vector:vector,embedding_model:embeddingVersion};
-  for (let first = 0; first < 2500; first += 250) {
-    const { data, error } = await admin.rpc("discover_hybrid_jobs",{...args,start_at:first}).abortSignal(signal);
-    if (error) throw error;
-    for (const job of data.slice(0,250)) {
-      if (!matchesStrictFilters(job,filters)) continue;
-      if (prefs.distance && !job.remote) {
-        const target = findLocationMatch(prefs.locations[0]);
-        const distance = target && job.workplace_lat != null && job.workplace_lon != null
-          ? haversineKm(target.lat, target.lon, job.workplace_lat, job.workplace_lon) : null;
-        if (distance === null || distance > prefs.distance) continue;
-        job.km = distance;
-      }
-      const match = assessVacancy(job,profile.data || {},prefs,{...settings, minimumScore:Math.max(settings.minimumScore,filters.minimumScore || 0)},now);
-      if (match.visible) matching.push({job,match});
-    }
-    if (data.length <= 250) break;
-    if (first === 2250) throw new Error("Narrow the filters to search this verified inventory.");
-  }
-  rankVacancies(matching, filters.sort || settings.sort);
+  const {matching, timings:searchTimings} = await collectMatchingVacancies(createSupabaseAdminClient(),profile,settings,filters,cities,signal);
   const query = {...filters};
   delete query.cursor;
   delete query.page;
@@ -80,5 +57,40 @@ export async function recommendJobs({ db, userId, filters, cities, signal, curso
   const jobs = matching.slice(offset,offset+20);
   return { ...result, jobs, total:matching.length,
     nextCursor:offset+20<matching.length ? `${version}.${jobs.at(-1).job.id}` : null,
-    elapsedMs:Math.round(performance.now()-start) };
+    elapsedMs:Math.round(performance.now()-start), timings:{...timings,...searchTimings} };
+}
+
+export async function collectMatchingVacancies(admin, profile, settings, filters = {}, cities = {}, signal) {
+  if (!settings.enabled) return {matching:[],timings:{}};
+  const verifiedFilters = { ...filters, maximumAge:settings.maximumAge };
+  if (verifiedFilters.city) verifiedFilters.city = normalized(verifiedFilters.city);
+  if (verifiedFilters.location) verifiedFilters.location = normalized(verifiedFilters.location);
+  const now = new Date();
+  const matching = [];
+  const embeddingStart = performance.now();
+  const vector = await queryEmbedding(filters.q,signal);
+  const embedding = Math.round(performance.now()-embeddingStart);
+  let databaseMs = 0;
+  let scoringMs = 0;
+  const args = {f:verifiedFilters,cities,query_vector:vector,embedding_model:embeddingVersion};
+  for (let first = 0; ; first += 250) {
+    const queryStarted = performance.now();
+    const request = admin.rpc("discover_hybrid_jobs",{...args,start_at:first});
+    if (signal) request.abortSignal(signal);
+    const { data, error } = await request;
+    databaseMs += performance.now()-queryStarted;
+    if (error) throw error;
+    const scoringStarted = performance.now();
+    for (const job of data.slice(0,250)) {
+      if (!matchesStrictFilters(job,filters)) continue;
+      const match = scoreVacancy(job,profile,{...settings, minimumScore:Math.max(settings.minimumScore,filters.minimumScore || 0)},now);
+      if (match.visible) matching.push({job,match});
+    }
+    scoringMs += performance.now()-scoringStarted;
+    if (data.length <= 250) break;
+    // The SQL RPC clamps its offset at 200,000.
+    if (first === 200000) throw new Error("Verified inventory exceeds the search limit.");
+  }
+  rankVacancies(matching, filters.sort || settings.sort);
+  return {matching,timings:{embedding,database:Math.round(databaseMs),scoring:Math.round(scoringMs)}};
 }

@@ -81,9 +81,13 @@ export async function GET(request) {
 
 async function search(request,params) {
   await connection();
+  const authStart = performance.now();
   const sessionUser = await getRequestSessionUser(request).catch(() => null);
+  const authMs = Math.round(performance.now()-authStart);
+  const rateStart = performance.now();
   const rateLimited = await enforceRateLimit(request, "public-job-search", { userId: sessionUser?.id, limit: 60, windowSeconds: 60 });
   if (rateLimited) return rateLimited;
+  const rateMs = Math.round(performance.now()-rateStart);
 
   if (!params.has("q") && params.has("keyword")) params.set("q",params.get("keyword"));
   if (/^(remote|work from home|wfh)$/i.test(params.get("location")?.trim() || "")) {
@@ -109,6 +113,9 @@ async function search(request,params) {
   }
 
   const filters = parsed.data;
+  if (strict && (filters.salaryMin > filters.salaryMax || filters.experienceMin > filters.experienceMax)) {
+    return Response.json({success:false,message:"A minimum filter value exceeds its maximum."},{status:400});
+  }
   const offset = !strict && filters.cursor ? Number(filters.cursor) : (filters.page - 1) * 20;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 200000) {
     return Response.json({ success: false, message: "Invalid job pagination cursor." }, { status: 400 });
@@ -144,17 +151,23 @@ async function search(request,params) {
       }
     ]));
     if (strict) {
-      const result = await recommendJobs({ db:supabase, userId:sessionUser.id,
+      const result = await recommendJobs({ db:supabase,
         filters:{...filters, sort:requestedSort ? filters.sort : undefined}, cities, signal:request.signal, cursor:filters.cursor, offset });
       if (result.outdated) return Response.json({ success:false, message:"Results changed. Refresh to restart this search." },
         { status:409, headers:{"Cache-Control":"private, no-store"} });
-      return Response.json({ success:true, mode:"verified", ...result, jobs:result.jobs.map(({job,match}) => ({
+      const {timings,...recommendations} = result;
+      const serializationStart = performance.now();
+      const body = JSON.stringify({ success:true, mode:"verified", ...recommendations, jobs:result.jobs.map(({job,match}) => ({
         ...mapJob(job), postedAt:job.original_posted_at,
         ...(job.translation ? { title:job.translation.title, description:job.translation.description,
           translation:{ language:job.translation.language, originalTitle:job.translation.originalTitle, originalDescription:job.translation.originalDescription } } : {}), applyUrl:job.apply_url || job.source_url,
         verificationStatus:job.verification_status, lastVerifiedAt:job.last_verified_at,
         matchDetails:match, match:match.score, matchScore:match.score,
-      })) }, {headers:{"Cache-Control":"private, no-store","Server-Timing":`matching;dur=${result.elapsedMs ?? 0}`}});
+      })) });
+      const serverTiming = Object.entries({auth:authMs,rate:rateMs,matching:result.elapsedMs ?? 0,...timings,
+        serialization:Math.round(performance.now()-serializationStart)}).map(([name,ms]) => `${name};dur=${ms}`).join(", ");
+      return new Response(body,{headers:{"Content-Type":"application/json","Cache-Control":"private, no-store","Server-Timing":serverTiming}});
+
     }
     // One retry budget for the entire read, including ranking and inventory probes.
     let retried = false;

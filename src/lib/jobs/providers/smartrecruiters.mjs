@@ -37,7 +37,8 @@ export async function fetchJobs({params, cursor={}}) {
     if(job) {
       const details=[["Responsibilities",sections.jobDescription],["Qualifications",sections.qualifications],["Additional information",sections.additionalInformation]]
         .filter(([,section])=>section?.text).map(([heading,section])=>heading+"\n"+stripMarkup(section.text)).join("\n\n");
-      jobs.push({...job,listingDetails:details.slice(0,12000)});
+      jobs.push({...job,listingDetails:details.slice(0,12000),originalPostedAt:item.releasedDate,
+        originalLanguage:detail.language?.code,applyUrl:detail.applyUrl || detail.postingUrl});
     }
   }
   if(jobs.length!==page.content.length)throw Error("Incomplete posting response");

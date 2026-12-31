@@ -20,7 +20,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
   const admin = await browser.newContext({baseURL});
   let userId;
   let settingsSnapshot;
-  let createdRevision;
+  const createdRevisions = [];
   const requireData = result => {
     if (result.error) throw Error(result.error.message);
     return result.data;
@@ -32,6 +32,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
     const profileId = requireData(await db.from("career_profiles").insert({
       user_id:userId, profile_name:"React QA", status:"available", profile_data:profile,
     }).select("id").single()).id;
+    requireData(await db.from("job_preview_profiles").insert({profile_id:profileId,label:"Authorized React QA"}));
     requireData(await db.from("user_preferences").upsert({user_id:userId,active_profile_id:profileId}));
     requireData(await db.from("job_preferences").insert({user_id:userId,profile_id:profileId,preferences:{
       locations:["Surat"],country:"India",workplace:"hybrid",salary:400000,currency:"INR",employment:["full-time"],
@@ -44,11 +45,15 @@ test("verified job recommendations, profile preferences and Admin settings use l
       {company:"Step A Mirror",city:"Surat", requirements:req, canonical:"matched"},
       {company:"Step A Ten Years",city:"Surat", requirements:{...req,minimumMonths:120,maximumMonths:undefined}, canonical:"senior"},
       {company:"Step A Ahmedabad",city:"Ahmedabad", requirements:req, canonical:"ahmedabad"},
+      {company:"Step A Needs CA",city:"Surat",requirements:{...req,certifications:["CA"]},canonical:"needs-ca"},
+      {company:"Step A Unrelated",city:"Surat",title:"Medical Officer",requirements:req,canonical:"unrelated"},
+      {company:"Step A US-only",city:"Surat",remote:true,requirements:{...req,workplace:"remote",remoteCountries:["US"]},canonical:"us-only"},
       {company:"Step A Closed",city:"Surat", requirements:req, canonical:"closed",closed_at:new Date().toISOString()},
     ].map(({canonical,...row},index) => ({
-      ...row, title:"React Developer", country:"India", state:"Gujarat", location_text:`${row.city}, Gujarat, India`,
+      title:"React Developer", remote:false, ...row, country:"India", state:"Gujarat", location_text:`${row.city}, Gujarat, India`,
       source:"ashby", source_name:"Ashby",external_id:`qa:${id}:${index}`,job_type:"full-time",skills:["React","TypeScript"],
       posted_at:listingDate,original_posted_at:listingDate,last_verified_at:listingDate,verification_status:index===1?"admin-reviewed":"employer",
+      workplace_lat:row.city === "Surat" ? 21.1702 : 23.0225,workplace_lon:row.city === "Surat" ? 72.8311 : 72.5714,
       salary_min:500000,salary_max:650000,currency:"INR",source_url:`https://jobs.ashbyhq.com/qa/${id}-${canonical}`,
       apply_url:`https://jobs.ashbyhq.com/qa/${id}-${canonical}`,canonical_url:`https://jobs.ashbyhq.com/qa/${id}-${canonical}`,
       source_content:{language:"en",description:"Frontend software development and building web interfaces."},
@@ -63,17 +68,41 @@ test("verified job recommendations, profile preferences and Admin settings use l
     requireData(await auth.auth.signInWithPassword(member));
     await context.addCookies([...cookies.values()].map(({name,value})=>({name,value,url:baseURL})));
     const matchingUrl = "/api/job-board?mode=verified&region=gujarat&location=Surat&employer=Step%20A";
-    const res = await context.request.get(matchingUrl);
-    expect(res.status()).toBe(200);
-    const matching = await res.json();
-    expect(matching.total).toBe(1);
-    expect(matching.jobs[0].company).toBe("Step A High");
-    expect(matching.jobs[0].matchScore).toBe(100);
-    expect(res.headers()["server-timing"]).toMatch(/matching;dur=\d+/);
-    const warmStart = performance.now();
-    const warm = await context.request.get(matchingUrl);
-    expect(warm.ok()).toBe(true);
-    console.log("Recommendation timings", res.headers()["server-timing"], warm.headers()["server-timing"], "warm HTTP", Math.round(performance.now()-warmStart), "ms");
+    async function measure(url) {
+      const started = performance.now();
+      const res = await context.request.get(url);
+      expect(res.status()).toBe(200);
+      const matching = await res.json();
+      return {matching, ms:Math.round(performance.now()-started), timing:res.headers()["server-timing"]};
+    }
+    const first = await measure(matchingUrl);
+    expect(first.matching.total).toBe(1);
+    expect(first.matching.jobs[0].company).toBe("Step A High");
+    expect(first.matching.jobs[0].matchScore).toBe(100);
+    expect(first.timing).toMatch(/matching;dur=\d+/);
+    const warm = [];
+    for (let i = 0; i < 10; i++) {
+      const sample = await measure(matchingUrl);
+      expect(sample.matching.total).toBe(1);
+      warm.push({ms:sample.ms, phases:Object.fromEntries(sample.timing.split(", ").map(span => {
+        const [name,value] = span.split(";dur=");
+        return [name,Number(value)];
+      }))});
+    }
+    const times = warm.map(sample => sample.ms).sort((a,b) => a-b);
+    console.log("JOB_BOARD_BENCHMARK",JSON.stringify({first:{ms:first.ms,timing:first.timing},
+      median:(times[4]+times[5])/2,p95:times[9],max:times[9],warm}));
+    const combined = await measure(matchingUrl+"&city=Surat&district=Surat&state=Gujarat&country=India&days=7&workMode=hybrid&jobType=full-time&salaryMin=450000&salaryMax=700000&currency=INR&skills=React");
+    expect(combined.matching.jobs.map(job => job.company)).toEqual(["Step A High"]);
+    const natural = await measure(matchingUrl+"&q="+encodeURIComponent("React Developer in Surat, 2–4 years experience, ₹4–7 LPA, hybrid, full-time, posted within seven days"));
+    expect(natural.matching.total).toBe(1);
+    expect((await measure(matchingUrl+"&currency=USD")).matching.total).toBe(0);
+    expect((await measure(matchingUrl+"&workMode=on-site")).matching.total).toBe(0);
+    expect((await measure(matchingUrl+"&deadlineDays=7")).matching.total).toBe(0);
+    expect((await measure(matchingUrl+"&skills=Python")).matching.total).toBe(0);
+    const nearby = await measure("/api/job-board?mode=verified&region=near-me&radiusKm=10&userLat=21.1702&userLon=72.8311&employer=Step%20A");
+    expect(nearby.matching.jobs.map(job => job.company)).toEqual(["Step A High"]);
+
     const lexicalQuery = "React software engineer";
     const searchUrl = matchingUrl + "&q=" + encodeURIComponent(lexicalQuery);
     expect((await (await context.request.get(searchUrl)).json()).total).toBe(0);
@@ -109,6 +138,28 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await expect(dialog).toBeHidden();
     const saved = requireData(await db.from("job_preferences").select("preferences").eq("profile_id",profileId).single());
     expect(saved.preferences.locations).toEqual(["Ahmedabad"]);
+    const pagedRows = Array.from({length:22},(_,index) => ({
+      ...rows[0],company:`Pagination QA ${index}`,external_id:`qa:${id}:page-${index}`,dedupe_key:`qa-${id}-page-${index}`,
+      source_url:`https://jobs.ashbyhq.com/qa/${id}-page-${index}`,apply_url:`https://jobs.ashbyhq.com/qa/${id}-page-${index}`,
+      canonical_url:`https://jobs.ashbyhq.com/qa/${id}-page-${index}`,
+      requirements:index === 0 ? {...req,mandatorySkills:["React"],preferredSkills:["Go"]} : req,
+      skills:index === 0 ? ["React"] : ["React","TypeScript"],
+      expires_at:new Date(Date.now()+(index === 20 ? -86400000 : 86400000*3)).toISOString(),
+    }));
+    fixtureIds.push(...requireData(await db.from("jobs").insert(pagedRows).select("id")).map(row => row.id));
+    await candidate.getByRole("button",{name:"Job Preferences",exact:true}).click();
+    await dialog.getByLabel("Preferred locations").fill("Surat");
+    await dialog.getByRole("button",{name:"Save preferences"}).click();
+    await expect(dialog).toBeHidden();
+    const pagingUrl="/api/job-board?mode=verified&employer=Pagination%20QA&deadlineDays=4";
+    const firstPage=(await measure(pagingUrl)).matching;
+    expect(firstPage.total).toBe(21);
+    expect(firstPage.jobs).toHaveLength(20);
+    expect(firstPage.jobs.every(job => job.matchScore === 100)).toBe(true);
+    const secondPage=(await measure(pagingUrl+"&cursor="+encodeURIComponent(firstPage.nextCursor))).matching;
+    expect(secondPage.total).toBe(21);
+    expect(secondPage.jobs.map(job => job.matchScore)).toEqual([85]);
+    expect(new Set([...firstPage.jobs,...secondPage.jobs].map(job => job.id)).size).toBe(21);
     const nextProfile = requireData(await db.from("career_profiles").insert({
       user_id:userId,profile_name:"Medical QA",status:"available",profile_data:{professionalHeadline:"Medical Officer"},
     }).select("id").single());
@@ -120,7 +171,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
     const fresh = await (await context.request.get("/api/jobs/preferences")).json();
     expect(fresh.preferences.locations).toEqual([]);
     const old = requireData(await db.from("job_preferences").select("preferences").eq("profile_id",profileId).single());
-    expect(old.preferences.locations).toEqual(["Ahmedabad"]);
+    expect(old.preferences.locations).toEqual(["Surat"]);
 
     const login = await admin.request.post("/api/auth/login",{data:{
       email:config.CAREERSPHERE_LOCAL_ADMIN_EMAIL,password:config.CAREERSPHERE_LOCAL_ADMIN_PASSWORD,role:"admin",
@@ -132,15 +183,25 @@ test("verified job recommendations, profile preferences and Admin settings use l
     const minimum = adminPage.getByLabel("Minimum compatibility");
     await expect(minimum).toBeVisible({timeout:45000});
     await adminPage.getByText("Indexed vacancies by provider").click();
-    await expect(adminPage.getByText(/^jobtech · /)).toBeVisible();
+    await expect(adminPage.getByText(/^jobtech · \d+$/)).toBeVisible();
     await adminPage.getByRole("button",{name:"Index semantic search batch"}).click();
     await expect(adminPage.getByRole("status").filter({hasText:/indexed \d+ vacancies|no eligible work/i})).toBeVisible({timeout:30000});
+    await adminPage.getByLabel("Authorized QA profile").selectOption(profileId);
+    await adminPage.getByLabel("Review status").selectOption("employer");
+    await adminPage.getByLabel("Preview vacancy").selectOption(fixtureIds[2],{timeout:30000});
+    await adminPage.getByRole("button",{name:"Preview matching results"}).click();
+    const preview = adminPage.getByRole("region",{name:"Matching preview result"});
+    await expect(preview.getByText("experience · Failed",{exact:true})).toBeVisible({timeout:30000});
+    await expect(preview.getByText(/Excluded ·/)).toBeVisible();
+    await adminPage.getByRole("button",{name:"Recalculate eligible matches"}).click();
+    await expect(adminPage.getByText(/completed · \d+ eligible vacancies/)).toBeVisible({timeout:30000});
+    expect((await admin.request.post("/api/admin/job-intelligence",{data:{action:"recalculate",profileId:nextProfile.id}})).status()).toBe(404);
     settingsSnapshot = requireData(await db.from("job_matching_settings").select("*").maybeSingle());
     const nextScore = "90";
     await minimum.fill(nextScore);
     await adminPage.getByRole("button",{name:"Save changes",exact:true}).click();
     await expect(adminPage.getByText(/Matching settings saved/)).toBeVisible();
-    createdRevision = requireData(await db.from("job_matching_settings").select("revision").single()).revision;
+    createdRevisions.push(requireData(await db.from("job_matching_settings").select("revision").single()).revision);
     await adminPage.reload();
     await expect(minimum).toHaveValue(nextScore,{timeout:30000});
     const activeReturn = await context.request.patch(`/api/profiles/${profileId}`,{data:{action:"activate"}});
@@ -156,9 +217,21 @@ test("verified job recommendations, profile preferences and Admin settings use l
     requireData(await db.from("jobs").update({verification_status:"pending"}).eq("id",fixtureIds[1]));
     const below = await (await context.request.get(matchingUrl)).json();
     expect(below.total).toBe(0);
+    const currentConfig = (await (await admin.request.get("/api/admin/job-intelligence")).json());
+    const badWeights = {...currentConfig.settings,weights:{...currentConfig.settings.weights,skills:0}};
+    expect((await admin.request.put("/api/admin/job-intelligence",{data:{settings:badWeights,revision:currentConfig.revision}})).status()).toBe(400);
+    const changed = await admin.request.put("/api/admin/job-intelligence",{data:{settings:{...currentConfig.settings,minimumScore:95},revision:currentConfig.revision}});
+    expect(changed.status()).toBe(200);
+    createdRevisions.push((await changed.json()).revision);
+    await adminPage.reload();
+    await expect(minimum).toHaveValue("95",{timeout:30000});
+    await adminPage.getByText("Configuration history").click();
+    await adminPage.getByRole("button",{name:`Restore revision ${createdRevisions[0]}`,exact:true}).click();
+    await expect(minimum).toHaveValue("90",{timeout:30000});
+    createdRevisions.push(requireData(await db.from("job_matching_settings").select("revision").single()).revision);
   } finally {
-    if (createdRevision) {
-      await db.from("job_matching_history").delete().eq("revision",createdRevision);
+    if (createdRevisions.length) {
+      await db.from("job_matching_history").delete().in("revision",createdRevisions);
       if (settingsSnapshot) await db.from("job_matching_settings").upsert(settingsSnapshot);
       else await db.from("job_matching_settings").delete().eq("singleton",true);
     }

@@ -3,6 +3,7 @@ import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { JOB_PROVIDERS } from "./providers";
 import { indexVacancyEmbeddings } from "./job-embeddings";
+import { recheckCorroboratedVacancy } from "./job-corroboration.mjs";
 import { verifyNextVacancy } from "./job-verification.mjs";
 import { recalculateNextPreview } from "./job-matching-admin";
 import { translateNextJob } from "./job-translation";
@@ -141,7 +142,7 @@ export async function processSyncQueue({ maxItems = DEFAULT_BATCH_UNITS, budgetM
   if (results.length) await expireStaleJobs(supabase);
   if (automatic && Date.now() < deadline - 16000) {
     await Promise.allSettled([
-      verifyNextVacancy(supabase),
+      recheckCorroboratedVacancy(supabase).then(claimed => claimed || verifyNextVacancy(supabase)),
       translateNextJob(supabase),
       indexVacancyEmbeddings(supabase),
       recalculateNextPreview(supabase,AbortSignal.timeout(Math.max(1,deadline-Date.now()-1000))),

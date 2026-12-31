@@ -4,6 +4,8 @@ import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { defaults, settingsSchema, requirementsSchema, verificationStates } from "@/lib/jobs/intelligence.mjs";
 import { getMatchingSettings } from "@/lib/jobs/intelligence-server";
+import { enforceRateLimit } from "@/lib/server/rateLimit";
+import { corroborateVacancy,mirrorProviders } from "@/lib/jobs/job-corroboration.mjs";
 import { verifyNextVacancy } from "@/lib/jobs/job-verification.mjs";
 import { authorizedPreviewProfile, previewMatching, recalculateNextPreview } from "@/lib/jobs/job-matching-admin";
 import { indexVacancyEmbeddings } from "@/lib/jobs/job-embeddings";
@@ -38,7 +40,7 @@ export async function GET(request) {
         .order("attempt_at",{ascending:false}).limit(20),
     ]);
     if ([history,queue,metrics,sync,providers,previewProfiles,recalculations,failedTranslations].some(result => result.error)) throw new Error("Catalog read failed");
-    return Response.json({ ...config, defaults, history:history.data, queue:queue.data.slice(0,40), hasMore:queue.data.length>40,
+    return Response.json({ ...config, defaults, history:history.data, queue:queue.data.slice(0,40).map(job => ({...job, canCorroborate:mirrorProviders.includes(job.source)})), hasMore:queue.data.length>40,
       metrics:{ ...metrics.data, ...providers.data, lastSync:sync.data?.[0] || null },
       previewProfiles:previewProfiles.data, recalculations:recalculations.data, failedTranslations:failedTranslations.data,
     },{headers:{"Cache-Control":"private, no-store"}});
@@ -49,6 +51,7 @@ export async function GET(request) {
 
 const actions = z.discriminatedUnion("action",[
   z.object({action:z.literal("verify"),source:z.enum(["jobtech","greenhouse","lever","ashby","smartrecruiters"]).optional(),jobId:z.string().uuid().optional()}).strict(),
+  z.object({action:z.literal("corroborate"),jobId:z.string().uuid(),link:z.string().trim().max(2000)}).strict(),
   z.object({action:z.literal("translate"),jobId:z.string().uuid().optional()}).strict(),
   z.object({action:z.literal("index")}).strict(),
   z.object({action:z.literal("preview"),profileId:z.string().uuid(),jobId:z.string().uuid(),settings:settingsSchema}).strict(),
@@ -57,12 +60,19 @@ const actions = z.discriminatedUnion("action",[
 const privateHeaders = {"Cache-Control":"private, no-store"};
 
 export async function POST(request) {
-  if (!await admin(request)) return jsonError("Administrator sign-in required.",401);
+  const administrator = await admin(request);
+  if (!administrator) return jsonError("Administrator sign-in required.",401);
   const parsed = actions.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0].message,400);
   const action = parsed.data;
   const db = createSupabaseAdminClient();
   try {
+    if (action.action === "corroborate") {
+      const restricted = await enforceRateLimit(request,"job-corroboration",{userId:administrator.id,limit:10,windowSeconds:60});
+      if (restricted) return restricted;
+      const result = await corroborateVacancy(db,{jobId:action.jobId,link:action.link,actor:administrator.id});
+      return Response.json(result,{headers:privateHeaders});
+    }
     if (action.action === "preview") {
       const report = await previewMatching(db,action.profileId,action.jobId,action.settings);
       return report ? Response.json({report},{headers:privateHeaders}) : jsonError("Authorized preview profile or vacancy unavailable.",404);
@@ -123,7 +133,7 @@ export async function PATCH(request) {
   const { id,decision,publicationDate,applicationUrl,note,requirements } = parsed.data;
   const db = createSupabaseAdminClient();
   const { data:job, error:readError } = await db.from("jobs")
-    .select("source,source_url,status,expires_at,closed_at,source_content,updated_at").eq("id",id).maybeSingle();
+    .select("source,source_url,status,expires_at,closed_at,source_content,updated_at,verification_status,apply_url,original_posted_at,last_verified_at").eq("id",id).maybeSingle();
   if (readError) return jsonError("Could not read the vacancy.",503);
   if (!job) return jsonError("Vacancy not found.",404);
   const now = new Date();
@@ -134,9 +144,24 @@ export async function PATCH(request) {
     (job.expires_at && Date.parse(job.expires_at) <= now.getTime()))) {
     return jsonError("Approval requires an open vacancy, a reliable publication date and a specific HTTPS application URL.",400);
   }
+  const mirror = mirrorProviders.includes(job.source);
+  if (approved && !requirements) return jsonError("Review and save the structured requirements before approval.",400);
+  if (approved && mirror) {
+    const history = await db.from("job_verification_history").select("evidence")
+      .eq("job_id",id).in("decision",["cross-verified","admin-reviewed"]).not("evidence->>provider","is",null).order("id",{ascending:false}).limit(1).maybeSingle();
+    if (history.error) return jsonError("Could not read employer verification evidence.",503);
+    const evidence = history.data?.evidence;
+    if (!["cross-verified","admin-reviewed"].includes(job.verification_status) ||
+        !evidence?.publishedAt || canonicalRecruitmentUrl(applicationUrl) !== canonicalRecruitmentUrl(evidence.url) ||
+        publicationDate.slice(0,10) !== evidence.publishedAt.slice(0,10) ||
+        !job.last_verified_at || Date.parse(job.last_verified_at) < now.getTime()-3*86400000) {
+      return jsonError("Verify the employer posting before approval. Keep the confirmed publication date and application URL.",400);
+    }
+  }
   const patch = {
     verification_status:decision, last_verified_at:now.toISOString(), updated_at:now.toISOString(),
-    ...(approved ? { original_posted_at:publicationDate, apply_url:link.href, canonical_url:canonicalRecruitmentUrl(link.href) } : {}),
+    ...(approved ? { original_posted_at:mirror ? job.original_posted_at : publicationDate,
+      apply_url:link.href, canonical_url:canonicalRecruitmentUrl(link.href),preserve_verification:mirror } : {}),
     ...(decision === "expired" ? { status:"expired", closed_at:now.toISOString() } : {}),
     ...(approved && requirements ? { requirements } : {}),
   };

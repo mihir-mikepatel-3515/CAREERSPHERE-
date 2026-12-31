@@ -7,6 +7,13 @@ const queueStatuses = ["all","active-verified","flagged","invalid","duplicates",
 const outcomes = {
   open:"The official provider confirmed an open vacancy.",closed:"The official provider confirmed closure.",
   conflicting:"The official source returned conflicting vacancy evidence.",unavailable:"The official provider did not confirm the vacancy.",
+  rechecked:"The employer posting remains open.",
+  corroborated:"Employer posting corroborated. Review the mandatory requirements before approving.",
+  "official-closed":"The linked employer posting is closed.",
+  "publisher-expired":"The publisher deadline has passed.",
+  "unsupported-link":"Enter an exact public Greenhouse or SmartRecruiters posting URL.",
+  undated:"The employer posting lacks a reliable publication date.",
+  "not-eligible":"This vacancy cannot be corroborated in its current state.",
   stale:"The vacancy changed while the check was running.",idle:"No eligible work is due.",
   translated:"English translation saved.",failed:"Translation failed. The original is still available.",
   queued:"Recalculation queued.",
@@ -78,6 +85,10 @@ export default function JobIntelligencePage() {
       const result = await res.json();
       if (!res.ok) throw Error(result.message || "Unable to save.");
       if (result.report) { setReport(result.report); return; }
+      if (body.action === "corroborate" && result.outcome === "corroborated") {
+        setSelection(current => current?.id === body.jobId ? {...current,
+          publicationDate:result.publication.slice(0,10),applicationUrl:result.application} : current);
+      }
       await load(undefined,method === "POST");
       if (method === "PATCH") setSelection(null);
       if (method === "POST") {
@@ -197,7 +208,7 @@ export default function JobIntelligencePage() {
         {(["pending","employer","government"].includes(job.verification_status) || job.requirements?.longRunning === true) && ["jobtech","greenhouse","lever","ashby","smartrecruiters"].includes(job.source) &&
           <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify",jobId:job.id,source:job.source})}>Check this vacancy</button>}{" "}
         <button className="cs-admin-btn-secondary" type="button" onClick={() => setSelection({
-          id:job.id,title:job.title,decision:"admin-reviewed",applicationUrl:job.apply_url || job.source_url || "",
+          id:job.id,canCorroborate:job.canCorroborate,title:job.title,decision:"admin-reviewed",applicationUrl:job.apply_url || job.source_url || "",
           publicationDate:job.original_posted_at?.slice(0,10) || "",note:"",requirements:JSON.stringify(job.requirements || {},null,2),
         })}>Review</button>
       </li>)}</ul>
@@ -225,6 +236,11 @@ export default function JobIntelligencePage() {
         </select></label>
         <label>Original publication date <input type="date" value={selection.publicationDate} onChange={e => setSelection({...selection,publicationDate:e.target.value})} /></label>
         <label>Official application URL <input type="url" value={selection.applicationUrl} onChange={e => setSelection({...selection,applicationUrl:e.target.value})} /></label>
+        {selection.canCorroborate &&
+          <button type="button" disabled={busy} className="cs-admin-btn-secondary"
+            onClick={() => void write("POST",{action:"corroborate",jobId:selection.id,link:selection.applicationUrl})}>
+            Verify employer posting
+          </button>}
         <label>Structured requirements <textarea rows={8} value={selection.requirements} onChange={e => setSelection({...selection,requirements:e.target.value})} /></label>
         <label>Verification evidence <textarea required minLength={8} value={selection.note} onChange={e => setSelection({...selection,note:e.target.value})} /></label>
         <button disabled={busy} className="cs-admin-btn" type="submit">Save review</button>

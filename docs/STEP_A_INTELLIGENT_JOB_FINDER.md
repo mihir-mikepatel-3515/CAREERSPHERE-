@@ -182,3 +182,45 @@ Adzuna, Jooble, Freelancer, Upwork, Naukri, National Career Service, Anubandham,
 **External:** Nine adapters lack authorized local credentials or approved feed configuration. The Muse returned 403, the first configured Greenhouse board returned 404, and the JobTech feed probe was unavailable. The latter two providers had separately verified official vacancy details. Genuine notices for all supported locales were not available in the bounded source sample.
 
 **STEP A FINAL STATUS — INCOMPLETE.** The verified changes are scoped to Step A. Local Supabase has the migration, and port 3001 remains available for manual verification.
+
+## Remaining-tasks follow-up
+
+The current branch contains `aa4d183` after the requested `741ff2d` baseline. The existing French factual protection, successful translation cache, original-content view, and Admin retries were carried forward. No translation redesign was needed. This follow-up verified the previously missing genuine Italian and Polish locale samples from the same official Accor employer feed. Both notices persisted as English translations in local Supabase with exact numeric and URL evidence. Earlier genuine French, German, Spanish, Portuguese and Dutch results remain the evidence for those locales. [SmartRecruiters Posting API](https://developers.smartrecruiters.com/docs/posting-api)
+
+### Publisher corroboration
+
+- Admin can check a supported publisher vacancy against an exact public Greenhouse or SmartRecruiters posting. The worker calls only the official ATS JSON endpoint. It compares requisition and destination, employer, title, available location, publication date and deadline. Missing publication, contradictory evidence, inaccessible responses and an expired deadline do not permit promotion.
+- The publisher URL and row ID remain intact. Successful checks store separate employer evidence. A second, recorded Admin review is required before the matching engine can consider a publisher vacancy. Approval keeps the official publication timestamp, application URL and verification time. Refreshing identical publisher material keeps the existing employer proof without extending its age or deadline. A material source change leaves the row pending.
+- The existing background verification cycle can recheck a previously corroborated filing against the same employer link. The service-only lease shares rate protection and blocks duplicate claims. Confirmed closure or conflict on that previously linked posting removes it from active recommendations. A temporary upstream failure does not extend freshness.
+- Explicit mandatory language and work authorization clauses now reach structured review fields. Preferred language wording remains optional. This does not automate interpretation of an entire advertisement.
+- A bounded read of authorized feeds inspected 424 RemoteOK, Jobicy, Arbeitnow and Remotive rows. None contained a specific Greenhouse or SmartRecruiters reference in the inspected application and description fields. The headed acceptance scenario paired a **genuine SmartRecruiters vacancy** with a **disposable publisher fixture**. No genuine publisher-employer pair was promoted based on this test. Publisher-specific link restrictions and unsupported ATS or government formats still require authorized evidence. [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html), [Himalayas application-link terms](https://himalayas.app/terms)
+
+### Changes to the open matrix entries
+
+| Original section | Status | Current evidence |
+|---|---|---|
+| 3. Centralized processing | PARTIAL | The existing background worker now leases and rechecks known official corroboration links. Generic partner-only sources still need authorized evidence. |
+| 4. Requirement extraction | PARTIAL | Explicit language and work authorization phrases are extracted with regression coverage. Broad free-text interpretation still requires review. |
+| 6. Cross-source verification | PARTIAL | Employer ATS corroboration, review gates and refresh handling are implemented. The bounded live feeds did not supply a qualifying independent publisher pair. |
+| 9. Intelligent matching | PARTIAL | The 80% floor and strict requirements are preserved. General profile-specific result caching and unstructured eligibility inference remain open. |
+| 11. Location intelligence | PARTIAL | No changes to candidate geography were needed for this follow-up. National postal geocoding and broader remote geography remain open. |
+| 14. Translation | PASS | All seven requested European languages now have genuine employer notice evidence. The title/description accuracy safeguards and original-content retention remain in place. |
+| 15. Candidate cards and actions | PARTIAL | Existing candidate actions remain covered by the previous verification. This follow-up verifies recommendation gating for the corroborated row. |
+| 16. Admin configuration | PARTIAL | Employer corroboration and review use the existing Admin permissions. Large-scale recalculation remains limited to authorized QA profiles. |
+| 17. Admin monitoring | PARTIAL | Employer evidence is recorded and available to the review workflow. Universal third-party application-page verification remains unavailable. |
+| 20. Browser acceptance | PARTIAL | Affected local workflows used visible Chrome with 300 ms slow motion. Credential-gated providers were outside the available local scope. |
+
+The unchanged entries in the earlier 22-section matrix retain their previous evidence.
+
+### Follow-up verification and limits
+
+- Visible Chrome on `localhost:3001` with `slowMo: 300` verified the new Admin action against a genuine Accor posting and a disposable Arbeitnow fixture. The employer evidence retained the exact official publication instant, application link and undisclosed deadline. A real candidate session received no recommendation while the fixture was pending or awaiting requirements review. The same candidate received the fixture at exactly 80% after approval. The test also covered denied unauthorized access, attempted publication-date substitution, unchanged publisher refresh preserving the earlier verification time, and a material location change invalidating approval.
+- A rollback-only local SQL test verified the scheduled recheck, duplicate lease protection, and lack of authenticated execute permission. Disposable records were removed. The retained catalog still has 21,559 indexed, 150 verified open, 21,409 pending and 432 expired vacancies.
+- 158 unit tests, targeted ESLint, TypeScript and a production build generating 136 routes passed. The isolated build used no hosted credentials.
+- The first ten-request performance sample had a 360 ms median and 846 ms P95 during parallel checks. A quieter ten-request run had a 106.5 ms median and 583 ms P95. The final 20-request sample had a 71.5 ms median, 109 ms P95 and 113 ms maximum. The slowest measured requests spent 52–58 ms in the database phase and under 1 ms in scoring. The candidate scoring algorithm and inventory query are unchanged.
+
+**Technical limits.** The verification path covers exact public Greenhouse and SmartRecruiters employer references reached through an authorized Admin review. Other official formats, countrywide geocoding, broad mandatory-requirement interpretation, and a persistent profile-specific recommendation cache remain open. The publisher is kept out of strict recommendations when the applicable evidence is missing.
+
+**External limits.** Publisher feeds may omit the exact employer requisition or original deadline. The observed 424 authorized sample rows provided no matching ATS reference. Existing partner credentials, publisher link conditions, and authorization for sources outside the reviewed public APIs still apply.
+
+**STEP A STATUS — INCOMPLETE.** The corroboration flow and the missing genuine language checks are complete within the supported scope. The technical and external limits above remain open.

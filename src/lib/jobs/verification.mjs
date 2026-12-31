@@ -29,6 +29,14 @@ export function canonicalRecruitmentUrl(value) {
   return url.href;
 }
 
+const languageNames = "english|french|german|spanish|italian|portuguese|dutch|polish|swedish|hindi|gujarati";
+const mandatoryLanguage = new RegExp(
+  String.raw`\bmust (?:speak|be fluent in)\s+(${languageNames})\b(?!\s+(?:preferred|is preferred|is not required))|\b(${languageNames})\s+(?:fluency|proficiency)\s+(?:is\s+)?(?:required|mandatory)\b`,
+  "g",
+);
+const mandatoryWorkAuthorization =
+  /\bmust\s+(?:already\s+)?(?:be (?:legally )?authori[sz]ed to work|have (?:the )?right to work)\s+in\s+(?:the\s+)?(united states|us|usa|india|united kingdom|uk|canada|australia)\b/g;
+
 export function extractRequirements(job) {
   const description = String(job.description || "");
   const lower = description.toLowerCase();
@@ -39,10 +47,14 @@ export function extractRequirements(job) {
     ? "remote" : /\b(?:on[- ]site|in[- ]office)\b/i.test(job.location) ? "on-site" : undefined);
   const geo = normalized(job.location);
   const restriction = geo.match(/(?:^|\b)(united states|us|usa|india|united kingdom|uk)\s+only\b/);
+  const languages = [...lower.matchAll(mandatoryLanguage)].map(match => match[1] || match[2]);
+  const workAuthorization = [...lower.matchAll(mandatoryWorkAuthorization)].map(match => normalized(match[1]));
   const ca = /(?:\b(?:ca|chartered accountant)\s+(?:qualification\s+)?(?:is\s+)?(?:required|mandatory)\b|\b(?:mandatory|required)\s+(?:ca|chartered accountant)\b)/i.test(description);
   return {
     ...job.structuredRequirements,
-    ...(/\b(?:must|required|mandatory|eligibility|qualification)\b/.test(lower) &&
+    ...(languages.length ? {languages:[...new Set([...(job.structuredRequirements?.languages || []),...languages])]} : {}),
+    ...(workAuthorization.length ? {workAuthorization:[...new Set([...(job.structuredRequirements?.workAuthorization || []),...workAuthorization])]} : {}),
+    ...(/\b(?:must|requires?|required|mandatory|eligibility|qualifications?|licen[cs]es?|prerequisites?)\b/.test(lower) &&
       !job.structuredRequirements ? {requiresReview:true} : {}),
     ...(experience && !job.structuredRequirements?.minimumMonths ? { minimumMonths: Number(experience[1])*12,
       ...(experience[2] ? { maximumMonths: Number(experience[2])*12 } : {}) } : {}),

@@ -26,10 +26,10 @@ test("CI uses bundled headless Chromium and local tests use visible Chrome on th
   }
 });
 
-test("Vercel Hobby schedules stay daily and include job enqueue and alerts", () => {
+test("Vercel Hobby schedules stay daily and include the automatic job tick and alerts", () => {
   const { crons } = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
   const paths = crons.map(cron => cron.path);
-  assert.ok(paths.includes("/api/cron/sync-jobs?action=enqueue"));
+  assert.ok(paths.includes("/api/cron/sync-jobs"));
   assert.ok(paths.includes("/api/cron/job-alerts"));
   for (const cron of crons) assert.match(cron.schedule, /^\d{1,2} \d{1,2} \* \* \*$/);
 });

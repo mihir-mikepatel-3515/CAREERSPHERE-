@@ -2,44 +2,36 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { JOB_PROVIDERS } from "./providers";
-import { UPSERT_BATCH_SIZE, stableJson, upsertProviderJobs } from "./sync-core.mjs";
+import { upsertProviderJobs } from "./sync-core.mjs";
 
 const DEFAULT_BATCH_UNITS = 2;
 const MAX_ATTEMPTS = 6;
 
-export async function enqueueSyncQueue({ providerIds } = {}) {
-  const supabase = createSupabaseAdminClient();
-  const [settingsResult, pendingResult] = await Promise.all([
-    supabase.from("provider_settings").select("provider, enabled"),
-    supabase.from("sync_queue").select("provider, params").in("status", ["queued", "processing"]).limit(10000),
-  ]);
-  if (settingsResult.error) throw settingsResult.error;
-  if (pendingResult.error) throw pendingResult.error;
-  const enabledByProvider = new Map((settingsResult.data || []).map((row) => [row.provider, row.enabled]));
-  const pending = new Set((pendingResult.data || []).map((row) => `${row.provider}:${stableJson(row.params || {})}`));
-  const selected = JOB_PROVIDERS.filter((provider) =>
-    (!providerIds || providerIds.includes(provider.id)) &&
-    enabledByProvider.get(provider.id) !== false &&
-    provider.configured?.() !== false
+const SOURCE_INTERVALS = { jobicy: 60, remotive: 360, weworkremotely: 60, remoteok: 60 };
+
+export function syncMinimumMinutes(providerId) {
+  return SOURCE_INTERVALS[providerId] ?? 15;
+}
+
+function configuredProviders(providerIds) {
+  return JOB_PROVIDERS.filter(provider =>
+    (!providerIds || providerIds.includes(provider.id)) && provider.configured?.() !== false
   );
-  const units = [];
-  for (const provider of selected) {
-    const paramsList = provider.buildUnits?.() || [{}];
-    for (const params of paramsList) {
-      const key = `${provider.id}:${stableJson(params)}`;
-      if (pending.has(key)) continue;
-      units.push({ provider: provider.id, params, status: "queued", cursor: {}, attempts: 0 });
-      pending.add(key);
-    }
-  }
-  let inserted = 0;
-  for (let offset = 0; offset < units.length; offset += UPSERT_BATCH_SIZE) {
-    const batch = units.slice(offset, offset + UPSERT_BATCH_SIZE);
-    const { error } = await supabase.from("sync_queue").insert(batch);
-    if (error) throw error;
-    inserted += batch.length;
-  }
-  return { enqueued: inserted, providers: selected.map(({ id }) => id) };
+}
+
+export async function enqueueSyncQueue({ providerIds, automatic = false } = {}) {
+  const providers = configuredProviders(providerIds);
+  const units = providers.flatMap(provider => (provider.buildUnits?.() || [{}]).map(params => ({
+    provider: provider.id,
+    params,
+    minimumMinutes: syncMinimumMinutes(provider.id),
+  })));
+  const { data, error } = await createSupabaseAdminClient().rpc("enqueue_job_sync", {
+    p_units: units,
+    p_automatic: automatic,
+  });
+  if (error) throw error;
+  return { ...data, providers: providers.map(({ id }) => id) };
 }
 
 async function writeSyncLog(supabase, entry) {
@@ -86,7 +78,11 @@ async function processUnit(supabase, queueItem, provider) {
     errors.push(String(error?.message || error).slice(0, 1000));
     const attempts = Number(queueItem.attempts) || 1;
     const terminal = attempts >= MAX_ATTEMPTS;
-    const retrySeconds = Math.min(1800, 30 * (2 ** Math.max(0, attempts - 1)));
+    const retrySeconds = Math.max(
+      Math.min(1800, 30 * (2 ** Math.max(0, attempts - 1))),
+      Math.ceil((error?.retryAfterMs || 0) / 1000),
+      error?.status === 429 ? syncMinimumMinutes(provider.id) * 60 : 0,
+    );
     await supabase.from("sync_queue").update({
       status: terminal ? "failed" : "queued",
       last_error: errors[0],
@@ -122,32 +118,29 @@ async function expireStaleJobs(supabase) {
   if (archiveError) throw archiveError;
 }
 
-export async function processSyncQueue({ maxItems = DEFAULT_BATCH_UNITS, budgetMs = 50000 } = {}) {
+export async function processSyncQueue({ maxItems = DEFAULT_BATCH_UNITS, budgetMs = 50000, automatic = false, providerIds } = {}) {
   const supabase = createSupabaseAdminClient();
-  const { data: claimed, error } = await supabase.rpc("claim_sync_queue", { p_limit: maxItems });
-  if (error) throw error;
   const deadline = Date.now() + Math.max(1000, Math.min(budgetMs, 50000));
-  const byId = new Map(JOB_PROVIDERS.map((provider) => [provider.id, provider]));
+  const byId = new Map(configuredProviders(providerIds).map(provider => [provider.id, provider]));
+  const providers = [...byId.keys()];
   const results = [];
-  for (const queueItem of claimed || []) {
-    if (Date.now() >= deadline - 1000) {
-      await supabase.from("sync_queue").update({ status: "queued", updated_at: new Date().toISOString() }).eq("id", queueItem.id);
-      continue;
-    }
-    const provider = byId.get(queueItem.provider);
-    if (!provider) {
-      await supabase.from("sync_queue").update({ status: "failed", last_error: "Unknown job provider.", updated_at: new Date().toISOString() }).eq("id", queueItem.id);
-      continue;
-    }
-    results.push(await processUnit(supabase, queueItem, provider));
+  for (let i = 0; i < maxItems && Date.now() < deadline - 22000; i += 1) {
+    const { data: claimed, error } = await supabase.rpc("claim_job_sync_work", {
+      p_providers: providers,
+      p_automatic: automatic,
+    });
+    if (error) throw error;
+    const queueItem = claimed?.[0];
+    if (!queueItem) break;
+    results.push(await processUnit(supabase, queueItem, byId.get(queueItem.provider)));
   }
-  await expireStaleJobs(supabase);
-  return { results, claimed: (claimed || []).length, processed: results.length, completedAt: new Date().toISOString() };
+  if (results.length) await expireStaleJobs(supabase);
+  return { results, claimed: results.length, processed: results.length, completedAt: new Date().toISOString() };
 }
 
 export async function syncJobs({ providerIds, enqueue = true, maxItems = DEFAULT_BATCH_UNITS } = {}) {
   const queued = enqueue ? await enqueueSyncQueue({ providerIds }) : null;
-  const batch = await processSyncQueue({ maxItems, budgetMs: 50000 });
+  const batch = await processSyncQueue({ maxItems, budgetMs: 50000, providerIds });
   return { queued, ...batch };
 }
 

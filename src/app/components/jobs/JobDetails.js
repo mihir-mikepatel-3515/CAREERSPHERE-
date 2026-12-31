@@ -193,7 +193,7 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
 
   return (
     <div className={styles.page}>
-      {job && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(createJobPostingJsonLd(job, process.env.NEXT_PUBLIC_APP_URL || "https://careersphere.example")) }} />}
+      {job && !["himalayas", "jobicy", "remotive"].includes(job.source) && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(createJobPostingJsonLd(job, process.env.NEXT_PUBLIC_APP_URL || "https://careersphere.example")) }} />}
       <div className={styles.container}>
         <Link href={basePath} className={styles.backLink}>
           <ArrowLeft size={17} />

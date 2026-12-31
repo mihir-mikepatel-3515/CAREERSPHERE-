@@ -153,3 +153,10 @@ test("Salary normalization handles monthly, LPA, ranges, and puts Negotiable at 
   assert.equal(asc[0].id, "job-intern");
   assert.equal(asc[asc.length - 1].id, "job-guest");
 });
+
+test("compatibility gaps show only published skills absent from the profile", () => {
+  const result = computeJobMatch({ title: "Engineer", skills: ["JavaScript", "Postgres", "POSTGRES"],
+    description: "Other experience preferred." }, { technicalSkills: ["JavaScript"] });
+  assert.deepEqual(result.skillsNotInProfile, ["Postgres"]);
+  assert.deepEqual(result.matchedSkills, ["JavaScript"]);
+});

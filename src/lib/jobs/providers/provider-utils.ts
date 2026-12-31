@@ -21,9 +21,9 @@ async function paceProvider(provider: string) {
 function retryAfterMs(value: string | null) {
   if (!value) return 0;
   const seconds = Number(value);
-  if (Number.isFinite(seconds)) return Math.max(0, Math.min(seconds * 1000, 30000));
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
   const date = Date.parse(value);
-  return Number.isFinite(date) ? Math.max(0, Math.min(date - Date.now(), 30000)) : 0;
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
 }
 
 export async function fetchJson(url: string, options: RequestInit = {}, provider = "Jobs API") {
@@ -38,7 +38,11 @@ export async function fetchJson(url: string, options: RequestInit = {}, provider
         headers: { accept: "application/json", ...(options.headers || {}) },
       });
       if (response.ok) return await response.json();
-      lastError = new Error(`${provider} returned HTTP ${response.status}`);
+      lastError = Object.assign(new Error(`${provider} returned HTTP ${response.status}`), {
+        status: response.status,
+        retryAfterMs: retryAfterMs(response.headers.get("retry-after")),
+      });
+      if (response.status === 429) break;
       if (response.status !== 429 && response.status < 500) break;
       const serverWait = retryAfterMs(response.headers.get("retry-after"));
       if (serverWait > 2000) break;
@@ -61,7 +65,11 @@ export async function fetchText(url: string, options: RequestInit = {}, provider
         headers: { accept: "application/rss+xml, application/xml, text/xml, */*", ...(options.headers || {}) },
       });
       if (response.ok) return await response.text();
-      lastError = new Error(`${provider} returned HTTP ${response.status}`);
+      lastError = Object.assign(new Error(`${provider} returned HTTP ${response.status}`), {
+        status: response.status,
+        retryAfterMs: retryAfterMs(response.headers.get("retry-after")),
+      });
+      if (response.status === 429) break;
       if (response.status !== 429 && response.status < 500) break;
       const serverWait = retryAfterMs(response.headers.get("retry-after"));
       if (serverWait > 2000) break;

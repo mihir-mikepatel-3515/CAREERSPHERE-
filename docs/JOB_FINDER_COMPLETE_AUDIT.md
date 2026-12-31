@@ -230,3 +230,19 @@ Configuration names only:
 6. **External prerequisites** · Obtain approved test access to verify provider connectivity, official link liveness, request limits, actual generation/fallback and job alert delivery. Until then use source, deterministic unit evidence and the historical local logs for their limited scope.
 
 The audit stops here. Application code, dependencies, migrations, environment configuration, database records and the manual server were preserved. No employer application, sync, email, notification or AI generation was triggered.
+
+## Resolution update
+
+The original evidence above describes audit baseline `b36f60d`. The follow-up started with JOB-AUDIT-001 and used the same isolated local Supabase stack.
+
+| Finding | Change | Regression evidence |
+| --- | --- | --- |
+| JOB-AUDIT-001 | Local schedule schema applied. The automatic tick now gates scheduling and claims on persisted settings. Dispatch and queue claims are atomic, with provider intervals and an explicit manual path. | Local Postgres passed rollback-scoped checks for pause, resume, due time, duplicate enqueue, duplicate claims, disabled provider handling and provider cooldown. |
+| JOB-AUDIT-002 | Public catalog RLS now rejects past-deadline and sample listings. | Anonymous local SQL saw zero expired and zero sample listings. Normal application history retains its separate owner and snapshot boundary. |
+| JOB-AUDIT-003 | Salary order now runs before pagination, with stable sorting within currencies and no inferred exchange rate. | Read-only local SQL checked two pages, 40 distinct IDs and zero ordering inversions. |
+| JOB-AUDIT-004 | The board restores focus to the control that opened details when the dialog is dismissed. | Live Chrome verified Enter opens the dialog and Escape restores focus to the original card. |
+| JOB-AUDIT-005 | Submitted filter state is reflected in the board route URL, with nearby coordinates excluded. | Live Chrome verified the submitted keyword survived reload and manual refresh returned catalog data. |
+| JOB-AUDIT-006 | The desktop grid now caps the number of columns at three. | Live Chrome showed three columns at both 1440 and 1024 px, and no horizontal overflow down to 320 px. |
+| JOB-AUDIT-007 | A job-specific public availability check responds before detail streaming. | Chrome received 404 and noindex for an absent valid UUID and for a malformed ID. A real local job returned 200. |
+
+See [the live integration report](LIVE_JOB_INTEGRATION_REPORT.md) for provider connectivity, browser evidence, test status and deployment requirements. This follow-up did not deploy or modify hosted data.

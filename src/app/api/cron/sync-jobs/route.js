@@ -2,40 +2,41 @@ import { enqueueSyncQueue, processSyncQueue } from "@/lib/jobs/sync";
 
 export const maxDuration = 60;
 
-function isAuthorized(request) {
+function json(payload, status = 200) {
+  return Response.json(payload, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+async function dispatch(request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
+  if (!secret) return json({ success: false, message: "CRON_SECRET is not configured." }, 503);
   const supplied = request.headers.get("x-cron-secret") ||
     request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  return supplied === secret;
-}
+  if (supplied !== secret) return json({ success: false, message: "Unauthorized." }, 401);
 
-export async function GET(request) {
-  if (!process.env.CRON_SECRET) return Response.json({ success: false, message: "CRON_SECRET is not configured." }, { status: 503 });
-  if (!isAuthorized(request)) return Response.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  const action = new URL(request.url).searchParams.get("action");
+  const body = request.method === "POST" ? await request.json().catch(() => null) : null;
+  // GET is the automatic scheduler entry, including older Vercel enqueue URLs.
+  const action = request.method === "GET" ? "tick" : body?.action;
+  const providerIds = body?.providers;
+  if (providerIds != null && (!Array.isArray(providerIds) || providerIds.some(id => typeof id !== "string"))) {
+    return json({ success: false, message: "Invalid provider list." }, 400);
+  }
   try {
     if (action === "enqueue") {
-      return Response.json({ success: true, ...(await enqueueSyncQueue()), ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000 })), completedAt: new Date().toISOString() });
+      return json({ success: true, ...await enqueueSyncQueue({ providerIds }) });
     }
-    return Response.json({ success: true, ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000 })) });
+    if (action === "process") {
+      return json({ success: true, ...await processSyncQueue({ providerIds }) });
+    }
+    if (action && action !== "tick") return json({ success: false, message: "Unknown sync action." }, 400);
+
+    const queued = await enqueueSyncQueue({ automatic: true });
+    const batch = queued.state === "paused" ? {} : await processSyncQueue({ automatic: true });
+    return json({ success: true, queued, ...batch });
   } catch (error) {
-    console.error("Job sync queue failed:", error);
-    return Response.json({ success: false, message: "Job sync queue is temporarily unavailable." }, { status: 500 });
+    console.error("Job synchronization failed.", error?.code || error?.name);
+    return json({ success: false, message: "Job sync queue is temporarily unavailable." }, 500);
   }
 }
 
-export async function POST(request) {
-  if (!process.env.CRON_SECRET) return Response.json({ success: false, message: "CRON_SECRET is not configured." }, { status: 503 });
-  if (!isAuthorized(request)) return Response.json({ success: false, message: "Unauthorized." }, { status: 401 });
-  const body = await request.json().catch(() => ({}));
-  try {
-    if (body?.action === "enqueue") {
-      return Response.json({ success: true, ...(await enqueueSyncQueue({ providerIds: body.providers })), completedAt: new Date().toISOString() });
-    }
-    return Response.json({ success: true, ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000 })) });
-  } catch (error) {
-    console.error("Job sync queue failed:", error);
-    return Response.json({ success: false, message: "Job sync queue is temporarily unavailable." }, { status: 500 });
-  }
-}
+export const GET = dispatch;
+export const POST = dispatch;

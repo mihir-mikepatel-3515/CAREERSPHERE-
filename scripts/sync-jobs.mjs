@@ -18,7 +18,9 @@ if (base !== "http://localhost:3001/api/cron/sync-jobs" ||
     process.env.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:54321") {
   throw new Error("Local sync requires the isolated server and local database.");
 }
-const providers = process.argv.slice(2);
+const scheduled = process.argv[2] === "--scheduled";
+const watch = process.argv[2] === "--watch";
+const providers = scheduled || watch ? [] : process.argv.slice(2);
 if (providers.some(id => !/^[a-z0-9_-]+$/i.test(id))) throw new Error("Invalid provider ID.");
 const headers = { "x-cron-secret": secret, "content-type": "application/json" };
 
@@ -37,17 +39,31 @@ async function request(action) {
 }
 
 try {
-  const queued = await request("enqueue");
-  const maxBatchesValue = Number(process.env.JOB_SYNC_LOCAL_MAX_BATCHES || 10);
-  const maxBatches = Number.isInteger(maxBatchesValue) ? Math.max(1, Math.min(maxBatchesValue, 50)) : 1;
-  const batches = [];
-  for (let batch = 0; batch < maxBatches; batch += 1) {
-    const result = await request();
-    batches.push(result);
-    if (result.results?.some(unit => unit.status !== "success")) process.exitCode = 1;
-    if (!result.claimed) break;
+  if (scheduled || watch) {
+    do {
+      const tickStarted = Date.now();
+      try {
+        const result = await request("tick");
+        console.log(JSON.stringify({ state: result.queued?.state, enqueued: result.queued?.enqueued, processed: result.processed || 0 }));
+      } catch (error) {
+        if (!watch) throw error;
+        console.error(error.message);
+      }
+      if (watch) await new Promise(resolve => setTimeout(resolve, Math.max(0, 60000 - (Date.now() - tickStarted))));
+    } while (watch);
+  } else {
+    const queued = await request("enqueue");
+    const maxBatchesValue = Number(process.env.JOB_SYNC_LOCAL_MAX_BATCHES || 10);
+    const maxBatches = Number.isInteger(maxBatchesValue) ? Math.max(1, Math.min(maxBatchesValue, 50)) : 1;
+    const batches = [];
+    for (let batch = 0; batch < maxBatches; batch += 1) {
+      const result = await request("process");
+      batches.push(result);
+      if (result.results?.some(unit => unit.status !== "success")) process.exitCode = 1;
+      if (!result.claimed) break;
+    }
+    console.log(JSON.stringify({ queued: queued.enqueued || 0, batches: batches.map(({ claimed, processed, results }) => ({ claimed, processed, results })) }, null, 2));
   }
-  console.log(JSON.stringify({ queued: queued.enqueued || 0, batches: batches.map(({ claimed, processed, results }) => ({ claimed, processed, results })) }, null, 2));
 } catch (error) {
   console.error(error.message || "Unable to sync jobs.");
   process.exitCode = 1;

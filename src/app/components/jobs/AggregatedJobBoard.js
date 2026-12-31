@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { portals } from "@/lib/jobs/gujarat.mjs";
+import { PORTAL_DIRECTORY } from "@/lib/jobs/source-directory.mjs";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -14,6 +15,7 @@ import {
   LocateFixed,
   MapPin,
   Navigation,
+  RefreshCw,
   Search,
   Share2,
   SlidersHorizontal,
@@ -49,63 +51,10 @@ const REGIONS = [
   { id: "worldwide", label: "Worldwide" },
 ];
 
-const PORTAL_DIRECTORY = [
-  {
-    group: "Gujarat Government",
-    links: [
-      { name: "OJAS Gujarat", url: portals.OJAS },
-      { name: "GPSC", url: portals.GPSC },
-      { name: "GSSSB", url: "https://gsssb.gujarat.gov.in/" },
-      { name: "GPSSB", url: "https://gpssb.gujarat.gov.in/" },
-      { name: "Anubandham Gujarat", url: "https://anubandham.gujarat.gov.in/" },
-      { name: "Gujarat High Court", url: "https://hc-ojas.gujarat.gov.in/" },
-      { name: "Gujarat Police", url: "https://police.gujarat.gov.in/" },
-    ],
-  },
-  {
-    group: "Private Sector",
-    links: [
-      { name: "Naukri.com", url: "https://www.naukri.com/jobs-in-gujarat" },
-      { name: "Indeed India", url: "https://in.indeed.com/jobs?l=Gujarat" },
-      { name: "LinkedIn Jobs", url: "https://www.linkedin.com/jobs/search/?location=Gujarat%2C%20India" },
-      { name: "Foundit", url: "https://www.foundit.in/srp/results?locations=Gujarat" },
-      { name: "Apna", url: "https://apna.co/jobs" },
-      { name: "Shine", url: "https://www.shine.com/job-search/jobs-in-gujarat" },
-      { name: "WorkIndia", url: "https://www.workindia.in/" },
-      { name: "National Career Service", url: "https://www.ncs.gov.in/" },
-    ],
-  },
-  {
-    group: "India Government",
-    links: [
-      { name: "UPSC", url: "https://upsc.gov.in/" },
-      { name: "SSC", url: "https://ssc.gov.in/" },
-      { name: "Railway Recruitment (RRB)", url: "https://www.rrbcdg.gov.in/" },
-      { name: "IBPS", url: "https://www.ibps.in/" },
-      { name: "SBI Careers", url: "https://sbi.co.in/web/careers" },
-      { name: "India Post", url: "https://indiapostgdsonline.gov.in/" },
-    ],
-  },
-  {
-    group: "International",
-    links: [
-      { name: "Remote OK", url: "https://remoteok.com/" },
-      { name: "We Work Remotely", url: "https://weworkremotely.com/" },
-    ],
-  },
-  {
-    group: "Freelance and Internships",
-    links: [
-      { name: "Upwork", url: "https://www.upwork.com/" },
-      { name: "Freelancer", url: "https://www.freelancer.com/" },
-      { name: "Internshala", url: "https://internshala.com/" },
-    ],
-  },
-];
-
 const CATEGORIES = [
   { id: "all", label: "All Jobs" },
-  { id: "recommended", label: "Recommended" },
+  { id: "recommended", label: "Recommended Jobs" },
+  { id: "latest", label: "Latest Jobs" },
   { id: "private", label: "Private Jobs" },
   { id: "government", label: "Government Jobs" },
   { id: "remote", label: "Remote" },
@@ -195,6 +144,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
+  const targetJob = searchParams.get("selected");
+  const openApplication = searchParams.get("apply") === "1";
+  const [initialSearch] = useState(() => ({ sort: searchParams.has("sort"), nearby: searchParams.get("region") === "near-me" && openApplication }));
 
   const [profile, setProfile] = useState(null);
   const [savedIds, setSavedIds] = useState([]);
@@ -203,6 +155,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [error, setError] = useState("");
   const [nextCursor, setNextCursor] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [checkedAt, setCheckedAt] = useState(null);
 
   const [region, setRegion] = useState(() => searchParams.get("region")==="near-me" ? "gujarat" : searchParams.get("region") || "gujarat");
   const [categoryTab, setCategoryTab] = useState(() => searchParams.get("view") || "all");
@@ -222,6 +175,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const returned=useRef(false);
   const requestRef = useRef(null);
+  const detailsOpener = useRef(null);
   const geoRef = useRef(0);
   const saveLock = useRef(new Set());
   const [industry,setIndustry]=useState(() => searchParams.get("industry") || "");
@@ -251,14 +205,14 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       if (!active) return;
       const latest = getProfileData();
       setProfile(latest);
-      if (!searchParams.get("sort") && !hasMeaningfulProfile(latest)) {
+      if (!initialSearch.sort && !hasMeaningfulProfile(latest)) {
         setSortBy((cur) => (cur === "best-match" ? "newest" : cur));
       }
     };
     queueMicrotask(() => {
       if (!active) return;
       syncProfile();
-      if(searchParams.get("region")==="near-me"&&searchParams.get("apply")==="1"&&resumeLocation()){
+      if(initialSearch.nearby && resumeLocation()){
         setDetectedLoc(resumeLocation());setLocationInput(resumeLocation().displayLabel);
         setRegion("near-me");setSortBy("nearest");
       }
@@ -288,7 +242,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       window.removeEventListener("storage", syncProfile);
       window.removeEventListener("focus", syncProfile);
     };
-  }, [searchParams]);
+  }, [initialSearch]);
 
   const fetchJobs = useCallback(
     async ({ background = false, append = false, cursor = null, overrideRegion, overrideSort, overrideLoc, overrideCoords } = {}) => {
@@ -348,6 +302,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         const privateSearch=activeRegion==="near-me"||params.has("skills");
         const request=()=>fetch(privateSearch?"/api/job-board":"/api/job-board?"+params,{
           signal:controller.signal,
+          cache: "no-cache",
           ...(privateSearch?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(params))}:{})
         });
         let res=await request();
@@ -362,8 +317,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           throw new Error(payload?.message || "Unable to load job listings.");
         }
         const incoming = Array.isArray(payload.jobs) ? payload.jobs : [];
-        const target=searchParams.get("selected");
-        if(!append && target && !returned.current && searchParams.get("apply")==="1" && !incoming.some(j=>j.id===target)){
+        const target=targetJob;
+        if(!append && target && !returned.current && openApplication && !incoming.some(j=>j.id===target)){
           const response=await fetch("/api/jobs/"+encodeURIComponent(target),{signal:controller.signal});
           if(response.ok){
             const {job}=await response.json();
@@ -372,13 +327,14 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         }
         if(!append && !background)setDetailsOpen(false);
         setInventoryStatus(payload.inventoryStatus || null);
+        setCheckedAt(new Date());
         setJobs(prev=>append ? [...new Map([...prev,...incoming].map(j=>[j.id,j])).values()] : incoming);
         setNextCursor(payload.nextCursor || null);
         if (!append && incoming.length > 0) {
           if(background){setSelectedJobId(id=>incoming.some(j=>j.id===id)?id:null);return;}
-          const selected=incoming.find(j=>j.id===searchParams.get("selected"))||incoming[0];
+          const selected=incoming.find(j=>j.id===targetJob)||incoming[0];
           setSelectedJobId(selected.id);
-          if(searchParams.get("apply")==="1"&&selected.id===searchParams.get("selected")&&!returned.current){
+          if(openApplication&&selected.id===targetJob&&!returned.current){
             returned.current=true;setApplyJob(selected);
           }
         } else if (!append && incoming.length === 0) {
@@ -390,13 +346,45 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         if (!controller.signal.aborted) { setLoading(false); setLoadingMore(false); }
       }
     },
-    [searchParams, profile, industry, employment, region, sortBy, locationInput, detectedLoc, keyword, radiusKm, categoryTab, workMode, experienceLevel, salaryMin, days, district, education, sourceFilter, deadlineDays]
+    [targetJob, openApplication, setApplyJob, profile, industry, employment, region, sortBy, locationInput, detectedLoc, keyword, radiusKm, categoryTab, workMode, experienceLevel, salaryMin, days, district, education, sourceFilter, deadlineDays]
   );
 
   useEffect(() => {
     const timer=setTimeout(()=>void fetchJobs(),300);
     return ()=>{clearTimeout(timer);requestRef.current?.abort();};
   },[fetchJobs]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const nearby = region === "near-me";
+    const values = {
+      region: nearby ? "" : region,
+      view: categoryTab === "all" ? "" : categoryTab,
+      q: keyword.trim(),
+      location: nearby ? "" : locationInput.trim(),
+      sort: nearby && sortBy === "nearest" ? "" : sortBy,
+      experienceLevel, workMode, salaryMin, days, district, education, sourceFilter, deadlineDays,
+      industry: industry.trim(), employment,
+    };
+    for (const [key, value] of Object.entries(values)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  }, [region, categoryTab, keyword, locationInput, sortBy, experienceLevel, workMode, salaryMin, days,
+    district, education, sourceFilter, deadlineDays, industry, employment]);
+
+  function openJobDetails(job, opener) {
+    detailsOpener.current = opener;
+    setSelectedJobId(job.id);
+    setDetailsOpen(true);
+    cacheJobForSession(job);
+  }
+
+  function closeJobDetails() {
+    setDetailsOpen(false);
+    requestAnimationFrame(() => detailsOpener.current?.focus());
+  }
 
   function requestBrowserLocation() {
     const token=++geoRef.current;
@@ -501,7 +489,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         }
       );
       if (!res.ok) throw new Error();
-      toast?.success?.(isSaved ? "Removed from Saved Jobs." : "Saved to Saved Documents.");
+      toast?.success?.(isSaved ? "Removed from Saved Jobs." : "Saved to Saved Jobs.");
     } catch {
       setSavedIds(prev=>isSaved?[...prev,id]:prev.filter(x=>x!==id));
       toast?.error?.("Could not update saved job.");
@@ -531,19 +519,19 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         match: matchObj?.matchScore ?? null,
       };
     });
-    if (region === "near-me" && sortBy === "nearest") return list;
+    if (categoryTab !== "recommended" && ["salary-desc", "salary-asc", "nearest"].includes(sortBy)) return list;
     const effectiveSort = categoryTab === "recommended" ? "recommended" : sortBy;
     const sorted = sortJobs(list, effectiveSort, { query: keyword, profile });
     if (categoryTab === "recommended") return sorted.filter(j => (j.match ?? 0) >= RECOMMENDED_THRESHOLD);
     return sorted;
-  }, [jobs, profile, profileReady, categoryTab, sortBy, region, keyword, detectedLoc, locationInput]);
+  }, [jobs, profile, profileReady, categoryTab, sortBy, keyword, detectedLoc, locationInput]);
 
   useEffect(()=>{
     const refresh=()=>{
       if(document.hidden || detailsOpen || applyJob || loading || loadingMore)return;
       if(jobs.length<=20)void fetchJobs({background:true});
     };
-    const timer=setInterval(refresh,300000);
+    const timer=setInterval(refresh,60000);
     return ()=>clearInterval(timer);
   },[fetchJobs,detailsOpen,applyJob,loading,loadingMore,jobs.length]);
 
@@ -679,7 +667,16 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           <span>Find Jobs</span>
         </button>
         {finder && importButton}
+        {finder && <button type="button" className={styles.secondaryBtn}
+          onClick={() => { setCategoryTab("recommended"); setSortBy("best-match"); }}>
+          <Sparkles size={14} aria-hidden="true" /> Find My Job
+        </button>}
+        <button type="button" className={styles.secondaryBtn} disabled={loading || loadingMore} onClick={() => fetchJobs()}>
+          <RefreshCw size={14} aria-hidden="true" /> Refresh Jobs
+        </button>
       </form>
+
+      {checkedAt && <p className={styles.geoStatus}>Catalog checked at {checkedAt.toLocaleTimeString()}.</p>}
 
       {geoMessage && (
         <p className={styles.geoStatus} role="status">
@@ -721,7 +718,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
             type="button"
             className={styles.catTab}
             aria-pressed={categoryTab === cat.id}
-            onClick={() => {setCategoryTab(cat.id);setEmployment("");if(cat.id==="remote")setWorkMode("");}}
+            onClick={() => {setCategoryTab(cat.id);setEmployment("");if(cat.id==="remote")setWorkMode("");if(cat.id==="latest")setSortBy("newest");}}
           >
             {cat.label}
           </button>
@@ -789,8 +786,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           <option value="best-match">Best Match (Profile)</option>
           <option value="relevance">Most Relevant</option>
           <option value="newest">Newest First</option>
-          <option value="salary-desc">Salary: High to Low</option>
-          <option value="salary-asc">Salary: Low to High</option>
+          <option value="salary-desc">Salary: High to Low by Currency</option>
+          <option value="salary-asc">Salary: Low to High by Currency</option>
           {region === "near-me" && <option value="nearest">Nearest first</option>}
           <option value="deadline">Application deadline</option>
         </select>
@@ -991,6 +988,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           ) : (
             enrichedJobs.map((job) => {
               const isSelected = detailsOpen && selectedJob?.id === job.id;
+              const applyUrl = getSafeHttpUrl(job.recruitment?.apply || job.applyUrl || job.sourceUrl);
 
               return (
                 <div
@@ -999,17 +997,11 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                   role="button"
                   tabIndex={0}
                   className={`${styles.jobCard} ${isSelected ? styles.jobCardActive : ""}`}
-                  onClick={() => {
-                    setSelectedJobId(job.id);
-                    setDetailsOpen(true);
-                    cacheJobForSession(job);
-                  }}
+                  onClick={e => openJobDetails(job, e.currentTarget)}
                   onKeyDown={(e) => {
                     if (e.target===e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
-                      setSelectedJobId(job.id);
-                      setDetailsOpen(true);
-                      cacheJobForSession(job);
+                      openJobDetails(job, e.currentTarget);
                     }
                   }}
                 >
@@ -1122,6 +1114,10 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                                   Limited profile overlap — consider adding matching skills.
                                 </span>
                               )}
+                              {job.matchDetails.skillsNotInProfile.length > 0 && (
+                                <p style={{ margin: 0 }}><strong>Listed skills absent from your profile:</strong>{" "}
+                                  {job.matchDetails.skillsNotInProfile.slice(0, 8).join(", ")}</p>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1151,7 +1147,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                     {job.experienceLevel && <span className={styles.badge}>{job.experienceLevel}</span>}
                     {job.expiresAt && <span className={styles.badge}>Closes {formatDate(job.expiresAt)}</span>}
                     {job.salary && <span className={styles.badge}>{job.salary}</span>}
-                    {job.sourceName && <span className={styles.badge}>{job.sourceName}</span>}
+                    {job.sourceName && (getSafeHttpUrl(job.sourceUrl)
+                      ? <a className={styles.badge} href={getSafeHttpUrl(job.sourceUrl)} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}>{job.sourceName}</a>
+                      : <span className={styles.badge}>{job.sourceName}</span>)}
                   </div>
 
                   {finder && job.skills?.length > 0 && (
@@ -1171,27 +1169,26 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                         type="button"
                         className={styles.secondaryBtn}
                         style={finder ? undefined : { height: 32, padding: "0 10px" }}
-                        onClick={()=>{setSelectedJobId(job.id);setDetailsOpen(true);cacheJobForSession(job);}}
+                        onClick={e => openJobDetails(job, e.currentTarget)}
                       >
                         View details
                       </button>
-                      <button
-                        type="button"
-                        className={styles.findBtn}
-                        style={finder ? undefined : { height: 32, padding: "0 12px", fontSize: 12.5 }}
-                        onClick={() => {
-                          cacheJobForSession(job);
-                          openApply(job);
-                        }}
-                      >
+                      {applyUrl && <a className={styles.findBtn} href={applyUrl} target="_blank" rel="noreferrer">
                         Apply Now
+                      </a>}
+                      <button type="button" className={styles.secondaryBtn} onClick={() => openApply(job)}>
+                        Track Application
                       </button>
-                      {finder && (
+                      {finder && <>
                         <Link href={`/candidate/resume/new?kind=cv&jobId=${encodeURIComponent(job.id)}`}
                           prefetch={false} onClick={() => cacheJobForSession(job)}>
                           Make CV for This Job
                         </Link>
-                      )}
+                        <Link href={`/candidate/cover-letters?jobId=${encodeURIComponent(job.id)}`}
+                          prefetch={false} onClick={() => cacheJobForSession(job)}>
+                          Generate Cover Letter
+                        </Link>
+                      </>}
                     </div>
                   </div>
                 </div>
@@ -1215,12 +1212,12 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         {!error && !loading && selectedJob && detailsOpen && (
           <dialog ref={node=>{if(node && !node.open)node.showModal();}}
             className={styles.detailsPane} aria-label="Selected job details"
-            onCancel={()=>setDetailsOpen(false)}
-            onClick={e=>{if(e.target===e.currentTarget && !e.currentTarget.matches(":hover"))setDetailsOpen(false);}}>
+            onCancel={closeJobDetails}
+            onClick={e=>{if(e.target===e.currentTarget && !e.currentTarget.matches(":hover"))closeJobDetails();}}>
             <button
               type="button"
               className={`${styles.secondaryBtn} ${styles.mobileBackBtn}`}
-              onClick={() => setDetailsOpen(false)}
+              onClick={closeJobDetails}
             >
               <ArrowLeft size={15} /> Close details
             </button>
@@ -1304,6 +1301,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                 <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <Sparkles size={14} /> Profile Match: {selectedJob.match}%
                 </strong>
+                {selectedJob.matchDetails?.skillsNotInProfile.length > 0 && (
+                  <p>Listed skills absent from your profile: {selectedJob.matchDetails.skillsNotInProfile.join(", ")}</p>
+                )}
               </div>
             )}
 

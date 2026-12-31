@@ -702,7 +702,7 @@
 @media(max-width:1024px){.page .hideOnMobile {display:none;}}
 
 .page .splitView { display:block; container-type:inline-size; }
-.page .listPane { grid-template-columns:repeat(4,minmax(0,1fr)); align-items:stretch; }
+.page .listPane { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; }
 .listPane > :not(.jobCard) {grid-column:1/-1;}
 .jobCard {grid-template-rows:auto 1fr auto;}
 .jobCard .cardActions {align-self:end;gap:8px;}
@@ -767,7 +767,7 @@
 .finder .cardActions div > a { grid-column:1/-1; text-align:center; color:var(--accent-primary); font-size:13px; font-weight:600; padding:4px; }
 .finder .cardActions div > a:hover { text-decoration:underline; }
 @container (min-width:1420px) {
-  .finder .listPane { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .finder .listPane { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @container (max-width:799px) {
   .finder .listPane { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -792,3 +792,5 @@
   .finder .searchBar button { justify-content:center; padding-inline:6px; }
   .finder .jobCard { padding:16px; }
 }
+
+.finder .jobCard .cardActions div > a.findBtn { color:var(--bg-surface); grid-column:auto; align-self:stretch; }

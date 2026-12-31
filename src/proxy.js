@@ -1,7 +1,28 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { getSupabasePublicConfig } from "@/lib/supabase/config.mjs";
 import { hasSupabaseAuthCookie, refreshSupabaseSession } from "@/lib/supabase/proxy";
 import { resolveSupabaseRole } from "@/lib/supabase/userMapper";
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from "@/lib/server/adminSession";
+
+const PUBLIC_JOB_DETAIL = /^\/jobs\/([^/]+)\/?$/;
+const JOB_UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+async function missingPublicListing(jobId) {
+  if (jobId.startsWith("LIVE-")) return false;
+  if (!JOB_UUID.test(jobId)) return true;
+  const config = getSupabasePublicConfig();
+  if (!config) return false;
+  try {
+    const supabase = createClient(config.url, config.key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await supabase.from("jobs").select("id").eq("id", jobId).limit(1)
+      .abortSignal(AbortSignal.timeout(2500));
+    // A backend timeout is not proof that the job is missing.
+    return !error && Array.isArray(data) && data.length === 0;
+  } catch {
+    return false;
+  }
+}
 
 const PUBLIC_AUTH_PATHS = new Set(["/login", "/signin", "/register", "/signup"]);
 
@@ -15,6 +36,13 @@ function copySupabaseCookies(sourceResponse, targetResponse) {
 
 export async function proxy(request) {
   const { pathname, search } = request.nextUrl;
+  const publicJob = pathname.match(PUBLIC_JOB_DETAIL);
+  if (publicJob && ["GET", "HEAD"].includes(request.method) && await missingPublicListing(publicJob[1])) {
+    return NextResponse.rewrite(new URL("/404", request.url), {
+      status: 404,
+      headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+    });
+  }
 
   // Admin portal & admin APIs use ONLY the isolated HMAC-signed cs_admin_session cookie
   const adminToken = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;

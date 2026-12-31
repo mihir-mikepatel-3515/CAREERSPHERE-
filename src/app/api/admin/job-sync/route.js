@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
-import { JOB_PROVIDERS, enqueueSyncQueue, processSyncQueue, syncJobs } from "@/lib/jobs/sync";
+import { JOB_PROVIDERS, enqueueSyncQueue, processSyncQueue, syncJobs, syncMinimumMinutes } from "@/lib/jobs/sync";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const SCHEDULE_KEY = "__schedule__";
@@ -10,7 +10,6 @@ const DEFAULT_SCHEDULE = {
   enabled: true,
   paused: false,
   intervalMinutes: 30,
-  liveMode: false,
   lastSyncAt: null,
   nextSyncAt: null,
 };
@@ -21,7 +20,6 @@ const scheduleSchema = z.object({
   intervalMinutes: z.number().int().refine((v) => ALLOWED_INTERVALS.includes(v), {
     message: "Interval must be 1, 5, 15, 30, or 60 minutes.",
   }).optional(),
-  liveMode: z.boolean().optional(),
 }).strict();
 
 function normalizeSchedule(row, latestLogTime = null) {
@@ -31,15 +29,11 @@ function normalizeSchedule(row, latestLogTime = null) {
   const intervalMinutes = ALLOWED_INTERVALS.includes(cfg.intervalMinutes)
     ? cfg.intervalMinutes
     : DEFAULT_SCHEDULE.intervalMinutes;
-  const liveMode = typeof cfg.liveMode === "boolean" ? cfg.liveMode : DEFAULT_SCHEDULE.liveMode;
-  const lastSyncAt = cfg.lastSyncAt || latestLogTime || null;
-  const nextSyncAt =
-    enabled && !paused && lastSyncAt
-      ? new Date(new Date(lastSyncAt).getTime() + intervalMinutes * 60_000).toISOString()
-      : enabled && !paused
-        ? new Date(Date.now() + intervalMinutes * 60_000).toISOString()
-        : null;
-  return { enabled, paused, intervalMinutes, liveMode, lastSyncAt, nextSyncAt };
+  const lastSyncAt = latestLogTime || cfg.lastSyncAt || null;
+  const nextSyncAt = enabled && !paused
+    ? new Date(cfg.lastDispatchAt ? Date.parse(cfg.lastDispatchAt) + intervalMinutes * 60_000 : Date.now()).toISOString()
+    : null;
+  return { enabled, paused, intervalMinutes, lastSyncAt, nextSyncAt };
 }
 
 async function requireAdmin(request) {
@@ -92,6 +86,8 @@ export async function GET(request) {
         name,
         enabled: settings.get(id)?.enabled !== false,
         configured: configured?.() !== false,
+        minimumIntervalMinutes: syncMinimumMinutes(id),
+        intervalMinutes: settings.get(id)?.config?.intervalMinutes ?? null,
         lastRun: latestLogByProvider.get(id)?.created_at || null,
         queue: queueByProvider.get(id) || { queued: 0, processing: 0, failed: 0, complete: 0 },
         lastResult: latestLogByProvider.get(id) || null,
@@ -110,53 +106,38 @@ export async function PUT(request) {
 
   try {
     const supabase = createSupabaseAdminClient();
-    const { data: existing } = await supabase
-      .from("provider_settings")
-      .select("*")
-      .eq("provider", SCHEDULE_KEY)
-      .maybeSingle();
-
-    const merged = {
-      ...DEFAULT_SCHEDULE,
-      ...(existing?.config && typeof existing.config === "object" ? existing.config : {}),
-      ...parsed.data,
-    };
-    const enabled = typeof parsed.data.enabled === "boolean" ? parsed.data.enabled : (existing?.enabled ?? true);
-
-    const { error } = await supabase.from("provider_settings").upsert({
-      provider: SCHEDULE_KEY,
-      enabled,
-      config: {
-        paused: Boolean(merged.paused),
-        intervalMinutes: ALLOWED_INTERVALS.includes(merged.intervalMinutes) ? merged.intervalMinutes : 30,
-        liveMode: Boolean(merged.liveMode),
-        lastSyncAt: merged.lastSyncAt || null,
-      },
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "provider" });
-
+    const { data, error } = await supabase.rpc("update_job_sync_settings", {
+      p_provider: SCHEDULE_KEY,
+      p_patch: parsed.data,
+    }).single();
     if (error) throw error;
-    return Response.json({
-      success: true,
-      schedule: normalizeSchedule({ enabled, config: merged }, merged.lastSyncAt),
-    });
+    const { data: latest } = await supabase.from("sync_logs").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    return Response.json({ success: true, schedule: normalizeSchedule(data, latest?.created_at) });
   } catch (error) {
     console.error("Job sync schedule save failed:", error);
-    return jsonError("Unable to save schedule settings. Apply migration 20261230154000_job_sync_schedule.sql.", 503);
+    return jsonError("Unable to save schedule settings. Apply the job synchronization migrations.", 503);
   }
 }
 
 export async function PATCH(request) {
   if (!await requireAdmin(request)) return jsonError("Administrator sign-in required.", 401);
-  const parsed = z.object({ provider: z.string().min(1), enabled: z.boolean() }).safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !JOB_PROVIDERS.some((item) => item.id === parsed.data.provider)) return jsonError("Invalid provider setting.", 400);
+  const parsed = z.object({
+    provider: z.string().min(1),
+    enabled: z.boolean().optional(),
+    intervalMinutes: z.number().int().min(15).max(10080).nullable().optional(),
+  }).strict().safeParse(await request.json().catch(() => null));
+  if (!parsed.success || !JOB_PROVIDERS.some(item => item.id === parsed.data.provider)) {
+    return jsonError("Invalid provider setting.", 400);
+  }
+  const { provider, ...patch } = parsed.data;
+  if (patch.intervalMinutes != null && patch.intervalMinutes < syncMinimumMinutes(provider)) {
+    return jsonError("Interval is below the minimum for this provider.", 400);
+  }
   try {
-    const supabase = createSupabaseAdminClient();
-    const { error } = await supabase.from("provider_settings").upsert({
-      provider: parsed.data.provider,
-      enabled: parsed.data.enabled,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "provider" });
+    const { error } = await createSupabaseAdminClient().rpc("update_job_sync_settings", {
+      p_provider: provider,
+      p_patch: patch,
+    });
     if (error) throw error;
     return Response.json({ success: true });
   } catch (error) {
@@ -169,30 +150,31 @@ export async function POST(request) {
   if (!await requireAdmin(request)) return jsonError("Administrator sign-in required.", 401);
   const body = await request.json().catch(() => ({}));
   const action = body?.action || "enqueue-and-run";
+  const providerIds = body?.providers;
+  if (providerIds != null && (!Array.isArray(providerIds) ||
+    providerIds.some(id => !JOB_PROVIDERS.some(provider => provider.id === id)))) {
+    return jsonError("Invalid provider selection.", 400);
+  }
   try {
     const supabase = createSupabaseAdminClient();
     if (action === "pause" || action === "resume") {
       const paused = action === "pause";
-      const { data: existing } = await supabase.from("provider_settings").select("*").eq("provider", SCHEDULE_KEY).maybeSingle();
-      const prevCfg = existing?.config && typeof existing.config === "object" ? existing.config : {};
-      const { error } = await supabase.from("provider_settings").upsert({
-        provider: SCHEDULE_KEY,
-        enabled: existing?.enabled ?? true,
-        config: { ...DEFAULT_SCHEDULE, ...prevCfg, paused },
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "provider" });
+      const { error } = await supabase.rpc("update_job_sync_settings", {
+        p_provider: SCHEDULE_KEY,
+        p_patch: { paused },
+      });
       if (error) throw error;
       return Response.json({ success: true, paused });
     }
-    if (action === "enqueue") return Response.json({ success: true, ...(await enqueueSyncQueue({ providerIds: body?.providers })) });
+    if (action === "enqueue") return Response.json({ success: true, ...(await enqueueSyncQueue({ providerIds })) });
     if (action === "retry-failed") {
       const { data, error } = await supabase.from("sync_queue").update({ status: "queued", attempts: 0, last_error: null, run_after: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("status", "failed").select("id");
       if (error) throw error;
       return Response.json({ success: true, retried: data?.length || 0 });
     }
-    if (action === "next-batch") return Response.json({ success: true, ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000 })) });
+    if (action === "next-batch") return Response.json({ success: true, ...(await processSyncQueue({ maxItems: 2, budgetMs: 50000, providerIds })) });
     if (action !== "enqueue-and-run" && action !== "fetch-now") return jsonError("Unknown job sync action.", 400);
-    return Response.json({ success: true, ...(await syncJobs({ maxItems: 2 })) });
+    return Response.json({ success: true, ...(await syncJobs({ maxItems: 2, providerIds })) });
   } catch (error) {
     console.error("Admin job sync failed:", error);
     return jsonError("Job sync could not complete. Check Supabase configuration and queue migrations.", 503);

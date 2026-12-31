@@ -2,7 +2,7 @@ name: CareerSphere job sync
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "2-57/5 * * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -45,5 +45,7 @@ jobs:
           set -eo pipefail
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             sync_jobs '{"action":"enqueue"}'
+            sync_jobs '{"action":"process"}'
+          else
+            sync_jobs '{"action":"tick"}'
           fi
-          sync_jobs '{}'

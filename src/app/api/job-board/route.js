@@ -59,7 +59,7 @@ function mapJob(row) {
 }
 
 function isValidActiveJob(job) {
-  if (!job || job.status !== "active") return false;
+  if (!job || job.status !== "active" || job.source === "careersphere-sample") return false;
   if (job.expiresAt && new Date(job.expiresAt).getTime() <= Date.now()) return false;
   if (!job.title || !job.company) return false;
   if (!/^https?:\/\//i.test(job.applyUrl || job.sourceUrl || "")) return false;
@@ -151,14 +151,16 @@ async function search(request,params) {
       masterProfile = profileRows?.[0]?.data || null;
     }
 
-    const useServerPoolRanking =
-      ["best-match", "recommended", "salary-desc", "salary-asc", "salary"].includes(filters.sort) ||
+    const salaryOrder = ["salary-desc", "salary-asc", "salary"].includes(filters.sort);
+    const useServerPoolRanking = !salaryOrder && (
+      ["best-match", "recommended"].includes(filters.sort) ||
       (filters.sort === "relevance" && (Boolean(filters.q) || hasMeaningfulProfile(masterProfile))) ||
-      Boolean(params.get("recommended"));
+      Boolean(params.get("recommended"))
+    );
 
     const rpcFilters = {
       ...filters,
-      sort: ["best-match", "salary-desc", "salary-asc"].includes(filters.sort)
+      sort: filters.sort === "best-match"
         ? "relevance"
         : filters.sort,
     };

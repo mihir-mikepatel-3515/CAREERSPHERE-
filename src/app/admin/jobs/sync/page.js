@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Pause, Play, RefreshCw, Save } from "lucide-react";
+import { PORTAL_DIRECTORY } from "@/lib/jobs/source-directory.mjs";
 
 const INTERVALS = [1, 5, 15, 30, 60];
 
@@ -11,7 +12,6 @@ export default function AdminJobSyncPage() {
     enabled: true,
     paused: false,
     intervalMinutes: 30,
-    liveMode: false,
     lastSyncAt: null,
     nextSyncAt: null,
   });
@@ -59,7 +59,6 @@ export default function AdminJobSyncPage() {
           enabled: schedule.enabled,
           paused: schedule.paused,
           intervalMinutes: Number(schedule.intervalMinutes),
-          liveMode: schedule.liveMode,
         }),
       });
       const payload = await response.json().catch(() => ({}));
@@ -73,7 +72,7 @@ export default function AdminJobSyncPage() {
     }
   }
 
-  async function runAction(action) {
+  async function runAction(action, provider) {
     setBusy(true);
     setError("");
     setStatusMsg("");
@@ -81,7 +80,7 @@ export default function AdminJobSyncPage() {
       const response = await fetch("/api/admin/job-sync", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, providers: provider ? [provider.id] : undefined }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || payload.error || "Sync failed.");
@@ -91,7 +90,9 @@ export default function AdminJobSyncPage() {
           ? "Automatic job synchronization paused."
           : action === "resume"
             ? "Automatic job synchronization resumed."
-            : "Sync action completed."
+            : payload.results?.length
+              ? `Sync completed. ${payload.results.reduce((total, unit) => total + unit.fetched, 0)} fetched, ${payload.results.reduce((total, unit) => total + unit.failed, 0)} failed.`
+              : "No due work ran. Check the provider schedule and queue."
       );
     } catch (err) {
       setError(err.message || "Sync failed.");
@@ -100,21 +101,20 @@ export default function AdminJobSyncPage() {
     }
   }
 
-  async function toggle(provider) {
+  async function updateProvider(provider, patch) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const enabled = !provider.enabled;
       const response = await fetch("/api/admin/job-sync", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ provider: provider.id, enabled }),
+        body: JSON.stringify({ provider: provider.id, ...patch }),
       });
       if (!response.ok || !(await response.json()).success) throw new Error();
       setData((current) => ({
         ...current,
-        providers: current.providers.map((item) => (item.id === provider.id ? { ...item, enabled } : item)),
+        providers: current.providers.map((item) => (item.id === provider.id ? { ...item, ...patch } : item)),
       }));
     } catch {
       setError("Could not confirm the provider change. Reload to check the saved setting.");
@@ -131,7 +131,7 @@ export default function AdminJobSyncPage() {
         <div>
           <h1>Job Synchronization Settings</h1>
           <p style={{ margin: "4px 0 0", color: "var(--text-secondary)", fontSize: 13.5 }}>
-            Configure background fetching intervals, pause/resume, and monitor provider quotas and history.
+            Set the automatic sync cadence and review provider health. Pausing holds queued automatic work. Fetch Now is a manual run and still respects provider intervals.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -190,6 +190,7 @@ export default function AdminJobSyncPage() {
             Interval
             <select
               disabled={busy}
+              aria-label="Sync interval"
               value={schedule.intervalMinutes}
               onChange={(e) => setSchedule((s) => ({ ...s, intervalMinutes: Number(e.target.value) }))}
               style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--border-subtle)", background: "var(--input-bg)", color: "var(--text-primary)" }}
@@ -198,16 +199,6 @@ export default function AdminJobSyncPage() {
                 <option key={m} value={m}>{m} {m === 1 ? "minute" : "minutes"}</option>
               ))}
             </select>
-          </label>
-
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 600 }}>
-            <input
-              type="checkbox"
-              disabled={busy}
-              checked={schedule.liveMode}
-              onChange={(e) => setSchedule((s) => ({ ...s, liveMode: e.target.checked }))}
-            />
-            Live mode (webhooks / real-time)
           </label>
 
           <button type="button" className="cs-admin-btn" disabled={busy} onClick={saveSchedule}>
@@ -224,12 +215,14 @@ export default function AdminJobSyncPage() {
               <tr>
                 <th>Provider</th>
                 <th>Enabled</th>
+                <th>Provider interval</th>
                 <th>Jobs</th>
                 <th>Last sync</th>
                 <th>Fetched</th>
                 <th>Status</th>
                 <th>Queue</th>
                 <th>Errors</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -243,9 +236,23 @@ export default function AdminJobSyncPage() {
                         type="checkbox"
                         disabled={busy}
                         checked={provider.enabled}
-                        onChange={() => toggle(provider)}
+                        onChange={() => updateProvider(provider, { enabled: !provider.enabled })}
                         aria-label={`Enable ${provider.name}`}
                       />
+                    </td>
+                    <td>
+                      <select
+                        aria-label={`Sync interval for ${provider.name}`}
+                        disabled={busy || !provider.configured}
+                        value={provider.intervalMinutes ?? ""}
+                        onChange={e => updateProvider(provider, { intervalMinutes: e.target.value ? Number(e.target.value) : null })}
+                        style={{ background: "var(--input-bg)", color: "var(--text-primary)" }}
+                      >
+                        <option value="">Automatic (min {provider.minimumIntervalMinutes} min)</option>
+                        {[15, 30, 60, 120, 360, 720, 1440].filter(minutes => minutes >= provider.minimumIntervalMinutes).map(minutes =>
+                          <option key={minutes} value={minutes}>{minutes} min</option>
+                        )}
+                      </select>
                     </td>
                     <td>{data?.sourceTotals?.[provider.id] ?? 0}</td>
                     <td>{log?.createdAt ? new Date(log.createdAt).toLocaleString() : "Never"}</td>
@@ -253,17 +260,44 @@ export default function AdminJobSyncPage() {
                     <td>{log?.status || "—"}</td>
                     <td>{provider.queue?.processing || 0} processing · {provider.queue?.queued || 0} queued · {provider.queue?.failed || 0} failed</td>
                     <td>{log?.errors?.join("; ") || "—"}</td>
+                    <td><button type="button" className="cs-admin-btn-secondary"
+                      disabled={busy || !provider.enabled || !provider.configured}
+                      aria-label={`Sync ${provider.name} now`}
+                      onClick={() => runAction("fetch-now", provider)}>Sync Now</button></td>
                   </tr>
                 );
               })}
               {!data?.providers?.length && (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: "center", padding: 20 }}>
+                  <td colSpan={10} style={{ textAlign: "center", padding: 20 }}>
                     {error ? "Connect Supabase and apply the job sync migrations to view sync status." : "Loading providers…"}
                   </td>
                 </tr>
               )}
             </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="cs-admin-card">
+        <h2>Official Job Sources</h2>
+        <div className="cs-admin-table-wrap" role="region" aria-label="Official job sources" tabIndex={0}>
+          <table className="cs-admin-table">
+            <thead><tr><th>Source</th><th>Region or sector</th><th>Integration</th></tr></thead>
+            <tbody>{PORTAL_DIRECTORY.flatMap(({ group, links }) => links.map(source => {
+              const adapter = data?.providers?.find(provider => provider.id === source.provider);
+              return <tr key={source.name}>
+                <td><a href={source.url} target="_blank" rel="noreferrer">{source.name}</a></td>
+                <td>{group}</td>
+                <td>{source.authorizationRequired ? "Requires Authorization · External Link" :
+                  !source.provider ? "External Link Only" :
+                  !adapter ? "Adapter status unavailable" : !adapter.enabled ? "Disabled" :
+                  !adapter.configured ? "Requires API Key or Authorization" :
+                  adapter.lastResult?.status === "failed" ? "Latest Sync Failed" :
+                  adapter.lastResult?.status === "success" && adapter.lastResult.fetched > 0 ? "Jobs Received in Latest Sync" :
+                  "Configured · No Recent Jobs Verified"}</td>
+              </tr>;
+            }))}</tbody>
           </table>
         </div>
       </section>
@@ -298,7 +332,7 @@ export default function AdminJobSyncPage() {
                 </tr>
               ))}
               {!data?.logs?.length && (
-                <tr><td colSpan={8} style={{ textAlign: "center", padding: 16 }}>No synchronization runs recorded yet.</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: "center", padding: 16 }}>No synchronization runs recorded yet.</td></tr>
               )}
             </tbody>
           </table>

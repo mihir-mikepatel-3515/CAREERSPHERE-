@@ -238,6 +238,7 @@ export function computeJobMatch(job, profile, options = {}) {
     return {
       matchScore: null,
       matchedSkills: [],
+      skillsNotInProfile: [],
       matchedReasons: [],
       scoreBreakdown: { role: 0, skills: 0, experience: 0, location: 0, education: 0 },
       isLimitedInfo: true,
@@ -306,15 +307,15 @@ export function computeJobMatch(job, profile, options = {}) {
     }
   }
   const candSkills = [...new Set(rawSkills)];
-  const explicitJobSkills = (
-    Array.isArray(job.skills)
-      ? job.skills
-      : typeof job.skills === "string"
-        ? job.skills.split(",")
-        : []
-  )
-    .map(normalizeSkill)
-    .filter(Boolean);
+  const listedSkills = Array.isArray(job.skills) ? job.skills : typeof job.skills === "string" ? job.skills.split(",") : [];
+  const listedByName = new Map();
+  for (const raw of listedSkills) {
+    if (typeof raw !== "string") continue;
+    const skill = normalizeSkill(raw);
+    if (skill && !listedByName.has(skill)) listedByName.set(skill, raw.trim());
+  }
+  const explicitJobSkills = [...listedByName.keys()];
+  const skillsNotInProfile = explicitJobSkills.filter(skill => !candSkills.includes(skill)).map(skill => listedByName.get(skill));
   const jobReqText = normalize(`${job.title || ""} ${job.requirements || ""} ${job.description || ""}`);
 
   const matchedSkills = [];
@@ -436,6 +437,7 @@ export function computeJobMatch(job, profile, options = {}) {
   return {
     matchScore: total,
     matchedSkills,
+    skillsNotInProfile,
     matchedReasons,
     scoreBreakdown: {
       role: roleScore,

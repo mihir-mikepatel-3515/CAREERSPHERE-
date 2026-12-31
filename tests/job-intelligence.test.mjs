@@ -79,3 +79,14 @@ test("translated text cannot add or drop numbers or application URLs", () => {
   assert.equal(translationPreservesEvidence(original,{title:"Developer",description:"5 years. https://example.com/jobs/12"}),false);
   assert.equal(translationPreservesEvidence(original,{title:"Developer",description:"3 years. https://example.com/jobs/24"}),false);
 });
+
+test("Europe, EU and country restrictions stay distinct, with no inferred remote eligibility", () => {
+  const remote = {...job,remote:true,requirements:{...job.requirements,workplace:"remote",remoteCountries:["Europe"]}};
+  const uk = {...prefs,country:"GB",workplace:"remote"};
+  const germany = {...uk,country:"DE"};
+  assert.equal(evaluate(remote,profile,germany).checks.geography,true);
+  assert.equal(evaluate(remote,profile,uk).checks.geography,true);
+  assert.equal(evaluate({...remote,requirements:{...remote.requirements,remoteCountries:["EU"]}},profile,uk).checks.geography,false);
+  assert.equal(evaluate(remote,profile,{...uk,country:"IN"}).checks.geography,false);
+  assert.equal(evaluate({...remote,requirements:{...remote.requirements,remoteCountries:[]}},profile,uk).checks.geography,false);
+});

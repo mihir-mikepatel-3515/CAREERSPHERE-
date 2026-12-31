@@ -19,6 +19,7 @@ export const jobSearchQuerySchema = z.object({
   postalCode: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 -]{0,11}$/).optional(),
   state: z.string().trim().max(100).optional(),
   country: z.string().trim().max(100).optional(),
+  postalRadius: z.coerce.number().refine(value => [10,25,50,100].includes(value)).optional(),
   radiusKm: z.coerce.number().int().min(1).max(500).optional(),
   userLat: z.coerce.number().min(-90).max(90).optional(),
   userLon: z.coerce.number().min(-180).max(180).optional(),

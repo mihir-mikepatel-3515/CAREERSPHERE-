@@ -1,5 +1,5 @@
 import "server-only";
-import { collectMatchingVacancies,getMatchingSettings,scoreVacancy } from "./intelligence-server";
+import { collectMatchingVacancies,getMatchingSettings,resolveProfileLocation,scoreVacancy } from "./intelligence-server";
 import { preferencesSchema } from "./intelligence.mjs";
 
 export async function authorizedPreviewProfile(db,id) {
@@ -21,6 +21,16 @@ export async function previewMatching(db,profileId,jobId,settings) {
   if (result.error) throw result.error;
   if (!profile || !result.data) return null;
   const job = result.data;
+  if (profile.preferences.distance && !job.remote) {
+    const origin = await resolveProfileLocation(db,profile.preferences.locations[0]);
+    if (origin) {
+      const {data:distance,error} = await db.rpc("job_workplace_distance",{
+        p_job:job.id,p_lat:origin.lat,p_lon:origin.lon,
+      });
+      if (error) throw error;
+      job.profile_km = distance;
+    }
+  }
   const match = scoreVacancy(job,profile,settings);
   return {title:job.title,company:job.company,match:{...match,visible:match.visible && settings.enabled}};
 }

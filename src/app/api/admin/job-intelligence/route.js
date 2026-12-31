@@ -9,6 +9,7 @@ import { corroborateVacancy,discoverEmployerPostings,mirrorProviders } from "@/l
 import { verifyNextVacancy } from "@/lib/jobs/job-verification.mjs";
 import { authorizedPreviewProfile, previewMatching, recalculateNextPreview } from "@/lib/jobs/job-matching-admin";
 import { indexVacancyEmbeddings } from "@/lib/jobs/job-embeddings";
+import { interpretJobRequirements } from "@/lib/jobs/interpret-job-requirements";
 import { translateNextJob } from "@/lib/jobs/job-translation";
 import { canonicalRecruitmentUrl, recruitmentUrl } from "@/lib/jobs/verification.mjs";
 
@@ -52,6 +53,7 @@ export async function GET(request) {
 const actions = z.discriminatedUnion("action",[
   z.object({action:z.literal("verify"),source:z.enum(["jobtech","greenhouse","lever","ashby","smartrecruiters"]).optional(),jobId:z.string().uuid().optional()}).strict(),
   z.object({action:z.literal("find-publisher"),link:z.string().trim().max(2000)}).strict(),
+  z.object({action:z.literal("interpret-requirements"),jobId:z.string().uuid()}).strict(),
   z.object({action:z.literal("discover-employer"),jobId:z.string().uuid(),requisition:z.string().trim().max(100).optional()}).strict(),
   z.object({action:z.literal("corroborate"),jobId:z.string().uuid(),link:z.string().trim().max(2000)}).strict(),
   z.object({action:z.literal("translate"),jobId:z.string().uuid().optional()}).strict(),
@@ -69,6 +71,12 @@ export async function POST(request) {
   const action = parsed.data;
   const db = createSupabaseAdminClient();
   try {
+    if (action.action === "interpret-requirements") {
+      const limited = await enforceRateLimit(request,"job-interpret-requirements",{userId:administrator.id,limit:8,windowSeconds:60});
+      if (limited) return limited;
+      const interpretation = await interpretJobRequirements(db,action.jobId,request.signal);
+      return interpretation ? Response.json({interpretation},{headers:privateHeaders}) : jsonError("Vacancy not found.",404);
+    }
     if (action.action === "find-publisher") {
       if (!recruitmentUrl(action.link)) return jsonError("Enter an exact HTTPS publisher vacancy URL.",400);
       const {data,error} = await db.from("jobs").select("id,source,title,source_url,apply_url,original_posted_at,requirements")
@@ -150,7 +158,7 @@ export async function PATCH(request) {
   const { id,decision,publicationDate,applicationUrl,note,requirements } = parsed.data;
   const db = createSupabaseAdminClient();
   const { data:job, error:readError } = await db.from("jobs")
-    .select("source,source_url,status,expires_at,closed_at,source_content,updated_at,verification_status,apply_url,original_posted_at,last_verified_at").eq("id",id).maybeSingle();
+    .select("source,source_url,status,expires_at,closed_at,source_content,updated_at,verification_status,apply_url,canonical_url,original_posted_at,last_verified_at").eq("id",id).maybeSingle();
   if (readError) return jsonError("Could not read the vacancy.",503);
   if (!job) return jsonError("Vacancy not found.",404);
   const now = new Date();
@@ -184,7 +192,7 @@ export async function PATCH(request) {
   const patch = {
     verification_status:decision, last_verified_at:now.toISOString(), updated_at:now.toISOString(),
     ...(approved ? { original_posted_at:job.original_posted_at,
-      apply_url:link.href, canonical_url:canonicalRecruitmentUrl(link.href),preserve_verification:true } : {}),
+      apply_url:link.href, canonical_url:mirror ? job.canonical_url : canonicalRecruitmentUrl(link.href),preserve_verification:true } : {}),
     ...(decision === "expired" ? { status:"expired", closed_at:now.toISOString() } : {}),
     ...(approved && requirements ? { requirements } : {}),
   };

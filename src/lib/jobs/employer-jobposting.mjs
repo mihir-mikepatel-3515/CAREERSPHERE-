@@ -89,6 +89,19 @@ function issuedDate(value) {
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
+function hasOfficialApplicationForm(html,origin) {
+  // Teaching Vacancies starts an upload application on the official service, even when its JSON-LD
+  // directApply flag is false. Verify the job-specific form without submitting it.
+  if (origin!=="https://teaching-vacancies.service.gov.uk") return false;
+  const actions = new Set();
+  for (const [,attributes,body] of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+    const action = attributes.match(/\baction=["'](\/jobseekers\/[\da-f-]{36}\/job_application\/start)["']/i)?.[1];
+    if (action && /\bmethod=["']post["']/i.test(attributes) &&
+        /<button\b[^>]*>\s*Apply for this job\s*<\/button>/i.test(body)) actions.add(action);
+  }
+  return actions.size===1;
+}
+
 export function evaluateEmployerMarkup(link,policy,{status,html},now = new Date()) {
   if (status===404 || status===410) return {outcome:"official-closed"};
   if (status>=300 && status<400) return {outcome:"conflicting"};
@@ -106,8 +119,10 @@ export function evaluateEmployerMarkup(link,policy,{status,html},now = new Date(
   if (matching.length!==1) return {outcome:postings.length ? "conflicting" : "unavailable"};
   const posting = matching[0];
   const employer = posting.hiringOrganization;
-  const origins = [employer?.sameAs].flat().filter(Boolean).map(value => typeof value === "string" ? URL.parse(value)?.origin : null);
-  if (normalized(employer?.name)!==normalized(policy.company) || (origins.length && !origins.includes(policy.companyOrigin))) {
+  const employerSites = [employer?.sameAs].flat().filter(Boolean).map(value => typeof value === "string" ? URL.parse(value) : null);
+  const employerDomain = new URL(policy.companyOrigin).host;
+  if (normalized(employer?.name)!==normalized(policy.company) ||
+      (employerSites.length && !employerSites.some(site=>site?.host===employerDomain && ["http:","https:"].includes(site.protocol)))) {
     return {outcome:"conflicting"};
   }
   if (/^(closed|expired|archived|withdrawn)$/i.test(posting.jobStatus || posting.employmentStatus || posting.status || "")) {
@@ -118,7 +133,9 @@ export function evaluateEmployerMarkup(link,policy,{status,html},now = new Date(
   if (deadline && Date.parse(deadline)<=now.getTime()) return {outcome:"official-closed"};
   if (!publication || Date.parse(publication)>now.getTime()) return {outcome:"undated"};
   // Without a current expiry and a direct application on this page, the markup alone is insufficient.
-  if (!deadline || posting.directApply!==true || !posting.title) return {outcome:"unavailable"};
+  if (!deadline || !posting.title || (posting.directApply!==true && !hasOfficialApplicationForm(html,policy.origin))) {
+    return {outcome:"unavailable"};
+  }
   const requisition = String(posting.identifier?.value || posting.identifier || "").trim();
   const location = Array.isArray(posting.jobLocation) ? (posting.jobLocation.length===1 ? posting.jobLocation[0] : null) : posting.jobLocation;
   return {

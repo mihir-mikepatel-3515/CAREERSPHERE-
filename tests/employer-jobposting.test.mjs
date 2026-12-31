@@ -48,3 +48,15 @@ test("ambiguous, expired, incomplete and inaccessible employer pages never verif
     assert.equal(evaluateEmployerMarkup(link,policy,{status},now).outcome,outcome);
   }
 });
+
+test("the authorized Teaching Vacancies format verifies only a single job-specific application form", () => {
+  const service = "https://teaching-vacancies.service.gov.uk";
+  const url = service+"/jobs/fixture";
+  const form = '<form method="post" action="/jobseekers/7520b54f-d21e-4767-b9b5-8cb9d14041c1/job_application/start"><button type="submit">Apply for this job</button></form>';
+  const permitted = {...policy,origin:service};
+  const markup = '<script type="application/ld+json">'+JSON.stringify({...posting,url,directApply:false})+"</script>";
+  assert.equal(evaluateEmployerMarkup(url,permitted,{status:200,html:markup+form},now).outcome,"open");
+  assert.equal(evaluateEmployerMarkup(url,permitted,{status:200,html:markup+form.replace("/start","/other")},now).outcome,"unavailable");
+  const unrelated = form.replace("7520b54f","1520b54f");
+  assert.equal(evaluateEmployerMarkup(url,permitted,{status:200,html:markup+form+unrelated},now).outcome,"unavailable");
+});

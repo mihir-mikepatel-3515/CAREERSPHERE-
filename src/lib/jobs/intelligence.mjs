@@ -43,11 +43,27 @@ export const settingsSchema = z.object({
 }).strict();
 
 const aliases = new Map(Object.entries({ "react.js":"react", reactjs:"react", "node.js":"nodejs", "node js":"nodejs",
-  postgres:"postgresql", billimora:"bilimora", ahmadabad:"ahmedabad", us:"united states", usa:"united states",
+  postgres:"postgresql", bangalore:"bengaluru", bombay:"mumbai", calcutta:"kolkata", gurgaon:"gurugram", billimora:"bilimora", ahmadabad:"ahmedabad", us:"united states", usa:"united states",
   in:"india", uk:"united kingdom", "chartered accountant":"ca" }));
 export function normalized(value) {
   const text = String(value ?? "").normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ");
   return aliases.get(text) || text;
+}
+const englishRegions = new Intl.DisplayNames(["en"],{type:"region",fallback:"none"});
+const countryName = value => {
+  const text = normalized(value);
+  return /^[a-z]{2}$/.test(text) ? normalized(englishRegions.of(text.toUpperCase()) || text) : text;
+};
+const europe = new Set("AL AD AT BA BE BG BY CH CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM UA VA".split(" ").map(countryName));
+const europeanUnion = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" ").map(countryName));
+function matchesCountry(value, allowed) {
+  const country = countryName(value);
+  return Boolean(country) && allowed.some(entry => {
+    const region = normalized(entry);
+    if (region==="europe") return europe.has(country);
+    if (region==="eu" || region==="european union") return europeanUnion.has(country);
+    return country===countryName(entry);
+  });
 }
 const list = value => Array.isArray(value) ? value : [];
 const terms = value => normalized(value).split(/[^\p{L}\p{N}+#.]+/u).filter(word => word.length > 1 &&
@@ -138,12 +154,12 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   const allowed = list(r.remoteCountries);
   const worldwide = r.remoteWorldwide === true;
   checks.workplace = !prefs.workplace || prefs.workplace === mode;
-  checks.geography = mode === "remote" ? (worldwide || (!!selectedCountry && matches(selectedCountry,allowed))) :
-    (!prefs.country || matches(job.country,[prefs.country]) || prefs.relocation) &&
-    (prefs.distance ? job.km != null && job.km <= prefs.distance :
+  checks.geography = mode === "remote" ? (worldwide || (!!selectedCountry && matchesCountry(selectedCountry,allowed))) :
+    (!prefs.country || matchesCountry(job.country,[prefs.country]) || prefs.relocation) &&
+    (prefs.distance ? job.profile_km != null && job.profile_km <= prefs.distance :
       !prefs.locations.length || prefs.locations.some(place => matches(place,locationEvidence)) || prefs.relocation);
   checks.requirements = !r.requiresReview || job.verification_status === "admin-reviewed";
-  checks.authorization = list(r.workAuthorization).every(value => matches(value,prefs.authorization));
+  checks.authorization = list(r.workAuthorization).every(value => matchesCountry(value,prefs.authorization));
   checks.categories = (!prefs.industries.length || matches(r.industry || job.category,prefs.industries)) &&
     (!prefs.categories.length || matches(job.category,prefs.categories));
   const salary = annualAmount(job.salary_max ?? job.salary_min,r.salaryPeriod,r.weeklyHours);

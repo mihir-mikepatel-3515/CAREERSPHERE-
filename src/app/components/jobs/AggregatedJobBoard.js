@@ -143,7 +143,7 @@ function LiveMarkets({ query, location, basePath }) {
 
 const strictFilterFields = {
   employer:["Employer","text"],city:["Exact city","text"],state:["State","text"],country:["Country","text"],
-  postalCode:["Postal code","text"],skills:["Required listing skills, comma separated","text"],
+  postalCode:["Postal code","text"],postalRadius:["Radius around an Indian PIN code (km)",["10","25","50","100"]],skills:["Required listing skills, comma separated","text"],
   experienceMin:["Minimum experience in months","number",0,720],
   experienceMax:["Maximum experience in months","number",0,720],
   salaryMax:["Maximum annual salary","number",0],currency:["Salary currency","text"],

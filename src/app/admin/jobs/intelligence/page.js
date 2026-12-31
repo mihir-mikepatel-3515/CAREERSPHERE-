@@ -96,13 +96,18 @@ export default function JobIntelligencePage() {
       if (!res.ok) throw Error(result.message || "Unable to save.");
       if (result.report) { setReport(result.report); return; }
       if (result.reviewJob) { setSelection(reviewSelection(result.reviewJob)); return; }
+      if (result.interpretation) {
+        setSelection(current => current?.id===body.jobId ? {...current,interpretation:result.interpretation} : current);
+        return;
+      }
       if (result.discovery) {
         setSelection(current => current?.id===body.jobId ? {...current,discovery:result.discovery} : current);
         return;
       }
       if (body.action === "corroborate" && result.outcome === "corroborated") {
         setSelection(current => current?.id === body.jobId ? {...current,
-          publicationDate:result.publication.slice(0,10),applicationUrl:result.application,employerEvidence:result} : current);
+          publicationDate:result.publication.slice(0,10),applicationUrl:result.application,
+          verifiedSubmissionUrl:result.candidateApplication || result.application,employerEvidence:result} : current);
       }
       await load(undefined,method === "POST");
       if (method === "PATCH") setSelection(null);
@@ -122,6 +127,7 @@ export default function JobIntelligencePage() {
         {[
           ["all",data.metrics.indexed,"indexed"],["active-verified",data.metrics.verified,"active verified"],
           ["expired",data.metrics.expired,"expired"],["flagged",data.metrics.flagged,"flagged"],
+          ["conflicting",data.metrics.conflicting,"conflicting"],["suspicious",data.metrics.suspicious,"suspicious"],
           ["pending",data.metrics.pending,"pending"],["cross-verified",data.metrics.crossVerified,"cross-verified"],
           ["duplicates",data.metrics.duplicates,"duplicates"],["translated",data.metrics.translated,"translated"],
           ["translation-failed",data.metrics.translationFailed,"translation failures"],["invalid",data.metrics.invalidLinks,"invalid links"],
@@ -158,6 +164,7 @@ export default function JobIntelligencePage() {
         <p>Mandatory eligibility, verified vacancy status, expiry, and the 80% minimum floor are enforced for every recommendation.</p>
         <label><input type="checkbox" checked={settings.enabled} onChange={e => change("enabled",e.target.checked)} /> Job matching enabled</label>
         <label><input type="checkbox" checked={settings.translation} onChange={e => change("translation",e.target.checked)} /> Automatic English translation for supported sources</label>
+        <label><input type="checkbox" checked={settings.crossVerification} onChange={e => change("crossVerification",e.target.checked)} /> Automatic cross-source verification</label>
         <div><label>Minimum compatibility <input value={settings.minimumScore} type="number" min="80" max="100" step=".01" required onChange={e => change("minimumScore",Number(e.target.value))} /></label></div>
         <div><label>Maximum age in days <input value={settings.maximumAge} type="number" min="1" max="30" required onChange={e => change("maximumAge",Number(e.target.value))} /></label></div>
         <div><label>Refresh interval in seconds <input value={settings.refreshSeconds} type="number" min="30" max="900" required onChange={e => change("refreshSeconds",Number(e.target.value))} /></label></div>
@@ -246,7 +253,7 @@ export default function JobIntelligencePage() {
         } catch { setError("Requirements must be a valid JSON object."); return; }
         void write("PATCH",{requirements,id:selection.id,decision:selection.decision,note:selection.note,
           ...(selection.publicationDate ? {publicationDate:new Date(selection.publicationDate).toISOString()} : {}),
-          ...(selection.applicationUrl ? {applicationUrl:selection.applicationUrl} : {}),
+          ...(selection.applicationUrl ? {applicationUrl:selection.verifiedSubmissionUrl || selection.applicationUrl} : {}),
         });
       }}>
         <h3>Review {selection.title}</h3>
@@ -254,7 +261,7 @@ export default function JobIntelligencePage() {
           {decisions.map(value => <option key={value}>{value}</option>)}
         </select></label>
         <label>Original publication date <input type="date" value={selection.publicationDate} onChange={e => setSelection({...selection,publicationDate:e.target.value})} /></label>
-        <label>Official application URL <input type="url" value={selection.applicationUrl} onChange={e => setSelection({...selection,applicationUrl:e.target.value})} /></label>
+        <label>Official application URL <input type="url" value={selection.applicationUrl} onChange={e => setSelection({...selection,applicationUrl:e.target.value,verifiedSubmissionUrl:null,employerEvidence:null})} /></label>
         {selection.canCorroborate && <div>
           <label>Requisition ID <input value={selection.requisition || ""} maxLength={100}
             onChange={e => setSelection({...selection,requisition:e.target.value})} /></label>
@@ -273,11 +280,13 @@ export default function JobIntelligencePage() {
               <a href={item.link} target="_blank" rel="noreferrer">{item.provider} · {item.requisition}</a>{" "}
               {item.canonicalMatch && <span>Canonical URL match · </span>}
               <button type="button" className="cs-admin-btn-secondary"
-                onClick={() => setSelection({...selection,applicationUrl:item.link})}>Use employer link</button>
+                onClick={() => setSelection({...selection,applicationUrl:item.link,verifiedSubmissionUrl:null,employerEvidence:null})}>Use employer link</button>
             </li>)}</ul>
           </section>}
           {selection.employerEvidence && <details>
             <summary>Employer evidence</summary>
+            {selection.employerEvidence.candidateApplication!==selection.employerEvidence.application &&
+              <a href={selection.employerEvidence.application} target="_blank" rel="noreferrer">Verified employer posting</a>}
             {selection.employerEvidence.requisition && <p>Requisition {selection.employerEvidence.requisition}</p>}
             {selection.employerEvidence.officialDescription && <p>{selection.employerEvidence.officialDescription}</p>}
             {Object.keys(selection.employerEvidence.suggestedRequirements || {}).length > 0 &&
@@ -286,6 +295,20 @@ export default function JobIntelligencePage() {
           </details>}
           <p>Verified employer links are rechecked by the scheduled worker while the listing is active.</p>
         </div>}
+        <button type="button" disabled={busy} className="cs-admin-btn-secondary"
+          onClick={() => void write("POST",{action:"interpret-requirements",jobId:selection.id})}>Extract requirements</button>
+        {selection.interpretation && <section aria-label="Requirement findings">
+          {selection.interpretation.findings.length ? <>
+            <ul>{selection.interpretation.findings.map(({field,value,quote},index) =>
+              <li key={index}>{field} · {value} <q>{quote}</q></li>)}</ul>
+            <button type="button" className="cs-admin-btn-secondary" onClick={() => {
+              try {
+                setSelection({...selection,requirements:JSON.stringify({...JSON.parse(selection.requirements),
+                  ...selection.interpretation.requirements},null,2)});
+              } catch { setError("Requirements must be valid JSON before adding suggestions."); }
+            }}>Add findings to review</button>
+          </> : <p>No requirements could be confirmed from the source text.</p>}
+        </section>}
         <label>Structured requirements <textarea rows={8} value={selection.requirements} onChange={e => setSelection({...selection,requirements:e.target.value})} /></label>
         <label>Verification evidence <textarea required minLength={8} value={selection.note} onChange={e => setSelection({...selection,note:e.target.value})} /></label>
         <button disabled={busy} className="cs-admin-btn" type="submit">Save review</button>

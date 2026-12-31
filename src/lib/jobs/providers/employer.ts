@@ -46,6 +46,7 @@ export function employer(source:Source, name:string) {
         });
         if (job) jobs.push({
           ...job, originalPostedAt: row.publishedAt || row.first_published || null,
+          postalCode: row.address?.postalAddress?.postalCode,
           requisitionId: row.requisition_id == null ? undefined : String(row.requisition_id),
           applyUrl: row.applyUrl || row.apply_url || link,
           originalLanguage: typeof row.language === "string" ? row.language : row.language?.code,

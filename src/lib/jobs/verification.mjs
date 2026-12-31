@@ -1,3 +1,4 @@
+import { documentedRequirements, groupRequirementFindings } from "./requirement-evidence.mjs";
 import { vacancyLanguage } from "./job-language.mjs";
 import { factualTokens } from "./translation-evidence.mjs";
 import { normalized } from "./intelligence.mjs";
@@ -40,23 +41,27 @@ const mandatoryWorkAuthorization =
 export function extractRequirements(job) {
   const description = String(job.description || "");
   const lower = description.toLowerCase();
+  const documented = groupRequirementFindings(documentedRequirements(description));
   // Only an explicitly mandatory range qualifies as a minimum. Keep the source text separately.
-  const experience = lower.match(/\b(?:minimum(?: of)?|at least|required:)\s*(\d{1,2})\s*(?:[–-]\s*(\d{1,2})\s*)?(?:\+\s*)?years?\b/) ||
-    lower.match(/\b(\d{1,2})\s*[–-]\s*(\d{1,2})\s*years?\s+(?:of\s+)?(?:relevant\s+)?experience\s+(?:is\s+)?required\b/);
+  const explicitDescription = lower.split(/(?<=[;.!?])\s+/).filter(clause =>
+    !/\b(?:preferred|optional|desirable|nice to have|not required|either|or equivalent)\b/.test(clause)).join(" ");
+  const experience = explicitDescription.match(/\b(?:minimum(?: of)?|at least|required:)\s*(\d{1,2})\s*(?:[–-]\s*(\d{1,2})\s*)?(?:\+\s*)?years?\b/) ||
+    explicitDescription.match(/\b(\d{1,2})\s*[–-]\s*(\d{1,2})\s*years?\s+(?:of\s+)?(?:relevant\s+)?experience\s+(?:is\s+)?required\b/);
   const workplace = job.workplace || (/\bhybrid\b/i.test(job.location) ? "hybrid" : job.remote
     ? "remote" : /\b(?:on[- ]site|in[- ]office)\b/i.test(job.location) ? "on-site" : undefined);
   const geo = normalized(job.location);
-  const restriction = geo.match(/(?:^|\b)(united states|us|usa|india|united kingdom|uk)\s+only\b/);
+  const restriction = geo.match(/(?:^|\b)(united states|us|usa|india|united kingdom|uk|europe|european union|eu)\s+only\b/);
   const languages = [...lower.matchAll(mandatoryLanguage)].map(match => match[1] || match[2]);
   const workAuthorization = [...lower.matchAll(mandatoryWorkAuthorization)].map(match => normalized(match[1]));
   const ca = /(?:\b(?:ca|chartered accountant)\s+(?:qualification\s+)?(?:is\s+)?(?:required|mandatory)\b|\b(?:mandatory|required)\s+(?:ca|chartered accountant)\b)/i.test(description);
   return {
+    ...documented,
     ...job.structuredRequirements,
     ...(languages.length ? {languages:[...new Set([...(job.structuredRequirements?.languages || []),...languages])]} : {}),
     ...(workAuthorization.length ? {workAuthorization:[...new Set([...(job.structuredRequirements?.workAuthorization || []),...workAuthorization])]} : {}),
     ...(/\b(?:must|requires?|required|mandatory|eligibility|qualifications?|licen[cs]es?|prerequisites?)\b/.test(lower) &&
       !job.structuredRequirements ? {requiresReview:true} : {}),
-    ...(experience && !job.structuredRequirements?.minimumMonths ? { minimumMonths: Number(experience[1])*12,
+    ...(experience && job.structuredRequirements?.minimumMonths==null && documented.minimumMonths==null ? { minimumMonths: Number(experience[1])*12,
       ...(experience[2] ? { maximumMonths: Number(experience[2])*12 } : {}) } : {}),
     ...(ca ? { certifications:[...new Set([...(job.structuredRequirements?.certifications||[]),"CA"])] } : {}),
     ...(workplace ? {workplace} : {}),

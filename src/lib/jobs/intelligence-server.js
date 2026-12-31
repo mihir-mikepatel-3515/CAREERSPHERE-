@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { defaults, preferencesSchema, assessVacancy, rankVacancies, matchesStrictFilters, normalized } from "./intelligence.mjs";
 import { embeddingVersion, queryEmbedding } from "./job-embeddings";
+import { recommendationExpiry, recommendationKey } from "./recommendation-cache.mjs";
 import { haversineKm, findLocationMatch } from "./gujarat-locations.mjs";
 
 export async function getMatchingSettings() {
@@ -18,14 +19,24 @@ export async function selectedCareerProfile(db) {
   return data ? {...data,preferences:preferencesSchema.parse(data.preferences)} : null;
 }
 
+export async function resolveProfileLocation(db, location) {
+  if (/^[1-9][0-9]{5}$/.test(location || "")) {
+    const {data,error} = await db.from("job_india_postal_codes").select("lat,lon").eq("postal_code",location).maybeSingle();
+    if (error) throw error;
+    return data?.lat!=null && data.lon!=null ? data : null;
+  }
+  const point = findLocationMatch(normalized(location));
+  return point?.city ? point : null;
+}
+
 export function scoreVacancy(job, profile, settings, now = new Date()) {
   const prefs = profile.preferences;
-  if (prefs.distance && !job.remote) {
-    const target = findLocationMatch(prefs.locations[0]);
-    const distance = target && job.workplace_lat != null && job.workplace_lon != null
-      ? haversineKm(target.lat, target.lon, job.workplace_lat, job.workplace_lon) : null;
-    job.km = distance;
+  if (prefs.distance && !job.remote && job.profile_km == null) {
+    const target = findLocationMatch(normalized(prefs.locations[0]));
+    job.profile_km = target?.city && job.workplace_lat!=null && job.workplace_lon!=null
+      ? haversineKm(target.lat,target.lon,job.workplace_lat,job.workplace_lon,true) : null;
   }
+  if (job.km == null) job.km = job.profile_km ?? null;
   return assessVacancy(job,profile.data || {},prefs,settings,now);
 }
 
@@ -41,7 +52,34 @@ export async function recommendJobs({ db, filters, cities, signal, cursor, offse
   const { settings } = config;
   const result = { jobs:[], total:0, nextCursor:null, profileId:profile?.id || null, refreshSeconds:settings.refreshSeconds };
   if (!profile || !settings.enabled) return { ...result, disabled:!settings.enabled, reason:"profile-or-settings" };
-  const {matching, timings:searchTimings} = await collectMatchingVacancies(createSupabaseAdminClient(),profile,settings,filters,cities,signal);
+  const admin = createSupabaseAdminClient();
+  if (filters.postalRadius) {
+    const {data:postal,error} = await admin.from("job_india_postal_codes").select("lat,lon").eq("postal_code",filters.postalCode).maybeSingle();
+    if (error) throw error;
+    if (postal?.lat==null || postal.lon==null) return {postalUnavailable:true};
+    filters = {...filters,userLat:postal.lat,userLon:postal.lon,radiusKm:filters.postalRadius,country:filters.country || "India"};
+    delete filters.postalCode;
+  }
+  const fetchAt = new Date();
+  const searchKey = recommendationKey(profile,config,filters,embeddingVersion);
+  // Deadline filters have moving lower/upper bounds even when no database row changes.
+  const useCache = !filters.days && !filters.deadlineDays;
+  let cached;
+  if (useCache) {
+    const lookup = await timed("cache",admin.rpc("read_job_recommendation_cache",{p_profile:profile.id,p_key:searchKey}));
+    if (!lookup.error) cached = lookup.data;
+  }
+  const {matching, timings:searchTimings} = cached?.result ?
+    {matching:cached.result,timings:{cacheHit:0}} :
+    await collectMatchingVacancies(admin,profile,settings,filters,cities,signal);
+  if (cached?.revision && !cached.result && matching.length<=100 && !signal?.aborted) {
+    const expires = recommendationExpiry(matching,settings.maximumAge,fetchAt);
+    if (expires>Date.now()) {
+      await timed("cacheWrite",admin.rpc("write_job_recommendation_cache",{
+        p_profile:profile.id,p_key:searchKey,p_revision:cached.revision,p_expiry:new Date(expires).toISOString(),p_result:matching,
+      }));
+    }
+  }
   const query = {...filters};
   delete query.cursor;
   delete query.page;
@@ -62,9 +100,21 @@ export async function recommendJobs({ db, filters, cities, signal, cursor, offse
 
 export async function collectMatchingVacancies(admin, profile, settings, filters = {}, cities = {}, signal) {
   if (!settings.enabled) return {matching:[],timings:{}};
-  const verifiedFilters = { ...filters, maximumAge:settings.maximumAge };
+  const verifiedFilters = { ...filters, maximumAge:settings.maximumAge, crossVerification:settings.crossVerification };
+  if (filters.postalRadius) {
+    for (const city of Object.values(cities)) {
+      city.distance = haversineKm(filters.userLat,filters.userLon,city.lat,city.lon,true);
+    }
+  }
   if (verifiedFilters.city) verifiedFilters.city = normalized(verifiedFilters.city);
   if (verifiedFilters.location) verifiedFilters.location = normalized(verifiedFilters.location);
+  if (profile.preferences.distance) {
+    const point = await resolveProfileLocation(admin,profile.preferences.locations[0]);
+    if (point) {
+      verifiedFilters.profileLat = point.lat;
+      verifiedFilters.profileLon = point.lon;
+    }
+  }
   const now = new Date();
   const matching = [];
   const embeddingStart = performance.now();

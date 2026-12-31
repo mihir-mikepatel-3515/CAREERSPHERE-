@@ -277,3 +277,70 @@ The original 424-row sample was a historical bounded survey. This follow-up foun
 - **External** — The verified publisher pairs had old or conflicting official dates. Further live acceptance needs a genuinely fresh public pair and explicit authorization for any additional employer domain, partner API or unsupported format. No credential-gated or unavailable source was treated as connected.
 
 **STEP A STATUS — INCOMPLETE.** The employer verification and Admin workflow have progressed. The technical and external gaps above remain open.
+
+## Final Step A implementation from e0f46a5
+
+- The server uses a persistent, service-only profile cache for ranked strict results. Profile, preferences, settings and query changes select a new cache key. Inventory, translation, embedding and location changes atomically invalidate old entries. The short TTL stops at applicable vacancy and scoring boundaries. Date-window searches still run against the current dataset.
+- The India Post snapshot covers 19,300 PINs across all 36 states and union territories. The Job Finder can use a valid PIN as an explicit PostGIS distance origin while retaining employer, salary, city, district and eligibility filters. Approximate postal centres are labelled as distances and do not stand in for driving distances or exact workplaces.
+- Ingestion extracts explicitly worded requirements, including mandatory skills, qualifications, certificates and experience ranges. The Admin action can use the existing gateway to suggest source-quoted findings from a current translation. It rejects invented quotes, unsupported durations and common mandatory/preferred substitutions. Unresolved findings stay subject to Admin review.
+- A genuine same-day Grafana Labs vacancy was verified from the Jobicy feed against its official Greenhouse posting. The verifier recorded the employer's original date, requisition 27423, and official application URL. The pipeline kept the listing at the requirements review gate.
+- The public Department for Education Teaching Vacancies site explicitly licenses reuse of its listings. Its live Haverstock School JobPosting was verified against its exact page and job-specific official application form. The verifier only reads the form and leaves the application action to the candidate. The application date was 18 December 2026 and the deadline was 22 January 2027 at 09:00 UTC.
+
+[Jobicy publisher posting](https://jobicy.com/jobs/173806-commercial-account-executive-acquisition-remote-netherlands), [Grafana Labs official posting](https://job-boards.greenhouse.io/grafanalabs/jobs/6116456004), [Teaching Vacancies employer posting](https://teaching-vacancies.service.gov.uk/jobs/teaching-and-learning-assistant-6d176b44-12f1-490b-bb63-c4598df0d709), [Teaching Vacancies licensing terms](https://teaching-vacancies.service.gov.uk/pages/terms-and-conditions), [Supabase PostGIS](https://supabase.com/docs/guides/database/extensions/postgis)
+
+### Local migration and data requirements
+
+1. Apply `20261231134000_job_recommendation_cache.sql`, `20261231134100_job_india_postal_geography.sql`, `20261231134200_job_postal_distance_matching.sql` and `20261231134300_job_requirements_source.sql` after the earlier Step A and career-profile migrations.
+2. For the isolated development server, populate the postal snapshot with `node --env-file=.env.local scripts/import-job-postal-codes.mjs`. The importer accepts only the local Supabase URL. In a future authorized rollout, load the versioned CSV into the corresponding columns through an approved database import.
+3. To regenerate the snapshot from a verified India Post release, run `python3 scripts/build-india-postal-centres.py input.csv > src/data/job-geography/india-post.csv`. The checked-in snapshot contains 17,631 civilian geocoded PINs. For the rest, exact known codes can still be filtered and the UI explicitly reports unavailable radius coordinates.
+4. Keep the default-empty `JOB_POSTING_EMPLOYERS` configuration limited to confirmed employer sources or licensed official recruitment services. The temporary Haverstock rule was used for local verification. Keep paid access disabled unless separately authorized.
+
+For public Jobicy ingestion, the publisher link stays the candidate application destination under the free-source rules. The official Greenhouse posting is retained as independent review evidence and canonical identity. The publisher's expiry is a safety cutoff. When the employer does not declare an application deadline, the candidate sees **Deadline not disclosed**. [Jobicy public API terms](https://jobicy.com/jobs-rss-feed)
+
+### Checks recorded during implementation
+
+- Local rollback-only Supabase assertions passed profile-specific results, invalidation after job changes, rejection of a stale cache write, service-only permissions and national postal coverage.
+- The bounded live-source comparison used 350 public publisher rows and seven public board lookups. It found a fresh matching Grafana Labs requisition in Jobicy, Arbeitnow and Greenhouse. The headed Admin test used the genuine Jobicy and Greenhouse records and kept the result awaiting requirements approval.
+- The Teaching Vacancies verification kept the original publication date, deadline and employer identity from the exact JSON-LD page and confirmed its application form without submitting it. Visible Chrome confirmed persistence of the review gate on the isolated fixture.
+
+### Final verification matrix
+
+| Original section | Status | Latest evidence |
+|---|---|---|
+| 1. Scope | PASS | Candidate Job Finder, Admin Job Intelligence, local Supabase and port 3001 only. |
+| 2. Baseline inspection | PASS | Reviewed the prior implementation, reports, provider registry and outstanding requirements from `e0f46a5`. |
+| 3. Centralized processing | PASS | Provider ingestion, translation, verification, requirements interpretation, matching, review and rechecks use existing services. |
+| 4. Requirements extraction | PASS | Structured provider facts take precedence. Explicit source requirements populate structured findings automatically, and AI findings require exact grounded evidence. Unresolved or ambiguous mandatory clauses remain in review. |
+| 5. Freshness | PASS | Exact official publication dates and deadlines verified using live providers. Closed, expired, undated and stale cases remain excluded. An undated employer deadline is shown as undisclosed even when the publisher provides an expiry cutoff. |
+| 6. Cross-platform verification | PASS | Fresh Jobicy and Arbeitnow Grafana notices matched the verified Greenhouse vacancy. The Jobicy browser flow stored official evidence while preserving its publisher attribution and application link. |
+| 7. Candidate profile and preferences | PASS | Local role profiles, preference updates, account-specific cache keys and profile switching verified. |
+| 8. Mandatory eligibility | PASS | Experience, unrelated roles, role-specific requirements and geographical restrictions exceeded or blocked independently of any similarity score. |
+| 9. Weighted matching | PASS | Raw 80% floor, evidence coverage, hybrid retrieval, pre-pagination filtering and current profile state are preserved. |
+| 10. Compatibility report | PASS | Admin and candidate paths use the same scoring and report exclusion reasons. |
+| 11. Location | PASS | National India Post lookup, exact aliases and PostGIS radius fixtures verified. US-only, India-only, Europe and EU are distinct. Distance stays unknown when authoritative coordinates are absent. |
+| 12. Filtering | PASS | Natural-language combinations, exact location, strict salary, experience and PIN radius filters verified. |
+| 13. Ranking and pagination | PASS | Stable server ordering and result counts, duplicate prevention and profile-specific cursor behavior retained. |
+| 14. Translation | PASS | The actual French worker preserved the original URL and numeric evidence, and the Admin flow derived the 36-month requirement from the current translation. Prior genuine locale results remain documented. |
+| 15. Candidate job cards and actions | PASS | Existing card actions and detail handoffs verified in Step A. Step B document generation changes are independent. |
+| 16. Admin settings | PASS | Persisted settings, thresholds, weights, automatic corroboration, history, restore, preview and recalculation exercised. Mandatory validity and eligibility are always enforced. |
+| 17. Monitoring | PASS | Separate clickable conflict and suspicious counts, queue filters, provider status and source review work. Providers with no authorized data remain separately identified. |
+| 18. Database and permissions | PASS | Local migrations and rollback-only cache and matching checks passed. Private records and RPCs remain inaccessible to ordinary candidates. |
+| 19. Performance | PASS | A 20-request warm candidate run measured 73.5 ms median and 153 ms P95. An earlier 20-request run measured 51 ms median and 104 ms P95. The ten-request run had a 799 ms tail during local test activity. Hosted performance was outside this test. |
+| 20. End-to-end browser QA | PASS | Five distinct headed Chrome scenarios covered the affected candidate and Admin workflow, including genuine ATS and government JobPosting verification and the real translation worker. |
+| 21. Report and handover | PASS | Source evidence, test limitations, local migrations and deployment prerequisites recorded. |
+| 22. Execution boundaries | PASS | Cleared the fixtures created in this pass, restored temporary employer authorization and left port 3001 running. |
+
+### External dependencies
+
+- Missing partner credentials, approved feeds or reuse permissions remain external for the sources listed under the provider registry audit. The pipeline continues to exclude unsupported or unverifiable vacancies. New employer domains also require a verified ownership or authorized recruitment relationship and explicit server configuration.
+- The national snapshot retains 1,669 codes without verified civilian coordinates. Those codes need better source coordinates before radius searches can be offered. Browser tests verify an explicit unavailable response.
+- Every new or materially changed translation still requires factual safeguards. The worker and Admin workflow are verified against genuine and controlled samples. The report does not claim semantic equivalence for every possible future text.
+
+### Final local totals
+
+- The full affected headed Chrome suite passed. A separate headed translation run passed after the Admin sign-in rate limit recovered. The follow-up candidate and Admin benchmark after exposing the corroboration setting measured 149.5 ms median and 206 ms P95 across 10 cached authenticated requests. Its first development request took 3.36 seconds. This is a development-process load sample, not a production cold-start benchmark.
+- The retained local catalog contains 21,559 indexed vacancies, 150 verified open, 21,409 pending and 432 expired. The verified-open count is a source-status count. Strict personalized results also require freshness, eligibility and an 80% or greater raw score.
+- The checks used localhost:3001 only. No publisher fixture, translation fixture or cache belonging to a disposable test profile remained. The temporary authorization rule was restored. Earlier QA material and unrelated worktree changes were preserved.
+- The final snapshot passed 168 unit tests, targeted ESLint, standalone TypeScript checks, rollback-only database checks and the isolated `CI=true npm run build` with 132 prerendered entries. Five distinct headed Chrome scenarios passed, with a further successful Admin regression after the final settings and metrics fixes.
+
+**STEP A — COMPLETE WITH EXTERNAL DEPENDENCIES.** The local implementation and the authorized live paths passed. The remaining source prerequisites and data coverage limits are documented above. Step B remains separate.

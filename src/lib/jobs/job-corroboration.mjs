@@ -11,6 +11,8 @@ export const mirrorProviders = [
   "adzuna","jooble","freelancer","upwork","naukri","ncs","anubandham","rss",
 ];
 
+const preservePublisherApplication = new Set(["jobicy","remoteok","remotive"]);
+
 export function officialPostingFromLink(link) {
   const url = recruitmentUrl(link);
   if (!url) return null;
@@ -46,7 +48,7 @@ function checkEvidence(job,evidence,now) {
   if (!evidence.company || !evidence.title || normalized(evidence.company) !== normalized(job.company) ||
       roleTitle(evidence.title) !== roleTitle(job.title)) return {outcome:"conflicting"};
   const city = evidence.city;
-  if ((city && !unspecifiedPlace.has(normalized(job.city)) && normalized(city) !== normalized(job.city)) ||
+  if ((city && !unspecifiedPlace.has(normalized(job.city)) && roleTitle(city) !== roleTitle(job.city)) ||
       (country(evidence.country) && country(job.country) && country(evidence.country) !== country(job.country)) ||
       (job.source_content?.requisition && evidence.requisition &&
         normalized(job.source_content.requisition)!==normalized(evidence.requisition))) return {outcome:"conflicting"};
@@ -59,7 +61,7 @@ function checkEvidence(job,evidence,now) {
   if (job.expires_at && Date.parse(job.expires_at)<=now.getTime()) return {outcome:"publisher-expired"};
   const {description,...facts} = evidence;
   const plainDescription = stripMarkup(typeof description === "string" ? description : "");
-  return {outcome:"corroborated",...facts,officialDescription:plainDescription.slice(0,6000),
+  return {...facts,outcome:"corroborated",officialDescription:plainDescription.slice(0,6000),
     requirementsVersion:plainDescription ? createHash("sha256").update(plainDescription).digest("hex") : null,
     suggestedRequirements:plainDescription ? extractRequirements({description:plainDescription,location:evidence.city || ""}) : {}};
 
@@ -102,7 +104,7 @@ async function fetchCorroboration(job,official,policy) {
 
 export async function corroborateVacancy(db,{jobId,link,actor}) {
   const {data:job,error} = await db.from("jobs")
-    .select("id,source,title,company,city,country,status,verification_status,closed_at,original_posted_at,expires_at,requirements,apply_url,source_content,updated_at")
+    .select("id,source,title,company,city,country,source_url,status,verification_status,closed_at,original_posted_at,expires_at,requirements,apply_url,source_content,updated_at")
     .eq("id",jobId).maybeSingle();
   if (error) throw error;
   if (!job || !mirrorProviders.includes(job.source) || job.status !== "active" || job.closed_at ||
@@ -154,13 +156,15 @@ export async function corroborateVacancy(db,{jobId,link,actor}) {
   const cutoff = evidence.deadline && job.expires_at ?
     (Date.parse(evidence.deadline)<Date.parse(job.expires_at) ? evidence.deadline : job.expires_at) :
     evidence.deadline || job.expires_at;
+  const candidateApplication = preservePublisherApplication.has(job.source) ? recruitmentUrl(job.source_url)?.href : evidence.application;
+  if (!candidateApplication) return {outcome:"conflicting"};
   const saved = await db.rpc("review_job_intelligence",{
     p_id:job.id,p_actor:actor,p_revision:job.updated_at,
     p_patch:{
       verification_status:approved ? "admin-reviewed" : "cross-verified",original_posted_at:evidence.publication,
-      expires_at:cutoff,apply_url:evidence.application,canonical_url:evidence.canonical,
+      expires_at:cutoff,apply_url:candidateApplication,canonical_url:evidence.canonical,
       requirements:approved ? job.requirements : {...job.requirements,requiresReview:true},
-      evidence:{provider:official.source,posting:official.external_id,url:evidence.application,officialLink:official.source_url,
+      evidence:{provider:official.source,posting:official.external_id,url:candidateApplication,employerApplication:evidence.application,officialLink:official.source_url,
         publishedAt:evidence.publication,deadline:evidence.deadline,requisition:evidence.requisition || null,
         requirementsVersion:evidence.requirementsVersion},
     },
@@ -169,7 +173,7 @@ export async function corroborateVacancy(db,{jobId,link,actor}) {
       "The official employer source corroborated the posting. Mandatory requirements still require review.",
   });
   if (saved.error) throw saved.error;
-  return saved.data ? {...evidence,outcome:approved ? "rechecked" : evidence.outcome} : {outcome:"stale"};
+  return saved.data ? {...evidence,candidateApplication,outcome:approved ? "rechecked" : evidence.outcome} : {outcome:"stale"};
 }
 
 export async function discoverEmployerPostings(db,jobId,requisition) {

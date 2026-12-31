@@ -288,3 +288,9 @@ See [docs/FINAL_WEBSITE_AUDIT.md](docs/FINAL_WEBSITE_AUDIT.md) for the complete 
 ## Step A employer verification follow-up
 
 The Job Intelligence review now supports exact publisher URL lookup, catalog and requisition suggestions, Lever and Ashby corroboration, and explicitly authorized employer JobPosting pages. The local migration `20261231133000_employer_format_rechecks.sql` extends scheduled rechecks. Three genuine publisher-to-employer comparisons were recorded. Each remained outside the recommended feed because its official date was too old or conflicted with the publisher. See `docs/STEP_A_INTELLIGENT_JOB_FINDER.md` for test evidence, rollout configuration and the remaining Step A requirements.
+
+## Step A final integration verification
+
+The local Step A changes add evidence-checked requirements interpretation, the India Post dataset and PostGIS matching, a private persistent recommendation cache, and live cross-source and structured employer verification. The national snapshot includes 19,300 PIN records across 36 states and union territories. Only 17,631 records have civilian distance coordinates after validation. Jobicy attribution and candidate application URLs are preserved. The verified employer URL remains separate in review evidence. See the latest Step A report section for the live Grafana and Haverstock verification results, migration order and testing details.
+
+Step A passed the five affected headed Chrome scenarios, 168 unit tests, ESLint, TypeScript and the isolated production build. The final authenticated candidate check measured 206 ms warm P95. Status is **complete with external dependencies** for unavailable provider authorizations and missing postal coordinates. For a later approved fast-forward from the original checkout, the exact command is `git merge --ff-only codex/testing`. No merge was performed here.

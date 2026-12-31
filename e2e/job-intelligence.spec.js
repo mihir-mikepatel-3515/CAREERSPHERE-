@@ -80,6 +80,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
     expect(first.matching.jobs[0].company).toBe("Step A High");
     expect(first.matching.jobs[0].matchScore).toBe(100);
     expect(first.timing).toMatch(/matching;dur=\d+/);
+    expect((await measure(matchingUrl)).timing).toContain("cacheHit;dur=0");
     const warm = [];
     for (let i = 0; i < 10; i++) {
       const sample = await measure(matchingUrl);
@@ -102,6 +103,23 @@ test("verified job recommendations, profile preferences and Admin settings use l
     expect((await measure(matchingUrl+"&skills=Python")).matching.total).toBe(0);
     const nearby = await measure("/api/job-board?mode=verified&region=near-me&radiusKm=10&userLat=21.1702&userLon=72.8311&employer=Step%20A");
     expect(nearby.matching.jobs.map(job => job.company)).toEqual(["Step A High"]);
+
+    const postalJob = rows[0];
+    requireData(await db.from("jobs").update({requirements:{...req,postalCode:"395003"},workplace_lat:null,workplace_lon:null})
+      .eq("id",fixtureIds[0]));
+    const postalSearch = "/api/job-board?mode=verified&postalCode=395003&postalRadius=10&employer=Step%20A%20High";
+    const fromPostal = await measure(postalSearch);
+    expect(fromPostal.matching.total).toBe(1);
+    expect(fromPostal.matching.jobs[0].distanceKm).toBe(0);
+    expect((await measure(postalSearch)).timing).toContain("cacheHit;dur=0");
+    expect((await measure("/api/job-board?mode=verified&postalCode=110001&postalRadius=25&employer=Step%20A%20High")).matching.total).toBe(0);
+    const unknownPostal = await context.request.get("/api/job-board?mode=verified&postalCode=999999&postalRadius=25");
+    expect(unknownPostal.status()).toBe(400);
+    requireData(await db.from("jobs").update({requirements:postalJob.requirements,workplace_lat:postalJob.workplace_lat,workplace_lon:postalJob.workplace_lon})
+      .eq("id",fixtureIds[0]));
+    const invalidated = await measure(postalSearch);
+    expect(invalidated.timing).not.toContain("cacheHit;dur=0");
+    expect(invalidated.matching.jobs[0].distanceKm).toBeGreaterThan(0);
 
     const lexicalQuery = "React software engineer";
     const searchUrl = matchingUrl + "&q=" + encodeURIComponent(lexicalQuery);
@@ -216,6 +234,10 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await adminPage.getByRole("button",{name:"Necessary only",exact:true}).click({timeout:2500}).catch(()=>{});
     const minimum = adminPage.getByLabel("Minimum compatibility");
     await expect(minimum).toBeVisible({timeout:45000});
+    await adminPage.getByRole("button",{name:/^\d+ conflicting$/}).click();
+    await expect(adminPage.getByLabel("Review status")).toHaveValue("conflicting");
+    await adminPage.getByRole("button",{name:/^\d+ suspicious$/}).click();
+    await expect(adminPage.getByLabel("Review status")).toHaveValue("suspicious");
     await adminPage.getByRole("button",{name:/^\d+ expired$/}).click();
     await expect(adminPage.getByLabel("Review status")).toHaveValue("expired");
     await adminPage.getByRole("button",{name:"Next review page"}).click();
@@ -235,13 +257,16 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await expect(adminPage.getByText(/completed · \d+ eligible vacancies/)).toBeVisible({timeout:30000});
     expect((await admin.request.post("/api/admin/job-intelligence",{data:{action:"recalculate",profileId:nextProfile.id}})).status()).toBe(404);
     settingsSnapshot = requireData(await db.from("job_matching_settings").select("*").maybeSingle());
+    const automaticVerification = adminPage.getByLabel("Automatic cross-source verification");
     const nextScore = "90";
+    await automaticVerification.uncheck();
     await minimum.fill(nextScore);
     await adminPage.getByRole("button",{name:"Save changes",exact:true}).click();
     await expect(adminPage.getByText(/Matching settings saved/)).toBeVisible();
     createdRevisions.push(requireData(await db.from("job_matching_settings").select("revision").single()).revision);
     await adminPage.reload();
     await expect(minimum).toHaveValue(nextScore,{timeout:30000});
+    await expect(automaticVerification).not.toBeChecked();
     const activeReturn = await context.request.patch(`/api/profiles/${profileId}`,{data:{action:"activate"}});
     expect(activeReturn.ok()).toBe(true);
     const changedProfile = (await context.request.get("/api/jobs/preferences"));
@@ -258,14 +283,16 @@ test("verified job recommendations, profile preferences and Admin settings use l
     const currentConfig = (await (await admin.request.get("/api/admin/job-intelligence")).json());
     const badWeights = {...currentConfig.settings,weights:{...currentConfig.settings.weights,skills:0}};
     expect((await admin.request.put("/api/admin/job-intelligence",{data:{settings:badWeights,revision:currentConfig.revision}})).status()).toBe(400);
-    const changed = await admin.request.put("/api/admin/job-intelligence",{data:{settings:{...currentConfig.settings,minimumScore:95},revision:currentConfig.revision}});
+    const changed = await admin.request.put("/api/admin/job-intelligence",{data:{settings:{...currentConfig.settings,minimumScore:95,crossVerification:true},revision:currentConfig.revision}});
     expect(changed.status()).toBe(200);
     createdRevisions.push((await changed.json()).revision);
     await adminPage.reload();
     await expect(minimum).toHaveValue("95",{timeout:30000});
+    await expect(automaticVerification).toBeChecked();
     await adminPage.getByText("Configuration history").click();
     await adminPage.getByRole("button",{name:`Restore revision ${createdRevisions[0]}`,exact:true}).click();
     await expect(minimum).toHaveValue("90",{timeout:30000});
+    await expect(automaticVerification).not.toBeChecked();
     createdRevisions.push(requireData(await db.from("job_matching_settings").select("revision").single()).revision);
     const roles = [
       ["Senior Full Stack Developer","Node.js",120],

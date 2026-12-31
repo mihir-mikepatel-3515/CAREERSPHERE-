@@ -113,6 +113,14 @@ async function search(request,params) {
   }
 
   const filters = parsed.data;
+  if (strict && /^[1-9][0-9]{5}$/.test(filters.location || "") && !filters.postalCode) {
+    filters.postalCode = filters.location;
+    delete filters.location;
+  }
+  if (strict && filters.postalRadius && (!/^[1-9][0-9]{5}$/.test(filters.postalCode || "") ||
+      (filters.country && !/^(india|in)$/i.test(filters.country)))) {
+    return Response.json({success:false,message:"Choose a six-digit Indian PIN to use the postal radius."},{status:400});
+  }
   if (strict && (filters.salaryMin > filters.salaryMax || filters.experienceMin > filters.experienceMax)) {
     return Response.json({success:false,message:"A minimum filter value exceeds its maximum."},{status:400});
   }
@@ -139,26 +147,28 @@ async function search(request,params) {
       return Response.json({success:true,jobs:data.map(mapJob).filter(isValidActiveJob)});
     }
     const nearby = filters.region === "near-me";
-    if (nearby && !(Number.isFinite(filters.userLat) && Number.isFinite(filters.userLon))) {
+    if (nearby && !(strict && filters.postalRadius) && !(Number.isFinite(filters.userLat) && Number.isFinite(filters.userLon))) {
       return Response.json({success:false,message:"Choose Use My Location to search nearby."},{status:400});
     }
     if (nearby) delete filters.location;
     if (filters.region === "remote") filters.workMode="remote";
     const cities = Object.fromEntries(ALL_KNOWN_LOCATIONS.map(place => [
       place.city.toLowerCase(), {
-        state:place.state, district:place.district,
+        state:place.state, district:place.district, lat:place.lat, lon:place.lon,
         distance:nearby ? haversineKm(filters.userLat, filters.userLon, place.lat, place.lon, true) : null,
       }
     ]));
     if (strict) {
       const result = await recommendJobs({ db:supabase,
         filters:{...filters, sort:requestedSort ? filters.sort : undefined}, cities, signal:request.signal, cursor:filters.cursor, offset });
+      if (result.postalUnavailable) return Response.json({success:false,message:"Coordinates are unavailable for that Indian PIN."},
+        {status:400,headers:{"Cache-Control":"private, no-store"}});
       if (result.outdated) return Response.json({ success:false, message:"Results changed. Refresh to restart this search." },
         { status:409, headers:{"Cache-Control":"private, no-store"} });
       const {timings,...recommendations} = result;
       const serializationStart = performance.now();
       const body = JSON.stringify({ success:true, mode:"verified", ...recommendations, jobs:result.jobs.map(({job,match}) => ({
-        ...mapJob(job), postedAt:job.original_posted_at,
+        ...mapJob(job), postedAt:job.original_posted_at, expiresAt:job.display_deadline ?? null,
         ...(job.recruitment ? {recruitment:{...job.recruitment,apply:job.apply_url || job.source_url}} : {}),
         ...(job.translation ? { title:job.translation.title, description:job.translation.description,
           translation:{ language:job.translation.language, originalTitle:job.translation.originalTitle, originalDescription:job.translation.originalDescription } } : {}), applyUrl:job.apply_url || job.source_url,

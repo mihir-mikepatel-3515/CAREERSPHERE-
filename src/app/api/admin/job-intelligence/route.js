@@ -97,8 +97,15 @@ export async function POST(request) {
       return Response.json(result,{headers:privateHeaders});
     }
     if (action.action === "preview") {
+      const limited = await enforceRateLimit(request,"job-compatibility-preview",{userId:administrator.id,limit:30,windowSeconds:60});
+      if (limited) return limited;
       const report = await previewMatching(db,action.profileId,action.jobId,action.settings);
-      return report ? Response.json({report},{headers:privateHeaders}) : jsonError("Authorized preview profile or vacancy unavailable.",404);
+      if (!report) return jsonError("Authorized preview profile or vacancy unavailable.",404);
+      const {error} = await db.from("operations_log").insert({
+        actor:administrator.id,action:"Job compatibility preview",target:`${action.jobId}:${action.profileId}`,
+      });
+      if (error) return jsonError("The compatibility preview could not be audited.",503);
+      return Response.json({report},{headers:privateHeaders});
     }
     if (action.action === "recalculate") {
       if (!await authorizedPreviewProfile(db,action.profileId)) return jsonError("Authorized preview profile unavailable.",404);

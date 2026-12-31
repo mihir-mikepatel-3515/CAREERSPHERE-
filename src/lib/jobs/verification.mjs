@@ -35,6 +35,9 @@ const mandatoryLanguage = new RegExp(
   String.raw`\bmust (?:speak|be fluent in)\s+(${languageNames})\b(?!\s+(?:preferred|is preferred|is not required))|\b(${languageNames})\s+(?:fluency|proficiency)\s+(?:is\s+)?(?:required|mandatory)\b`,
   "g",
 );
+const explicitFluency = new RegExp(
+  String.raw`\bmust be fluent in\s+(${languageNames})\b|\b(?:(${languageNames}) fluency|fluency in (${languageNames}))\s+(?:is\s+)?(?:required|mandatory)\b`, "g",
+);
 const mandatoryWorkAuthorization =
   /\bmust\s+(?:already\s+)?(?:be (?:legally )?authori[sz]ed to work|have (?:the )?right to work)\s+in\s+(?:the\s+)?(united states|us|usa|india|united kingdom|uk|canada|australia)\b/g;
 
@@ -52,12 +55,15 @@ export function extractRequirements(job) {
   const geo = normalized(job.location);
   const restriction = geo.match(/(?:^|\b)(united states|us|usa|india|united kingdom|uk|europe|european union|eu)\s+only\b/);
   const languages = [...lower.matchAll(mandatoryLanguage)].map(match => match[1] || match[2]);
+  const fluency = [...explicitDescription.matchAll(explicitFluency)]
+    .map(match=>({language:match[1] || match[2] || match[3],level:"Fluent"}));
   const workAuthorization = [...lower.matchAll(mandatoryWorkAuthorization)].map(match => normalized(match[1]));
   const ca = /(?:\b(?:ca|chartered accountant)\s+(?:qualification\s+)?(?:is\s+)?(?:required|mandatory)\b|\b(?:mandatory|required)\s+(?:ca|chartered accountant)\b)/i.test(description);
   return {
     ...documented,
     ...job.structuredRequirements,
     ...(languages.length ? {languages:[...new Set([...(job.structuredRequirements?.languages || []),...languages])]} : {}),
+    ...(fluency.length && !job.structuredRequirements?.languageProficiencies ? {languageProficiencies:fluency} : {}),
     ...(workAuthorization.length ? {workAuthorization:[...new Set([...(job.structuredRequirements?.workAuthorization || []),...workAuthorization])]} : {}),
     ...(/\b(?:must|requires?|required|mandatory|eligibility|qualifications?|licen[cs]es?|prerequisites?)\b/.test(lower) &&
       !job.structuredRequirements ? {requiresReview:true} : {}),

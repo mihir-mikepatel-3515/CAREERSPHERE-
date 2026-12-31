@@ -1,38 +1,20 @@
 import "server-only";
-import { collectMatchingVacancies,getMatchingSettings,resolveProfileLocation,scoreVacancy } from "./intelligence-server";
+import { collectMatchingVacancies,getMatchingSettings } from "./intelligence-server";
+import { compatibilitySnapshot,loadCompatibilityVacancy } from "./compatibility-server";
 import { preferencesSchema } from "./intelligence.mjs";
 
 export async function authorizedPreviewProfile(db,id) {
-  const {data,error} = await db.from("job_preview_profiles").select(
-    "profile_id,career_profiles!inner(id,profile_data,status,job_preferences(preferences))"
-  ).eq("profile_id",id).eq("career_profiles.status","available").maybeSingle();
+  const {data,error} = await db.rpc("job_authorized_compatibility_profile",{p_id:id});
   if (error) throw error;
-  if (!data) return null;
-  const profile = data.career_profiles;
-  return {id:profile.id,data:profile.profile_data,preferences:preferencesSchema.parse(profile.job_preferences?.preferences || {})};
+  return data ? {...data,preferences:preferencesSchema.parse(data.preferences)} : null;
 }
 
 export async function previewMatching(db,profileId,jobId,settings) {
-  const [profile,result] = await Promise.all([
-    authorizedPreviewProfile(db,profileId),
-    db.from("jobs").select("id,title,company,status,closed_at,source,verification_status,original_posted_at,last_verified_at,expires_at,requirements,skills,remote,city,state,country,category,salary_min,salary_max,currency,workplace_lat,workplace_lon")
-      .eq("id",jobId).maybeSingle(),
-  ]);
-  if (result.error) throw result.error;
-  if (!profile || !result.data) return null;
-  const job = result.data;
-  if (profile.preferences.distance && !job.remote) {
-    const origin = await resolveProfileLocation(db,profile.preferences.locations[0]);
-    if (origin) {
-      const {data:distance,error} = await db.rpc("job_workplace_distance",{
-        p_job:job.id,p_lat:origin.lat,p_lon:origin.lon,
-      });
-      if (error) throw error;
-      job.profile_km = distance;
-    }
-  }
-  const match = scoreVacancy(job,profile,settings);
-  return {title:job.title,company:job.company,match:{...match,visible:match.visible && settings.enabled}};
+  const [profile,job] = await Promise.all([authorizedPreviewProfile(db,profileId),loadCompatibilityVacancy(db,jobId)]);
+  const snapshot = await compatibilitySnapshot(db,profile,job,settings);
+  if (!snapshot) return null;
+  const {description: _description,...report} = snapshot;
+  return report;
 }
 
 export async function recalculateNextPreview(db, signal) {

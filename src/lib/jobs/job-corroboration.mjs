@@ -166,7 +166,7 @@ export async function corroborateVacancy(db,{jobId,link,actor}) {
       requirements:approved ? job.requirements : {...job.requirements,requiresReview:true},
       evidence:{provider:official.source,posting:official.external_id,url:candidateApplication,employerApplication:evidence.application,officialLink:official.source_url,
         publishedAt:evidence.publication,deadline:evidence.deadline,requisition:evidence.requisition || null,
-        requirementsVersion:evidence.requirementsVersion},
+        requirementsVersion:evidence.requirementsVersion,requirementsDescription:evidence.officialDescription},
     },
     p_note:requiresReview ? "The employer description changed. Review the current mandatory requirements before approval." :
       approved ? "Previously approved posting rechecked against the official employer source." :

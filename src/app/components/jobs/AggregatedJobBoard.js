@@ -1,5 +1,7 @@
 "use client";
 
+import JobCompatibilityDialog from "./JobCompatibilityDialog";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { portals } from "@/lib/jobs/gujarat.mjs";
 import { PORTAL_DIRECTORY } from "@/lib/jobs/source-directory.mjs";
@@ -165,7 +167,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [jobs, setJobs] = useState([]);
   const [matchResult, setMatchResult] = useState(null);
   const [refreshSeconds, setRefreshSeconds] = useState(60);
-  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(() => searchParams.get("preferences")==="1");
   const [compatibility, setCompatibility] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1503,21 +1505,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         aria-labelledby="job-preferences-title" onCancel={() => setPreferencesOpen(false)}>
         <JobPreferences onClose={() => setPreferencesOpen(false)} onSaved={() => { setPreferencesOpen(false); void fetchJobs(); }} />
       </dialog>}
-      {compatibility && <dialog ref={node => { if (node && !node.open) node.showModal(); }} className={styles.preferenceDialog}
-        aria-label="Job compatibility report" onCancel={() => setCompatibility(null)}>
-        <h2>{compatibility.title} compatibility</h2>
-        <p>{Math.floor(compatibility.matchDetails.score * 100) / 100}% · {compatibility.matchDetails.tier}</p>
-        <p>Evidence coverage: {compatibility.matchDetails.coverage}%</p>
-        <ul>{Object.entries(compatibility.matchDetails.scoreBreakdown).map(([criterion,score]) =>
-          <li key={criterion}>{criterion}: {score.toFixed(2)} points</li>)}</ul>
-        <p>Matching skills: {compatibility.matchDetails.matchingSkills.join(", ") || "None disclosed"}</p>
-        <p>Skills absent from profile: {compatibility.matchDetails.missingSkills.join(", ") || "None among listed skills"}</p>
-        <p>Relevant experience: {compatibility.matchDetails.months} months. Required minimum: {compatibility.matchDetails.minimumMonths ?? "not disclosed"}.</p>
-        <p>Qualifications: {compatibility.matchDetails.qualifications.join(", ") || "None disclosed"}</p>
-        <ul>{Object.entries(compatibility.matchDetails.checks).map(([criterion,passed]) =>
-          <li key={criterion}>{criterion}: {passed ? "No conflict found" : "Does not meet requirement"}</li>)}</ul>
-        <button type="button" className={styles.secondaryBtn} onClick={() => setCompatibility(null)}>Close compatibility report</button>
-      </dialog>}
+      {compatibility && <JobCompatibilityDialog key={compatibility.id} job={compatibility} onClose={() => setCompatibility(null)} />}
 
       {importOpen && (
         <div

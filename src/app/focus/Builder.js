@@ -395,7 +395,12 @@ function Editor({ kind, params }) {
   }, [draftDoc, reusable]);
   const [uploading, setUploading] = useState(false);
   const [panel,setPanel]=useState(params.get("review")==="ats"?"ATS Check":"");
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => {
+    if (!reusable) return 0;
+    const section = params.get("section");
+    return section==="languages" ? 6 : Math.max(0,["personalInfo","professionalSummary","workExperience",
+      "education","technicalSkills","projects","certifications"].indexOf(section));
+  });
   const [mode, setMode] = useState("loading");
   const [template, setTemplate] = useState("");
   const [status, setStatus] = useState("");
@@ -1135,7 +1140,7 @@ function Editor({ kind, params }) {
       {step === 5 && record("projects")}
       {step === 6 &&
         more.map((key) => (
-          <details data-section={key} key={key} className={s.box}>
+          <details data-section={key} key={key} className={s.box} open={reusable && params.get("section")===key || undefined}>
             <summary>
               {groups[key][0]} ({p[key].length})
             </summary>

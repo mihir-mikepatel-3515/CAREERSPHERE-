@@ -1,5 +1,6 @@
 "use client";
 
+import CompatibilityEvidence from "@/app/components/jobs/CompatibilityEvidence";
 import { useCallback, useEffect, useState } from "react";
 
 const endpoint = "/api/admin/job-intelligence";
@@ -200,11 +201,7 @@ export default function JobIntelligencePage() {
         onClick={() => void write("POST",{action:"recalculate",profileId})}>Recalculate eligible matches</button>
       {report && <section aria-label="Matching preview result">
         <h3>{report.title} · {report.company}</h3>
-        <p>{report.match.visible ? "Recommended" : "Excluded"} · {report.match.score.toFixed(2)}% compatibility · {report.match.coverage}% evidence</p>
-        <ul>{Object.entries(report.match.scoreBreakdown).map(([factor,value]) => <li key={factor}>{factor} · {value.toFixed(2)} points</li>)}</ul>
-        <ul>{Object.entries(report.match.checks).map(([check,passed]) => <li key={check}>{check} · {passed ? "Passed" : "Failed"}</li>)}</ul>
-        <p>Matching skills {report.match.matchingSkills.join(", ") || "Unavailable"}. Missing skills {report.match.missingSkills.join(", ") || "None"}.</p>
-        <p>Relevant experience {report.match.months} months. Required minimum {report.match.minimumMonths ?? "Undisclosed"}.</p>
+        <CompatibilityEvidence report={report} />
       </section>}
       {data.recalculations.length > 0 && <details open><summary>Recalculation progress</summary>
         <ul>{data.recalculations.map(run => <li key={run.id}>

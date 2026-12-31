@@ -19,6 +19,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
   const context = await browser.newContext({baseURL,viewport:{width:1440,height:900}});
   const admin = await browser.newContext({baseURL});
   let userId;
+  let otherUserId;
   let settingsSnapshot;
   const createdRevisions = [];
   const requireData = result => {
@@ -141,6 +142,8 @@ test("verified job recommendations, profile preferences and Admin settings use l
     const response = await context.request.get("/api/admin/job-intelligence");
     expect(response.status()).toBe(401);
     expect((await context.request.post("/api/admin/job-intelligence",{data:{action:"verify"}})).status()).toBe(401);
+    expect((await context.request.put("/api/user-data",{data:{key:"careersphere-profile-"+userId,value:{...profile,
+      personalInfo:{fullName:"Matching QA"},technicalSkills:[{skillName:"React"},{skillName:"TypeScript"}]}}})).ok()).toBe(true);
     const candidate = await context.newPage();
     await candidate.goto("/candidate/jobs?region=gujarat&location=Surat",{waitUntil:"domcontentloaded",timeout:90000});
     await candidate.getByRole("button",{name:"Necessary only",exact:true}).click({timeout:2500}).catch(()=>{});
@@ -167,8 +170,51 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await expect(application).toBeVisible();
     await application.getByRole("button",{name:"Close",exact:true}).click();
     await candidate.getByRole("button",{name:"Compatibility for React Developer",exact:true}).first().click();
-    await expect(candidate.getByRole("dialog",{name:"Job compatibility report"})).toBeVisible();
+    const compatibility = candidate.getByRole("dialog",{name:"Job compatibility report"});
+    await expect(compatibility.getByRole("heading",{name:"Category scores"})).toBeVisible();
+    await expect(compatibility.getByText("BTech · Documented as BTech",{exact:true})).toBeVisible();
+    await expect(compatibility.getByText("Skills · 100% · 30.00 of 30 points",{exact:true})).toBeVisible();
     await candidate.getByRole("button",{name:"Close compatibility report"}).click();
+    const compatibilityPath = "/api/jobs/compatibility";
+    expect((await context.request.post(compatibilityPath,{data:{jobId:fixtureIds[4]}})).status()).toBe(404);
+    requireData(await db.from("jobs").update({requirements:{...req,mandatorySkills:["React"],preferredSkills:["Vue","Go"]},
+      skills:["React"]}).eq("id",fixtureIds[0]));
+    expect((await admin.request.post(compatibilityPath,{data:{jobId:fixtureIds[0]}})).status()).toBe(401);
+    const otherUser = {email:`matching-other-${id}@example.com`,password:`Aa1!${id}`};
+    otherUserId = requireData(await db.auth.admin.createUser({...otherUser,email_confirm:true})).user.id;
+    const otherCookies = new Map();
+    const otherAuth = createServerClient(config.NEXT_PUBLIC_SUPABASE_URL,config.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{
+      cookies:{getAll:()=>[...otherCookies.values()],setAll:added=>added.forEach(cookie=>otherCookies.set(cookie.name,cookie))},
+    });
+    requireData(await otherAuth.auth.signInWithPassword(otherUser));
+    const otherContext = await browser.newContext({baseURL});
+    try {
+      await otherContext.addCookies([...otherCookies.values()].map(({name,value})=>({name,value,url:baseURL})));
+      const denied = await otherContext.request.post(compatibilityPath,{data:{jobId:fixtureIds[0]}});
+      expect(denied.status()).toBe(404);
+      expect(await denied.json()).not.toHaveProperty("report");
+    } finally { await otherContext.close(); }
+    const atThreshold = await context.request.post(compatibilityPath,{data:{jobId:fixtureIds[0]}});
+    expect(atThreshold.ok()).toBe(true);
+    const {report:threshold} = await atThreshold.json();
+    expect(threshold.match.score).toBe(80);
+    expect(threshold.evidence.transfers).toContainEqual({required:"Vue",documented:"React"});
+    await candidate.reload({waitUntil:"domcontentloaded"});
+    await candidate.getByRole("button",{name:"Compatibility for React Developer",exact:true}).first().click();
+    await expect(compatibility.getByRole("link",{name:"Technical skills"})).toHaveAttribute("href","/candidate/profile?section=technicalSkills");
+    await compatibility.getByRole("button",{name:"Explore transferable skills",exact:true}).click();
+    await expect(compatibility.getByRole("region",{name:"Transferability suggestions"})).toBeVisible({timeout:20000});
+    await compatibility.getByRole("link",{name:"Technical skills"}).click();
+    await expect(candidate).toHaveURL(/\/candidate\/profile\?section=technicalSkills/,{timeout:45000});
+    await expect(candidate.locator('[aria-current="step"]')).toContainText("Skills",{timeout:30000});
+    await candidate.getByLabel("Technical skills, separated by commas").fill("React, TypeScript, Vue");
+    await expect(candidate.getByText("Profile saved",{exact:true})).toBeVisible({timeout:20000});
+    await expect.poll(async ()=>{
+      const response = await context.request.post(compatibilityPath,{data:{jobId:fixtureIds[0]}});
+      return (await response.json()).report?.match.score;
+    },{timeout:12000}).toBe(90);
+    requireData(await db.from("jobs").update({requirements:req,skills:["React","TypeScript"]}).eq("id",fixtureIds[0]));
+    await candidate.goto("/candidate/jobs?region=gujarat&location=Surat",{waitUntil:"domcontentloaded",timeout:90000});
     await candidate.getByRole("button",{name:"Job Preferences",exact:true}).click();
     const dialog = candidate.getByRole("dialog",{name:"Job preferences",exact:true});
     await expect(dialog.getByLabel("Preferred locations")).toHaveValue("Surat",{timeout:30000});
@@ -244,14 +290,21 @@ test("verified job recommendations, profile preferences and Admin settings use l
     await expect(adminPage.getByRole("navigation",{name:"Vacancy review pages"})).toContainText("Page 2");
     await adminPage.getByText("Indexed vacancies by provider").click();
     await expect(adminPage.getByText(/^jobtech · \d+$/)).toBeVisible();
-    await adminPage.getByRole("button",{name:"Index semantic search batch"}).click();
-    await expect(adminPage.getByRole("status").filter({hasText:/indexed \d+ vacancies|no eligible work/i})).toBeVisible({timeout:30000});
+    if (config.STEP_B_FOCUSED!=="1") {
+      await adminPage.getByRole("button",{name:"Index semantic search batch"}).click();
+      await expect(adminPage.getByRole("status").filter({hasText:/indexed \d+ vacancies|no eligible work/i})).toBeVisible({timeout:30000});
+    }
     await adminPage.getByLabel("Authorized QA profile").selectOption(profileId);
     await adminPage.getByLabel("Review status").selectOption("employer");
     await adminPage.getByLabel("Preview vacancy").selectOption(fixtureIds[2],{timeout:30000});
     await adminPage.getByRole("button",{name:"Preview matching results"}).click();
     const preview = adminPage.getByRole("region",{name:"Matching preview result"});
-    await expect(preview.getByText("experience · Failed",{exact:true})).toBeVisible({timeout:30000});
+    await expect(preview.getByText("Experience · Failed",{exact:true})).toBeVisible({timeout:30000});
+    const audit = requireData(await db.from("operations_log").select("id").eq("action","Job compatibility preview")
+      .eq("target",fixtureIds[2]+":"+profileId).limit(1));
+    expect(audit).toHaveLength(1);
+    console.log("STEP_B_QA_AUDIT_ID",audit[0].id);
+    expect((await context.request.post(compatibilityPath,{data:{jobId:fixtureIds[0],profileId:nextProfile.id}})).status()).toBe(400);
     await expect(preview.getByText(/Excluded ·/)).toBeVisible();
     await adminPage.getByRole("button",{name:"Recalculate eligible matches"}).click();
     await expect(adminPage.getByText(/completed · \d+ eligible vacancies/)).toBeVisible({timeout:30000});
@@ -332,6 +385,7 @@ test("verified job recommendations, profile preferences and Admin settings use l
       else await db.from("job_matching_settings").delete().eq("singleton",true);
     }
     if (fixtureIds.length) await db.from("jobs").delete().in("id",fixtureIds);
+    if (otherUserId) await db.auth.admin.deleteUser(otherUserId);
     if (userId) await db.auth.admin.deleteUser(userId);
     await Promise.all([context.close(),admin.close()]);
   }

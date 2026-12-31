@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { skillName } from "./compatibility-skills.mjs";
 
 export const weights = { skills: 30, experience: 20, role: 15, location: 15, workplace: 5, salary: 5, education: 5, employment: 5 };
 export const defaults = {
@@ -23,6 +24,9 @@ export const preferencesSchema = z.object({
 export const requirementsSchema = z.object({
   mandatorySkills: parts.optional(), preferredSkills: parts.optional(), qualifications: parts.optional(),
   certifications: parts.optional(), languages: parts.optional(), remoteCountries: parts.optional(),
+  preferredQualifications:parts.optional(), preferredCertifications:parts.optional(), preferredLanguages:parts.optional(),
+  languageProficiencies:z.array(z.object({language:z.string().trim().min(1).max(60),
+    level:z.enum(["Basic","Intermediate","Advanced","Fluent","Native","A1","A2","B1","B2","C1","C2"])}).strict()).max(15).optional(),
   workAuthorization: parts.optional(), responsibilities: parts.optional(),
   workplace: z.enum(["remote","hybrid","on-site"]).optional(), remoteWorldwide: z.boolean().optional(),
   minimumMonths: z.number().int().min(0).max(720).optional(), maximumMonths: z.number().int().min(0).max(720).optional(),
@@ -64,6 +68,13 @@ function matchesCountry(value, allowed) {
     if (region==="eu" || region==="european union") return europeanUnion.has(country);
     return country===countryName(entry);
   });
+}
+export function meetsLanguageLevel(documented, required) {
+  const bands = ["basic","intermediate","advanced","fluent","native"];
+  const cefr = ["a1","a2","b1","b2","c1","c2"];
+  const minimum = normalized(required);
+  const scale = cefr.includes(minimum) ? cefr : bands;
+  return scale.includes(minimum) && scale.indexOf(normalized(documented))>=scale.indexOf(minimum);
 }
 const list = value => Array.isArray(value) ? value : [];
 const terms = value => normalized(value).split(/[^\p{L}\p{N}+#.]+/u).filter(word => word.length > 1 &&
@@ -123,12 +134,12 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
     (!job.expires_at || Date.parse(job.expires_at) > now.getTime());
 
   const skills = new Set([...list(profile.technicalSkills), ...list(profile.softSkills), ...list(profile.skills)]
-    .map(value => normalized(typeof value === "string" ? value : field(value,"skillName","name","skill"))).filter(Boolean));
+    .map(value => skillName(typeof value === "string" ? value : field(value,"skillName","name","skill"))).filter(Boolean));
   const mandatory = list(r.mandatorySkills);
-  const desired = [...new Set([...mandatory, ...list(r.preferredSkills), ...list(job.skills)].map(normalized).filter(Boolean))];
+  const desired = [...new Set([...mandatory, ...list(r.preferredSkills), ...list(job.skills)].map(skillName).filter(Boolean))];
   const matchingSkills = desired.filter(skill => skills.has(skill));
   const missingSkills = desired.filter(skill => !skills.has(skill));
-  checks.skills = mandatory.every(skill => skills.has(normalized(skill)));
+  checks.skills = mandatory.every(skill => skills.has(skillName(skill)));
 
   const months = relevantMonths(profile.workExperience, job.title, now);
   checks.experience = r.minimumMonths == null ? true : months >= r.minimumMonths;
@@ -141,8 +152,12 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   const languages = list(profile.languages).map(row => typeof row === "string" ? row : field(row,"language","languageName","name")).filter(Boolean);
   checks.qualifications = list(r.qualifications).every(value => matches(value,education)) &&
     list(r.certifications).every(value => matches(value,credentials));
-  checks.languages = list(r.languages).every(value => matches(value,languages));
-  const candidateTitles = [profile.professionalHeadline,...prefs.titles,...prefs.transitions,
+  checks.languages = list(r.languages).every(value => matches(value,languages)) &&
+    list(r.languageProficiencies).every(rule=>list(profile.languages).some(row=>
+      normalized(field(row,"language","languageName","name"))===normalized(rule.language) &&
+      meetsLanguageLevel(field(row,"overallProficiency","proficiency","proficiencyLevel","level","speaking"),rule.level)));
+
+  const candidateTitles = [profile.professionalHeadline,
     ...list(profile.workExperience).map(row => field(row,"jobTitle","title"))].filter(Boolean);
   const titleTokens = [...tokens(job.title)];
   const roleFit = candidateTitles.reduce((best,title) => Math.max(best,normalized(title) === normalized(job.title) ? 1 :
@@ -158,7 +173,7 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
     (!prefs.country || matchesCountry(job.country,[prefs.country]) || prefs.relocation) &&
     (prefs.distance ? job.profile_km != null && job.profile_km <= prefs.distance :
       !prefs.locations.length || prefs.locations.some(place => matches(place,locationEvidence)) || prefs.relocation);
-  checks.requirements = !r.requiresReview || job.verification_status === "admin-reviewed";
+  checks.requirements = !r.requiresReview;
   checks.authorization = list(r.workAuthorization).every(value => matchesCountry(value,prefs.authorization));
   checks.categories = (!prefs.industries.length || matches(r.industry || job.category,prefs.industries)) &&
     (!prefs.categories.length || matches(job.category,prefs.categories));
@@ -179,7 +194,7 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   const score = Object.values(scoreBreakdown).reduce((sum,value) => sum+value,0);
   const coverage = Object.keys(factors).reduce((sum,key) => sum + (factors[key] === null ? 0 : settings.weights[key]),0);
   const eligible = Object.values(checks).every(Boolean);
-  return { eligible, visible: eligible && coverage >= 80 && meetsThreshold(score, settings.minimumScore), score, coverage,
+  return { eligible, factors, visible: eligible && coverage >= 80 && meetsThreshold(score, settings.minimumScore), score, coverage,
     tier: score >= 95 ? "Excellent Match" : score >= 90 ? "Strong Match" : score >= 85 ? "Highly Suitable" : "Good Match",
     scoreBreakdown, checks, matchingSkills, missingSkills, months, minimumMonths:r.minimumMonths ?? null,
     maximumMonths:r.maximumMonths ?? null, qualifications:list(r.qualifications), salary, mode,

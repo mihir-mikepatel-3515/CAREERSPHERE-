@@ -394,6 +394,18 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **Admin telemetry wired:** `GET /api/admin/job-engine` now surfaces live worker heartbeat, provider counts, and storage bytes from `.careersphere-temp/worker-state.json`.
 - **Tests:** `npm test` **`198/198 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.
 
+## Step 00 — V4 Live Recovery & Master Architecture V5.0 Baseline
+
+- **Single server restarted:** Old PID `10202` stopped; fresh single `localhost:3000` dev server running with `JOB_ENGINE_V4_ENABLED=true` loaded from `.env.local`.
+- **Live V4 API verified (`http://localhost:3000/api/job-board/v4`):**
+  - Guest: **`401`** (no longer `404`).
+  - Authenticated (`?country=India&fresh=true&limit=3`): **`200`**, `engine: "v4-temporary-index"`, `scoringVersion: "2.0.1"`, **`30` fresh verified India jobs** (`Databricks`, `Stripe`, `PubMatic`).
+  - Continuous daemon (`task-7770`) heartbeat verified live: `active: true`, `lastHeartbeat: 2027-01-01T08:23:01.893Z`, `operationalProviders: 11/36`, **`tempStoreCount: 1,533`** (grew organically from `1,475`!).
+- **Architecture V5.0 baseline created:**
+  - [docs/job-finder/MASTER_ARCHITECTURE_V5.md](docs/job-finder/MASTER_ARCHITECTURE_V5.md)
+  - [docs/job-finder/MASTER_ARCHITECTURE_TRACKER.md](docs/job-finder/MASTER_ARCHITECTURE_TRACKER.md) (5 tiers, 16 branches, `10` VERIFIED, `4` IMPLEMENTED, `1` IN PROGRESS).
+- **Tests:** `npm test` **`198/198 PASS`**. Do not start Branch 01 until Step 00 is reviewed.
+
 ## P0 Expanded Discovery, PID Lock & Live SSE Updates
 
 - **Removed tight slice caps & expanded official ATS registry (`src/lib/jobs/discovery-engine/worker.mjs`):** Raised per-board limits (`200` Greenhouse/Ashby/Arbeitnow, `100` JobTech/RemoteOK, `50` Jobicy), added `greenhouse-druva`, `greenhouse-pubmatic`, `greenhouse-databricks`, and `greenhouse-cloudflare`, and transparently classified **36 total providers** (`11` live public APIs + `25` Gujarat/India Gov, private, freelance, and internship platforms with external search URLs where available).
@@ -410,3 +422,15 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **Continuous daemon started:** `node scripts/run-live-discovery-worker.mjs` running in background (15m external cycle, graceful `SIGINT`/`SIGTERM`, single-writer PID lock).
 - **Restart note:** Existing `next dev` PID `10202` on `localhost:3000` needs one restart to pick up `JOB_ENGINE_V4_ENABLED=true` and register the new `/api/job-board/v4` route directory (currently `404` on the pre-existing process; `/api/job-board/live` already returns `401`).
 - **Tests:** `npm test` **`198/198 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.
+
+## Step 00 — V4 Live Recovery & Master Architecture V5.0 Baseline
+
+- **Single server restarted:** Old PID `10202` stopped; fresh single `localhost:3000` dev server running with `JOB_ENGINE_V4_ENABLED=true` loaded from `.env.local`.
+- **Live V4 API verified (`http://localhost:3000/api/job-board/v4`):**
+  - Guest: **`401`** (no longer `404`).
+  - Authenticated (`?country=India&fresh=true&limit=3`): **`200`**, `engine: "v4-temporary-index"`, `scoringVersion: "2.0.1"`, **`30` fresh verified India jobs** (`Databricks`, `Stripe`, `PubMatic`).
+  - Continuous daemon (`task-7770`) heartbeat verified live: `active: true`, `lastHeartbeat: 2027-01-01T08:23:01.893Z`, `operationalProviders: 11/36`, **`tempStoreCount: 1,533`** (grew organically from `1,475`!).
+- **Architecture V5.0 baseline created:**
+  - [docs/job-finder/MASTER_ARCHITECTURE_V5.md](docs/job-finder/MASTER_ARCHITECTURE_V5.md)
+  - [docs/job-finder/MASTER_ARCHITECTURE_TRACKER.md](docs/job-finder/MASTER_ARCHITECTURE_TRACKER.md) (5 tiers, 16 branches, `10` VERIFIED, `4` IMPLEMENTED, `1` IN PROGRESS).
+- **Tests:** `npm test` **`198/198 PASS`**. Do not start Branch 01 until Step 00 is reviewed.

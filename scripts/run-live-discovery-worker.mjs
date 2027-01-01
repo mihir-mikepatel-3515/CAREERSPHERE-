@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createTemporaryJobStore } from "../src/lib/jobs/discovery-engine/storage.mjs";
 import { createTemporarySearchIndex } from "../src/lib/jobs/discovery-engine/search-index.mjs";
@@ -9,12 +9,27 @@ const statePath = resolve(".careersphere-temp/worker-state.json");
 const lockPath = resolve(".careersphere-temp/worker.lock");
 const once = process.argv.includes("--once");
 
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch { return false; }
+}
+
 function acquireLock() {
   mkdirSync(dirname(lockPath), { recursive: true });
   try {
     writeFileSync(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), { flag: "wx" });
     return true;
   } catch {
+    if (existsSync(lockPath)) {
+      try {
+        const existing = JSON.parse(readFileSync(lockPath, "utf8"));
+        if (!isPidAlive(existing?.pid)) {
+          unlinkSync(lockPath);
+          writeFileSync(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), recoveredFromStalePid: existing?.pid }), { flag: "wx" });
+          return true;
+        }
+      } catch { /* fall through */ }
+    }
     return false;
   }
 }

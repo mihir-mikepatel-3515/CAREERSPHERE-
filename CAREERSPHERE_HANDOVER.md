@@ -401,3 +401,12 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **Expanded live external cycle (`2027-01-01T07:52:03.319Z`, `34s`):** **`11/11` operational providers**, **`0` failures**, **`1,191` genuine live external vacancies discovered** (7.5× jump from `159`!), **`1,475` unique canonical records** in atomic durable TTL store (`7.1 MB`, **`0` bulk Supabase writes**, **`$0.00/mo`**).
   - `greenhouse-groww: 9` | `greenhouse-stripe: 200` | `greenhouse-druva: 19` | `greenhouse-pubmatic: 82` | `greenhouse-databricks: 200` | `greenhouse-cloudflare: 200` | `ashby-linear: 31` | `jobtech-se: 100` | `jobicy: 50` | `arbeitnow: 200` | `remoteok: 100`.
 - **Live SSE endpoint & V4 reader:** Added `GET /api/job-board/live` (auth-guarded, verified `401` for guests) and `src/lib/jobs/discovery-engine/v4-reader.mjs` to stream real heartbeat/discovery/index updates with zero fake counters.
+
+## P0 Local V4 Activation & Continuous Daemon
+
+- **Feature flag enabled locally:** Set `JOB_ENGINE_V4_ENABLED=true` in `.env.local` (rollback: set back to `false`).
+- **Stale PID lock recovery:** Updated `scripts/run-live-discovery-worker.mjs` to verify `process.kill(pid, 0)` and safely reclaim locks left by dead PIDs.
+- **V4 API endpoint added:** `GET /api/job-board/v4` (`src/app/api/job-board/v4/route.js`) reads non-expired canonical records directly from `.careersphere-temp/job-engine-store.json` with `country`, `state`, `city`, `remote`, `verified`, `fresh`, `q`, `limit`, and `offset` filters, zero bulk Supabase reads, and safe `503` rollback when disabled.
+- **Continuous daemon started:** `node scripts/run-live-discovery-worker.mjs` running in background (15m external cycle, graceful `SIGINT`/`SIGTERM`, single-writer PID lock).
+- **Restart note:** Existing `next dev` PID `10202` on `localhost:3000` needs one restart to pick up `JOB_ENGINE_V4_ENABLED=true` and register the new `/api/job-board/v4` route directory (currently `404` on the pre-existing process; `/api/job-board/live` already returns `401`).
+- **Tests:** `npm test` **`198/198 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.

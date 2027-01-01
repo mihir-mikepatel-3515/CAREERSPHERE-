@@ -128,3 +128,23 @@ test("durable file-backed TTL store survives restart cleanly", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("live discovery worker isolates provider failures and preserves credential-gated transparency", async () => {
+  const { runLiveDiscoveryCycle } = await import("../src/lib/jobs/discovery-engine/worker.mjs");
+  const store = createTemporaryJobStore();
+  const index = createTemporarySearchIndex();
+  const fakeFetch = async (url) => {
+    if (url.includes("remoteok")) throw new Error("timeout");
+    return {
+      ok: true,
+      json: async () => url.includes("jobicy")
+        ? { jobs: [{ id: 1, jobTitle: "Remote React Dev", companyName: "Co", url: "https://jobicy.com/jobs/1", jobGeo: "Worldwide", pubDate: freshPosted }] }
+        : { jobs: [], hits: [], data: [] },
+    };
+  };
+  const summary = await runLiveDiscoveryCycle({ store, index, fetchImpl: fakeFetch });
+  assert.equal(summary.failureCount, 1);
+  assert.ok(summary.operationalProviders >= 5);
+  assert.equal(summary.providers.find(p => p.id === "naukri")?.status, "credential-gated");
+  assert.equal(summary.providers.find(p => p.id === "ojas-gujarat")?.status, "no-public-api");
+});

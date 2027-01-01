@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
@@ -27,10 +29,27 @@ export async function GET(request) {
       db.from("jobs").select("id", { count: "exact", head: true }).eq("status", "active").is("original_posted_at", null),
     ]);
 
+    let workerState = null;
+    const statePath = resolve(".careersphere-temp/worker-state.json");
+    if (existsSync(statePath)) {
+      try { workerState = JSON.parse(readFileSync(statePath, "utf8")); } catch { workerState = null; }
+    }
+
     return Response.json({
       success: true,
       featureFlagEnabled: isJobEngineV4Enabled(),
       scoringVersion: SCORING_VERSION,
+      worker: workerState ? {
+        mode: workerState.mode,
+        pid: workerState.pid,
+        heartbeat: workerState.workerHeartbeat,
+        operationalProviders: workerState.operationalProviders,
+        totalProviders: workerState.totalProviders,
+        failureCount: workerState.failureCount,
+        totalDiscovered: workerState.totalDiscovered,
+        totalMerged: workerState.totalMerged,
+        providers: workerState.providers || [],
+      } : { status: "idle", operationalProviders: 0, totalProviders: 0, providers: [] },
       permanentStorage: {
         totalJobs: total.count ?? 0,
         activeJobs: active.count ?? 0,
@@ -42,12 +61,12 @@ export async function GET(request) {
         remoteVerified: remote.count ?? 0,
         missingOriginalDate: missingDate.count ?? 0,
       },
-      temporaryStorage: {
-        adapter: "local-ttl-memory",
+      temporaryStorage: workerState?.temporaryStorage || {
+        adapter: "local-durable-file-ttl",
         ttlHours: 72,
         estimatedMonthlyCostUsd: 0,
       },
-      searchIndex: {
+      searchIndex: workerState?.searchIndex || {
         adapter: "local-memory-index",
         estimatedMonthlyCostUsd: 0,
       },

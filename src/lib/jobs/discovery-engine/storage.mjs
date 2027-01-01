@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 export const DEFAULT_TEMP_TTL_MS = 72 * 60 * 60 * 1000; // 72 hours
@@ -27,7 +27,9 @@ export function createTemporaryJobStore({ ttlMs = DEFAULT_TEMP_TTL_MS, now = () 
     if (!filePath) return;
     const dir = dirname(filePath);
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-    writeFileSync(filePath, JSON.stringify({ expiredRemoved, entries: [...records.entries()] }), "utf8");
+    const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ expiredRemoved, entries: [...records.entries()] }), "utf8");
+    renameSync(tmp, filePath);
   }
 
   loadFromDisk();

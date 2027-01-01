@@ -385,3 +385,11 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **Live V4 shadow runner (`scripts/run-v4-shadow.mjs`):** Ingested **`345`** real verified active jobs in **`894 ms`**, matched in **`10 ms`**, **`345/345`** survived disk reload (`999,153 bytes`), **`0` Supabase writes performed**. Search index breakdown: `verified: 345`, `fresh: 174`, `India: 161`, `Sweden: 146`, `Karnataka: 93`, `Maharashtra: 37`, `Haryana: 5`.
 - **Feature flag status:** `JOB_ENGINE_V4_ENABLED` remains **`false`** locally (shadow ready; safe rollback preserved). No paid cloud services provisioned and no hosted Supabase changes made.
 - **Tests:** `npm test` **`197/197 PASS`** (`1.10s`, including restart-survival test), `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.
+
+## P0 Live External Job Discovery Worker
+
+- **Atomic writes (`src/lib/jobs/discovery-engine/storage.mjs`):** Upgraded `flushToDisk()` to write to a temp file and atomically `renameSync()` into place so interrupted writes cannot corrupt the durable TTL store.
+- **Live external worker (`src/lib/jobs/discovery-engine/worker.mjs` + `scripts/run-live-discovery-worker.mjs`):** Continuous or `--once` worker querying **7 real public authorized external APIs** with failure isolation, per-provider refresh schedules, canonical deduplication, atomic heartbeat/checkpoint (`.careersphere-temp/worker-state.json`), and graceful shutdown.
+- **Live external cycle verified (`2027-01-01T07:46:56.643Z`):** **`7/7` operational providers**, **`0` failures**, **`159` genuine live external vacancies discovered** (`greenhouse-groww: 9`, `greenhouse-stripe: 40`, `ashby-linear: 30`, `jobtech-se: 20`, `jobicy: 20`, `arbeitnow: 20`, `remoteok: 20`), **`494` records** in atomic durable temporary store (`2.2 MB`, **`$0.00/mo`**, **`0` bulk Supabase writes**). Credential-gated/restricted sources (`naukri`, `linkedin`, `indeed`, `ojas-gujarat`, `gpsc`, `anubandham`, `usajobs`) are transparently cataloged without bypassing restrictions.
+- **Admin telemetry wired:** `GET /api/admin/job-engine` now surfaces live worker heartbeat, provider counts, and storage bytes from `.careersphere-temp/worker-state.json`.
+- **Tests:** `npm test` **`198/198 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.

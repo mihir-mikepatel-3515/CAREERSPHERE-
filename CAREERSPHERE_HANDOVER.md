@@ -416,6 +416,12 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **Live Chrome verification (`http://localhost:3000/candidate/jobs`):** **`12` real live V4 India job cards rendered**, banner `"Live V4 · 11 active providers · 1,543 indexed · Updated 14:24:59"`, **`0px` overflow** at `1440px` & `390px`, **`0` console errors**.
 - **Tests:** `npm test` **`198/198 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**. See [docs/job-finder/STEP_00_FINAL_VERIFICATION.md](docs/job-finder/STEP_00_FINAL_VERIFICATION.md).
 
+## Job Finder V5.0 Final Implementation (Branches 05 & 16 Complete)
+
+- **Branch 05 live extractor (`src/lib/jobs/discovery-engine/extract.mjs`):** Integrated into `worker.mjs` and enriched the existing `1,543` live V4 temporary records atomically (`skills`: `271`→**`801`**, `minimumMonths`: `114`→**`228`**, `both`: **`215`**).
+- **Branch 16 Admin Control Center (`src/app/admin/jobs/engine/page.js` + `POST /api/admin/job-engine`):** Added working **Pause / Resume / Cleanup Expired / Refresh** actions persisted to `.careersphere-temp/engine-control.json` and the live **36-Provider Health Table** with official links.
+- **Validation:** `npm test` **`199/199 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**. See [docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md](docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md).
+
 ## P0 Expanded Discovery, PID Lock & Live SSE Updates
 
 - **Removed tight slice caps & expanded official ATS registry (`src/lib/jobs/discovery-engine/worker.mjs`):** Raised per-board limits (`200` Greenhouse/Ashby/Arbeitnow, `100` JobTech/RemoteOK, `50` Jobicy), added `greenhouse-druva`, `greenhouse-pubmatic`, `greenhouse-databricks`, and `greenhouse-cloudflare`, and transparently classified **36 total providers** (`11` live public APIs + `25` Gujarat/India Gov, private, freelance, and internship platforms with external search URLs where available).
@@ -454,3 +460,9 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
   - Hardened `src/app/api/job-board/live/route.js` against `ECONNRESET` on client disconnect.
 - **Live Chrome verification (`http://localhost:3000/candidate/jobs`):** **`12` real live V4 India job cards rendered**, banner `"Live V4 · 11 active providers · 1,543 indexed · Updated 14:24:59"`, **`0px` overflow** at `1440px` & `390px`, **`0` console errors**.
 - **Tests:** `npm test` **`198/198 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**. See [docs/job-finder/STEP_00_FINAL_VERIFICATION.md](docs/job-finder/STEP_00_FINAL_VERIFICATION.md).
+
+## Job Finder V5.0 Final Implementation (Branches 05 & 16 Complete)
+
+- **Branch 05 live extractor (`src/lib/jobs/discovery-engine/extract.mjs`):** Integrated into `worker.mjs` and enriched the existing `1,543` live V4 temporary records atomically (`skills`: `271`→**`801`**, `minimumMonths`: `114`→**`228`**, `both`: **`215`**).
+- **Branch 16 Admin Control Center (`src/app/admin/jobs/engine/page.js` + `POST /api/admin/job-engine`):** Added working **Pause / Resume / Cleanup Expired / Refresh** actions persisted to `.careersphere-temp/engine-control.json` and the live **36-Provider Health Table** with official links.
+- **Validation:** `npm test` **`199/199 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**. See [docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md](docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md).

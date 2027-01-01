@@ -148,3 +148,19 @@ test("live discovery worker isolates provider failures and preserves credential-
   assert.equal(summary.providers.find(p => p.id === "naukri")?.status, "commercial-access");
   assert.equal(summary.providers.find(p => p.id === "ojas-gujarat")?.status, "external-search-only");
 });
+
+test("deterministic extractor pulls grounded skills and experience with literal evidence", async () => {
+  const { extractStructuredJobFields } = await import("../src/lib/jobs/discovery-engine/extract.mjs");
+  const out = extractStructuredJobFields({
+    title: "Senior React Developer",
+    description: "We need 3 years of experience with React, TypeScript, and PostgreSQL. Strong communication required.",
+    city: "Bengaluru",
+    country: "India",
+  });
+  assert.ok(out.skills.includes("React"));
+  assert.ok(out.skills.includes("TypeScript"));
+  assert.ok(out.skills.includes("PostgreSQL"));
+  assert.equal(out.requirements.minimumMonths, 36);
+  assert.equal(out.requirements.extractionVersion, "2.0.1");
+  assert.ok(out.requirements.extractionEvidence.length >= 3);
+});

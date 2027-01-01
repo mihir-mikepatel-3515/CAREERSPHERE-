@@ -1,12 +1,29 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getAdminSessionUser, jsonError } from "@/lib/server/authStore";
 import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { isJobEngineV4Enabled } from "@/lib/jobs/discovery-engine/pipeline.mjs";
+import { createTemporaryJobStore } from "@/lib/jobs/discovery-engine/storage.mjs";
 import { SCORING_VERSION } from "@/lib/jobs/intelligence.mjs";
 
 const headers = { "Cache-Control": "private, no-store" };
+const CONTROL_PATH = resolve(".careersphere-temp/engine-control.json");
+const STORE_PATH = resolve(".careersphere-temp/job-engine-store.json");
+const actionSchema = z.object({ action: z.enum(["pause", "resume", "cleanup-expired"]) }).strict();
+
+function readControl() {
+  if (!existsSync(CONTROL_PATH)) return { paused: false, updatedAt: null, updatedBy: null };
+  try { return JSON.parse(readFileSync(CONTROL_PATH, "utf8")); } catch { return { paused: false, updatedAt: null, updatedBy: null }; }
+}
+
+function writeControl(data) {
+  mkdirSync(dirname(CONTROL_PATH), { recursive: true });
+  const tmp = `${CONTROL_PATH}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
+  renameSync(tmp, CONTROL_PATH);
+}
 
 export async function GET(request) {
   const admin = await getAdminSessionUser(request);
@@ -39,6 +56,7 @@ export async function GET(request) {
       success: true,
       featureFlagEnabled: isJobEngineV4Enabled(),
       scoringVersion: SCORING_VERSION,
+      control: readControl(),
       worker: workerState ? {
         mode: workerState.mode,
         pid: workerState.pid,
@@ -78,4 +96,25 @@ export async function GET(request) {
   } catch {
     return jsonError("Unable to load job engine metrics.", 503);
   }
+}
+
+export async function POST(request) {
+  const admin = await getAdminSessionUser(request);
+  if (!admin?.id) return jsonError("Administrator sign-in required.", 401);
+  const limited = await enforceRateLimit(request, "admin-job-engine-control", { userId: admin.id, limit: 20, windowSeconds: 60 });
+  if (limited) return limited;
+
+  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return jsonError("Invalid engine action.", 400);
+
+  const nowIso = new Date().toISOString();
+  if (parsed.data.action === "pause" || parsed.data.action === "resume") {
+    const next = { paused: parsed.data.action === "pause", updatedAt: nowIso, updatedBy: admin.id };
+    writeControl(next);
+    return Response.json({ success: true, control: next }, { headers });
+  }
+
+  const store = createTemporaryJobStore({ filePath: STORE_PATH });
+  const removed = store.purgeExpired({ persist: true });
+  return Response.json({ success: true, removed, temporaryStorage: store.metrics() }, { headers });
 }

@@ -1,4 +1,5 @@
 import { canonicalRecruitmentUrl, recruitmentUrl } from "../verification.mjs";
+import { extractStructuredJobFields } from "./extract.mjs";
 
 const PER_BOARD_LIMIT = 200;
 
@@ -228,15 +229,18 @@ export async function runLiveDiscoveryCycle({ store, index, fetchImpl = fetch, t
       const jobs = normalizeProviderPayload(provider.id, json, attemptedAt);
       let merged = 0;
       for (const job of jobs) {
-        const key = job.canonical_url || job.source_url || job.id;
+        const extracted = extractStructuredJobFields(job);
+        const enriched = { ...job, skills: extracted.skills, requirements: extracted.requirements };
+        const key = enriched.canonical_url || enriched.source_url || enriched.id;
         store.put(key, {
-          status: job.verification_status === "pending" ? "raw" : "verified",
+          status: enriched.verification_status === "pending" ? "raw" : "verified",
           raw: job,
-          metadata: { providerId: provider.id, source: job.source, original_posted_at: job.original_posted_at },
-          verification: { status: job.verification_status, last_verified_at: job.last_verified_at },
-          normalized: job,
+          metadata: { providerId: provider.id, source: enriched.source, original_posted_at: enriched.original_posted_at },
+          requirements: enriched.requirements,
+          verification: { status: enriched.verification_status, last_verified_at: enriched.last_verified_at },
+          normalized: enriched,
         });
-        const idxRes = index.upsert(job);
+        const idxRes = index.upsert(enriched);
         if (idxRes.action === "merged") merged++;
       }
       operationalCount++;

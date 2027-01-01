@@ -345,3 +345,23 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
     - With extracted `minimumMonths`: `1` → **`63`** (`42.0%`, after catching and removing a false `216`-month Swedish age-range match on `Personliga assistenter Storhaga`)
     - With both `skills` AND `minimumMonths`: `0` → **`62`** (`41.3%`)
   - All extracted values store literal `extractionEvidence` phrases. Non-English JobTech rows intentionally retain `requiresReview: true` so Admin explicitly approves mandatory clauses before promoting them into ranked personalized recommendations (verified live on `http://localhost:3000`: unreviewed Swedish rows remain safely gated at `total: 0`).
+
+## Phase 3 — Official ATS Date Recovery & Real Recommendation Activation
+
+- **Catalog audit (`21,078` active):** `690` India, `94` Gujarat, `13,260` remote, `1,461` software roles.
+- **Official ATS recovery (`scripts/recover-posting-dates.mjs`, Greenhouse & Ashby public JSON APIs):**
+  - Ran two controlled batches (`--limit=80` + `--limit=120` = **`200` checked**): **`195` genuinely verified** with official `original_posted_at`, **`5` expired (`HTTP 404` detected & marked `expired`)**, **`0` unavailable errors**.
+- **Exact before → after counts (local Supabase):**
+  - Total jobs: `21,559` → `21,559`
+  - Active jobs: `21,078` → `21,073` (5 closed/404 moved to `expired`, total `expired`: `478` → `483`)
+  - With verified `original_posted_at`: `150` → **`344`**
+  - Active verified: `150` → **`345`**
+  - Fresh verified (≤ 30 days): `147` → **`174`**
+  - India verified: `0` → **`161`** (`Stripe`, `Groww`, `Druva`, `PubMatic`, `Databricks`, etc.)
+  - Remote verified: `0` → **`34`**
+  - Verified with extracted `skills`: `0` → **`332`**
+  - Verified with BOTH `skills` & `minimumMonths`: `0` → **`136`**
+  - Ready for immediate scoring (`fresh + skills + minimumMonths + requiresReview=false`): `0` → **`63`**
+- **Live real recommendation verified on `http://localhost:3000/api/job-board`:**
+  - Returned genuine official Greenhouse vacancy **`Groww — Senior Associate - Internal Audit`** (`Bengaluru, India`, `original_posted_at: 2026-12-17T12:09:08+00:00`, `score: 100`, `https://job-boards.eu.greenhouse.io/groww/jobs/5080412101`).
+- **Remaining:** `0` Gujarat verified yet (Gujarat rows in catalog are mostly non-ATS aggregators lacking authorized official date APIs); built-in browser `execute_url` approval still pending.

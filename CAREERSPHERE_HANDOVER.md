@@ -422,6 +422,14 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **Branch 16 Admin Control Center (`src/app/admin/jobs/engine/page.js` + `POST /api/admin/job-engine`):** Added working **Pause / Resume / Cleanup Expired / Refresh** actions persisted to `.careersphere-temp/engine-control.json` and the live **36-Provider Health Table** with official links.
 - **Validation:** `npm test` **`199/199 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**. See [docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md](docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md).
 
+## Final Verification & P1/P4 Improvements
+
+- **P1 Extractor `v2.0.2` (`src/lib/jobs/discovery-engine/extract.mjs`):** Added Business Analyst / Analytics / Finance / Fresher / Education patterns (`noExperienceRequired`, `months`, `qualifications`). Re-enriched **`1,560`** live V4 records atomically: `skills`: **`857`**, `minimumMonths`: **`239`**, `both`: **`230`**, `noExp`: **`5`**, `edu`: **`350`**.
+- **P4 Daemon Pause/Resume (`scripts/run-live-discovery-worker.mjs`):** Daemon now reads `.careersphere-temp/engine-control.json` before every cycle (`paused: true` skips external fetches and emits `paused: true` heartbeat).
+- **P0 Mihir Patel Real-Profile Funnel (`Business Analyst`, `8b8646b8-58f2-444d-b455-8735f87e6f95`, read-only):** `1,560` total → `1,133` verified → `857` fresh → `1,330` `notEnoughData` + `230` `ineligible` = **`0` eligible** (confirming the `12` `V4LiveFeedBanner` cards are **general live verified India vacancies**, not personalized recommendations).
+- **P7 Cloud & Supabase Warning:** Hosted `fxhyeyrorouhrlzlpbzg` pause warning does not affect local testing (`127.0.0.1:54321`); restore manually in dashboard when ready. Production plan documented in [FINAL_JOB_FINDER_V5_ACCEPTANCE.md](docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md).
+- **Tests:** `npm test` **`199/199 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.
+
 ## P0 Expanded Discovery, PID Lock & Live SSE Updates
 
 - **Removed tight slice caps & expanded official ATS registry (`src/lib/jobs/discovery-engine/worker.mjs`):** Raised per-board limits (`200` Greenhouse/Ashby/Arbeitnow, `100` JobTech/RemoteOK, `50` Jobicy), added `greenhouse-druva`, `greenhouse-pubmatic`, `greenhouse-databricks`, and `greenhouse-cloudflare`, and transparently classified **36 total providers** (`11` live public APIs + `25` Gujarat/India Gov, private, freelance, and internship platforms with external search URLs where available).
@@ -466,3 +474,11 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **Branch 05 live extractor (`src/lib/jobs/discovery-engine/extract.mjs`):** Integrated into `worker.mjs` and enriched the existing `1,543` live V4 temporary records atomically (`skills`: `271`→**`801`**, `minimumMonths`: `114`→**`228`**, `both`: **`215`**).
 - **Branch 16 Admin Control Center (`src/app/admin/jobs/engine/page.js` + `POST /api/admin/job-engine`):** Added working **Pause / Resume / Cleanup Expired / Refresh** actions persisted to `.careersphere-temp/engine-control.json` and the live **36-Provider Health Table** with official links.
 - **Validation:** `npm test` **`199/199 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**. See [docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md](docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md).
+
+## Final Verification & P1/P4 Improvements
+
+- **P1 Extractor `v2.0.2` (`src/lib/jobs/discovery-engine/extract.mjs`):** Added Business Analyst / Analytics / Finance / Fresher / Education patterns (`noExperienceRequired`, `months`, `qualifications`). Re-enriched **`1,560`** live V4 records atomically: `skills`: **`857`**, `minimumMonths`: **`239`**, `both`: **`230`**, `noExp`: **`5`**, `edu`: **`350`**.
+- **P4 Daemon Pause/Resume (`scripts/run-live-discovery-worker.mjs`):** Daemon now reads `.careersphere-temp/engine-control.json` before every cycle (`paused: true` skips external fetches and emits `paused: true` heartbeat).
+- **P0 Mihir Patel Real-Profile Funnel (`Business Analyst`, `8b8646b8-58f2-444d-b455-8735f87e6f95`, read-only):** `1,560` total → `1,133` verified → `857` fresh → `1,330` `notEnoughData` + `230` `ineligible` = **`0` eligible** (confirming the `12` `V4LiveFeedBanner` cards are **general live verified India vacancies**, not personalized recommendations).
+- **P7 Cloud & Supabase Warning:** Hosted `fxhyeyrorouhrlzlpbzg` pause warning does not affect local testing (`127.0.0.1:54321`); restore manually in dashboard when ready. Production plan documented in [FINAL_JOB_FINDER_V5_ACCEPTANCE.md](docs/job-finder/FINAL_JOB_FINDER_V5_ACCEPTANCE.md).
+- **Tests:** `npm test` **`199/199 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.

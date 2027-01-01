@@ -54,9 +54,22 @@ function writeAtomic(filePath, data) {
   renameSync(tmp, filePath);
 }
 
+const controlPath = resolve(".careersphere-temp/engine-control.json");
+
+function isPaused() {
+  if (!existsSync(controlPath)) return false;
+  try { return Boolean(JSON.parse(readFileSync(controlPath, "utf8"))?.paused); } catch { return false; }
+}
+
 async function tick() {
+  if (isPaused()) {
+    const prev = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : {};
+    writeAtomic(statePath, { ...prev, mode: once ? "single-cycle" : "continuous", paused: true, pid: process.pid, workerHeartbeat: new Date().toISOString() });
+    console.log(JSON.stringify({ status: "paused", workerHeartbeat: new Date().toISOString() }));
+    return;
+  }
   const summary = await runLiveDiscoveryCycle({ store, index });
-  writeAtomic(statePath, { mode: once ? "single-cycle" : "continuous", pid: process.pid, ...summary });
+  writeAtomic(statePath, { mode: once ? "single-cycle" : "continuous", paused: false, pid: process.pid, ...summary });
   console.log(JSON.stringify({
     completedAt: summary.completedAt,
     operationalProviders: summary.operationalProviders,

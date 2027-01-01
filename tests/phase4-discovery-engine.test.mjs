@@ -161,6 +161,18 @@ test("deterministic extractor pulls grounded skills and experience with literal 
   assert.ok(out.skills.includes("TypeScript"));
   assert.ok(out.skills.includes("PostgreSQL"));
   assert.equal(out.requirements.minimumMonths, 36);
-  assert.equal(out.requirements.extractionVersion, "2.0.1");
+  assert.equal(out.requirements.extractionVersion, "2.0.2");
   assert.ok(out.requirements.extractionEvidence.length >= 3);
+
+  const fresher = extractStructuredJobFields({
+    title: "Entry-level Business Analyst",
+    description: "No prior experience required. Bachelor degree in Commerce. Power BI and SQL helpful.",
+    city: "Surat",
+    country: "India",
+  });
+  assert.equal(fresher.requirements.noExperienceRequired, true);
+  assert.equal(fresher.requirements.minimumMonths, 0);
+  assert.ok(fresher.skills.includes("Power BI"));
+  assert.ok(fresher.skills.includes("SQL"));
+  assert.ok(fresher.requirements.qualifications.length >= 1);
 });

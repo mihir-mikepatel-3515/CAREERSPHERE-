@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   FileText,
   BriefcaseBusiness,
+  Layers,
   Mail,
   Globe,
   Settings,
@@ -38,6 +39,10 @@ import { getCurrentMember } from "@/lib/memberAuth";
 import { forPrint } from "./document.mjs";
 import { useAuth } from "@/context/AuthContext";
 import DashboardPhoto from "./DashboardPhoto";
+import SwitchProfileDropdown from "../components/profiles/SwitchProfileDropdown";
+import ActiveProfileCard from "../components/profiles/ActiveProfileCard";
+import { CreateProfileModal } from "../components/profiles/ProfileModals";
+import profileStyles from "../components/profiles/Profiles.module.css";
 import DashboardChat, { ReviewContext } from "./DashboardChat";
 import OnboardingWizard from "../components/onboarding/OnboardingWizard";
 import GuidedTour from "../components/onboarding/GuidedTour";
@@ -53,6 +58,7 @@ import s from "./Focus.module.css";
 
 const navigation = [
   ["dashboard", "Dashboard", LayoutDashboard],
+  ["profiles", "My Profiles", Layers],
   ["resume", "Resume Builder", FileText],
   ["cover-letters", "Cover Letters", Mail],
   ["portfolio", "Online Portfolio", Globe],
@@ -63,6 +69,7 @@ const navigation = [
 
 const ROUTE_LABELS = {
   dashboard: "Dashboard",
+  profiles: "My Profiles",
   profile: "Master Profile",
   resume: "Resume Builder",
   cv: "Resume Builder",
@@ -466,6 +473,39 @@ export default function Library() {
   const [tourRun, setTourRun] = useState(0);
   const handledReplay = useRef(false);
   const [unlockBanner, setUnlockBanner] = useState("");
+  const [careerProfiles, setCareerProfiles] = useState([]);
+  const [activeCareerProfile, setActiveCareerProfile] = useState(null);
+  const [showCreateProfileModal, setShowCreateProfileModal] = useState(false);
+
+  const loadCareerProfiles = useCallback(async () => {
+    try {
+      const resp = await fetch("/api/profiles", { cache: "no-store" });
+      if (!resp.ok) return;
+      const json = await resp.json();
+      const list = json.profiles || [];
+      setCareerProfiles(list);
+      setActiveCareerProfile(list.find((p) => p.isActive) || list.find((p) => p.status === "available") || null);
+    } catch {
+      // Non-fatal on offline/unauthenticated render
+    }
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => { void loadCareerProfiles(); });
+    window.addEventListener("careersphere-profile-updated", loadCareerProfiles);
+    return () => window.removeEventListener("careersphere-profile-updated", loadCareerProfiles);
+  }, [loadCareerProfiles]);
+
+  async function handleSwitchProfile(profileId) {
+    const resp = await fetch(`/api/profiles/${encodeURIComponent(profileId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "activate" }),
+    });
+    if (!resp.ok) return;
+    await loadCareerProfiles();
+    window.location.reload();
+  }
   const dismissedVisitForUserRef = useRef("");
   const prevPctRef = useRef(null);
   const dialogRef = useRef(null);
@@ -650,21 +690,49 @@ export default function Library() {
           </h1>
           <p className={s.welcomeSub}>Your next career opportunity starts here.</p>
         </div>
-        <DashboardPhoto profile={profile} refresh={refresh}/>
-        <button
-          type="button"
-          data-dashboard-tour-trigger
-          className={s.tourBtn}
-          onClick={() => {
-            setShowOnboarding(false);
-            setTourRun(run => run + 1);
-            setShowTour(true);
-          }}
-        >
-          <Play size={14} aria-hidden="true" />
-          Guided Tour
-        </button>
+        <div className={profileStyles.headerRow}>
+          <SwitchProfileDropdown
+            profiles={careerProfiles}
+            activeProfile={activeCareerProfile}
+            onSwitch={handleSwitchProfile}
+            onCreateNew={() => setShowCreateProfileModal(true)}
+          />
+          <Link href="/candidate/profile" className={profileStyles.headerBtn}>
+            <Pencil size={14} aria-hidden="true" />
+            Edit Profile
+          </Link>
+          <DashboardPhoto profile={profile} refresh={refresh}/>
+          <button
+            type="button"
+            data-dashboard-tour-trigger
+            className={`${s.tourBtn} ${profileStyles.headerBtn}`}
+            onClick={() => {
+              setShowOnboarding(false);
+              setTourRun(run => run + 1);
+              setShowTour(true);
+            }}
+          >
+            <Play size={14} aria-hidden="true" />
+            Guided Tour
+          </button>
+        </div>
       </header>
+
+      <ActiveProfileCard
+        activeProfile={activeCareerProfile}
+        completionPercentage={progress?.percentage ?? activeCareerProfile?.completionPercentage ?? 0}
+      />
+
+      {showCreateProfileModal && (
+        <CreateProfileModal
+          profiles={careerProfiles}
+          onClose={() => setShowCreateProfileModal(false)}
+          onCreated={() => {
+            setShowCreateProfileModal(false);
+            window.location.reload();
+          }}
+        />
+      )}
 
       {showOnboarding && (
         <OnboardingWizard

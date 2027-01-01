@@ -8,6 +8,7 @@ import JobReturn from "../components/jobs/JobReturn";
 import { useSearchParams } from "next/navigation";
 import { softDeleteMasterProfileRecord } from "@/lib/masterProfileSchema";
 import { checkpoint, restoreVersion } from "@/lib/resumeHistory.mjs";
+import { applyResumeImprovements } from "@/lib/resumeImprovement.mjs";
 import { getProfileData, saveProfileData } from "@/lib/profileManager";
 import { saveApplication, getApplications } from "@/lib/storage";
 import { completedCount } from "@/lib/jobs/completion.mjs";
@@ -48,6 +49,7 @@ import StudioPaper from "./StudioPaper";
 import StudioTools, { Writer } from "./StudioTools";
 import DashboardPhoto from "./DashboardPhoto";
 import ResumePhotoManager from "./ResumePhotoManager";
+import ResumeImprovement from "./ResumeImprovement";
 import Paper from "../components/resume/ResumeDocumentView";
 
 const archives = {
@@ -384,6 +386,7 @@ function Editor({ kind, params }) {
   const label = academic ? "CV" : reusable ? "Profile" : "Resume";
   const [generating, setGenerating] = useState("");
   const [draftDoc, setDoc] = useState(null);
+  const [resumeImprovementUndo, setResumeImprovementUndo] = useState(null);
   const doc = useMemo(() => {
     if (reusable || !draftDoc?.snapshot) return draftDoc;
     const snapshot = draftDoc.snapshot;
@@ -941,7 +944,24 @@ function Editor({ kind, params }) {
         {!reusable && (
           <>
             <button onClick={() => setMode("gallery")}>Change template</button>
-            <button onClick={() => {setPanel("");move(1)}}>AI Improve</button>
+            {kind === "resume" && !academic ? (
+              <ResumeImprovement
+                snapshot={p}
+                target={target}
+                undo={resumeImprovementUndo}
+                remember={setResumeImprovementUndo}
+                onApply={(changes, undo) => {
+                  const snapshot = applyResumeImprovements(draftDoc.snapshot, changes, undo);
+                  if (!snapshot) {
+                    setStatus("One or more resume fields changed. Your current edits were kept.");
+                    return false;
+                  }
+                  if (!save({ ...doc, snapshot }, true)) return false;
+                  setSkillText(skills(snapshot));
+                  return true;
+                }}
+              />
+            ) : <button onClick={() => {setPanel("");move(1)}}>AI Improve</button>}
             <DownloadPdf doc={doc}/>
             {photoEnabled && <button aria-pressed={!!p.personalInfo.profilePhoto && doc.customization?.showPhoto!==false} onClick={()=>{
               if(!p.personalInfo.profilePhoto){move(0);requestAnimationFrame(()=>{const file=fields.current?.querySelector('input[type=file]');if(file){file.closest('details').open=true;file.focus()}});return}
@@ -952,7 +972,7 @@ function Editor({ kind, params }) {
               setSkillText(skills(snapshot));
               save({ ...doc, snapshot });
             }} />
-            <button onClick={() => save(doc)}>Save</button>
+            <button onClick={() => save({ ...doc, snapshot: draftDoc.snapshot })}>Save</button>
             {!!doc.history?.length && <details><summary>Version history</summary>
               {doc.history.map((version,i)=><button key={version.savedAt} type="button" onClick={()=>{
                 if(!window.confirm("Restore this version? Your current draft will be kept in history if space permits.")) return;

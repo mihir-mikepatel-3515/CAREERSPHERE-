@@ -469,6 +469,11 @@
   padding: 28px;
   border-radius: 20px;
 }
+.improvementText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0 0;
+}
 .gate.expanded {
   width: 100vw;
   height: 100dvh;

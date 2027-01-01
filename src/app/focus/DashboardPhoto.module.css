@@ -1,7 +1,109 @@
-.photo {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
-.photo button {display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 10px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--bg-surface);color:var(--text-primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.photo button:hover {color:var(--accent-primary);border-color:currentColor}
-.photo button:disabled {opacity:.65;cursor:wait}
-.photo img {border-radius:50%;object-fit:cover;width:34px;height:34px}
-.photo small {flex-basis:100%;color:var(--text-secondary)}
-@media (max-width: 900px) {.photo {margin-inline-start:0}}
+.photo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+}
+
+.trigger:hover {
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.trigger:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.trigger img {
+  border-radius: 50%;
+  object-fit: cover;
+  width: 24px;
+  height: 24px;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 210px;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: 0 12px 30px rgb(15 23 42 / 14%);
+}
+
+.menuItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--bg-app);
+  color: var(--accent-primary);
+}
+
+.menuDanger {
+  color: var(--danger, #dc2626);
+}
+
+.menuDanger:hover {
+  background: color-mix(in srgb, var(--danger, #dc2626) 10%, transparent);
+  color: var(--danger, #dc2626);
+}
+
+.alert {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  white-space: nowrap;
+  color: var(--danger, #dc2626);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .menu {
+    left: 0;
+    right: auto;
+  }
+}

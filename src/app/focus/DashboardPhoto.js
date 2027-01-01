@@ -2,7 +2,7 @@
 
 import {useEffect,useRef,useState} from "react";
 import Image from "next/image";
-import {Camera,Download,Trash2} from "lucide-react";
+import {Camera,ChevronDown,Download,Trash2,Upload} from "lucide-react";
 import {getCurrentMember} from "@/lib/memberAuth";
 import {accountPhoto} from "@/lib/documentPhoto";
 import {deleteProfilePhoto,getProfilePhotoBlob,saveProfilePhoto} from "@/lib/profilePhotoStorage";
@@ -12,11 +12,15 @@ import styles from "./DashboardPhoto.module.css";
 
 export default function DashboardPhoto({profile,refresh}) {
   const input=useRef(null);
+  const wrapRef=useRef(null);
+  const [menuOpen,setMenuOpen]=useState(false);
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const [preview,setPreview]=useState(null);
   const owner=getCurrentMember()?.id;
   const ref=accountPhoto(profile);
+  const hasUploadedPhoto=Boolean(profile?.personalInfo?.profilePhoto);
+
   useEffect(()=>{
     if (!ref) return;
     let active=true;
@@ -43,9 +47,27 @@ export default function DashboardPhoto({profile,refresh}) {
     load().catch(()=>{if(active)setPreview({ref,url:""});});
     return ()=>{active=false;if(url)URL.revokeObjectURL(url);};
   },[ref]);
+
+  useEffect(()=>{
+    if (!menuOpen) return;
+    function onPointerDown(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setMenuOpen(false);
+    }
+    function onKeyDown(e) {
+      if (e.key==="Escape") setMenuOpen(false);
+    }
+    document.addEventListener("pointerdown",onPointerDown);
+    document.addEventListener("keydown",onKeyDown);
+    return ()=>{
+      document.removeEventListener("pointerdown",onPointerDown);
+      document.removeEventListener("keydown",onKeyDown);
+    };
+  },[menuOpen]);
+
   async function upload(e) {
     const file=e.target.files?.[0];
     e.target.value="";
+    setMenuOpen(false);
     if (!file || busy || !owner) return;
     setBusy("Uploading…");
     setError("");
@@ -65,6 +87,7 @@ export default function DashboardPhoto({profile,refresh}) {
   }
 
   async function remove() {
+    setMenuOpen(false);
     if (!owner || busy || !window.confirm("Remove your profile photo?")) return;
     setBusy("Removing…");
     setError("");
@@ -85,10 +108,10 @@ export default function DashboardPhoto({profile,refresh}) {
   }
 
   async function download() {
+    setMenuOpen(false);
     setBusy("Downloading…");
     setError("");
     try {
-
       const link=document.createElement("a");
       link.download="Profile_Photo." + ({ "image/png":"png","image/webp":"webp","image/jpeg":"jpg" }[preview.type] || "jpg");
       link.href=preview.url;
@@ -96,18 +119,68 @@ export default function DashboardPhoto({profile,refresh}) {
     } catch {setError("Unable to download this photo. Refresh and retry.");}
     finally {setBusy("");}
   }
+
   const ready=ref && preview?.ref===ref;
-  return <div className={styles.photo}>
-    <input hidden type="file" aria-label="Profile photo file" accept="image/png,image/jpeg,image/webp" ref={input} onChange={upload}/>
-    <button type="button" disabled={!!busy || !owner} onClick={()=>input.current?.click()}>
-      {ready && preview.url ? <Image unoptimized src={preview.url} alt="" width={38} height={38}
-        onError={()=>setPreview({ref,url:""})}/> : <Camera size={18}/>}
-      {busy || (ref ? "Change photo" : "Upload photo")}
-    </button>
-    {ready && preview.url && <button type="button" disabled={!!busy} onClick={download} aria-label="Download profile photo" title="Download profile photo"><Download size={17}/> Download</button>}
-    {profile?.personalInfo?.profilePhoto && <button type="button" disabled={!!busy || !owner} onClick={remove}>
-      <Trash2 size={17} aria-hidden="true"/> Remove profile photo
-    </button>}
-    {(error || (ready && !preview.url)) && <small role="alert">{error || "Photo unavailable. Choose another photo."}</small>}
-  </div>;
+  return (
+    <div ref={wrapRef} className={styles.photo}>
+      <input hidden type="file" aria-label="Profile photo file" accept="image/png,image/jpeg,image/webp" ref={input} onChange={upload}/>
+      <button
+        type="button"
+        className={styles.trigger}
+        disabled={!!busy || !owner}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={()=>setMenuOpen((prev)=>!prev)}
+      >
+        {ready && preview.url ? (
+          <Image unoptimized src={preview.url} alt="" width={24} height={24} onError={()=>setPreview({ref,url:""})}/>
+        ) : (
+          <Camera size={15} aria-hidden="true"/>
+        )}
+        <span>{busy || "Change Photo"}</span>
+        <ChevronDown size={14} aria-hidden="true"/>
+      </button>
+      {menuOpen && (
+        <div role="menu" aria-label="Profile photo actions" className={styles.menu}>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.menuItem}
+            disabled={!!busy || !owner}
+            onClick={()=>{setMenuOpen(false);input.current?.click();}}
+          >
+            <Upload size={15} aria-hidden="true"/>
+            <span>{ref ? "Replace Profile Photo" : "Upload Profile Photo"}</span>
+          </button>
+          {ready && preview.url && (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              disabled={!!busy}
+              onClick={download}
+            >
+              <Download size={15} aria-hidden="true"/>
+              <span>Download Photo</span>
+            </button>
+          )}
+          {hasUploadedPhoto && (
+            <button
+              type="button"
+              role="menuitem"
+              className={`${styles.menuItem} ${styles.menuDanger}`}
+              disabled={!!busy || !owner}
+              onClick={remove}
+            >
+              <Trash2 size={15} aria-hidden="true"/>
+              <span>Remove Profile Photo</span>
+            </button>
+          )}
+        </div>
+      )}
+      {(error || (ready && !preview.url)) && (
+        <small role="alert" className={styles.alert}>{error || "Photo unavailable. Choose another photo."}</small>
+      )}
+    </div>
+  );
 }

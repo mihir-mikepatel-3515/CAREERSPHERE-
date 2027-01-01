@@ -240,7 +240,8 @@ export async function hydrateSupabaseUserData(userId) {
     applyingCloudData = true;
     try {
       for (const row of result.rows || []) {
-        if (!isCareerSphereDataKey(row?.data_key)) continue;
+        const ownOnboarding = row?.data_key === `careersphere-onboarding-${activeUserId}`;
+        if (!ownOnboarding && !isCareerSphereDataKey(row?.data_key)) continue;
         if (!SINGLE_USER_DATA_KEYS.has(row.data_key) && !row.data_key.endsWith("-" + activeUserId)) continue;
         if (readOutbox(activeUserId).some(entry => entry.key === row.data_key) || pendingWrites.has(row.data_key)) continue;
         const local = window.localStorage.getItem(row.data_key);

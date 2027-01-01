@@ -463,6 +463,8 @@ export default function Library() {
   const [onboardingState, setOnboardingState] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showTour, setShowTour] = useState(false);
+  const [tourRun, setTourRun] = useState(0);
+  const handledReplay = useRef(false);
   const [unlockBanner, setUnlockBanner] = useState("");
   const dismissedVisitForUserRef = useRef("");
   const prevPctRef = useRef(null);
@@ -563,8 +565,13 @@ export default function Library() {
     const replay = searchParams?.get("replayTour") === "1";
     const welcomeTour = searchParams?.get("welcomeTour") === "1";
 
-    if (welcomeTour) {
-      router.replace("/candidate/dashboard", { scroll: false });
+    const startReplay = replay && !handledReplay.current;
+    handledReplay.current = replay;
+    if (welcomeTour || startReplay) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("welcomeTour");
+      next.delete("replayTour");
+      router.replace(`/candidate/dashboard${next.size ? "?" + next : ""}`, { scroll: false });
     }
 
     // One-time unlock celebration banner when crossing 20%
@@ -582,31 +589,36 @@ export default function Library() {
 
     queueMicrotask(() => {
       setOnboardingState(state);
-      if (replay) {
+      if (startReplay) {
         setShowOnboarding(false);
+        setTourRun(run => run + 1);
         setShowTour(true);
         return;
       }
+      if (!member?.id || showTour || dismissedVisitForUserRef.current === uid) return;
       if (shouldAutoLaunchOnboarding({ state, progressPercentage: pct, hasDocs: docs.length > 0 })) {
         setShowOnboarding(true);
         return;
       }
-      if (pct < 20) {
-        const alreadyShownThisLogin = hasTourBeenShownForLogin(uid, loginEventId);
-        if (!alreadyShownThisLogin && (welcomeTour || !dismissedVisitForUserRef.current)) {
-          const modalOpen = Boolean(
-            typeof document !== "undefined" && document.querySelector('[role="dialog"][aria-modal="true"]')
-          );
-          if (!modalOpen) {
-            markTourShownForLogin(uid, loginEventId);
-            setShowTour(true);
-          }
-        }
-      } else {
-        setShowTour(false);
+      if (pct < 20 && !state.tour_completed && !state.tour_skipped &&
+          !hasTourBeenShownForLogin(uid, loginEventId) &&
+          !document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) {
+        markTourShownForLogin(uid, loginEventId);
+        setShowTour(true);
       }
     });
-  }, [profile, docs, searchParams, router]);
+  }, [profile, docs, searchParams, router, showTour]);
+
+  function followOnboardingWithTour(state) {
+    setOnboardingState(state);
+    setShowOnboarding(false);
+    const member = getCurrentMember();
+    if (!member?.id || state.tour_completed || state.tour_skipped || progress?.percentage >= 20) return;
+    const loginEventId = getLoginEventId(member.id, member.lastSignInAt || member.last_sign_in_at || "");
+    if (hasTourBeenShownForLogin(member.id, loginEventId)) return;
+    markTourShownForLogin(member.id, loginEventId);
+    setShowTour(true);
+  }
 
   function docHref(doc, extra = "") {
     const isCv = doc.kind === "cv" || doc.resumeFormat === "academic-cv";
@@ -641,9 +653,11 @@ export default function Library() {
         <DashboardPhoto profile={profile} refresh={refresh}/>
         <button
           type="button"
+          data-dashboard-tour-trigger
           className={s.tourBtn}
           onClick={() => {
             setShowOnboarding(false);
+            setTourRun(run => run + 1);
             setShowTour(true);
           }}
         >
@@ -656,24 +670,8 @@ export default function Library() {
         <OnboardingWizard
           memberId={memberId}
           initialState={onboardingState}
-          onComplete={(next) => {
-            setOnboardingState(next || readOnboardingState(memberId));
-            setShowOnboarding(false);
-            const loginEventId = getLoginEventId(memberId, getCurrentMember()?.lastSignInAt || "");
-            if ((progress?.percentage || 0) < 20 && !hasTourBeenShownForLogin(memberId, loginEventId)) {
-              markTourShownForLogin(memberId, loginEventId);
-              setShowTour(true);
-            }
-          }}
-          onSkip={(next) => {
-            setOnboardingState(next || readOnboardingState(memberId));
-            setShowOnboarding(false);
-            const loginEventId = getLoginEventId(memberId, getCurrentMember()?.lastSignInAt || "");
-            if ((progress?.percentage || 0) < 20 && !hasTourBeenShownForLogin(memberId, loginEventId)) {
-              markTourShownForLogin(memberId, loginEventId);
-              setShowTour(true);
-            }
-          }}
+          onComplete={next => followOnboardingWithTour(next || readOnboardingState(memberId))}
+          onSkip={next => followOnboardingWithTour(next || readOnboardingState(memberId))}
         />
       )}
       {unlockBanner && (
@@ -705,33 +703,23 @@ export default function Library() {
           </button>
         </div>
       )}
-      {showTour && <GuidedTour
-        open={showTour && !showOnboarding}
+      {showTour && !showOnboarding && <GuidedTour
+        key={tourRun}
+        open
         progressPercentage={progress?.percentage || 0}
         onClose={() => {
           const uid = memberId || "guest";
-          const loginEventId = getLoginEventId(uid, getCurrentMember()?.lastSignInAt || "");
+          const member = getCurrentMember();
+          const loginEventId = getLoginEventId(uid, member?.lastSignInAt || member?.last_sign_in_at || "");
           markTourShownForLogin(uid, loginEventId);
           dismissedVisitForUserRef.current = uid;
           setShowTour(false);
         }}
         onComplete={() => {
-          const uid = memberId || "guest";
-          const loginEventId = getLoginEventId(uid, getCurrentMember()?.lastSignInAt || "");
-          markTourShownForLogin(uid, loginEventId);
-          dismissedVisitForUserRef.current = uid;
-          if ((progress?.percentage || 0) >= 20) {
-            void persistOnboardingState({ tour_completed: true }, memberId);
-          }
+          if (memberId) void persistOnboardingState({ tour_completed: true, tour_skipped: false }, memberId);
         }}
         onSkip={() => {
-          const uid = memberId || "guest";
-          const loginEventId = getLoginEventId(uid, getCurrentMember()?.lastSignInAt || "");
-          markTourShownForLogin(uid, loginEventId);
-          dismissedVisitForUserRef.current = uid;
-          if ((progress?.percentage || 0) >= 20) {
-            void persistOnboardingState({ tour_skipped: true }, memberId);
-          }
+          if (memberId) void persistOnboardingState({ tour_completed: false, tour_skipped: true }, memberId);
         }}
       />}
 

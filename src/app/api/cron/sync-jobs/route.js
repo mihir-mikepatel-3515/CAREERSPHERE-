@@ -1,5 +1,8 @@
 import { enqueueSyncQueue, processSyncQueue } from "@/lib/jobs/sync";
 
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { recheckDueEmployers } from "@/lib/jobs/employer-intelligence";
+
 export const maxDuration = 60;
 
 function json(payload, status = 200) {
@@ -29,9 +32,13 @@ async function dispatch(request) {
     }
     if (action && action !== "tick") return json({ success: false, message: "Unknown sync action." }, 400);
 
+    const employerChecks = recheckDueEmployers(createSupabaseAdminClient()).then(results=>({
+      checked:results.filter(result=>result.status==="fulfilled").length,
+      failed:results.filter(result=>result.status==="rejected").length,
+    })).catch(()=>({unavailable:true}));
     const queued = await enqueueSyncQueue({ automatic: true });
     const batch = queued.state === "paused" ? {} : await processSyncQueue({ automatic: true });
-    return json({ success: true, queued, ...batch });
+    return json({ success: true, queued, ...batch, employerChecks:await employerChecks });
   } catch (error) {
     console.error("Job synchronization failed.", error?.code || error?.name);
     return json({ success: false, message: "Job sync queue is temporarily unavailable." }, 500);

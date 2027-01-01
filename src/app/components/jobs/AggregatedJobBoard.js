@@ -158,6 +158,12 @@ const strictFilterFields = {
   verificationStatus:["Verification status",["employer","government","cross-verified","admin-reviewed"]],
 };
 
+function EmployerLink({job,enabled,children,label}) {
+  if (!enabled || !job?.id) return children;
+  return <Link href={`/candidate/jobs/employers/${job.employerId || job.id}?job=${encodeURIComponent(job.id)}`}
+    aria-label={label} onClick={event=>event.stopPropagation()}>{children}</Link>;
+}
+
 export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1105,6 +1111,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                 >
                   <div className={styles.jobCardTop}>
                     <div className={styles.jobIdent}>
+                      <EmployerLink job={job} enabled={strict} label={`${job.company} employer information`}>
                       {job.companyLogo ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={job.companyLogo} alt="" className={styles.logoImg} />
@@ -1113,9 +1120,10 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                           {(job.company || "C").slice(0, 1).toUpperCase()}
                         </span>
                       )}
+                      </EmployerLink>
                       <div style={{ minWidth: 0 }}>
                         <h2 className={styles.jobTitle}>{job.title}</h2>
-                        <p className={styles.jobCompany}>{job.company}</p>
+                        <p className={styles.jobCompany}><EmployerLink job={job} enabled={strict}>{job.company}</EmployerLink></p>
                       </div>
                     </div>
 
@@ -1336,7 +1344,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                 <h2 className={styles.detailsTitle}>{selectedJob.title}</h2>
                 <p className={styles.jobCompany}>
                   <Building2 size={14} style={{ display: "inline", marginRight: 5 }} />
-                  {selectedJob.company} · {selectedJob.location}
+                  <EmployerLink job={selectedJob} enabled={strict}>{selectedJob.company}</EmployerLink> · {selectedJob.location}
                   {selectedJob.distanceKm !== null && selectedJob.distanceKm !== undefined
                     ? ` (Approximately ${selectedJob.distanceKm} km away)`
                     : ""}

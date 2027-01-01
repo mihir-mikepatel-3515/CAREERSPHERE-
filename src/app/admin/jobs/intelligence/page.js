@@ -152,7 +152,7 @@ export default function JobIntelligencePage() {
       <h2>Vacancy processing</h2>
       <label>Official provider <select value={provider} onChange={e => setProvider(e.target.value)}>
         <option value="">Any supported official provider</option>
-        {["jobtech","greenhouse","lever","ashby","smartrecruiters"].map(value => <option key={value}>{value}</option>)}
+        {["jobtech","greenhouse","lever","ashby","smartrecruiters","teaching-vacancies"].map(value => <option key={value}>{value}</option>)}
       </select></label>
       <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify",...(provider ? {source:provider} : {})})}>Check next official vacancy</button>{" "}
       <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"translate"})}>Translate next vacancy</button>{" "}
@@ -250,7 +250,7 @@ export default function JobIntelligencePage() {
         {/^https:\/\//i.test(job.source_url) && <a href={job.source_url} target="_blank" rel="noreferrer">Original source</a>}{" "}
         {/^https:\/\//i.test(job.employer_url) && <a href={job.employer_url} target="_blank" rel="noreferrer">Employer website</a>}{" "}
         {/^https:\/\//i.test(job.apply_url) && <a href={job.apply_url} target="_blank" rel="noreferrer">Application</a>}{" "}
-        {(["pending","employer","government"].includes(job.verification_status) || job.requirements?.longRunning === true) && ["jobtech","greenhouse","lever","ashby","smartrecruiters"].includes(job.source) &&
+        {(["pending","employer","government"].includes(job.verification_status) || job.requirements?.longRunning === true) && ["jobtech","greenhouse","lever","ashby","smartrecruiters","teaching-vacancies"].includes(job.source) &&
           <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"verify",jobId:job.id,source:job.source})}>Check this vacancy</button>}{" "}
         <button className="cs-admin-btn-secondary" type="button" onClick={() => setSelection(reviewSelection(job))}>Review</button>
       </li>)}</ul>

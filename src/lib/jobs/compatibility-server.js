@@ -4,8 +4,8 @@ import { stripMarkup } from "./normalize.js";
 import { buildCompatibilityReport, resolveCompatibilitySuggestions } from "./compatibility-report.mjs";
 import { resolveProfileLocation, scoreVacancy } from "./intelligence-server";
 
-const officialSources = new Set(["greenhouse","lever","ashby","smartrecruiters","jobtech"]);
-const detailFields = "id,title,company,status,closed_at,source,verification_status,original_posted_at,last_verified_at,expires_at,requirements,skills,remote,city,state,country,category,salary_min,salary_max,currency,workplace_lat,workplace_lon,apply_url,source_content";
+const officialSources = new Set(["greenhouse","lever","ashby","smartrecruiters","jobtech","teaching-vacancies"]);
+const detailFields = "id,title,company,status,closed_at,source,verification_status,original_posted_at,last_verified_at,expires_at,requirements,skills,remote,city,state,country,category,salary_min,salary_max,currency,workplace_lat,workplace_lon,apply_url,source_content,employer:job_employers(status)";
 
 export async function loadCompatibilityVacancy(db,id) {
   const {data,error} = await db.from("jobs").select(detailFields).eq("id",id).maybeSingle();
@@ -30,7 +30,7 @@ async function officialDescription(db,job) {
 }
 
 export async function compatibilitySnapshot(db,profile,job,settings,{requireVisible = false} = {}) {
-  if (!profile || !job) return null;
+  if (!profile || !job || (requireVisible && job.employer?.status==="blocked")) return null;
   if (profile.preferences.distance && !job.remote) {
     const origin = await resolveProfileLocation(db,profile.preferences.locations[0]);
     if (origin) {

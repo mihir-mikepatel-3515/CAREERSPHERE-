@@ -2,6 +2,7 @@ import * as smart from "./smartrecruiters.mjs";
 import * as remotejobs from "./remotejobs";
 import * as jobicy from "./jobicy";
 import * as jobtech from "./jobtech";
+import * as teaching from "./teaching-vacancies";
 import * as himalayas from "./himalayas";
 import { employer } from "./employer";
 import * as adzuna from "./adzuna";
@@ -23,6 +24,7 @@ export const JOB_PROVIDERS = [
   { id: "smartrecruiters", name: "SmartRecruiters", buildUnits: smart.buildUnits, fetchJobs: smart.fetchJobs },
   { id: "remotejobs", name: "RemoteJobs.org", fetchJobs: remotejobs.fetchJobs, pageDelayMs: 40000 },
   { id: "jobicy", name: "Jobicy", fetchJobs: jobicy.fetchJobs },
+  { id: "teaching-vacancies", name: "GOV.UK Teaching Vacancies", fetchJobs: teaching.fetchJobs, configured: teaching.configured },
   { id: "jobtech", name: "Arbetsförmedlingen", fetchJobs: jobtech.fetchJobs },
   employer("greenhouse", "Greenhouse"), employer("lever", "Lever"), employer("ashby", "Ashby"),
   { id: "adzuna", name: "Adzuna", fetchJobs: adzuna.fetchJobs, buildUnits: adzuna.buildUnits, configured: adzuna.configured },

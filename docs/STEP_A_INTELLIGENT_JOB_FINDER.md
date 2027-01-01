@@ -344,3 +344,7 @@ For public Jobicy ingestion, the publisher link stays the candidate application 
 - The final snapshot passed 168 unit tests, targeted ESLint, standalone TypeScript checks, rollback-only database checks and the isolated `CI=true npm run build` with 132 prerendered entries. Five distinct headed Chrome scenarios passed, with a further successful Admin regression after the final settings and metrics fixes.
 
 **STEP A — COMPLETE WITH EXTERNAL DEPENDENCIES.** The local implementation and the authorized live paths passed. The remaining source prerequisites and data coverage limits are documented above. Step B remains separate.
+
+## Step D follow-up on external dependencies
+
+The [Step D verification report](STEP_D_EMPLOYER_INTELLIGENCE.md) records two changes to the previous external dependencies. The licensed UK Department for Education Teaching Vacancies adapter passed a local genuine feed import and independent vacancy recheck. The India Post government boundary supplement resolved 1,659 civilian coordinate gaps. Ten PINs remain exact-only. Other partner-only source authorization requirements remain in effect.

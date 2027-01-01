@@ -185,6 +185,7 @@ async function search(request,params) {
         visaSponsorship:job.requirements?.visaSponsorship || null,
         verifiedWorkAuthorization:job.requirements?.workAuthorization || [],
         verifiedIndustry:job.requirements?.industry || null,
+        employerId:job.employer_id || null,
         matchDetails:match, match:match.score, matchScore:match.score,
       })) });
       const serverTiming = Object.entries({auth:authMs,rate:rateMs,matching:result.elapsedMs ?? 0,...timings,

@@ -51,7 +51,7 @@ export async function GET(request) {
 }
 
 const actions = z.discriminatedUnion("action",[
-  z.object({action:z.literal("verify"),source:z.enum(["jobtech","greenhouse","lever","ashby","smartrecruiters"]).optional(),jobId:z.string().uuid().optional()}).strict(),
+  z.object({action:z.literal("verify"),source:z.enum(["jobtech","greenhouse","lever","ashby","smartrecruiters","teaching-vacancies"]).optional(),jobId:z.string().uuid().optional()}).strict(),
   z.object({action:z.literal("find-publisher"),link:z.string().trim().max(2000)}).strict(),
   z.object({action:z.literal("interpret-requirements"),jobId:z.string().uuid()}).strict(),
   z.object({action:z.literal("discover-employer"),jobId:z.string().uuid(),requisition:z.string().trim().max(100).optional()}).strict(),

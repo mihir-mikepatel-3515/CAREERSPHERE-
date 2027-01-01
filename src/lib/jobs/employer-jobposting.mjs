@@ -42,7 +42,10 @@ export function isPublicEmployerAddress(value) {
 
 export async function readEmployerMarkup(link,policy) {
   if (!postingPolicy(link,policy?.company,policy ? [policy] : [])) return {status:0};
-  const url = new URL(link);
+  return readOfficialEmployerPage(new URL(link));
+}
+
+export async function readOfficialEmployerPage(url) {
   const addresses = await new Resolver({timeout:1400,tries:1}).resolve4(url.hostname);
   if (!addresses.length || addresses.some(address => !isPublicEmployerAddress(address))) return {status:0};
   return new Promise((resolve,reject) => {

@@ -213,7 +213,8 @@ export default function JobDetails({ job: initialJob, jobId, basePath = "/candid
               Original listing · {job.sourceName || job.source || job.company}
             </a>
           )}
-          <h2 className={styles.detailsCompany}>{job.company}</h2>
+          <h2 className={styles.detailsCompany}>{basePath==="/candidate/jobs" && job.id ?
+            <Link href={`/candidate/jobs/employers/${job.id}?job=${encodeURIComponent(job.id)}`}>{job.company}</Link> : job.company}</h2>
 
           <div className={styles.detailsMeta}>
             <span><MapPin size={16} />{job.location}</span>

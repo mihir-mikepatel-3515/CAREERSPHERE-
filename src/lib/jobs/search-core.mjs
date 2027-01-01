@@ -7,6 +7,7 @@ export const jobSearchQuerySchema = z.object({
   industry: z.string().trim().max(100).optional(),
   preferredRadius: z.coerce.number().refine(value => [10,25,50,100].includes(value)).optional(),
   title: z.string().trim().max(160).optional(),
+  employerId: z.string().uuid().optional(),
   employer: z.string().trim().max(100).optional(),
   city: z.string().trim().max(100).optional(),
   experienceMin: z.coerce.number().int().min(0).max(720).optional(),

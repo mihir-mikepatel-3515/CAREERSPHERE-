@@ -1,6 +1,8 @@
 import { normalized } from "./intelligence.mjs";
 import { canonicalRecruitmentUrl, recruitmentUrl } from "./verification.mjs";
 
+import { teachingOrigin, teachingPostingUrl, teachingPublication } from "./teaching-vacancies.mjs";
+
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function officialVacancyRequest(job) {
@@ -10,6 +12,11 @@ export function officialVacancyRequest(job) {
       source.origin === "https://arbetsformedlingen.se" &&
       source.pathname === "/platsbanken/annonser/" + job.external_id) {
     return "https://jobsearch.api.jobtechdev.se/ad/" + job.external_id;
+  }
+  if (job.source==="teaching-vacancies") {
+    const posting = teachingPostingUrl(job.source_url);
+    return posting && posting.pathname===`/jobs/${job.external_id}` ?
+      `${teachingOrigin}/api/v1${posting.pathname}.json` : null;
   }
   const [board,id,extra] = String(job.external_id || "").split(":");
   if (extra || !/^[a-z0-9_-]{1,70}$/i.test(board) || !id) return null;
@@ -45,10 +52,18 @@ export function officialPostingRecord(job, payload) {
   return Array.isArray(payload?.jobs) ? payload.jobs.find(row => String(row.id || recruitmentUrl(row.jobUrl)?.pathname.split("/").at(-1)) === job.external_id.split(":")[1]) : undefined;
 }
 
-export function classifyOfficialVacancy(job, status, payload) {
+export function classifyOfficialVacancy(job, status, payload, now = new Date()) {
   if (status === 404 || status === 410) return job.source === "ashby" ? "unavailable" : "closed";
   if (status >= 300 && status < 400) return "conflicting";
   if (status !== 200 || !payload || typeof payload !== "object") return "unavailable";
+  if (job.source==="teaching-vacancies") {
+    const url = teachingPostingUrl(payload.url);
+    const publication = teachingPublication(payload.datePosted);
+    const deadline = officialDate(payload.validThrough);
+    if (!url || url.href!==job.source_url || normalized(payload.hiringOrganization?.name)!==normalized(job.company)) return "conflicting";
+    if (!publication || Date.parse(publication)>now.getTime() || !deadline || !payload.title) return "unavailable";
+    return Date.parse(deadline)<=now.getTime() ? "closed" : "open";
+  }
   const id = job.source === "jobtech" ? job.external_id : job.external_id.split(":")[1];
   const row = officialPostingRecord(job,payload);
   if (job.source === "ashby" && !row) {
@@ -80,10 +95,11 @@ function officialDate(value) {
 
 export function verifiedPostingEvidence(job,payload,now = new Date()) {
   const row = officialPostingRecord(job,payload);
-  const published = officialDate(row.first_published || row.publishedAt || row.releasedDate || row.publication_date);
-  const deadline = officialDate(row.application_deadline || row.applicationDeadline || row.applicationDeadlineDate);
+  const published = job.source==="teaching-vacancies" ? teachingPublication(row.datePosted) :
+    officialDate(row.first_published || row.publishedAt || row.releasedDate || row.publication_date);
+  const deadline = officialDate(row.application_deadline || row.applicationDeadline || row.applicationDeadlineDate || (job.source==="teaching-vacancies" ? row.validThrough : null));
   const url = row.applyUrl || row.apply_url || row.absolute_url || row.hostedUrl || row.jobUrl || row.postingUrl ||
-    row.webpage_url || job.source_url;
+    row.webpage_url || (job.source==="teaching-vacancies" ? row.url : null) || job.source_url;
   return {
     publication:published && Date.parse(published)<=now.getTime() ? published : null,
     deadline, application:recruitmentUrl(url)?.href || null, canonical:canonicalRecruitmentUrl(url),

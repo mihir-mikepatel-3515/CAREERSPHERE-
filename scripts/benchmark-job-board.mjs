@@ -17,6 +17,8 @@ const read = ({data,error}) => {
 const runId = randomUUID();
 const employer = "Job Board Benchmark " + runId;
 const users = [];
+const profileBench = env.STEP_D_EMPLOYER_BENCHMARK==="1";
+let employerId;
 const workload = [
   {name:"recommendations", filters:{country:"India",sort:"best-match"}},
   {name:"keyword-and-salary", filters:{q:"frontend",city:"Surat",workMode:"hybrid",salaryMin:450000,sort:"relevance"}},
@@ -31,9 +33,16 @@ const stats = values => {
 };
 
 try {
+  if (profileBench) {
+    const website = `https://qa-${runId.slice(0,8)}.example.com/`;
+    const record = read(await db.from("job_employers").insert({name:employer,website,source_url:website+"about",
+      status:"verified",verified_at:new Date().toISOString(),facts:{technologies:["React"]}}).select("id").single());
+    employerId=record.id;
+  }
   const posted = Date.now()-86400000;
   read(await db.from("jobs").insert(Array.from({length:30},(_,index)=>({
-    title:"React Frontend Developer "+String(index).padStart(2,"0"),company:employer,city:index%3 ? "Surat" : "Ahmedabad",
+    title:"React Frontend Developer "+String(index).padStart(2,"0"),company:employer,
+    ...(employerId ? {employer_id:employerId} : {}),city:index%3 ? "Surat" : "Ahmedabad",
     state:"Gujarat",country:"India",job_type:"full-time",source:"ashby",source_name:"Ashby",external_id:runId+index,verification_status:"employer",
     original_posted_at:new Date(posted-index*1000).toISOString(),posted_at:new Date(posted-index*1000).toISOString(),
     last_verified_at:new Date(posted).toISOString(),skills:["React","TypeScript"],currency:"INR",
@@ -61,7 +70,7 @@ try {
     });
     read(await session.auth.signInWithPassword(credentials));
     const cookie = [...jar.values()].map(entry=>`${entry.name}=${encodeURIComponent(entry.value)}`).join("; ");
-    const input = JSON.stringify({mode:"verified",employer,...filters});
+    const input = JSON.stringify({mode:"verified",employer,...(employerId ? {employerId} : {}),...filters});
     async function request() {
       const started = performance.now();
       const response = await fetch(app+"/api/job-board",{method:"POST",headers:{cookie,"content-type":"application/json"},body:input});
@@ -90,8 +99,25 @@ try {
         const values = samples.flatMap(({phases})=>Object.hasOwn(phases,phase) ? [phases[phase]] : []);
         return values.length ? [[phase,stats(values)]] : [];
       })),slowest:samples.toSorted((a,b)=>b.ms-a.ms)[0].phases}));
+    if (employerId) {
+      const measureEmployer = async ()=>{
+        const started=performance.now();
+        const response=await fetch(`${app}/api/jobs/employers?id=${employerId}`,{headers:{cookie}});
+        const body=await response.json();
+        if (!response.ok || body.employer?.id!==employerId || body.activity?.active!==30) {
+          throw new Error(`Employer details returned HTTP ${response.status} or unexpected data`);
+        }
+        return Math.round(performance.now()-started);
+      };
+      await measureEmployer();
+      await measureEmployer();
+      const times=[];
+      for(let index=0;index<50;index+=1) times.push(await measureEmployer());
+      console.log(JSON.stringify({name:`employer-details-${name}`,requests:times.length,...stats(times)}));
+    }
   }
 } finally {
   read(await db.from("jobs").delete().eq("company",employer));
+  if (employerId) read(await db.from("job_employers").delete().eq("id",employerId));
   for (const id of users) read(await db.auth.admin.deleteUser(id));
 }

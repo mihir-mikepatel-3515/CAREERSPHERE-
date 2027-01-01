@@ -88,7 +88,7 @@ test("employer profile, evidence, reporting and Admin block preserve verified ma
     await management.getByLabel("Verified vacancy ID").fill(jobIds[4]);
     await management.getByLabel("Association evidence").fill("Compare exact employer and vacancy evidence");
     await management.getByRole("button",{name:"Link vacancy",exact:true}).click();
-    await expect(management.getByRole("alert")).toContainText("unverified",{timeout:30000});
+    await expect(management.getByRole("alert").filter({hasText:"unverified"})).toBeVisible({timeout:30000});
     await management.getByLabel("Verified vacancy ID").fill(jobIds[0]);
     await management.getByRole("button",{name:"Link vacancy",exact:true}).click();
     await expect(management.getByRole("status").filter({hasText:"Employer review saved."})).toBeVisible({timeout:30000});

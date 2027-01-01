@@ -365,3 +365,14 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **Live real recommendation verified on `http://localhost:3000/api/job-board`:**
   - Returned genuine official Greenhouse vacancy **`Groww — Senior Associate - Internal Audit`** (`Bengaluru, India`, `original_posted_at: 2026-12-17T12:09:08+00:00`, `score: 100`, `https://job-boards.eu.greenhouse.io/groww/jobs/5080412101`).
 - **Remaining:** `0` Gujarat verified yet (Gujarat rows in catalog are mostly non-ATS aggregators lacking authorized official date APIs); built-in browser `execute_url` approval still pending.
+
+## Phase 4 — Global Job Discovery & Temporary Search Architecture
+
+- **Architecture doc:** [docs/PHASE_4_GLOBAL_JOB_DISCOVERY_ARCHITECTURE.md](docs/PHASE_4_GLOBAL_JOB_DISCOVERY_ARCHITECTURE.md) (cloud evaluation, minimum-necessary zero-paid-cost adapter selection, rollout flag `JOB_ENGINE_V4_ENABLED=false`).
+- **Modular engine (`src/lib/jobs/discovery-engine/`):**
+  - `storage.mjs`: Pluggable TTL temporary job store (`72h` default, automatic expiration, metrics, `$0/mo` local adapter).
+  - `search-index.mjs`: Independent canonical-URL-deduplicating global search index (prefers stronger verification evidence; supports title/skills/company/location/radius/remote/salary/employment/freshness filters; removes expired/closed).
+  - `geo-priority.mjs`: Dynamic candidate-based concentric geographic discovery priority builder (zero hardcoded user location globally).
+  - `pipeline.mjs`: Unified discovery pipeline integrating Scoring Engine v2.0.1 (`20%` floor, `Not Enough Data` exclusion) and `planSelectivePersistence` (persists only displayed/saved/applied canonical records).
+- **Admin telemetry API:** `GET /api/admin/job-engine` (Admin-guarded, verified `401` for unauthenticated guest) reporting live Supabase vs. temporary storage/index metrics and `$0.00/mo` added cost.
+- **Tests:** `npm test` **`196/196 PASS`** (`1.09s`, including new `tests/phase4-discovery-engine.test.mjs`). No paid cloud services provisioned and no destructive Supabase migrations run.

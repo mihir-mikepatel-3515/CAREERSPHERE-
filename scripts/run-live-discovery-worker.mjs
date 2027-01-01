@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createTemporaryJobStore } from "../src/lib/jobs/discovery-engine/storage.mjs";
 import { createTemporarySearchIndex } from "../src/lib/jobs/discovery-engine/search-index.mjs";
@@ -6,7 +6,27 @@ import { runLiveDiscoveryCycle } from "../src/lib/jobs/discovery-engine/worker.m
 
 const storePath = resolve(".careersphere-temp/job-engine-store.json");
 const statePath = resolve(".careersphere-temp/worker-state.json");
+const lockPath = resolve(".careersphere-temp/worker.lock");
 const once = process.argv.includes("--once");
+
+function acquireLock() {
+  mkdirSync(dirname(lockPath), { recursive: true });
+  try {
+    writeFileSync(lockPath, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), { flag: "wx" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function releaseLock() {
+  try { if (existsSync(lockPath)) unlinkSync(lockPath); } catch { /* ignore */ }
+}
+
+if (!acquireLock()) {
+  console.error("Another live discovery worker holds .careersphere-temp/worker.lock. Exiting to prevent concurrent writes.");
+  process.exit(1);
+}
 
 const store = createTemporaryJobStore({ filePath: storePath });
 const index = createTemporarySearchIndex();
@@ -31,14 +51,21 @@ async function tick() {
     totalMerged: summary.totalMerged,
     tempStoreCount: summary.temporaryStorage.count,
     tempStoreBytes: summary.temporaryStorage.bytesUsed,
-    providers: summary.providers.map(p => ({ id: p.id, status: p.status, discovered: p.discovered, error: p.error })),
+    providers: summary.providers.filter(p => p.status === "operational" || p.status === "error").map(p => ({ id: p.id, status: p.status, discovered: p.discovered, error: p.error })),
   }, null, 2));
 }
 
-await tick();
-if (!once) {
-  const interval = setInterval(() => { void tick(); }, 15 * 60_000);
-  const stop = () => { clearInterval(interval); process.exit(0); };
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
+try {
+  await tick();
+  if (once) {
+    releaseLock();
+  } else {
+    const interval = setInterval(() => { void tick(); }, 15 * 60_000);
+    const stop = () => { clearInterval(interval); releaseLock(); process.exit(0); };
+    process.on("SIGINT", stop);
+    process.on("SIGTERM", stop);
+  }
+} catch (error) {
+  releaseLock();
+  throw error;
 }

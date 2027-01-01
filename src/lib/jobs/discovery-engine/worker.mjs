@@ -1,21 +1,46 @@
 import { canonicalRecruitmentUrl, recruitmentUrl } from "../verification.mjs";
 
+const PER_BOARD_LIMIT = 200;
+
 export const PROVIDER_CATALOG = [
+  // Official ATS & Public Government / Remote APIs (operational)
   { id: "greenhouse-groww", name: "Greenhouse (Groww India)", auth: "public-api", geo: "India", intervalMs: 15 * 60_000, url: "https://boards-api.greenhouse.io/v1/boards/groww/jobs?content=true" },
   { id: "greenhouse-stripe", name: "Greenhouse (Stripe)", auth: "public-api", geo: "Global / India", intervalMs: 15 * 60_000, url: "https://boards-api.greenhouse.io/v1/boards/stripe/jobs?content=false" },
+  { id: "greenhouse-druva", name: "Greenhouse (Druva India)", auth: "public-api", geo: "India / Global", intervalMs: 15 * 60_000, url: "https://boards-api.greenhouse.io/v1/boards/druva/jobs?content=false" },
+  { id: "greenhouse-pubmatic", name: "Greenhouse (PubMatic India)", auth: "public-api", geo: "India / Global", intervalMs: 15 * 60_000, url: "https://boards-api.greenhouse.io/v1/boards/pubmatic/jobs?content=false" },
+  { id: "greenhouse-databricks", name: "Greenhouse (Databricks)", auth: "public-api", geo: "Global / India", intervalMs: 15 * 60_000, url: "https://boards-api.greenhouse.io/v1/boards/databricks/jobs?content=false" },
+  { id: "greenhouse-cloudflare", name: "Greenhouse (Cloudflare)", auth: "public-api", geo: "Global / India", intervalMs: 15 * 60_000, url: "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs?content=false" },
   { id: "ashby-linear", name: "Ashby (Linear)", auth: "public-api", geo: "Global / Remote", intervalMs: 15 * 60_000, url: "https://api.ashbyhq.com/posting-api/job-board/linear" },
-  { id: "jobtech-se", name: "JobTech (Sweden Gov)", auth: "public-api", geo: "Sweden", intervalMs: 30 * 60_000, url: "https://jobsearch.api.jobtechdev.se/search?limit=20" },
-  { id: "jobicy", name: "Jobicy Remote API", auth: "public-api", geo: "Global / Remote", intervalMs: 30 * 60_000, url: "https://jobicy.com/api/v2/remote-jobs?count=20" },
+  { id: "jobtech-se", name: "JobTech (Sweden Gov)", auth: "public-api", geo: "Sweden", intervalMs: 30 * 60_000, url: "https://jobsearch.api.jobtechdev.se/search?limit=100" },
+  { id: "jobicy", name: "Jobicy Remote API", auth: "public-api", geo: "Global / Remote", intervalMs: 30 * 60_000, url: "https://jobicy.com/api/v2/remote-jobs?count=50" },
   { id: "arbeitnow", name: "Arbeitnow Public API", auth: "public-api", geo: "Europe / Remote", intervalMs: 30 * 60_000, url: "https://www.arbeitnow.com/api/job-board-api" },
   { id: "remoteok", name: "Remote OK Public API", auth: "public-api", geo: "Global / Remote", intervalMs: 30 * 60_000, url: "https://remoteok.com/api" },
-  // Credential-gated / restricted (recorded transparently, never bypassed)
-  { id: "naukri", name: "Naukri.com", auth: "credential-gated", geo: "India / Gujarat", intervalMs: 0, url: null },
-  { id: "linkedin", name: "LinkedIn Jobs", auth: "restricted", geo: "Global / India", intervalMs: 0, url: null },
-  { id: "indeed", name: "Indeed India", auth: "credential-gated", geo: "India / Gujarat", intervalMs: 0, url: null },
-  { id: "ojas-gujarat", name: "OJAS Gujarat", auth: "no-public-api", geo: "Gujarat Gov", intervalMs: 0, url: null },
-  { id: "gpsc", name: "GPSC", auth: "no-public-api", geo: "Gujarat Gov", intervalMs: 0, url: null },
-  { id: "anubandham", name: "Anubandham Gujarat", auth: "credential-gated", geo: "Gujarat Gov", intervalMs: 0, url: null },
-  { id: "usajobs", name: "USAJOBS", auth: "credential-gated", geo: "USA Gov", intervalMs: 0, url: null },
+  // Transparently classified non-automated providers (never bypassed)
+  { id: "naukri", name: "Naukri.com", auth: "commercial-access", geo: "India / Gujarat", intervalMs: 0, url: null, searchUrl: "https://www.naukri.com/jobs-in-gujarat" },
+  { id: "indeed", name: "Indeed India", auth: "credentials-required", geo: "India / Gujarat", intervalMs: 0, url: null, searchUrl: "https://in.indeed.com/jobs?l=Gujarat" },
+  { id: "linkedin", name: "LinkedIn Jobs", auth: "restricted", geo: "Global / India", intervalMs: 0, url: null, searchUrl: "https://www.linkedin.com/jobs/search/?location=Gujarat%2C%20India" },
+  { id: "foundit", name: "Foundit", auth: "commercial-access", geo: "India / Gujarat", intervalMs: 0, url: null },
+  { id: "apna", name: "Apna", auth: "external-search-only", geo: "India / Gujarat", intervalMs: 0, url: null },
+  { id: "shine", name: "Shine", auth: "external-search-only", geo: "India / Gujarat", intervalMs: 0, url: null },
+  { id: "workindia", name: "WorkIndia", auth: "external-search-only", geo: "India / Gujarat", intervalMs: 0, url: null },
+  { id: "ojas-gujarat", name: "OJAS Gujarat", auth: "external-search-only", geo: "Gujarat Gov", intervalMs: 0, url: null, searchUrl: "https://ojas.gujarat.gov.in/" },
+  { id: "gpsc", name: "GPSC", auth: "external-search-only", geo: "Gujarat Gov", intervalMs: 0, url: null, searchUrl: "https://gpsc.gujarat.gov.in/" },
+  { id: "gsssb", name: "GSSSB", auth: "external-search-only", geo: "Gujarat Gov", intervalMs: 0, url: null, searchUrl: "https://gsssb.gujarat.gov.in/" },
+  { id: "gpssb", name: "GPSSB", auth: "external-search-only", geo: "Gujarat Gov", intervalMs: 0, url: null },
+  { id: "anubandham", name: "Anubandham Gujarat", auth: "credentials-required", geo: "Gujarat Gov", intervalMs: 0, url: null, searchUrl: "https://anubandham.gujarat.gov.in/" },
+  { id: "gujarat-high-court", name: "Gujarat High Court", auth: "external-search-only", geo: "Gujarat Gov", intervalMs: 0, url: null },
+  { id: "gujarat-police", name: "Gujarat Police", auth: "external-search-only", geo: "Gujarat Gov", intervalMs: 0, url: null },
+  { id: "ncs", name: "National Career Service", auth: "credentials-required", geo: "India Gov", intervalMs: 0, url: null, searchUrl: "https://www.ncs.gov.in/" },
+  { id: "upsc", name: "UPSC", auth: "external-search-only", geo: "India Gov", intervalMs: 0, url: null, searchUrl: "https://upsc.gov.in/" },
+  { id: "ssc", name: "SSC", auth: "external-search-only", geo: "India Gov", intervalMs: 0, url: null, searchUrl: "https://ssc.gov.in/" },
+  { id: "rrb", name: "Railway Recruitment Boards", auth: "external-search-only", geo: "India Gov", intervalMs: 0, url: null },
+  { id: "ibps", name: "IBPS", auth: "external-search-only", geo: "India Gov", intervalMs: 0, url: null },
+  { id: "sbi", name: "SBI Careers", auth: "external-search-only", geo: "India Gov", intervalMs: 0, url: null },
+  { id: "indiapost", name: "India Post", auth: "external-search-only", geo: "India Gov", intervalMs: 0, url: null },
+  { id: "upwork", name: "Upwork", auth: "commercial-access", geo: "Freelance / Global", intervalMs: 0, url: null },
+  { id: "freelancer", name: "Freelancer", auth: "credentials-required", geo: "Freelance / Global", intervalMs: 0, url: null },
+  { id: "internshala", name: "Internshala", auth: "external-search-only", geo: "India Internships", intervalMs: 0, url: null, searchUrl: "https://internshala.com/internships/" },
+  { id: "usajobs", name: "USAJOBS", auth: "credentials-required", geo: "USA Gov", intervalMs: 0, url: null },
 ];
 
 function stripTags(html) {
@@ -24,20 +49,22 @@ function stripTags(html) {
 
 export function normalizeProviderPayload(providerId, payload, nowIso = new Date().toISOString()) {
   const out = [];
-  if (providerId === "greenhouse-groww" || providerId === "greenhouse-stripe") {
-    const company = providerId === "greenhouse-groww" ? "Groww" : "Stripe";
-    for (const j of (payload?.jobs || []).slice(0, 40)) {
+  if (providerId.startsWith("greenhouse-")) {
+    const company = providerId.replace("greenhouse-", "").replace(/^\w/, c => c.toUpperCase());
+    for (const j of (payload?.jobs || []).slice(0, PER_BOARD_LIMIT)) {
       const link = recruitmentUrl(j.absolute_url)?.href;
       if (!link || !j.title) continue;
+      const loc = j.location?.name || "";
       out.push({
         id: `${providerId}:${j.id}`,
         source: "greenhouse",
         external_id: `${company.toLowerCase()}:${j.id}`,
         company,
         title: j.title,
-        city: j.location?.name || "",
-        country: /india|bengaluru|bangalore|mumbai|pune|delhi|surat|ahmedabad|gujarat/i.test(j.location?.name || "") ? "India" : "",
-        remote: /remote/i.test(j.location?.name || ""),
+        city: loc,
+        country: /india|bengaluru|bangalore|mumbai|pune|delhi|noida|gurgaon|gurugram|hyderabad|chennai|surat|ahmedabad|gujarat|vadodara|rajkot/i.test(loc) ? "India" : "",
+        state: /gujarat|surat|ahmedabad|vadodara|rajkot|valsad|vapi|navsari/i.test(loc) ? "Gujarat" : "",
+        remote: /remote/i.test(loc),
         status: "active",
         verification_status: "employer",
         original_posted_at: j.first_published || j.updated_at || null,
@@ -49,7 +76,7 @@ export function normalizeProviderPayload(providerId, payload, nowIso = new Date(
       });
     }
   } else if (providerId === "ashby-linear") {
-    for (const j of (payload?.jobs || []).slice(0, 30)) {
+    for (const j of (payload?.jobs || []).slice(0, PER_BOARD_LIMIT)) {
       const link = recruitmentUrl(j.jobUrl || j.applyUrl)?.href;
       if (!link || !j.title) continue;
       out.push({
@@ -72,7 +99,7 @@ export function normalizeProviderPayload(providerId, payload, nowIso = new Date(
       });
     }
   } else if (providerId === "jobtech-se") {
-    for (const hit of (payload?.hits || []).slice(0, 20)) {
+    for (const hit of (payload?.hits || []).slice(0, 100)) {
       const link = recruitmentUrl(hit.webpage_url)?.href;
       if (!link || !hit.headline) continue;
       out.push({
@@ -95,7 +122,7 @@ export function normalizeProviderPayload(providerId, payload, nowIso = new Date(
       });
     }
   } else if (providerId === "jobicy") {
-    for (const j of (payload?.jobs || []).slice(0, 20)) {
+    for (const j of (payload?.jobs || []).slice(0, 50)) {
       const link = recruitmentUrl(j.url)?.href;
       if (!link || !j.jobTitle) continue;
       out.push({
@@ -118,7 +145,7 @@ export function normalizeProviderPayload(providerId, payload, nowIso = new Date(
       });
     }
   } else if (providerId === "arbeitnow") {
-    for (const j of (payload?.data || []).slice(0, 20)) {
+    for (const j of (payload?.data || []).slice(0, PER_BOARD_LIMIT)) {
       const link = recruitmentUrl(j.url)?.href;
       if (!link || !j.title) continue;
       out.push({
@@ -141,7 +168,7 @@ export function normalizeProviderPayload(providerId, payload, nowIso = new Date(
       });
     }
   } else if (providerId === "remoteok") {
-    for (const j of (Array.isArray(payload) ? payload : []).slice(1, 21)) {
+    for (const j of (Array.isArray(payload) ? payload : []).slice(1, 101)) {
       const link = recruitmentUrl(j?.url)?.href;
       if (!link || !j?.position) continue;
       out.push({
@@ -167,7 +194,7 @@ export function normalizeProviderPayload(providerId, payload, nowIso = new Date(
   return out;
 }
 
-export async function runLiveDiscoveryCycle({ store, index, fetchImpl = fetch, timeoutMs = 12_000 }) {
+export async function runLiveDiscoveryCycle({ store, index, fetchImpl = fetch, timeoutMs = 15_000 }) {
   const startedAt = new Date().toISOString();
   const providerResults = [];
   let totalDiscovered = 0;
@@ -182,6 +209,7 @@ export async function runLiveDiscoveryCycle({ store, index, fetchImpl = fetch, t
         name: provider.name,
         status: provider.auth,
         geo: provider.geo,
+        searchUrl: provider.searchUrl || null,
         discovered: 0,
         lastAttemptedAt: null,
         lastSucceededAt: null,

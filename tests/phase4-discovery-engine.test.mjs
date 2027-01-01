@@ -145,6 +145,6 @@ test("live discovery worker isolates provider failures and preserves credential-
   const summary = await runLiveDiscoveryCycle({ store, index, fetchImpl: fakeFetch });
   assert.equal(summary.failureCount, 1);
   assert.ok(summary.operationalProviders >= 5);
-  assert.equal(summary.providers.find(p => p.id === "naukri")?.status, "credential-gated");
-  assert.equal(summary.providers.find(p => p.id === "ojas-gujarat")?.status, "no-public-api");
+  assert.equal(summary.providers.find(p => p.id === "naukri")?.status, "commercial-access");
+  assert.equal(summary.providers.find(p => p.id === "ojas-gujarat")?.status, "external-search-only");
 });

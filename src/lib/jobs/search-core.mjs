@@ -13,7 +13,7 @@ export const jobSearchQuerySchema = z.object({
   experienceMin: z.coerce.number().int().min(0).max(720).optional(),
   experienceMax: z.coerce.number().int().min(0).max(720).optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),
-  minimumScore: z.coerce.number().min(80).max(100).optional(),
+  minimumScore: z.coerce.number().min(20).max(100).optional(),
   verificationStatus: z.enum(["employer", "government", "cross-verified", "admin-reviewed"]).optional(),
   q: z.string().trim().max(160).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),

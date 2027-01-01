@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.E2E_BASE_URL || "http://localhost:3001";
-if (baseURL !== "http://localhost:3001") throw new Error("Use the isolated localhost:3001 test server.");
+const baseURL = process.env.E2E_BASE_URL || "http://localhost:3000";
+if (!["http://localhost:3000","http://localhost:3001"].includes(baseURL)) throw new Error("Use localhost:3000 (or isolated localhost:3001).");
 const headedChrome = !process.env.CI || process.env.PW_HEADED_CHROME === "1";
 
 export default defineConfig({
@@ -26,7 +26,7 @@ export default defineConfig({
     ...(headedChrome ? {} : devices["Desktop Chrome"]),
   },
   webServer: process.env.E2E_BASE_URL ? undefined : {
-    command: "npm run dev -- --port 3001 --hostname localhost --webpack",
+    command: "npm run dev -- --port 3000 --hostname localhost --webpack",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -21,8 +21,8 @@ test("CI uses bundled headless Chromium and local tests use visible Chrome on th
   assert.equal(local.headless, false);
   assert.equal(local.channel, "chrome");
   for (const config of [runner, local]) {
-    assert.equal(config.baseURL, "http://localhost:3001");
-    assert.match(config.command, /--port 3001\b/);
+    assert.equal(config.baseURL, "http://localhost:3000");
+    assert.match(config.command, /--port 3000\b/);
   }
 });
 

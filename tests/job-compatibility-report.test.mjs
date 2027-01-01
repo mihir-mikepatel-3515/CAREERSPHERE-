@@ -23,17 +23,18 @@ const evidence = buildCompatibilityReport(job,profile,match,defaults.weights,
   "Retail banking. Team mentor. Responsibilities include customer training.");
 
 test("evidence distinguishes equivalent, transferable and missing qualifications without score inflation",()=>{
-  assert.equal(match.score,80);
+  // v2 100-pt rubric: skills (2+0.5+0)/4 * 40 = 25, exp 25, role 10, edu 10, loc 10, sal 5 => 85
+  assert.equal(match.score,85);
   assert.equal(match.visible,true);
-  const below = assessVacancy({...job,requirements:{...job.requirements,preferredSkills:["Vue","Go","Python"]}},profile,prefs,defaults,now);
-  assert.equal(below.score,77.5);
-  assert.equal(below.visible,false);
+  const morePreferred = assessVacancy({...job,requirements:{...job.requirements,preferredSkills:["Vue","Go","Python"]}},profile,prefs,defaults,now);
+  assert.equal(morePreferred.score,80);
+  assert.equal(morePreferred.visible,true);
   const above = assessVacancy(job,{...profile,technicalSkills:[...profile.technicalSkills,"Vue"]},prefs,defaults,now);
   assert.equal(above.score,90);
   assert.equal(above.visible,true);
   assert.equal(assessVacancy(job,{...profile,professionalHeadline:"Designer",workExperience:[]},
     {...prefs,titles:["React Developer"],transitions:["React Developer"]},defaults,now).checks.role,false);
-  assert.equal(evidence.categories[0].percentage,1/3*100);
+  assert.equal(evidence.categories[0].percentage,62.5);
   assert.deepEqual(evidence.mandatory[0],{item:"React",evidence:"React.js",section:"technicalSkills"});
   assert.deepEqual(evidence.transfers,[{required:"Vue",documented:"React.js"}]);
   assert.equal(evidence.preferred.find(row=>row.item==="AWS certification").evidence,null);

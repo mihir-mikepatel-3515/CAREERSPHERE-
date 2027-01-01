@@ -169,11 +169,11 @@ export default function JobIntelligencePage() {
         void write("PUT",{settings:{...settings,search:{...settings.search,categories}},revision:data.revision});
       }}>
         <h2>Matching settings</h2>
-        <p>Mandatory eligibility, verified vacancy status, expiry, and the 80% minimum floor are enforced for every recommendation.</p>
+        <p>Mandatory eligibility, verified vacancy status, expiry, and the 20% minimum recommendation floor (80%+ = Excellent Match) are enforced for every recommendation. The separate 20% Master Profile unlock threshold is unchanged.</p>
         <label><input type="checkbox" checked={settings.enabled} onChange={e => change("enabled",e.target.checked)} /> Job matching enabled</label>
         <label><input type="checkbox" checked={settings.translation} onChange={e => change("translation",e.target.checked)} /> Automatic English translation for supported sources</label>
         <label><input type="checkbox" checked={settings.crossVerification} onChange={e => change("crossVerification",e.target.checked)} /> Automatic cross-source verification</label>
-        <div><label>Minimum compatibility <input value={settings.minimumScore} type="number" min="80" max="100" step=".01" required onChange={e => change("minimumScore",Number(e.target.value))} /></label></div>
+        <div><label>Minimum compatibility <input value={settings.minimumScore} type="number" min="20" max="100" step=".01" required onChange={e => change("minimumScore",Number(e.target.value))} /></label></div>
         <div><label>Maximum age in days <input value={settings.maximumAge} type="number" min="1" max="30" required onChange={e => change("maximumAge",Number(e.target.value))} /></label></div>
         <div><label>Refresh interval in seconds <input value={settings.refreshSeconds} type="number" min="30" max="900" required onChange={e => change("refreshSeconds",Number(e.target.value))} /></label></div>
         <div><label>Default sort <select value={settings.sort} onChange={e => change("sort",e.target.value)}>

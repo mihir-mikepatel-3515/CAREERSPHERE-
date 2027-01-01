@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 
+export const SCORING_ALGORITHM_VERSION = "2.0.0";
+
 export function recommendationQueryKey(filters, locationVersion) {
   const {page: _page, cursor: _cursor, ...query} = filters;
   return createHash("sha256").update(JSON.stringify([
-    5, locationVersion, query,
+    6, SCORING_ALGORITHM_VERSION, locationVersion, query,
   ])).digest("base64url");
 }
 

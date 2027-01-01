@@ -154,7 +154,7 @@ const strictFilterFields = {
   experienceMin:["Minimum experience in months","number",0,720],
   experienceMax:["Maximum experience in months","number",0,720],
   salaryMax:["Maximum annual salary","number",0],currency:["Salary currency","text"],
-  minimumScore:["Minimum compatibility","number",80,100],
+  minimumScore:["Minimum compatibility","number",20,100],
   verificationStatus:["Verification status",["employer","government","cross-verified","admin-reviewed"]],
 };
 

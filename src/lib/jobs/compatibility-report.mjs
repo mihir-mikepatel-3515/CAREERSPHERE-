@@ -20,8 +20,8 @@ const hasTerm = (text,term) => {
 };
 
 const criteria = {
-  skills:"Skills",experience:"Relevant experience",role:"Role fit",location:"Location",workplace:"Work arrangement",
-  salary:"Salary",education:"Education",employment:"Employment type",
+  skills:"Skills",experience:"Relevant work experience",role:"Job title and background",
+  education:"Education and certifications",location:"Location and workplace",salary:"Salary and employment type",
 };
 export const eligibilityLabels = {
   vacancy:"Verified and current vacancy",skills:"Mandatory skills",experience:"Experience",

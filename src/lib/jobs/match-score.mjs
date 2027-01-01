@@ -12,7 +12,8 @@ export const MATCH_WEIGHTS = {
   education: 10,
 };
 
-export const RECOMMENDED_THRESHOLD = 40;
+export const RECOMMENDED_THRESHOLD = 20;
+export const EXCELLENT_MATCH_THRESHOLD = 80;
 export const IRRELEVANCE_CAP = 24;
 export const RELEVANCE_BLEND = { query: 0.6, profile: 0.4 };
 export const DEFAULT_HOURLY_ANNUAL_HOURS = 2080;

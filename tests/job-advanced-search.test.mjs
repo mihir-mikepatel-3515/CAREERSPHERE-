@@ -42,7 +42,8 @@ test("explicit sorting uses relevance, dates, salaries, distance and stable dedu
   }
   b.job.verification_status = "admin-reviewed";
   assert.deepEqual(uniqueRankedVacancies(rankVacancies([a,b,c],"relevance"),verificationPriority).map(row=>row.job.id),["a","c"]);
-  assert.equal(meetsThreshold(79.99),false);
+  assert.equal(meetsThreshold(19.99),false);
+  assert.equal(meetsThreshold(20),true);
   assert.equal(meetsThreshold(80),true);
 });
 

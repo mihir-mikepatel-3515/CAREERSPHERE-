@@ -45,10 +45,11 @@ test("wrong role, missing credentials, incompatible work mode and regional restr
 });
 
 test("threshold uses the unrounded score, with evidence coverage, weights and stable ranking", () => {
-  assert.equal(meetsThreshold(79.99),false);
+  assert.equal(meetsThreshold(19.99),false);
+  assert.equal(meetsThreshold(20),true);
   assert.equal(meetsThreshold(80),true);
   assert.equal(evaluate({...job,requirements:{}}).visible,false);
-  assert.equal(settingsSchema.safeParse({...defaults,weights:{...defaults.weights,skills:31}}).success,false);
+  assert.equal(settingsSchema.safeParse({...defaults,weights:{...defaults.weights,skills:41}}).success,false);
   const winners = rankVacancies([{job,match:{score:85}},{job:{...job,id:"two"},match:{score:95}}],"best-match");
   assert.deepEqual(winners.map(item => item.match.score),[95,85]);
 });

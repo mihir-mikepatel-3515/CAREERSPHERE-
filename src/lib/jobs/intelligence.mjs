@@ -1,12 +1,24 @@
 import { z } from "zod";
-import { skillName } from "./compatibility-skills.mjs";
+import { skillName, transferableSkill } from "./compatibility-skills.mjs";
 
-export const weights = { skills: 30, experience: 20, role: 15, location: 15, workplace: 5, salary: 5, education: 5, employment: 5 };
+export const SCORING_VERSION = "2.0.0";
+export const DEFAULT_MINIMUM_SCORE = 20;
+export const EXCELLENT_MATCH_THRESHOLD = 80;
+export const weights = { skills: 40, experience: 25, role: 10, education: 10, location: 10, salary: 5 };
 export const defaults = {
-  enabled: true, minimumScore: 80, maximumAge: 30, refreshSeconds: 60, sort: "best-match",
+  enabled: true, minimumScore: DEFAULT_MINIMUM_SCORE, maximumAge: 30, refreshSeconds: 60, sort: "best-match",
   translation: true, crossVerification: true, weights,
   search:{typoTolerance:true,equivalentTitles:true,categories:[],sponsorshipFilters:true},
 };
+
+export function classifyCompatibility(score) {
+  if (!Number.isFinite(score)) return { label: "Not Enough Data", priority: "Excluded" };
+  if (score >= EXCELLENT_MATCH_THRESHOLD) return { label: "Excellent Match", priority: "Highest" };
+  if (score >= 60) return { label: "Strong Match", priority: "High" };
+  if (score >= 40) return { label: "Moderate Match", priority: "Medium" };
+  if (score >= DEFAULT_MINIMUM_SCORE) return { label: "Potential Match", priority: "Low" };
+  return { label: "Unsuitable", priority: "Excluded" };
+}
 export const verifiedStates = ["employer", "government", "cross-verified", "admin-reviewed"];
 export const verificationStates = [...verifiedStates, "pending", "conflicting", "expired", "suspicious", "rejected"];
 export const matchSorts = ["best-match", "relevance", "newest", "nearest", "salary-desc", "salary-asc", "deadline", "verified"];
@@ -41,7 +53,7 @@ export const requirementsSchema = z.object({
 }).strict().refine(value => value.maximumMonths == null || value.minimumMonths == null || value.maximumMonths >= value.minimumMonths,
   "Maximum experience must be at least the minimum.");
 export const settingsSchema = z.object({
-  enabled: z.boolean(), minimumScore: z.number().min(80).max(100), maximumAge: z.number().int().min(1).max(30),
+  enabled: z.boolean(), minimumScore: z.number().min(DEFAULT_MINIMUM_SCORE).max(100), maximumAge: z.number().int().min(1).max(30),
   refreshSeconds: z.number().int().min(30).max(900), sort: z.enum(matchSorts),
   translation: z.boolean(), crossVerification: z.boolean(),
   search:z.object({typoTolerance:z.boolean(),equivalentTitles:z.boolean(),categories:parts,sponsorshipFilters:z.boolean()})
@@ -137,13 +149,30 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
     verificationAge >= 0 && verificationAge <= (age >= 14 ? 3 : 7) &&
     (!job.expires_at || Date.parse(job.expires_at) > now.getTime());
 
-  const skills = new Set([...list(profile.technicalSkills), ...list(profile.softSkills), ...list(profile.skills)]
-    .map(value => skillName(typeof value === "string" ? value : field(value,"skillName","name","skill"))).filter(Boolean));
-  const mandatory = list(r.mandatorySkills);
-  const desired = [...new Set([...mandatory, ...list(r.preferredSkills), ...list(job.skills)].map(skillName).filter(Boolean))];
+  const candidateSkillList = [...new Set([...list(profile.technicalSkills), ...list(profile.softSkills), ...list(profile.skills)]
+    .map(value => skillName(typeof value === "string" ? value : field(value,"skillName","name","skill"))).filter(Boolean))];
+  const skills = new Set(candidateSkillList);
+  const mandatory = [...new Set(list(r.mandatorySkills).map(skillName).filter(Boolean))];
+  const mandatorySet = new Set(mandatory);
+  const preferred = [...new Set([...list(r.preferredSkills), ...list(job.skills)].map(skillName).filter(Boolean))]
+    .filter(skill => !mandatorySet.has(skill));
+  const desired = [...mandatory, ...preferred];
   const matchingSkills = desired.filter(skill => skills.has(skill));
-  const missingSkills = desired.filter(skill => !skills.has(skill));
-  checks.skills = mandatory.every(skill => skills.has(skillName(skill)));
+  const partiallyMatchedSkills = desired.filter(skill => !skills.has(skill) && candidateSkillList.some(actual => transferableSkill(actual, skill)));
+  const missingSkills = desired.filter(skill => !skills.has(skill) && !partiallyMatchedSkills.includes(skill));
+  checks.skills = mandatory.every(skill => skills.has(skill));
+  const skillFactor = (() => {
+    if (!desired.length) return null;
+    let earned = 0;
+    let maxPts = 0;
+    for (const skill of desired) {
+      const weight = mandatorySet.has(skill) ? 2 : 1;
+      maxPts += weight;
+      if (skills.has(skill)) earned += weight;
+      else if (partiallyMatchedSkills.includes(skill)) earned += weight * 0.5;
+    }
+    return maxPts > 0 ? earned / maxPts : null;
+  })();
 
   const months = relevantMonths(profile.workExperience, job.title, now);
   checks.experience = r.minimumMonths == null ? true : months >= r.minimumMonths;
@@ -182,25 +211,50 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   checks.categories = (!prefs.industries.length || matches(r.industry || job.category,prefs.industries)) &&
     (!prefs.categories.length || matches(job.category,prefs.categories));
   const salary = annualAmount(job.salary_max ?? job.salary_min,r.salaryPeriod,r.weeklyHours);
-  const salaryFit = Boolean(prefs.salary && salary != null && normalized(job.currency) === normalized(prefs.currency) && salary >= prefs.salary);
+  const salaryComparable = Boolean(prefs.salary && salary != null && normalized(job.currency) === normalized(prefs.currency));
+  const salaryFit = Boolean(salaryComparable && salary >= prefs.salary);
+  const activeWeights = settings.weights?.skills != null && settings.weights?.location != null && settings.weights?.salary != null
+    ? settings.weights : weights;
+  const experienceFactor = r.minimumMonths != null
+    ? (checks.experience ? 1 : (r.minimumMonths > 0 && months > 0 ? Math.min(0.9, months / r.minimumMonths) : 0))
+    : null;
+  const educationParts = [
+    ...(list(r.qualifications).length ? [list(r.qualifications).filter(value => matches(value, education)).length / list(r.qualifications).length] : []),
+    ...(list(r.certifications).length ? [list(r.certifications).filter(value => matches(value, credentials)).length / list(r.certifications).length] : []),
+  ];
+  const educationFactor = educationParts.length ? educationParts.reduce((a, b) => a + b, 0) / educationParts.length : null;
+  const locationParts = [
+    ...(mode === "remote" ? [Number(checks.geography)] : (prefs.locations.length || prefs.country || prefs.distance ? [Number(checks.geography)] : [])),
+    ...(prefs.workplace && mode ? [Number(checks.workplace)] : []),
+  ];
+  const locationFactor = locationParts.length ? locationParts.reduce((a, b) => a + b, 0) / locationParts.length : null;
+  const salaryParts = [
+    ...(salaryComparable ? [Number(salaryFit)] : []),
+    ...(prefs.employment.length && r.employmentType ? [Number(matches(r.employmentType, prefs.employment))] : []),
+  ];
+  const salaryFactor = salaryParts.length ? salaryParts.reduce((a, b) => a + b, 0) / salaryParts.length : null;
   const factors = {
-    skills: desired.length ? matchingSkills.length/desired.length : null,
-    experience: r.minimumMonths != null ? Number(checks.experience) : null,
-    role: roleFit,
-    location: mode === "remote" ? Number(checks.geography) :
-      prefs.locations.length || prefs.country ? Number(checks.geography) : null,
-    workplace: prefs.workplace && mode ? Number(checks.workplace) : null,
-    salary: prefs.salary && salary != null ? Number(salaryFit) : null,
-    education: list(r.qualifications).length ? Number(checks.qualifications) : null,
-    employment: prefs.employment.length && r.employmentType ? Number(matches(r.employmentType,prefs.employment)) : null,
+    skills: skillFactor,
+    experience: experienceFactor,
+    role: candidateTitles.length ? roleFit : null,
+    education: educationFactor,
+    location: locationFactor,
+    salary: salaryFactor,
   };
-  const scoreBreakdown = Object.fromEntries(Object.entries(factors).map(([key,value]) => [key, (value ?? 0)*settings.weights[key]]));
-  const score = Object.values(scoreBreakdown).reduce((sum,value) => sum+value,0);
-  const coverage = Object.keys(factors).reduce((sum,key) => sum + (factors[key] === null ? 0 : settings.weights[key]),0);
+  const scoreBreakdown = Object.fromEntries(Object.entries(factors).map(([key,value]) => [key, value === null ? 0 : Math.round(value * (activeWeights[key] ?? 0) * 100) / 100]));
+  const applicableWeight = Object.keys(factors).reduce((sum,key) => sum + (factors[key] === null ? 0 : (activeWeights[key] ?? 0)),0);
+  const earnedPoints = Object.values(scoreBreakdown).reduce((sum,value) => sum + value, 0);
+  const hasMeaningfulRequirements = desired.length > 0 || r.minimumMonths != null;
+  const hasEnoughData = hasMeaningfulRequirements && applicableWeight >= 20;
+  const score = hasEnoughData ? Math.round((earnedPoints / applicableWeight) * 1000) / 10 : null;
+  const coverage = applicableWeight;
   const eligible = Object.values(checks).every(Boolean);
-  return { eligible, factors, visible: eligible && coverage >= 80 && meetsThreshold(score, settings.minimumScore), score, coverage,
-    tier: score >= 95 ? "Excellent Match" : score >= 90 ? "Strong Match" : score >= 85 ? "Highly Suitable" : "Good Match",
-    scoreBreakdown, checks, matchingSkills, missingSkills, months, minimumMonths:r.minimumMonths ?? null,
+  const classification = classifyCompatibility(score);
+  return { eligible, hasEnoughData, scoringVersion: SCORING_VERSION, factors,
+    visible: eligible && hasEnoughData && meetsThreshold(score, settings.minimumScore),
+    score, coverage, earnedPoints: Math.round(earnedPoints * 10) / 10, applicablePoints: applicableWeight,
+    tier: classification.label, priority: classification.priority,
+    scoreBreakdown, checks, matchingSkills, partiallyMatchedSkills, missingSkills, months, minimumMonths:r.minimumMonths ?? null,
     maximumMonths:r.maximumMonths ?? null, qualifications:list(r.qualifications), salary, mode,
     matchedQualifications:list(r.qualifications).filter(value => matches(value,education)),
     preferences:{location:prefs.locations.join(", ") || prefs.country,workplace:prefs.workplace,salary:prefs.salary ?? null,currency:prefs.currency},
@@ -208,8 +262,8 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
 
 }
 
-export function meetsThreshold(score, minimum = 80) {
-  return Number.isFinite(score) && score >= Math.max(80,minimum);
+export function meetsThreshold(score, minimum = DEFAULT_MINIMUM_SCORE) {
+  return Number.isFinite(score) && score >= Math.max(DEFAULT_MINIMUM_SCORE, minimum);
 }
 
 export function rankVacancies(matches, sort) {

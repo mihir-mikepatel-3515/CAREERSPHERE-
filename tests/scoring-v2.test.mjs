@@ -63,8 +63,8 @@ function makeProfile(overrides = {}) {
 }
 
 test("scoring v2 weights total exactly 100 with 20% floor and 80% excellent threshold", () => {
-  assert.equal(SCORING_VERSION, "2.0.0");
-  assert.equal(SCORING_ALGORITHM_VERSION, "2.0.0");
+  assert.equal(SCORING_VERSION, "2.0.1");
+  assert.equal(SCORING_ALGORITHM_VERSION, "2.0.1");
   assert.equal(DEFAULT_MINIMUM_SCORE, 20);
   assert.equal(EXCELLENT_MATCH_THRESHOLD, 80);
   assert.equal(defaults.minimumScore, 20);

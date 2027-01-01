@@ -1,10 +1,38 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
 export const DEFAULT_TEMP_TTL_MS = 72 * 60 * 60 * 1000; // 72 hours
 
-export function createTemporaryJobStore({ ttlMs = DEFAULT_TEMP_TTL_MS, now = () => Date.now() } = {}) {
+export function createTemporaryJobStore({ ttlMs = DEFAULT_TEMP_TTL_MS, now = () => Date.now(), filePath = null } = {}) {
   const records = new Map();
   let expiredRemoved = 0;
 
-  function purgeExpired() {
+  function loadFromDisk() {
+    if (!filePath || !existsSync(filePath)) return;
+    try {
+      const parsed = JSON.parse(readFileSync(filePath, "utf8"));
+      if (Array.isArray(parsed.entries)) {
+        for (const [id, entry] of parsed.entries) {
+          if (typeof id === "string" && entry && typeof entry === "object") records.set(id, entry);
+        }
+      }
+      if (Number.isFinite(parsed.expiredRemoved)) expiredRemoved = parsed.expiredRemoved;
+    } catch {
+      // Corrupt or interrupted file recovers safely as an empty store.
+      records.clear();
+    }
+  }
+
+  function flushToDisk() {
+    if (!filePath) return;
+    const dir = dirname(filePath);
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    writeFileSync(filePath, JSON.stringify({ expiredRemoved, entries: [...records.entries()] }), "utf8");
+  }
+
+  loadFromDisk();
+
+  function purgeExpired({ persist = false } = {}) {
     const t = now();
     let removed = 0;
     for (const [id, entry] of records.entries()) {
@@ -14,6 +42,7 @@ export function createTemporaryJobStore({ ttlMs = DEFAULT_TEMP_TTL_MS, now = () 
       }
     }
     expiredRemoved += removed;
+    if (removed > 0 && persist) flushToDisk();
     return removed;
   }
 
@@ -33,20 +62,23 @@ export function createTemporaryJobStore({ ttlMs = DEFAULT_TEMP_TTL_MS, now = () 
       expiresAt: t + Math.max(1000, customTtlMs),
     };
     records.set(id, record);
+    flushToDisk();
     return record;
   }
 
   function get(id) {
-    purgeExpired();
+    purgeExpired({ persist: true });
     return records.get(id) || null;
   }
 
   function remove(id) {
-    return records.delete(id);
+    const deleted = records.delete(id);
+    if (deleted) flushToDisk();
+    return deleted;
   }
 
   function list({ status } = {}) {
-    purgeExpired();
+    purgeExpired({ persist: true });
     const out = [];
     for (const entry of records.values()) {
       if (!status || entry.status === status) out.push(entry);
@@ -55,7 +87,7 @@ export function createTemporaryJobStore({ ttlMs = DEFAULT_TEMP_TTL_MS, now = () 
   }
 
   function metrics() {
-    purgeExpired();
+    purgeExpired({ persist: true });
     let bytes = 0;
     const byStatus = {};
     for (const entry of records.values()) {
@@ -63,7 +95,8 @@ export function createTemporaryJobStore({ ttlMs = DEFAULT_TEMP_TTL_MS, now = () 
       byStatus[entry.status] = (byStatus[entry.status] || 0) + 1;
     }
     return {
-      adapter: "local-ttl-memory",
+      adapter: filePath ? "local-durable-file-ttl" : "local-ttl-memory",
+      durableAcrossRestarts: Boolean(filePath),
       count: records.size,
       expiredRemoved,
       bytesUsed: bytes,
@@ -72,5 +105,5 @@ export function createTemporaryJobStore({ ttlMs = DEFAULT_TEMP_TTL_MS, now = () 
     };
   }
 
-  return { put, get, remove, list, purgeExpired, metrics };
+  return { put, get, remove, list, purgeExpired, flushToDisk, metrics };
 }

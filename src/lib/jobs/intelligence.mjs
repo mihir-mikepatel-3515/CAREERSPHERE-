@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { skillName, transferableSkill } from "./compatibility-skills.mjs";
 
-export const SCORING_VERSION = "2.0.0";
+export const SCORING_VERSION = "2.0.1";
 export const DEFAULT_MINIMUM_SCORE = 20;
 export const EXCELLENT_MATCH_THRESHOLD = 80;
 export const weights = { skills: 40, experience: 25, role: 10, education: 10, location: 10, salary: 5 };

@@ -10,3 +10,6 @@ test-results/
 private-uploads/
 .DS_Store
 *.zip
+
+# CareerSphere temporary local job-engine runtime store
+.careersphere-temp/

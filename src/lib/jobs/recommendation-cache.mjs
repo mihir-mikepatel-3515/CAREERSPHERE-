@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export const SCORING_ALGORITHM_VERSION = "2.0.0";
+export const SCORING_ALGORITHM_VERSION = "2.0.1";
 
 export function recommendationQueryKey(filters, locationVersion) {
   const {page: _page, cursor: _cursor, ...query} = filters;

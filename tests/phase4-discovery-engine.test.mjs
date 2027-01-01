@@ -110,3 +110,21 @@ test("unified discovery pipeline integrates Scoring v2.0.1 and selective Supabas
   assert.deepEqual(plan.persist.map(d => d.id), ["good"]);
   assert.equal(plan.keepTemporary.length, 2);
 });
+
+test("durable file-backed TTL store survives restart cleanly", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "cs-ttl-"));
+  const filePath = join(dir, "store.json");
+  try {
+    const s1 = createTemporaryJobStore({ filePath, ttlMs: 60000 });
+    s1.put("persist-1", { status: "indexed", raw: { title: "Durable Job" } });
+    const s2 = createTemporaryJobStore({ filePath, ttlMs: 60000 });
+    assert.equal(s2.get("persist-1")?.raw?.title, "Durable Job");
+    assert.equal(s2.metrics().durableAcrossRestarts, true);
+    assert.equal(s2.metrics().adapter, "local-durable-file-ttl");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

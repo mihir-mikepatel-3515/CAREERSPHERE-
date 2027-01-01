@@ -376,3 +376,12 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
   - `pipeline.mjs`: Unified discovery pipeline integrating Scoring Engine v2.0.1 (`20%` floor, `Not Enough Data` exclusion) and `planSelectivePersistence` (persists only displayed/saved/applied canonical records).
 - **Admin telemetry API:** `GET /api/admin/job-engine` (Admin-guarded, verified `401` for unauthenticated guest) reporting live Supabase vs. temporary storage/index metrics and `$0.00/mo` added cost.
 - **Tests:** `npm test` **`196/196 PASS`** (`1.09s`, including new `tests/phase4-discovery-engine.test.mjs`). No paid cloud services provisioned and no destructive Supabase migrations run.
+
+## Phase 5 — Durable TTL Store, Shadow Verification & Admin Control Center
+
+- **Version consistency fixed:** Updated `SCORING_VERSION` & `SCORING_ALGORITHM_VERSION` to **`"2.0.1"`** across `intelligence.mjs`, `recommendation-cache.mjs`, telemetry, and tests.
+- **Durable file-backed TTL storage (`src/lib/jobs/discovery-engine/storage.mjs`):** Added disk persistence (`filePath` option, `.careersphere-temp/` gitignored) so temporary records survive server restarts and share state across worker processes (`adapter: "local-durable-file-ttl"`, `durableAcrossRestarts: true`, `$0.00/mo`). Pure in-memory mode stays supported for unit tests.
+- **Admin Job Engine Dashboard (`src/app/admin/jobs/engine/page.js`):** Connected live to `GET /api/admin/job-engine`, showing active engine, `v2.0.1`, temporary storage, search index, cloud provisioning (`None`, `$0.00/mo`), and permanent Supabase counts with Refresh Metrics control.
+- **Live V4 shadow runner (`scripts/run-v4-shadow.mjs`):** Ingested **`345`** real verified active jobs in **`894 ms`**, matched in **`10 ms`**, **`345/345`** survived disk reload (`999,153 bytes`), **`0` Supabase writes performed**. Search index breakdown: `verified: 345`, `fresh: 174`, `India: 161`, `Sweden: 146`, `Karnataka: 93`, `Maharashtra: 37`, `Haryana: 5`.
+- **Feature flag status:** `JOB_ENGINE_V4_ENABLED` remains **`false`** locally (shadow ready; safe rollback preserved). No paid cloud services provisioned and no hosted Supabase changes made.
+- **Tests:** `npm test` **`197/197 PASS`** (`1.10s`, including restart-survival test), `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.

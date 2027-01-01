@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { cacheJobForSession } from "@/lib/sanitizeText";
 import JobAutocompleteInput from "./JobAutocompleteInput";
+import JobSearchShortcuts from "./JobSearchShortcuts";
+import { buildKeywordSuggestionGroups } from "@/lib/jobs/suggestion-taxonomy.mjs";
 import { rememberSearch,resumeLocation } from "./JobReturn";
 import SmartApplyModal from "./SmartApplyModal";
 import JobTailoringPanel from "./JobTailoringPanel";
@@ -146,6 +148,9 @@ function LiveMarkets({ query, location, basePath }) {
 const strictFilterFields = {
   employer:["Employer","text"],city:["Exact city","text"],state:["State","text"],country:["Country","text"],
   postalCode:["Postal code","text"],postalRadius:["Radius around an Indian PIN code (km)",["10","25","50","100"]],skills:["Required listing skills, comma separated","text"],
+  preferredRadius:["Distance from preferred location (km)",["10","25","50","100"]],
+  visaSponsorship:["Verified visa sponsorship",["offered","not-offered"]],workAuthorization:["Required work authorization","text"],
+  category:["Job category","text"],
   experienceMin:["Minimum experience in months","number",0,720],
   experienceMax:["Maximum experience in months","number",0,720],
   salaryMax:["Maximum annual salary","number",0],currency:["Salary currency","text"],
@@ -166,6 +171,9 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [savedIds, setSavedIds] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [matchResult, setMatchResult] = useState(null);
+  const [savedFilters, setSavedFilters] = useState(null);
+  const [searchOptions, setSearchOptions] = useState(null);
+  const searchTimer = useRef(null);
   const [refreshSeconds, setRefreshSeconds] = useState(60);
   const [preferencesOpen, setPreferencesOpen] = useState(() => searchParams.get("preferences")==="1");
   const [compatibility, setCompatibility] = useState(null);
@@ -175,7 +183,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [checkedAt, setCheckedAt] = useState(null);
 
-  const [region, setRegion] = useState(() => searchParams.get("region")==="near-me" ? "gujarat" : searchParams.get("region") || "gujarat");
+  const [region, setRegion] = useState(() => searchParams.get("region")==="near-me" ? "gujarat" : searchParams.get("region") || (strict ? "worldwide" : "gujarat"));
   const [categoryTab, setCategoryTab] = useState(() => searchParams.get("view") || "all");
   const [keyword, setKeyword] = useState(() => searchParams.get("q") || "");
   const [locationInput, setLocationInput] = useState(() => searchParams.get("location") || "");
@@ -190,7 +198,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const [openMatchId, setOpenMatchId] = useState(null);
   const [district, setDistrict] = useState(() => searchParams.get("district") || "");
   const [education, setEducation] = useState(() => searchParams.get("education") || "");
-  const [sourceFilter, setSourceFilter] = useState(() => searchParams.get("sourceFilter") || "");
+  const [sourceFilter, setSourceFilter] = useState(() => searchParams.get("source") || searchParams.get("sourceFilter") || "");
   const [deadlineDays, setDeadlineDays] = useState(() => searchParams.get("deadlineDays") || "");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const returned=useRef(false);
@@ -199,7 +207,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   const geoRef = useRef(0);
   const saveLock = useRef(new Set());
   const [industry,setIndustry]=useState(() => searchParams.get("industry") || "");
-  const [employment,setEmployment]=useState(() => searchParams.get("employment") || "");
+  const [employment,setEmployment]=useState(() => searchParams.get("jobType") || searchParams.get("employment") || "");
   const [inventoryStatus, setInventoryStatus] = useState(null);
 
   const [detectedLoc, setDetectedLoc] = useState(null);
@@ -265,7 +273,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   }, [initialSearch,strict]);
 
   const fetchJobs = useCallback(
-    async ({ background = false, append = false, cursor = null, overrideRegion, overrideSort, overrideLoc, overrideCoords } = {}) => {
+    async ({ background = false, append = false, record = false, cursor = null, overrideRegion, overrideSort, overrideLoc, overrideCoords } = {}) => {
       if (append) setLoadingMore(true);
       else if(!background)setLoading(true);
       setError("");
@@ -287,7 +295,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         params.set("userLon",String(activeCoords.lon));
       }
       if (employment) params.set("jobType",employment);
-      if (industry.trim()) params.set("category",industry.trim());
+      if (industry.trim()) params.set(strict ? "industry" : "category",industry.trim());
       if (!strict && (categoryTab==="recommended" || activeSort==="recommended")) {
         const terms=[...(profile?.technicalSkills||[]).map(x=>x.skillName||x),
           ...(profile?.workExperience||[]).map(x=>x.jobTitle),
@@ -324,7 +332,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       const controller=new AbortController();
       requestRef.current=controller;
       try {
-        const privateSearch=activeRegion==="near-me"||params.has("skills");
+        const privateSearch=strict||activeRegion==="near-me"||params.has("skills");
         const request=()=>fetch(privateSearch?"/api/job-board":"/api/job-board?"+params,{
           signal:controller.signal,
           cache: "no-cache",
@@ -342,6 +350,19 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           throw new Error(payload?.message || "Unable to load job listings.");
         }
         const incoming = Array.isArray(payload.jobs) ? payload.jobs : [];
+        if (strict && !append) {
+          setSearchOptions(payload.searchOptions || null);
+          if (activeRegion==="near-me") {
+            setSavedFilters(null);
+          } else {
+            const {mode: _mode,recommended: _recommended,...rest} = Object.fromEntries(params);
+            const filters = {...rest,view:categoryTab};
+            setSavedFilters(filters);
+            if (record) void fetch("/api/jobs/search-history",{
+              method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({filters}),
+            }).catch(()=>{});
+          }
+        }
         const target=targetJob;
         if(!strict && !append && target && !returned.current && openApplication && !incoming.some(j=>j.id===target)){
           const response=await fetch("/api/jobs/"+encodeURIComponent(target),{signal:controller.signal});
@@ -379,8 +400,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
   );
 
   useEffect(() => {
-    const timer=setTimeout(()=>void fetchJobs(),300);
-    return ()=>{clearTimeout(timer);requestRef.current?.abort();};
+    searchTimer.current=setTimeout(()=>void fetchJobs(),300);
+    return ()=>{clearTimeout(searchTimer.current);requestRef.current?.abort();};
   },[fetchJobs]);
 
   useEffect(() => {
@@ -399,9 +420,13 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
+    if (strict) {
+      url.searchParams.delete("jobType");
+      url.searchParams.delete("source");
+    }
     if (url.href !== window.location.href) window.history.replaceState(null, "", url);
   }, [region, categoryTab, keyword, locationInput, sortBy, experienceLevel, workMode, salaryMin, days,
-    district, education, sourceFilter, deadlineDays, industry, employment, strictFilters]);
+    district, education, sourceFilter, deadlineDays, industry, employment, strictFilters, strict]);
 
   function openJobDetails(job, opener) {
     detailsOpener.current = opener;
@@ -482,7 +507,10 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
 
   function handleClearAllFilters() {
     setKeyword("");
-    if (region !== "near-me") setLocationInput("");
+    if (strict) {
+      handleClearLocation();
+      setRegion("worldwide");
+    } else if (region !== "near-me") setLocationInput("");
     setGeoMessage("");
     setIndustry("");setEmployment("");setRadiusKm("25");
     setExperienceLevel("");
@@ -495,7 +523,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
     setSourceFilter("");
     setDeadlineDays("");
     setCategoryTab("all");
-    setSortBy(region === "near-me" ? "nearest" : strict ? "" : "relevance");
+    setSortBy(strict ? "" : region==="near-me" ? "nearest" : "relevance");
   }
 
   async function handleToggleSaveJob(job) {
@@ -608,7 +636,12 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       <BriefcaseBusiness size={15} /> Import Job
     </button>
   );
+  const keywordSuggestions = useMemo(()=>strict ? (keyword.trim().length>=2
+    ? buildKeywordSuggestionGroups(keyword,jobs.map(job=>job.company),8,jobs.map(job=>job.title)) : []) : null,
+    [strict,keyword,jobs]);
   const filters = [
+    [keyword && `Keywords · ${keyword}`,setKeyword],
+    [strict && categoryTab!=="all" && `View · ${categoryTab}`,()=>setCategoryTab("all")],
     [experienceLevel, setExperienceLevel],
     [workMode, setWorkMode],
     [salaryMin && `${strictFilters.currency || "INR"} ${Number(salaryMin).toLocaleString("en-IN")}+`, setSalaryMin],
@@ -636,7 +669,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
         className={styles.searchBar}
         onSubmit={(e) => {
           e.preventDefault();
-          fetchJobs();
+          clearTimeout(searchTimer.current);
+          void fetchJobs({record:true});
         }}
       >
         <div className={styles.searchFieldWrap}>
@@ -644,6 +678,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
             icon={<Search size={17}/>}
             id="job-search-keyword"
             name="q"
+            localGroups={keywordSuggestions}
             type="keyword"
             value={keyword}
             onChange={setKeyword}
@@ -712,6 +747,8 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           <RefreshCw size={14} aria-hidden="true" /> Refresh Jobs
         </button>
       </form>
+
+      {strict && <JobSearchShortcuts filters={savedFilters} ready={Boolean(savedFilters && !loading && !error && region!=="near-me")} />}
 
       {checkedAt && <p className={styles.geoStatus}>Catalog checked at {checkedAt.toLocaleTimeString()}.</p>}
 
@@ -822,23 +859,23 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
           onChange={(e) => setSortBy(e.target.value)}
         >
           {strict && <option value="">Admin default</option>}
-          <option value="best-match">Highest Match</option>
+          <option value="best-match">Best Match</option>
           {strict && <option value="verified">Recently Verified</option>}
           <option value="relevance">Most Relevant</option>
           <option value="newest">Newest First</option>
           <option value="salary-desc">Salary: High to Low by Currency</option>
           <option value="salary-asc">Salary: Low to High by Currency</option>
-          {region === "near-me" && <option value="nearest">Nearest first</option>}
+          {(strict || region === "near-me") && <option value="nearest">Nearest Location</option>}
           <option value="deadline">Application deadline</option>
         </select>
 
-        {!profileReady && basePath === "/candidate/jobs" && (
+        {strict && matchResult?.reason==="profile-or-settings" && !matchResult.disabled && (
           <Link
-            href="/candidate/profile?section=skills&missing=true"
+            href="/candidate/profile?section=technicalSkills"
             className={styles.secondaryBtn}
             style={{ fontSize: 12.5, whiteSpace: "nowrap" }}
           >
-            Add skills to unlock Best Match →
+            Open Master Profile
           </Link>
         )}
 
@@ -858,18 +895,19 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
 
       {advancedOpen && (
         <div className={styles.advancedDrawer} aria-label="Advanced filters">
-          {strict && Object.entries(strictFilterFields).map(([key,[label,type,min,max]]) => {
+          {strict && Object.entries(strictFilterFields).filter(([key])=>searchOptions?.sponsorshipFilters!==false || !["visaSponsorship","workAuthorization"].includes(key)).map(([key,[label,fieldType,min,max]]) => {
+            const type = key==="category" && searchOptions?.categories?.length ? searchOptions.categories : fieldType;
             const value = strictFilters[key] || "";
             const update = event => setStrictFilters(previous => ({...previous,
               [key]:key === "currency" ? event.target.value.toUpperCase() : event.target.value}));
             return <label key={key} className={styles.advancedField}>{label}
               {Array.isArray(type) ? <select className={styles.filterSelect} value={value} onChange={update}>
-                <option value="">Any verification</option>{type.map(item => <option key={item}>{item}</option>)}
+                <option value="">Any</option>{type.map(item => <option key={item}>{item}</option>)}
               </select> : <input className={styles.filterSelect} type={type} value={value} onChange={update}
                 min={min} max={max} maxLength={key === "currency" ? 3 : undefined} step={key === "minimumScore" ? "0.01" : undefined} />}
             </label>;
           })}
-          <label className={styles.advancedField}>Industry<input className={styles.filterSelect} value={industry} placeholder="Industry or category" onChange={e=>setIndustry(e.target.value)} /></label>
+          <label className={styles.advancedField}>Industry<input className={styles.filterSelect} value={industry} placeholder={strict ? "Verified industry" : "Industry or category"} onChange={e=>setIndustry(e.target.value)} /></label>
           <label className={styles.advancedField}>Employment type<select className={styles.filterSelect} value={employment} onChange={e=>{setEmployment(e.target.value);if(["freelance","internship"].includes(categoryTab))setCategoryTab("all");}}>
             <option value="">All types</option>{["full-time","part-time","contract","internship","freelance"].map(t=><option key={t}>{t}</option>)}
           </select></label>
@@ -963,6 +1001,11 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
       {finder && !error && (
         <div className={styles.results}>
           {!loading && <strong role="status">{matchResult?.total ?? enrichedJobs.length} matching {(matchResult?.total ?? enrichedJobs.length) === 1 ? "job" : "jobs"}</strong>}
+          {locationInput && <button type="button" onClick={handleClearLocation} aria-label={`Remove Location · ${locationInput} filter`}>
+            Location · {locationInput} <X size={14} />
+          </button>}
+          {strict && region!=="worldwide" && <button type="button" onClick={()=>{handleClearLocation();setRegion("worldwide");}}
+            aria-label={`Remove Region · ${region} filter`}>Region · {region} <X size={14} /></button>}
           {filters.map(([label, clear], index) => label ? (
             <button type="button" key={index} onClick={() => clear("")} aria-label={`Remove ${label} filter`}>
               {label} <X size={14} />
@@ -1204,6 +1247,7 @@ export default function AggregatedJobBoard({ basePath = "/jobs" }) {
                     )}
                     {job.recruitment?.advertisement && <span className={styles.badge}>Advt. {job.recruitment.advertisement}</span>}
                     {job.jobType && !job.recruitment?.indexedOnly && <span className={styles.badge}>{job.jobType}</span>}
+                    {strict && job.visaSponsorship && <span className={styles.badge}>{job.visaSponsorship==="offered" ? "Visa sponsorship available" : "Visa sponsorship unavailable"}</span>}
                     {job.experienceLevel && <span className={styles.badge}>{job.experienceLevel}</span>}
                     {job.expiresAt ? <span className={styles.badge}>Closes {formatDate(job.expiresAt)}</span>
                       : strict && <span className={styles.badge}>Deadline not disclosed</span>}

@@ -138,10 +138,10 @@ function capGroups(groups, limit) {
   return result.filter((group) => group.suggestions.length > 0);
 }
 
-export function buildKeywordSuggestionGroups(query, companies = [], limit = 12) {
+export function buildKeywordSuggestionGroups(query, companies = [], limit = 12, titles = []) {
   const term = normalize(query);
   return capGroups([
-    { id: "titles", label: "Job Titles", suggestions: sortAndLimit(JOB_TITLES.map((label) => ({ label })), term, limit) },
+    { id: "titles", label: "Job Titles", suggestions: sortAndLimit([...new Set([...titles,...JOB_TITLES])].map((label) => ({ label })), term, limit) },
     { id: "skills", label: "Skills", suggestions: sortAndLimit(SKILLS.map((label) => ({ label })), term, limit) },
     {
       id: "companies",

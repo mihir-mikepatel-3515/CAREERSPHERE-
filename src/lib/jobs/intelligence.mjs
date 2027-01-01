@@ -5,10 +5,11 @@ export const weights = { skills: 30, experience: 20, role: 15, location: 15, wor
 export const defaults = {
   enabled: true, minimumScore: 80, maximumAge: 30, refreshSeconds: 60, sort: "best-match",
   translation: true, crossVerification: true, weights,
+  search:{typoTolerance:true,equivalentTitles:true,categories:[],sponsorshipFilters:true},
 };
 export const verifiedStates = ["employer", "government", "cross-verified", "admin-reviewed"];
 export const verificationStates = [...verifiedStates, "pending", "conflicting", "expired", "suspicious", "rejected"];
-export const matchSorts = ["best-match", "newest", "nearest", "salary-desc", "salary-asc", "deadline", "verified"];
+export const matchSorts = ["best-match", "relevance", "newest", "nearest", "salary-desc", "salary-asc", "deadline", "verified"];
 const parts = z.array(z.string().trim().min(1).max(100)).max(25).default([]);
 const optionalNumber = z.number().finite().positive().optional();
 const experienceMonths = z.number().int().min(0).max(720).optional();
@@ -23,6 +24,7 @@ export const preferencesSchema = z.object({
   preferences.minimumExperienceMonths <= preferences.maximumExperienceMonths,"Preferred experience minimum exceeds the maximum.");
 export const requirementsSchema = z.object({
   mandatorySkills: parts.optional(), preferredSkills: parts.optional(), qualifications: parts.optional(),
+  visaSponsorship:z.enum(["offered","not-offered"]).optional(),
   certifications: parts.optional(), languages: parts.optional(), remoteCountries: parts.optional(),
   preferredQualifications:parts.optional(), preferredCertifications:parts.optional(), preferredLanguages:parts.optional(),
   languageProficiencies:z.array(z.object({language:z.string().trim().min(1).max(60),
@@ -42,6 +44,8 @@ export const settingsSchema = z.object({
   enabled: z.boolean(), minimumScore: z.number().min(80).max(100), maximumAge: z.number().int().min(1).max(30),
   refreshSeconds: z.number().int().min(30).max(900), sort: z.enum(matchSorts),
   translation: z.boolean(), crossVerification: z.boolean(),
+  search:z.object({typoTolerance:z.boolean(),equivalentTitles:z.boolean(),categories:parts,sponsorshipFilters:z.boolean()})
+    .strict().default(defaults.search),
   weights: z.object(Object.fromEntries(Object.keys(weights).map(key => [key,z.number().int().min(0).max(100)]))).strict()
     .refine(value => Object.values(value).reduce((sum, n) => sum + n, 0) === 100, "Weights must total 100."),
 }).strict();
@@ -118,7 +122,7 @@ export function annualAmount(amount, period, weeklyHours) {
   return scale ? Number(amount)*scale : null;
 }
 
-const rank = { employer: 0, government: 0, "cross-verified": 1, "admin-reviewed": 2 };
+export const verificationPriority = { employer: 0, government: 0, "cross-verified": 1, "admin-reviewed": 2 };
 export function assessVacancy(job, profile, prefs, settings = defaults, now = new Date()) {
   const r = job.requirements || {};
   const checks = {};
@@ -129,7 +133,7 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
     (job.source === "jobtech" && job.verification_status === "cross-verified") ||
     (job.verification_status === "admin-reviewed" && r.longRunning === true));
   checks.vacancy = job.status === "active" && !job.closed_at && !["careersphere-sample","careersphere"].includes(job.source) &&
-    Object.hasOwn(rank,job.verification_status) && age >= 0 && (age <= settings.maximumAge || extended) &&
+    Object.hasOwn(verificationPriority,job.verification_status) && age >= 0 && (age <= settings.maximumAge || extended) &&
     verificationAge >= 0 && verificationAge <= (age >= 14 ? 3 : 7) &&
     (!job.expires_at || Date.parse(job.expires_at) > now.getTime());
 
@@ -212,6 +216,7 @@ export function rankVacancies(matches, sort) {
   const order = sort === "salary" ? "salary-desc" : sort;
   const byAge = (a,b) => Date.parse(b.job.original_posted_at)-Date.parse(a.job.original_posted_at);
   const value = {
+    relevance: item => -(item.job.search_relevance || 0),
     newest: item => -Date.parse(item.job.original_posted_at),
     nearest: item => item.job.km ?? Infinity,
     deadline: item => item.job.expires_at ? Date.parse(item.job.expires_at) : Infinity,
@@ -224,14 +229,17 @@ export function rankVacancies(matches, sort) {
       return String(a.job.currency).localeCompare(String(b.job.currency));
     }
     return (value ? value(a)-value(b) || 0 : 0) || b.match.score-a.match.score ||
-      rank[a.job.verification_status]-rank[b.job.verification_status] || byAge(a,b) ||
+      (b.job.search_relevance || 0)-(a.job.search_relevance || 0) || verificationPriority[a.job.verification_status]-verificationPriority[b.job.verification_status] || byAge(a,b) ||
       (a.job.km ?? Infinity)-(b.job.km ?? Infinity) || a.job.id.localeCompare(b.job.id);
   });
 }
 
 export function parseJobQuery(query) {
   const text = String(query || "").trim();
-  if (!text.includes(",")) return null;
+  if (!text.includes(",")) {
+    const location = text.match(/^(.+?)\s+in\s+([\p{L} -]{2,70})$/iu);
+    return location ? {title:location[1],city:normalized(location[2])} : null;
+  }
   const [first,...parts] = text.split(",").map(part => part.trim());
   const primary = first.match(/^(.+?)\s+in\s+([\p{L} -]+)$/iu);
   const filters = primary ? { title: primary[1], city: normalized(primary[2]) } : { title:first };
@@ -261,7 +269,10 @@ export function matchesStrictFilters(job, filter) {
   const salaryMin = annualAmount(job.salary_min,r.salaryPeriod,r.weeklyHours);
   const salaryMax = annualAmount(job.salary_max,r.salaryPeriod,r.weeklyHours);
   const skills = [...list(job.skills),...list(r.mandatorySkills),...list(r.preferredSkills)];
-  return (!filter.skills || filter.skills.split(",").map(skill => skill.trim()).filter(Boolean).every(skill => matches(skill,skills))) &&
+  return (!filter.skills || filter.skills.split(",").filter(value=>value.trim()).every(skill => skills.some(item=>skillName(item)===skillName(skill)))) &&
+    (!filter.visaSponsorship || r.visaSponsorship===filter.visaSponsorship) &&
+    (!filter.workAuthorization || list(r.workAuthorization).some(country=>matchesCountry(filter.workAuthorization,[country]))) &&
+    (!filter.preferredRadius || (job.profile_km != null && job.profile_km<=filter.preferredRadius)) &&
     (!filter.postalCode || (r.postalCode != null &&
       normalized(r.postalCode).replace(/[ -]/g,"") === normalized(filter.postalCode).replace(/[ -]/g,""))) &&
     (!filter.currency || normalized(job.currency) === normalized(filter.currency)) &&

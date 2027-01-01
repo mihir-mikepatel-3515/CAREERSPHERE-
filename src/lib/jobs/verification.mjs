@@ -1,3 +1,4 @@
+import { sponsorshipEvidence } from "./advanced-search.mjs";
 import { documentedRequirements, groupRequirementFindings } from "./requirement-evidence.mjs";
 import { vacancyLanguage } from "./job-language.mjs";
 import { factualTokens } from "./translation-evidence.mjs";
@@ -44,6 +45,7 @@ const mandatoryWorkAuthorization =
 export function extractRequirements(job) {
   const description = String(job.description || "");
   const lower = description.toLowerCase();
+  const visaSponsorship = sponsorshipEvidence(description);
   const documented = groupRequirementFindings(documentedRequirements(description));
   // Only an explicitly mandatory range qualifies as a minimum. Keep the source text separately.
   const explicitDescription = lower.split(/(?<=[;.!?])\s+/).filter(clause =>
@@ -61,6 +63,7 @@ export function extractRequirements(job) {
   const ca = /(?:\b(?:ca|chartered accountant)\s+(?:qualification\s+)?(?:is\s+)?(?:required|mandatory)\b|\b(?:mandatory|required)\s+(?:ca|chartered accountant)\b)/i.test(description);
   return {
     ...documented,
+    ...(visaSponsorship ? {visaSponsorship} : {}),
     ...job.structuredRequirements,
     ...(languages.length ? {languages:[...new Set([...(job.structuredRequirements?.languages || []),...languages])]} : {}),
     ...(fluency.length && !job.structuredRequirements?.languageProficiencies ? {languageProficiencies:fluency} : {}),

@@ -23,7 +23,8 @@ export async function PATCH(request, { params }) {
   if (body.data.frequency) update.next_run_at = new Date(Date.now() + (body.data.frequency === "daily" ? 86400000 : 7 * 86400000)).toISOString();
   const supabase = await createClient();
   const { data, error } = await supabase.from("saved_searches").update(update).eq("id", id.data).eq("user_id", user.id)
-    .select("id,name,filters,frequency,enabled,last_sent_at,next_run_at,created_at").maybeSingle();
+    .select("id,name,filters,frequency,enabled,search_mode,last_sent_at,next_run_at,created_at").maybeSingle();
+  if (error?.code==="23514") return Response.json({success:false,message:"Email digests are available for catalog alerts."},{status:409});
   if (error) return Response.json({ success: false, message: "Unable to update this saved search." }, { status: 503 });
   if (!data) return Response.json({ success: false, message: "Saved search not found." }, { status: 404 });
   return Response.json({ success: true, search: data });

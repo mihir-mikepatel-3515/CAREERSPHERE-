@@ -10,11 +10,12 @@ export async function authorizedPreviewProfile(db,id) {
 }
 
 export async function previewMatching(db,profileId,jobId,settings) {
+  const started = performance.now();
   const [profile,job] = await Promise.all([authorizedPreviewProfile(db,profileId),loadCompatibilityVacancy(db,jobId)]);
   const snapshot = await compatibilitySnapshot(db,profile,job,settings);
   if (!snapshot) return null;
   const {description: _description,...report} = snapshot;
-  return report;
+  return {...report,elapsedMs:Math.round(performance.now()-started)};
 }
 
 export async function recalculateNextPreview(db, signal) {

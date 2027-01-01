@@ -2,6 +2,10 @@ import { Buffer } from "node:buffer";
 import { z } from "zod";
 
 export const jobSearchQuerySchema = z.object({
+  visaSponsorship: z.enum(["offered","not-offered"]).optional(),
+  workAuthorization: z.string().trim().min(2).max(70).optional(),
+  industry: z.string().trim().max(100).optional(),
+  preferredRadius: z.coerce.number().refine(value => [10,25,50,100].includes(value)).optional(),
   title: z.string().trim().max(160).optional(),
   employer: z.string().trim().max(100).optional(),
   city: z.string().trim().max(100).optional(),
@@ -42,6 +46,19 @@ export const jobSearchQuerySchema = z.object({
   salaryMax: z.coerce.number().nonnegative().optional(),
   sort: z.enum(["best-match", "newest", "relevance", "salary", "salary-desc", "salary-asc", "nearest", "deadline", "recommended", "verified"]).default("relevance"),
 });
+
+export const savedCandidateFiltersSchema = jobSearchQuerySchema.omit({
+  cursor:true,page:true,userLat:true,userLon:true,userCity:true,userDistrict:true,userState:true,userCountry:true,radiusKm:true,
+}).partial().extend({view:z.enum(["all","recommended","government","private","remote","internship","freelance","latest"]).optional()})
+  .strict().refine(filters=>filters.region!=="near-me","Live GPS searches cannot be saved.")
+  .refine(filters=>!(filters.salaryMin>filters.salaryMax || filters.experienceMin>filters.experienceMax),"Filter ranges are invalid.");
+
+export function normalizeCandidateSearch(raw) {
+  const parsed = savedCandidateFiltersSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  return Object.fromEntries(Object.entries(parsed.data).filter(([key,value])=>
+    Object.hasOwn(raw,key) && value!=null && value!==""));
+}
 
 const cursorSchema = z.object({
   postedAt: z.string().datetime({ offset: true }),

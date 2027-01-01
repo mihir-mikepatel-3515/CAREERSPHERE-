@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 export function recommendationKey(profile, config, filters, locationVersion) {
   const {page: _page, cursor: _cursor, ...query} = filters;
   return createHash("sha256").update(JSON.stringify([
-    2, profile.id, profile.data, profile.preferences, config.revision, locationVersion, query,
+    4, profile.id, profile.data, profile.preferences, config.revision, locationVersion, query,
   ])).digest("base64url");
 }
 

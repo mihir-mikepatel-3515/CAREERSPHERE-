@@ -68,12 +68,12 @@ export default function SavedSearchesPage() {
   return (
     <main className="cs-page" style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 20px" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
-        <div><p className="cs-eyebrow">JOB ALERTS</p><h1>Saved Searches</h1><p>Choose daily or weekly email digests for searches you saved.</p></div>
+        <div><p className="cs-eyebrow">JOB ALERTS</p><h1>Saved Searches</h1><p>Reopen a saved search or manage your email digests.</p></div>
         <Link className="cs-secondary-button" href="/candidate/jobs">Search Jobs</Link>
       </header>
       {error && <p role="alert" className="cs-panel" style={{ borderColor: "var(--border-subtle)" }}>{error}</p>}
       {loading ? <p>Loading saved searches…</p> : searches.length === 0 ? (
-        <section className="cs-panel"><h2>No saved searches yet</h2><p>Save a job search to start an email alert.</p><Link className="cs-primary-button" href="/candidate/jobs">Find Jobs</Link></section>
+        <section className="cs-panel"><h2>No saved searches yet</h2><p>Save your filters from Job Finder.</p><Link className="cs-primary-button" href="/candidate/jobs">Find Jobs</Link></section>
       ) : (
         <div style={{ display: "grid", gap: 12 }}>
           {searches.map((search) => {
@@ -83,10 +83,10 @@ export default function SavedSearchesPage() {
                 <div>
                   <h2 style={{ marginTop: 0, marginBottom: 6 }}>{search.name}</h2>
                   <p style={{ color: "var(--text-secondary)", margin: 0 }}>{Object.entries(search.filters || {}).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : value}`).join(" · ") || "All jobs"}</p>
-                  <Link href={`/jobs${query ? `?${query}` : ""}`}>Open matching jobs</Link>
+                  <Link href={`${search.search_mode==="candidate" ? "/candidate/jobs" : "/jobs"}${query ? `?${query}` : ""}`}>Open matching jobs</Link>
                 </div>
                 <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                  <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  {search.search_mode!=="candidate" && <><label style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <span>Digest</span>
                     <select aria-label={`Digest frequency for ${search.name}`} value={search.frequency} onChange={(event) => updateSearch(search.id, { frequency: event.target.value })}>
                       <option value="daily">Daily</option><option value="weekly">Weekly</option>
@@ -95,7 +95,7 @@ export default function SavedSearchesPage() {
                   <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <input type="checkbox" checked={search.enabled} onChange={(event) => updateSearch(search.id, { enabled: event.target.checked })} />
                     <span>Email alerts</span>
-                  </label>
+                  </label></>}
                   <button type="button" className="cs-secondary-button" onClick={() => removeSearch(search.id)}>Delete</button>
                 </div>
               </article>

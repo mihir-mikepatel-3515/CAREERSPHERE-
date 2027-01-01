@@ -86,6 +86,9 @@ export default function JobIntelligencePage() {
   }
 
   function change(key,value) { setSettings(previous => ({ ...previous,[key]:value })); }
+  function changeSearch(key,value) {
+    setSettings(previous=>({...previous,search:{...previous.search,[key]:value}}));
+  }
 
   async function write(method,body) {
     setBusy(true);
@@ -160,7 +163,11 @@ export default function JobIntelligencePage() {
           <button type="button" className="cs-admin-btn-secondary" disabled={busy} onClick={() => void write("POST",{action:"translate",jobId:item.job_id})}>Retry translation</button>
         </li>)}</ul>
       </details>}
-      <form onSubmit={event => { event.preventDefault(); void write("PUT",{settings,revision:data.revision}); }}>
+      <form onSubmit={event => {
+        event.preventDefault();
+        const categories = [...new Set((settings.search?.categories || []).map(value=>value.trim()).filter(Boolean))];
+        void write("PUT",{settings:{...settings,search:{...settings.search,categories}},revision:data.revision});
+      }}>
         <h2>Matching settings</h2>
         <p>Mandatory eligibility, verified vacancy status, expiry, and the 80% minimum floor are enforced for every recommendation.</p>
         <label><input type="checkbox" checked={settings.enabled} onChange={e => change("enabled",e.target.checked)} /> Job matching enabled</label>
@@ -170,9 +177,20 @@ export default function JobIntelligencePage() {
         <div><label>Maximum age in days <input value={settings.maximumAge} type="number" min="1" max="30" required onChange={e => change("maximumAge",Number(e.target.value))} /></label></div>
         <div><label>Refresh interval in seconds <input value={settings.refreshSeconds} type="number" min="30" max="900" required onChange={e => change("refreshSeconds",Number(e.target.value))} /></label></div>
         <div><label>Default sort <select value={settings.sort} onChange={e => change("sort",e.target.value)}>
-          {Object.entries({"best-match":"Highest match",newest:"Newest",nearest:"Nearest","salary-desc":"Highest salary","salary-asc":"Lowest salary",deadline:"Application deadline",verified:"Recently verified"})
+          {Object.entries({"best-match":"Highest match",relevance:"Most relevant",newest:"Newest",nearest:"Nearest","salary-desc":"Highest salary","salary-asc":"Lowest salary",deadline:"Application deadline",verified:"Recently verified"})
             .map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select></label></div>
+        <fieldset><legend>Candidate search</legend>
+          <label><input type="checkbox" checked={settings.search?.typoTolerance ?? true}
+            onChange={event=>changeSearch("typoTolerance",event.target.checked)} /> Typo tolerance</label>
+          <label><input type="checkbox" checked={settings.search?.equivalentTitles ?? true}
+            onChange={event=>changeSearch("equivalentTitles",event.target.checked)} /> Equivalent job titles</label>
+          <label><input type="checkbox" checked={settings.search?.sponsorshipFilters ?? true}
+            onChange={event=>changeSearch("sponsorshipFilters",event.target.checked)} /> Verified sponsorship and work authorization filters</label>
+          <label>Available job categories, separated by commas <input value={(settings.search?.categories || []).join(",")}
+            maxLength={1000} onChange={event=>changeSearch("categories",event.target.value.split(","))} /></label>
+          <p><a href="/admin/jobs/sync">Manage provider availability</a></p>
+        </fieldset>
         <fieldset><legend>Matching weights</legend>
           {Object.entries(settings.weights).map(([key,value]) => <label key={key}>{key}{" "}
             <input type="number" required min="0" max="100" value={value} onChange={e => change("weights",{...settings.weights,[key]:Number(e.target.value)})} />
@@ -202,6 +220,7 @@ export default function JobIntelligencePage() {
       {report && <section aria-label="Matching preview result">
         <h3>{report.title} · {report.company}</h3>
         <CompatibilityEvidence report={report} />
+        <p>Matching preview execution · {report.elapsedMs} ms</p>
       </section>}
       {data.recalculations.length > 0 && <details open><summary>Recalculation progress</summary>
         <ul>{data.recalculations.map(run => <li key={run.id}>

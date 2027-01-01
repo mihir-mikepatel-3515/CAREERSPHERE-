@@ -60,6 +60,7 @@ export default function JobAutocompleteInput({
   label,
   placeholder,
   name,
+  localGroups = null,
 }) {
   const rootRef = useRef(null);
   const requestId = useRef(0);
@@ -73,10 +74,10 @@ export default function JobAutocompleteInput({
   const cachedResult = getCachedSuggestions(cacheKey);
   const loading = Boolean(responseForQuery?.loading);
   const error = responseForQuery?.error || responseForQuery?.warning || cachedResult?.warning || "";
-  const searchCompleted = Boolean(responseForQuery || cachedResult);
+  const searchCompleted = Boolean(localGroups || responseForQuery || cachedResult);
 
   const groupedOptions = useMemo(() => {
-    const groups = responseForQuery?.groups || cachedResult?.groups || [];
+    const groups = localGroups || responseForQuery?.groups || cachedResult?.groups || [];
     let index = 0;
     return groups.map((group) => ({
       ...group,
@@ -85,7 +86,7 @@ export default function JobAutocompleteInput({
         optionIndex: index++,
       })),
     }));
-  }, [responseForQuery, cachedResult]);
+  }, [responseForQuery, cachedResult, localGroups]);
   const groups = groupedOptions;
   const options = useMemo(
     () => groupedOptions.flatMap((group) => group.suggestions.map((suggestion) => ({ group, suggestion }))),
@@ -101,7 +102,7 @@ export default function JobAutocompleteInput({
   }, []);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || localGroups) return undefined;
     if (type === "keyword" && query.length < 2) {
       return undefined;
     }
@@ -143,7 +144,7 @@ export default function JobAutocompleteInput({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [type, query, cacheKey, open]);
+  }, [type, query, cacheKey, open, localGroups]);
 
   function chooseOption(suggestion) {
     onChange(suggestion.label);

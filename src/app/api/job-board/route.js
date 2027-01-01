@@ -71,7 +71,10 @@ function isValidActiveJob(job) {
 // Keep coordinates and recommendation terms out of query strings and access logs.
 export async function POST(request) {
   const body = await request.json().catch(() => null);
-  if (!body || typeof body !== "object") return Response.json({success:false}, {status:400});
+  if (!body || typeof body!=="object" || Array.isArray(body) ||
+      Object.values(body).some(value=>!["string","number","boolean"].includes(typeof value))) {
+    return Response.json({success:false,message:"Invalid job search filters."},{status:400});
+  }
   return search(request,new URLSearchParams(body));
 }
 
@@ -96,6 +99,10 @@ async function search(request,params) {
   }
   const strict = params.get("mode") === "verified" || params.get("recommended") === "1" || params.get("sort") === "recommended";
   if (strict && !sessionUser?.id) return Response.json({ success:false, message:"Sign in for profile recommendations." },{status:401});
+  if (strict && [...params.keys()].some(key=>params.getAll(key).length!==1 ||
+      (!Object.hasOwn(jobSearchQuerySchema.shape,key) && !["mode","recommended","keyword"].includes(key)))) {
+    return Response.json({success:false,message:"Unknown or repeated job search filter."},{status:400});
+  }
   const natural = strict ? parseJobQuery(params.get("q")) : null;
   if (natural) {
     params.delete("q");
@@ -161,6 +168,8 @@ async function search(request,params) {
     if (strict) {
       const result = await recommendJobs({ db:supabase,
         filters:{...filters, sort:requestedSort ? filters.sort : undefined}, cities, signal:request.signal, cursor:filters.cursor, offset });
+      if (result.filterUnavailable) return Response.json({success:false,message:"This search uses a filter that is unavailable in the current configuration."},
+        {status:400,headers:{"Cache-Control":"private, no-store"}});
       if (result.postalUnavailable) return Response.json({success:false,message:"Coordinates are unavailable for that Indian PIN."},
         {status:400,headers:{"Cache-Control":"private, no-store"}});
       if (result.outdated) return Response.json({ success:false, message:"Results changed. Refresh to restart this search." },
@@ -173,6 +182,9 @@ async function search(request,params) {
         ...(job.translation ? { title:job.translation.title, description:job.translation.description,
           translation:{ language:job.translation.language, originalTitle:job.translation.originalTitle, originalDescription:job.translation.originalDescription } } : {}), applyUrl:job.apply_url || job.source_url,
         verificationStatus:job.verification_status, lastVerifiedAt:job.last_verified_at,
+        visaSponsorship:job.requirements?.visaSponsorship || null,
+        verifiedWorkAuthorization:job.requirements?.workAuthorization || [],
+        verifiedIndustry:job.requirements?.industry || null,
         matchDetails:match, match:match.score, matchScore:match.score,
       })) });
       const serverTiming = Object.entries({auth:authMs,rate:rateMs,matching:result.elapsedMs ?? 0,...timings,

@@ -1,16 +1,17 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { defaults, preferencesSchema, assessVacancy, rankVacancies, matchesStrictFilters, normalized } from "./intelligence.mjs";
+import { defaults, settingsSchema, preferencesSchema, assessVacancy, rankVacancies, verificationPriority, matchesStrictFilters, normalized } from "./intelligence.mjs";
 import { embeddingVersion, queryEmbedding } from "./job-embeddings";
 import { recommendationExpiry, recommendationKey } from "./recommendation-cache.mjs";
+import { equivalentSearches, uniqueRankedVacancies } from "./advanced-search.mjs";
 import { haversineKm, findLocationMatch } from "./gujarat-locations.mjs";
 
 export async function getMatchingSettings() {
   const { data, error } = await createSupabaseAdminClient().from("job_matching_settings")
     .select("settings,revision,updated_at").eq("singleton",true).maybeSingle();
   if (error) throw error;
-  return { settings: data?.settings || defaults, revision: data?.revision || 0, updatedAt: data?.updated_at || null };
+  return { settings: settingsSchema.parse(data?.settings || defaults), revision: data?.revision || 0, updatedAt: data?.updated_at || null };
 }
 
 export async function selectedCareerProfile(db) {
@@ -50,7 +51,11 @@ export async function recommendJobs({ db, filters, cities, signal, cursor, offse
   }
   const [profile,config] = await Promise.all([timed("profile",selectedCareerProfile(db)),timed("settings",getMatchingSettings())]);
   const { settings } = config;
-  const result = { jobs:[], total:0, nextCursor:null, profileId:profile?.id || null, refreshSeconds:settings.refreshSeconds };
+  const result = { jobs:[], total:0, nextCursor:null, profileId:profile?.id || null, refreshSeconds:settings.refreshSeconds, searchOptions:settings.search };
+  if ((!settings.search.sponsorshipFilters && (filters.visaSponsorship || filters.workAuthorization)) ||
+      (filters.category && settings.search.categories.length && !settings.search.categories.some(category=>normalized(category)===normalized(filters.category)))) {
+    return {filterUnavailable:true};
+  }
   if (!profile || !settings.enabled) return { ...result, disabled:!settings.enabled, reason:"profile-or-settings" };
   const admin = createSupabaseAdminClient();
   if (filters.postalRadius) {
@@ -108,8 +113,16 @@ export async function collectMatchingVacancies(admin, profile, settings, filters
   }
   if (verifiedFilters.city) verifiedFilters.city = normalized(verifiedFilters.city);
   if (verifiedFilters.location) verifiedFilters.location = normalized(verifiedFilters.location);
-  if (profile.preferences.distance) {
-    const point = await resolveProfileLocation(admin,profile.preferences.locations[0]);
+  const search = settings.search || defaults.search;
+  if (filters.q) {
+    verifiedFilters.alternateKeywords = equivalentSearches(filters.q,search.equivalentTitles);
+    verifiedFilters.typoTolerance = search.typoTolerance;
+  }
+  if (filters.title) verifiedFilters.alternateTitles = equivalentSearches(filters.title,search.equivalentTitles);
+  if (profile.preferences.distance || filters.preferredRadius || (filters.sort || settings.sort)==="nearest") {
+    const personal = profile.data?.personalInfo || {};
+    const origin = profile.preferences.locations[0] || personal.postalCode || personal.city || personal.location;
+    const point = await resolveProfileLocation(admin,origin);
     if (point) {
       verifiedFilters.profileLat = point.lat;
       verifiedFilters.profileLon = point.lon;
@@ -121,7 +134,7 @@ export async function collectMatchingVacancies(admin, profile, settings, filters
   const vector = await queryEmbedding(filters.q,signal);
   const embedding = Math.round(performance.now()-embeddingStart);
   const queryStarted = performance.now();
-  // The initial candidate set and deduplication come from a single statement snapshot.
+  // Rank eligible variants before collapsing mirrors so a failed record cannot hide an eligible vacancy.
   const request = admin.rpc("discover_hybrid_jobs",{
     f:verifiedFilters,cities,query_vector:vector,embedding_model:embeddingVersion,start_at:-1,
   });
@@ -138,5 +151,5 @@ export async function collectMatchingVacancies(admin, profile, settings, filters
   }
   const scoringMs = performance.now()-scoringStarted;
   rankVacancies(matching, filters.sort || settings.sort);
-  return {matching,timings:{embedding,database:Math.round(databaseMs),scoring:Math.round(scoringMs)}};
+  return {matching:uniqueRankedVacancies(matching,verificationPriority),timings:{embedding,database:Math.round(databaseMs),scoring:Math.round(scoringMs)}};
 }

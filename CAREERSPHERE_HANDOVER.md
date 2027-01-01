@@ -406,6 +406,16 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
   - [docs/job-finder/MASTER_ARCHITECTURE_TRACKER.md](docs/job-finder/MASTER_ARCHITECTURE_TRACKER.md) (5 tiers, 16 branches, `10` VERIFIED, `4` IMPLEMENTED, `1` IN PROGRESS).
 - **Tests:** `npm test` **`198/198 PASS`**. Do not start Branch 01 until Step 00 is reviewed.
 
+## Step 00 Final Zero-Jobs Fix & Live Chrome Verification
+
+- **Root cause:** `AggregatedJobBoard.js` only called legacy `/api/job-board` (`0` references to `/api/job-board/v4` or `EventSource("/api/job-board/live")`), and Gujarat has `0` verified vacancies in both Supabase and V4 store.
+- **Fix:** Added [V4LiveFeedBanner.js](src/app/components/jobs/V4LiveFeedBanner.js) mounted in [src/app/candidate/jobs/page.js](src/app/candidate/jobs/page.js) with `All Verified`, `India`, `Remote`, `Fresh (≤30d)` filters, `Refresh`, and live SSE auto-refresh.
+- **Performance & stability bugs caught & fixed:**
+  - Added `mtimeMs` in-memory cache to `src/lib/jobs/discovery-engine/v4-reader.mjs` (`34.4s` → **`167 ms` median**, `66 ms` fastest, **`206×` speedup**).
+  - Hardened `src/app/api/job-board/live/route.js` against `ECONNRESET` on client disconnect.
+- **Live Chrome verification (`http://localhost:3000/candidate/jobs`):** **`12` real live V4 India job cards rendered**, banner `"Live V4 · 11 active providers · 1,543 indexed · Updated 14:24:59"`, **`0px` overflow** at `1440px` & `390px`, **`0` console errors**.
+- **Tests:** `npm test` **`198/198 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**. See [docs/job-finder/STEP_00_FINAL_VERIFICATION.md](docs/job-finder/STEP_00_FINAL_VERIFICATION.md).
+
 ## P0 Expanded Discovery, PID Lock & Live SSE Updates
 
 - **Removed tight slice caps & expanded official ATS registry (`src/lib/jobs/discovery-engine/worker.mjs`):** Raised per-board limits (`200` Greenhouse/Ashby/Arbeitnow, `100` JobTech/RemoteOK, `50` Jobicy), added `greenhouse-druva`, `greenhouse-pubmatic`, `greenhouse-databricks`, and `greenhouse-cloudflare`, and transparently classified **36 total providers** (`11` live public APIs + `25` Gujarat/India Gov, private, freelance, and internship platforms with external search URLs where available).
@@ -434,3 +444,13 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
   - [docs/job-finder/MASTER_ARCHITECTURE_V5.md](docs/job-finder/MASTER_ARCHITECTURE_V5.md)
   - [docs/job-finder/MASTER_ARCHITECTURE_TRACKER.md](docs/job-finder/MASTER_ARCHITECTURE_TRACKER.md) (5 tiers, 16 branches, `10` VERIFIED, `4` IMPLEMENTED, `1` IN PROGRESS).
 - **Tests:** `npm test` **`198/198 PASS`**. Do not start Branch 01 until Step 00 is reviewed.
+
+## Step 00 Final Zero-Jobs Fix & Live Chrome Verification
+
+- **Root cause:** `AggregatedJobBoard.js` only called legacy `/api/job-board` (`0` references to `/api/job-board/v4` or `EventSource("/api/job-board/live")`), and Gujarat has `0` verified vacancies in both Supabase and V4 store.
+- **Fix:** Added [V4LiveFeedBanner.js](src/app/components/jobs/V4LiveFeedBanner.js) mounted in [src/app/candidate/jobs/page.js](src/app/candidate/jobs/page.js) with `All Verified`, `India`, `Remote`, `Fresh (≤30d)` filters, `Refresh`, and live SSE auto-refresh.
+- **Performance & stability bugs caught & fixed:**
+  - Added `mtimeMs` in-memory cache to `src/lib/jobs/discovery-engine/v4-reader.mjs` (`34.4s` → **`167 ms` median**, `66 ms` fastest, **`206×` speedup**).
+  - Hardened `src/app/api/job-board/live/route.js` against `ECONNRESET` on client disconnect.
+- **Live Chrome verification (`http://localhost:3000/candidate/jobs`):** **`12` real live V4 India job cards rendered**, banner `"Live V4 · 11 active providers · 1,543 indexed · Updated 14:24:59"`, **`0px` overflow** at `1440px` & `390px`, **`0` console errors**.
+- **Tests:** `npm test` **`198/198 PASS`**, `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**. See [docs/job-finder/STEP_00_FINAL_VERIFICATION.md](docs/job-finder/STEP_00_FINAL_VERIFICATION.md).

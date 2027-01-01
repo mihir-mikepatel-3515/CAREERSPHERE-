@@ -10,26 +10,39 @@ export async function GET(request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     start(controller) {
+      let closed = false;
+      let timer = null;
+      const cleanup = () => {
+        if (closed) return;
+        closed = true;
+        if (timer) clearInterval(timer);
+        try { controller.close(); } catch { /* already closed */ }
+      };
       const send = () => {
-        const state = readV4WorkerState();
-        const payload = {
-          engine: isJobEngineV4Enabled() ? "v4-temporary-index" : "v3-supabase",
-          scoringVersion: SCORING_VERSION,
-          liveDiscoveryActive: Boolean(state?.workerHeartbeat),
-          lastHeartbeat: state?.workerHeartbeat || null,
-          lastCompletedAt: state?.completedAt || null,
-          operationalProviders: state?.operationalProviders ?? 0,
-          totalDiscovered: state?.totalDiscovered ?? 0,
-          tempStoreCount: state?.temporaryStorage?.count ?? 0,
-        };
-        controller.enqueue(encoder.encode(`event: job-index-update\ndata: ${JSON.stringify(payload)}\n\n`));
+        if (closed || request.signal.aborted) { cleanup(); return; }
+        try {
+          const state = readV4WorkerState();
+          const payload = {
+            engine: isJobEngineV4Enabled() ? "v4-temporary-index" : "v3-supabase",
+            scoringVersion: SCORING_VERSION,
+            liveDiscoveryActive: Boolean(state?.workerHeartbeat),
+            lastHeartbeat: state?.workerHeartbeat || null,
+            lastCompletedAt: state?.completedAt || null,
+            operationalProviders: state?.operationalProviders ?? 0,
+            totalDiscovered: state?.totalDiscovered ?? 0,
+            tempStoreCount: state?.temporaryStorage?.count ?? 0,
+          };
+          controller.enqueue(encoder.encode(`event: job-index-update\ndata: ${JSON.stringify(payload)}\n\n`));
+        } catch {
+          cleanup();
+        }
       };
       send();
-      const timer = setInterval(send, 15_000);
-      request.signal.addEventListener("abort", () => {
-        clearInterval(timer);
-        try { controller.close(); } catch { /* already closed */ }
-      });
+      timer = setInterval(send, 15_000);
+      request.signal.addEventListener("abort", cleanup, { once: true });
+    },
+    cancel() {
+      // Client disconnected cleanly; abort handler clears interval.
     },
   });
 

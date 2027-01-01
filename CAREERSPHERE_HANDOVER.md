@@ -329,4 +329,19 @@ The Step D follow-up fixed `src/lib/jobs/employer-intelligence.js` (`maxOutputTo
 - **New 20% minimum recommendation floor (profile unlock threshold unchanged at 20%):** `80–100%` Excellent Match (Highest), `60–79%` Strong Match (High), `40–59%` Moderate Match (Medium), `20–39%` Potential Match (Low), `<20%` Unsuitable (Excluded).
 - **Migration & cache invalidation:** Added and applied local migration `supabase/migrations/20270101120000_scoring_v2_20pct_floor.sql` (`DELETE 1` cached v1 row) and bumped `SCORING_ALGORITHM_VERSION` in `recommendation-cache.mjs`.
 - **Live verification on `http://localhost:3000`:** Controlled `React Developer Strong` scored **`70.6%` (Strong Match)** (hand-verified: skills `20/40` + exp `25/25` + role `5/10` + loc `10/10` = `60/85 = 70.6%`, displayed instead of silently dropped under the old 80% rule); `No Requirements Job` excluded as `Not Enough Data`. Warm latency: median **`40 ms`**, P95 **`437 ms`**.
-- **Tests:** `npm test` **`190/190 PASS`** (`1.22s`, including new `tests/scoring-v2.test.mjs`), `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.
+- **Tests:** `npm test` **`191/191 PASS`** (`1.17s`, including updated `tests/scoring-v2.test.mjs`), `npx tsc --noEmit` **`0 errors`**, `npx eslint` **`0 errors, 0 warnings`**.
+
+## Job Requirements Extraction & Safeguard Refinement
+
+- **Scoring v2.0.1 safeguards (`src/lib/jobs/intelligence.mjs`):**
+  - Documented why `"React Developer"` vs `"React Developer Strong"` scored `5/10` role points (`"strong"` is an unmatched token; identical `"React Developer"` vs `"React Developer"` scores `10/10`).
+  - Confirmed `React ↔ Vue` partial credit (`0.5`) is backed by `adjacent` in `src/lib/jobs/compatibility-skills.mjs`.
+  - Tightened `hasEnoughData`: requires BOTH meaningful skills (`desired.length > 0 || noSkillsRequired === true`) **AND** experience (`minimumMonths != null || noExperienceRequired === true`), **AND** `applicableWeight >= 40`.
+- **Unverified active jobs root cause:** All **`20,928`** pending active jobs (`himalayas: 8,319`, `jobtech: 3,607`, `greenhouse: 3,605`, `jobicy: 1,728`, `ashby: 1,517`, `arbeitnow: 599`, `remotejobs: 456`, `weworkremotely: 408`, `lever: 398`, `remoteok: 183`) have **`0` missing `source_url`** and **`100%` missing `original_posted_at`** (inherited catalog rows predating Step A date verification).
+- **Deterministic evidence-backed extraction (`scripts/extract-job-requirements.mjs`, `extractionVersion: "2.0.0"`):**
+  - Scanned **`150`** verified active jobs (`147` fresh JobTech + `3` verified ATS employer), updated **`150`** (`0` skipped).
+  - **Before → After:**
+    - With extracted `skills`: `0` → **`142`** (`94.7%`)
+    - With extracted `minimumMonths`: `1` → **`63`** (`42.0%`, after catching and removing a false `216`-month Swedish age-range match on `Personliga assistenter Storhaga`)
+    - With both `skills` AND `minimumMonths`: `0` → **`62`** (`41.3%`)
+  - All extracted values store literal `extractionEvidence` phrases. Non-English JobTech rows intentionally retain `requiresReview: true` so Admin explicitly approves mandatory clauses before promoting them into ranked personalized recommendations (verified live on `http://localhost:3000`: unreviewed Swedish rows remain safely gated at `total: 0`).

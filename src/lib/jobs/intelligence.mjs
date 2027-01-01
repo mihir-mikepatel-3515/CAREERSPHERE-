@@ -244,8 +244,10 @@ export function assessVacancy(job, profile, prefs, settings = defaults, now = ne
   const scoreBreakdown = Object.fromEntries(Object.entries(factors).map(([key,value]) => [key, value === null ? 0 : Math.round(value * (activeWeights[key] ?? 0) * 100) / 100]));
   const applicableWeight = Object.keys(factors).reduce((sum,key) => sum + (factors[key] === null ? 0 : (activeWeights[key] ?? 0)),0);
   const earnedPoints = Object.values(scoreBreakdown).reduce((sum,value) => sum + value, 0);
-  const hasMeaningfulRequirements = desired.length > 0 || r.minimumMonths != null;
-  const hasEnoughData = hasMeaningfulRequirements && applicableWeight >= 20;
+  const hasSkillsEvidence = desired.length > 0 || r.noSkillsRequired === true;
+  const hasExperienceEvidence = r.minimumMonths != null || r.noExperienceRequired === true;
+  const hasMeaningfulRequirements = hasSkillsEvidence && hasExperienceEvidence;
+  const hasEnoughData = hasMeaningfulRequirements && applicableWeight >= 40;
   const score = hasEnoughData ? Math.round((earnedPoints / applicableWeight) * 1000) / 10 : null;
   const coverage = applicableWeight;
   const eligible = Object.values(checks).every(Boolean);

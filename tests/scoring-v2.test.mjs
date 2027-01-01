@@ -145,13 +145,27 @@ test("unknown criteria excluded from denominator and rescaled cleanly", () => {
   assert.equal(res.visible, true);
 });
 
-test("missing both skills and experience returns Not Enough Data and excludes from recommendations", () => {
-  const job = makeJob({ skills: [], requirements: {} });
-  const res = assessVacancy(job, makeProfile(), basePrefs, defaults, now);
-  assert.equal(res.hasEnoughData, false);
-  assert.equal(res.score, null);
-  assert.equal(res.tier, "Not Enough Data");
-  assert.equal(res.visible, false);
+test("missing skills OR experience returns Not Enough Data unless explicitly marked unnecessary", () => {
+  const noReq = makeJob({ skills: [], requirements: {} });
+  assert.equal(assessVacancy(noReq, makeProfile(), basePrefs, defaults, now).tier, "Not Enough Data");
+  assert.equal(assessVacancy(noReq, makeProfile(), basePrefs, defaults, now).visible, false);
+
+  const skillsOnly = makeJob({ skills: ["React"], requirements: { mandatorySkills: ["React"] } });
+  assert.equal(assessVacancy(skillsOnly, makeProfile(), basePrefs, defaults, now).tier, "Not Enough Data");
+  assert.equal(assessVacancy(skillsOnly, makeProfile(), basePrefs, defaults, now).visible, false);
+
+  const explicitNoExp = makeJob({ skills: ["React"], requirements: { mandatorySkills: ["React"], noExperienceRequired: true } });
+  assert.equal(assessVacancy(explicitNoExp, makeProfile(), basePrefs, defaults, now).hasEnoughData, true);
+  assert.equal(assessVacancy(explicitNoExp, makeProfile(), basePrefs, defaults, now).visible, true);
+
+  const expOnly = makeJob({ skills: [], requirements: { minimumMonths: 12 } });
+  assert.equal(assessVacancy(expOnly, makeProfile(), basePrefs, defaults, now).tier, "Not Enough Data");
+  assert.equal(assessVacancy(expOnly, makeProfile(), basePrefs, defaults, now).visible, false);
+});
+
+test("identical React Developer job title and headline receive full 10/10 role points", () => {
+  const res = assessVacancy(makeJob({ title: "React Developer" }), makeProfile({ professionalHeadline: "React Developer" }), basePrefs, defaults, now);
+  assert.equal(res.scoreBreakdown.role, 10);
 });
 
 test("remote country restrictions and 30-day freshness boundary are strictly enforced", () => {

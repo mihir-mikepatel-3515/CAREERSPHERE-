@@ -34,10 +34,10 @@ test("verified candidate search, ordering, persistence and Admin configuration",
     const context = await browser.newContext({baseURL,viewport:{width:1440,height:900}});
     contexts.push(context);
     await context.addCookies([...jar.values()].map(({name,value})=>({name,value,url:baseURL})));
-    return {context,user};
+    return {auth,context,user};
   }
   try {
-    const {context,user} = await member("owner");
+    const {auth,context,user} = await member("owner");
     const profile = read(await db.from("career_profiles").insert({user_id:user.id,profile_name:"Step C QA",
       profile_data:{professionalHeadline:"React Frontend Developer",technicalSkills:["React","TypeScript","PostgreSQL"],
         personalInfo:{city:"Surat",country:"India"},education:[{degree:"BTech"}],
@@ -47,6 +47,12 @@ test("verified candidate search, ordering, persistence and Admin configuration",
     read(await db.from("job_preferences").insert({user_id:user.id,profile_id:profile.id,preferences:{
       country:"India",workplace:"hybrid",salary:400000,employment:["full-time"],authorization:["India"],
     }}));
+    const snapshot = read(await db.rpc("job_search_context",{p_user_id:user.id,p_postal_code:"395003",p_query_key:"test-key"}));
+    expect(snapshot.cacheKey).toMatch(/^[a-f0-9]{64}$/);
+    expect(snapshot.cached.result).toBeNull();
+    expect(snapshot.profile).toEqual(read(await auth.rpc("job_candidate_profile")));
+    expect(snapshot.postal).toEqual(read(await db.from("job_india_postal_codes").select("lat,lon").eq("postal_code","395003").single()));
+    expect((await auth.rpc("job_search_context",{p_user_id:user.id,p_postal_code:null,p_query_key:"test-key"})).error?.code).toBe("42501");
     const requirements = {minimumMonths:12,mandatorySkills:["React"],qualifications:["BTech"],
       workplace:"hybrid",employmentType:"full-time",salaryPeriod:"annual",industry:"Fintech",workAuthorization:["India"]};
     const variations = [
@@ -138,6 +144,12 @@ test("verified candidate search, ordering, persistence and Admin configuration",
     await page.setViewportSize({width:390,height:844});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const other = await member("other");
+    expect((await other.auth.rpc("job_search_context",{p_user_id:user.id,p_postal_code:null,p_query_key:"test-key"})).error?.code).toBe("42501");
+    const otherSnapshot = read(await db.rpc("job_search_context",{p_user_id:other.user.id,p_postal_code:"395003",p_query_key:"test-key"}));
+    expect(otherSnapshot.profile).toBeNull();
+    expect(otherSnapshot.cached).toBeNull();
+    const injectedOwner = await other.context.request.post("/api/job-board",{data:{mode:"verified",userId:user.id}});
+    expect(injectedOwner.status()).toBe(400);
     expect((await (await other.context.request.get("/api/jobs/search-history")).json()).recent).toEqual([]);
     expect((await (await other.context.request.get("/api/job-alerts")).json()).searches).toEqual([]);
     expect((await other.context.request.get("/api/admin/job-intelligence")).status()).toBe(401);
@@ -163,9 +175,28 @@ test("verified candidate search, ordering, persistence and Admin configuration",
     await expect(adminPage.getByLabel("Available job categories, separated by commas")).toHaveValue("Software");
     expect((await context.request.post("/api/job-board",{data:{mode:"verified",visaSponsorship:"offered"}})).status()).toBe(400);
     expect((await request({q:"fronend"})).body.total).toBe(0);
+    const changedContext = read(await db.rpc("job_search_context",{p_user_id:user.id,p_postal_code:"395003",p_query_key:"test-key"}));
+    expect(changedContext.cacheKey).not.toBe(snapshot.cacheKey);
     expect((await request()).body.total).toBe(4);
     read(await db.from("jobs").update({status:"expired"}).eq("id",ids[0]));
     expect(labels((await request()).body.jobs)).not.toContain("near");
+    const authCookies = (await context.cookies()).filter(({name})=>/sb-.+-auth-token(?:\.\d+)?$/.test(name));
+    const chunks = authCookies.toSorted((a,b)=>a.name.localeCompare(b.name,"en",{numeric:true}));
+    const raw = chunks.map(({value})=>value).join("");
+    expect(raw.startsWith("base64-")).toBe(true);
+    const storedSession = JSON.parse(Buffer.from(raw.slice(7),"base64url").toString("utf8"));
+    storedSession.expires_at = Math.floor(Date.now()/1000)-1;
+    const expired = "base64-"+Buffer.from(JSON.stringify(storedSession)).toString("base64url");
+    const name = chunks[0].name.replace(/\.\d+$/,"");
+    await context.clearCookies({name:/sb-.+-auth-token(?:\.\d+)?$/});
+    await context.addCookies([{name,value:expired,url:baseURL}]);
+    const rotated = await context.request.post("/api/job-board",{data:{mode:"verified",employer:company}});
+    expect(rotated.ok()).toBe(true);
+    expect((await rotated.json()).profileId).toBe(profile.id);
+    expect((await rotated.headersArray()).some(header=>header.name.toLowerCase()==="set-cookie" &&
+      header.value.startsWith(name))).toBe(true);
+    expect((await request()).body.profileId).toBe(profile.id);
+
   } finally {
     if (changedRevisions.length) {
       if (previousSettings) await db.from("job_matching_settings").upsert(previousSettings);

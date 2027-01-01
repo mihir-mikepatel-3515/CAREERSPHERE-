@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { defaults, settingsSchema, preferencesSchema, assessVacancy, rankVacancies, verificationPriority, matchesStrictFilters, normalized } from "./intelligence.mjs";
 import { embeddingVersion, queryEmbedding } from "./job-embeddings";
-import { recommendationExpiry, recommendationKey } from "./recommendation-cache.mjs";
+import { recommendationExpiry, recommendationQueryKey } from "./recommendation-cache.mjs";
 import { equivalentSearches, uniqueRankedVacancies } from "./advanced-search.mjs";
 import { haversineKm, findLocationMatch } from "./gujarat-locations.mjs";
 
@@ -11,6 +11,10 @@ export async function getMatchingSettings() {
   const { data, error } = await createSupabaseAdminClient().from("job_matching_settings")
     .select("settings,revision,updated_at").eq("singleton",true).maybeSingle();
   if (error) throw error;
+  return parseMatchingConfig(data);
+}
+
+function parseMatchingConfig(data) {
   return { settings: settingsSchema.parse(data?.settings || defaults), revision: data?.revision || 0, updatedAt: data?.updated_at || null };
 }
 
@@ -41,7 +45,7 @@ export function scoreVacancy(job, profile, settings, now = new Date()) {
   return assessVacancy(job,profile.data || {},prefs,settings,now);
 }
 
-export async function recommendJobs({ db, filters, cities, signal, cursor, offset }) {
+export async function recommendJobs({ userId, filters, cities, signal, cursor, offset }) {
   const start = performance.now();
   const timings = {};
   async function timed(name,promise) {
@@ -49,7 +53,16 @@ export async function recommendJobs({ db, filters, cities, signal, cursor, offse
     try { return await promise; }
     finally { timings[name] = Math.round(performance.now()-started); }
   }
-  const [profile,config] = await Promise.all([timed("profile",selectedCareerProfile(db)),timed("settings",getMatchingSettings())]);
+  const admin = createSupabaseAdminClient();
+  // Rolling date filters can change results even when no database row changes.
+  const queryKey = !filters.days && !filters.deadlineDays ? recommendationQueryKey(filters,embeddingVersion) : null;
+  const {data:context,error} = await timed("context",admin.rpc("job_search_context",{
+    p_user_id:userId,p_postal_code:filters.postalRadius ? filters.postalCode : null,p_query_key:queryKey,
+  }).abortSignal(signal));
+  if (error) throw error;
+  const {profile:rawProfile,postal,cached,cacheKey} = context;
+  const profile = rawProfile ? {...rawProfile,preferences:preferencesSchema.parse(rawProfile.preferences)} : null;
+  const config = parseMatchingConfig(context.config);
   const { settings } = config;
   const result = { jobs:[], total:0, nextCursor:null, profileId:profile?.id || null, refreshSeconds:settings.refreshSeconds, searchOptions:settings.search };
   if ((!settings.search.sponsorshipFilters && (filters.visaSponsorship || filters.workAuthorization)) ||
@@ -57,23 +70,12 @@ export async function recommendJobs({ db, filters, cities, signal, cursor, offse
     return {filterUnavailable:true};
   }
   if (!profile || !settings.enabled) return { ...result, disabled:!settings.enabled, reason:"profile-or-settings" };
-  const admin = createSupabaseAdminClient();
   if (filters.postalRadius) {
-    const {data:postal,error} = await admin.from("job_india_postal_codes").select("lat,lon").eq("postal_code",filters.postalCode).maybeSingle();
-    if (error) throw error;
     if (postal?.lat==null || postal.lon==null) return {postalUnavailable:true};
     filters = {...filters,userLat:postal.lat,userLon:postal.lon,radiusKm:filters.postalRadius,country:filters.country || "India"};
     delete filters.postalCode;
   }
   const fetchAt = new Date();
-  const searchKey = recommendationKey(profile,config,filters,embeddingVersion);
-  // Deadline filters have moving lower/upper bounds even when no database row changes.
-  const useCache = !filters.days && !filters.deadlineDays;
-  let cached;
-  if (useCache) {
-    const lookup = await timed("cache",admin.rpc("read_job_recommendation_cache",{p_profile:profile.id,p_key:searchKey}));
-    if (!lookup.error) cached = lookup.data;
-  }
   const {matching, timings:searchTimings} = cached?.result ?
     {matching:cached.result,timings:{cacheHit:0}} :
     await collectMatchingVacancies(admin,profile,settings,filters,cities,signal);
@@ -81,7 +83,7 @@ export async function recommendJobs({ db, filters, cities, signal, cursor, offse
     const expires = recommendationExpiry(matching,settings.maximumAge,fetchAt);
     if (expires>Date.now()) {
       await timed("cacheWrite",admin.rpc("write_job_recommendation_cache",{
-        p_profile:profile.id,p_key:searchKey,p_revision:cached.revision,p_expiry:new Date(expires).toISOString(),p_result:matching,
+        p_profile:profile.id,p_key:cacheKey,p_revision:cached.revision,p_expiry:new Date(expires).toISOString(),p_result:matching,
       }));
     }
   }
@@ -107,9 +109,9 @@ export async function collectMatchingVacancies(admin, profile, settings, filters
   if (!settings.enabled) return {matching:[],timings:{}};
   const verifiedFilters = { ...filters, maximumAge:settings.maximumAge, crossVerification:settings.crossVerification };
   if (filters.postalRadius) {
-    for (const city of Object.values(cities)) {
-      city.distance = haversineKm(filters.userLat,filters.userLon,city.lat,city.lon,true);
-    }
+    cities = Object.fromEntries(Object.entries(cities).map(([key,city])=>[key,{...city,
+      distance:haversineKm(filters.userLat,filters.userLon,city.lat,city.lon,true),
+    }]));
   }
   if (verifiedFilters.city) verifiedFilters.city = normalized(verifiedFilters.city);
   if (verifiedFilters.location) verifiedFilters.location = normalized(verifiedFilters.location);
@@ -150,6 +152,9 @@ export async function collectMatchingVacancies(admin, profile, settings, filters
     if (match.visible) matching.push({job,match});
   }
   const scoringMs = performance.now()-scoringStarted;
+  const rankingStarted = performance.now();
   rankVacancies(matching, filters.sort || settings.sort);
-  return {matching:uniqueRankedVacancies(matching,verificationPriority),timings:{embedding,database:Math.round(databaseMs),scoring:Math.round(scoringMs)}};
+  const ranked = uniqueRankedVacancies(matching,verificationPriority);
+  return {matching:ranked,timings:{embedding,database:Math.round(databaseMs),scoring:Math.round(scoringMs),
+    ranking:Math.round(performance.now()-rankingStarted)}};
 }

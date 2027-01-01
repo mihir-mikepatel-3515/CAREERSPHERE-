@@ -36,6 +36,10 @@ function copySupabaseCookies(sourceResponse, targetResponse) {
 
 export async function proxy(request) {
   const { pathname, search } = request.nextUrl;
+  if (pathname === "/api/job-board" || pathname === "/api/job-board/") {
+    // The handler already verifies the candidate session and can write refreshed cookies.
+    return NextResponse.next({ headers: { "Cache-Control": "private, no-store" } });
+  }
   const publicJob = pathname.match(PUBLIC_JOB_DETAIL);
   if (publicJob && ["GET", "HEAD"].includes(request.method) && await missingPublicListing(publicJob[1])) {
     return NextResponse.rewrite(new URL("/404", request.url), {

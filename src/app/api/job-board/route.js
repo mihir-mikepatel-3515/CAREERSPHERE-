@@ -16,6 +16,9 @@ import { enforceRateLimit } from "@/lib/server/rateLimit";
 import { jobSearchQuerySchema } from "@/lib/jobs/search-core.mjs";
 import { ALL_KNOWN_LOCATIONS, haversineKm } from "@/lib/jobs/gujarat-locations.mjs";
 
+const knownCities = Object.fromEntries(ALL_KNOWN_LOCATIONS.map(({city,state,district,lat,lon})=>
+  [city.toLowerCase(),{state,district,lat,lon,distance:null}]));
+
 function mapJob(row) {
   const location = row.location_text || [row.city, row.state, row.country].filter(Boolean).join(", ") || "Location not specified";
   const salary = row.salary_min || row.salary_max
@@ -144,8 +147,8 @@ async function search(request,params) {
   }
 
   try {
-    const supabase = await createClient();
     if(!strict && params.has("listingUrl")){
+      const supabase = await createClient();
       const listing=publicListingUrl(params.get("listingUrl"));
       if(!listing)return Response.json({success:false},{status:400});
       // Exact database lookup only. Never send a request to a user-supplied host.
@@ -159,14 +162,11 @@ async function search(request,params) {
     }
     if (nearby) delete filters.location;
     if (filters.region === "remote") filters.workMode="remote";
-    const cities = Object.fromEntries(ALL_KNOWN_LOCATIONS.map(place => [
-      place.city.toLowerCase(), {
-        state:place.state, district:place.district, lat:place.lat, lon:place.lon,
-        distance:nearby ? haversineKm(filters.userLat, filters.userLon, place.lat, place.lon, true) : null,
-      }
-    ]));
+    const cities = nearby ? Object.fromEntries(Object.entries(knownCities).map(([key,city])=>[key,{
+      ...city,distance:haversineKm(filters.userLat,filters.userLon,city.lat,city.lon,true),
+    }])) : knownCities;
     if (strict) {
-      const result = await recommendJobs({ db:supabase,
+      const result = await recommendJobs({ userId:sessionUser.id,
         filters:{...filters, sort:requestedSort ? filters.sort : undefined}, cities, signal:request.signal, cursor:filters.cursor, offset });
       if (result.filterUnavailable) return Response.json({success:false,message:"This search uses a filter that is unavailable in the current configuration."},
         {status:400,headers:{"Cache-Control":"private, no-store"}});
@@ -192,6 +192,7 @@ async function search(request,params) {
       return new Response(body,{headers:{"Content-Type":"application/json","Cache-Control":"private, no-store","Server-Timing":serverTiming}});
 
     }
+    const supabase = await createClient();
     // One retry budget for the entire read, including ranking and inventory probes.
     let retried = false;
     async function discover(args) {

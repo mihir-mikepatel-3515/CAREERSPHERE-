@@ -1,18 +1,14 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {recommendationExpiry,recommendationKey} from "../src/lib/jobs/recommendation-cache.mjs";
+import {recommendationExpiry,recommendationQueryKey} from "../src/lib/jobs/recommendation-cache.mjs";
 
-const profile = {id:"owner-profile",data:{skills:["SQL"]},preferences:{locations:["Surat"]}};
-const settings = {revision:1};
-
-test("cache identity binds active profile, profile content, preferences, settings and query", () => {
-  const key = recommendationKey(profile,settings,{page:1,q:"Developer"},"embeddings");
-  assert.equal(key,recommendationKey(profile,settings,{page:2,cursor:"cursor",q:"Developer"},"embeddings"));
-  assert.notEqual(key,recommendationKey({...profile,id:"other-profile"},settings,{q:"Developer"},"embeddings"));
-  assert.notEqual(key,recommendationKey({...profile,data:{skills:[]}},settings,{q:"Developer"},"embeddings"));
-  assert.notEqual(key,recommendationKey({...profile,preferences:{}},settings,{q:"Developer"},"embeddings"));
-  assert.notEqual(key,recommendationKey(profile,{revision:2},{q:"Developer"},"embeddings"));
-  assert.notEqual(key,recommendationKey(profile,settings,{q:"Nurse"},"embeddings"));
+test("cache query identity changes with filters and model, independently of pagination", () => {
+  const key = recommendationQueryKey({page:1,q:"Developer"},"embeddings");
+  assert.equal(key,recommendationQueryKey({page:2,cursor:"cursor",q:"Developer"},"embeddings"));
+  assert.notEqual(key,recommendationQueryKey({q:"Nurse"},"embeddings"));
+  assert.notEqual(key,recommendationQueryKey({q:"Developer",minimumScore:90},"embeddings"));
+  assert.notEqual(key,recommendationQueryKey({q:"Developer",postalRadius:10},"embeddings"));
+  assert.notEqual(key,recommendationQueryKey({q:"Developer"},"new-embeddings"));
 });
 
 test("cache never outlives a vacancy deadline, age bracket transition or matching month", () => {
